@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:drawing-view:1",
+  "title": "Definición de vista para plano rápido (NO oficial)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "tipo", "linea_id", "design_version_numero", "escala_denominador", "estado", "rotulo", "generador", "relojes"],
+  "properties": {
+    "schema": { "const": "jej.drawing-view/1" },
+    "id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+    "tipo": { "enum": ["PLANTA", "CORTE_ESTACION"] },
+    "linea_id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+    "design_version_numero": { "type": "integer", "minimum": 1 },
+    "escala_denominador": { "enum": [20, 50, 100, 200, 250, 500, 1000, 2000] },
+    "estacion_m": { "type": "number", "minimum": 0 },
+    "ancho_ventana_m": { "type": "number", "exclusiveMinimum": 0 },
+    "estado": { "const": "BORRADOR" },
+    "rotulo": {
+      "type": "object", "additionalProperties": false, "required": ["proyecto", "titulo", "fecha_documento", "autor"],
+      "properties": {
+        "proyecto": { "type": "string", "minLength": 1 },
+        "titulo": { "type": "string", "minLength": 1 },
+        "fecha_documento": { "type": "string", "format": "date" },
+        "autor": { "type": "string", "minLength": 1 }
+      }
+    },
+    "generador": {
+      "type": "object", "additionalProperties": false, "required": ["nombre", "version"],
+      "properties": { "nombre": { "const": "jej.plano_rapido" }, "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" } }
+    },
+    "relojes": { "$ref": "urn:jej:schema:common:1#/$defs/relojes" }
+  },
+  "if": { "properties": { "tipo": { "const": "CORTE_ESTACION" } } },
+  "then": { "required": ["estacion_m", "ancho_ventana_m"] },
+  "else": { "not": { "anyOf": [{ "required": ["estacion_m"] }, { "required": ["ancho_ventana_m"] }] } }
+}

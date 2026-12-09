@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:common:1",
+  "title": "Definiciones comunes JEJ v1",
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[A-Z0-9][A-Z0-9._-]{0,63}$" },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "procedencia": { "enum": ["DECLARADA", "EXTRAIDA_DE_METADATOS", "INFERIDA", "FIXTURE", "NO_APLICA"] },
+    "estado_dato": { "enum": ["PENDIENTE", "INFORMADO", "INFERIDO", "POR_VERIFICAR", "VALIDADO"] },
+    "fecha_con_procedencia": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["valor", "procedencia", "fuente"],
+      "properties": {
+        "valor": { "type": ["string", "null"], "format": "date-time" },
+        "procedencia": { "$ref": "#/$defs/procedencia" },
+        "fuente": { "type": "string" }
+      },
+      "if": { "properties": { "valor": { "type": "null" } } },
+      "then": { "properties": { "procedencia": { "const": "NO_APLICA" } } },
+      "else": {
+        "properties": {
+          "procedencia": { "not": { "const": "NO_APLICA" } },
+          "fuente": { "minLength": 1 }
+        }
+      }
+    },
+    "relojes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["diseno", "captura", "planificacion", "ejecucion"],
+      "properties": {
+        "diseno": { "$ref": "#/$defs/fecha_con_procedencia" },
+        "captura": { "$ref": "#/$defs/fecha_con_procedencia" },
+        "planificacion": { "$ref": "#/$defs/fecha_con_procedencia" },
+        "ejecucion": { "$ref": "#/$defs/fecha_con_procedencia" }
+      }
+    },
+    "vec3": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 }
+  }
+}

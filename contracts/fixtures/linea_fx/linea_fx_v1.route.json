@@ -1,0 +1,258 @@
+{
+  "schema": "jej.route-model/1",
+  "es_fixture": true,
+  "linea": {
+    "id": "FX-L1",
+    "codigo": "FX-L1",
+    "dueno": "PLATAFORMA"
+  },
+  "georeference_id": "FX-GEO-1",
+  "nodos": [
+    {
+      "id": "FX-L1-N01",
+      "tipo": "TIE_IN",
+      "e_m": 300000.0,
+      "n_m": 6000000.0,
+      "el_m": 100.0,
+      "ancla": {
+        "e_m": 300000.0,
+        "n_m": 6000000.0,
+        "el_m": 100.0,
+        "fuente": "FIXTURE"
+      }
+    },
+    {
+      "id": "FX-L1-N02",
+      "tipo": "LIBRE",
+      "e_m": 300010.0,
+      "n_m": 6000000.0,
+      "el_m": 99.9
+    },
+    {
+      "id": "FX-L1-N03",
+      "tipo": "LIBRE",
+      "e_m": 300020.0,
+      "n_m": 6000000.0,
+      "el_m": 99.8
+    },
+    {
+      "id": "FX-L1-N04",
+      "tipo": "CODO",
+      "e_m": 300030.0,
+      "n_m": 6000000.0,
+      "el_m": 99.7
+    },
+    {
+      "id": "FX-L1-N05",
+      "tipo": "LIBRE",
+      "e_m": 300030.0,
+      "n_m": 6000010.0,
+      "el_m": 99.65
+    },
+    {
+      "id": "FX-L1-N06",
+      "tipo": "CODO",
+      "e_m": 300030.0,
+      "n_m": 6000020.0,
+      "el_m": 99.6
+    },
+    {
+      "id": "FX-L1-N07",
+      "tipo": "LIBRE",
+      "e_m": 300040.0,
+      "n_m": 6000020.0,
+      "el_m": 99.5
+    },
+    {
+      "id": "FX-L1-N08",
+      "tipo": "LIBRE",
+      "e_m": 300050.0,
+      "n_m": 6000020.0,
+      "el_m": 99.4
+    },
+    {
+      "id": "FX-L1-N09",
+      "tipo": "LIBRE",
+      "e_m": 300060.0,
+      "n_m": 6000020.0,
+      "el_m": 99.3
+    },
+    {
+      "id": "FX-L1-N10",
+      "tipo": "LIBRE",
+      "e_m": 300070.0,
+      "n_m": 6000020.0,
+      "el_m": 99.2
+    },
+    {
+      "id": "FX-L1-N11",
+      "tipo": "LIBRE",
+      "e_m": 300080.0,
+      "n_m": 6000020.0,
+      "el_m": 99.1
+    },
+    {
+      "id": "FX-L1-N12",
+      "tipo": "TIE_OUT",
+      "e_m": 300090.0,
+      "n_m": 6000020.0,
+      "el_m": 99.0,
+      "ancla": {
+        "e_m": 300090.0,
+        "n_m": 6000020.0,
+        "el_m": 99.0,
+        "fuente": "FIXTURE"
+      }
+    }
+  ],
+  "tramos": [
+    {
+      "id": "FX-L1-S01",
+      "desde": "FX-L1-N01",
+      "hasta": "FX-L1-N02",
+      "od_mm": 100.0,
+      "sdr": 10.0,
+      "material": "FX-MAT-A",
+      "spec_ref": "FX-SPEC@1"
+    },
+    {
+      "id": "FX-L1-S02",
+      "desde": "FX-L1-N02",
+      "hasta": "FX-L1-N03",
+      "od_mm": 100.0,
+      "sdr": 10.0,
+      "material": "FX-MAT-A",
+      "spec_ref": "FX-SPEC@1"
+    },
+    {
+      "id": "FX-L1-S03",
+      "desde": "FX-L1-N03",
+      "hasta": "FX-L1-N04",
+      "od_mm": 100.0,
+      "sdr": 10.0,
+      "material": "FX-MAT-A",
+      "spec_ref": "FX-SPEC@1"
+    },
+    {
+      "id": "FX-L1-S04",
+      "desde": "FX-L1-N04",
+      "hasta": "FX-L1-N05",
+      "od_mm": 100.0,
+      "sdr": 10.0,
+      "material": "FX-MAT-A",
+      "spec_ref": "FX-SPEC@1"
+    },
+    {
+      "id": "FX-L1-S05",
+      "desde": "FX-L1-N05",
+      "hasta": "FX-L1-N06",
+      "od_mm": 100.0,
+      "sdr": 10.0,
+      "material": "FX-MAT-A",
+      "spec_ref": "FX-SPEC@1"
+    },
+    {
+      "id": "FX-L1-S06",
+      "desde": "FX-L1-N06",
+      "hasta": "FX-L1-N07",
+      "od_mm": 100.0,
+      "sdr": 10.0,
+      "material": "FX-MAT-A",
+      "spec_ref": "FX-SPEC@1"
+    },
+    {
+      "id": "FX-L1-S07",
+      "desde": "FX-L1-N07",
+      "hasta": "FX-L1-N08",
+      "od_mm": 100.0,
+      "sdr": 10.0,
+      "material": "FX-MAT-A",
+      "spec_ref": "FX-SPEC@1"
+    },
+    {
+      "id": "FX-L1-S08",
+      "desde": "FX-L1-N08",
+      "hasta": "FX-L1-N09",
+      "od_mm": 100.0,
+      "sdr": 10.0,
+      "material": "FX-MAT-A",
+      "spec_ref": "FX-SPEC@1"
+    },
+    {
+      "id": "FX-L1-S09",
+      "desde": "FX-L1-N09",
+      "hasta": "FX-L1-N10",
+      "od_mm": 100.0,
+      "sdr": 10.0,
+      "material": "FX-MAT-A",
+      "spec_ref": "FX-SPEC@1"
+    },
+    {
+      "id": "FX-L1-S10",
+      "desde": "FX-L1-N10",
+      "hasta": "FX-L1-N11",
+      "od_mm": 100.0,
+      "sdr": 10.0,
+      "material": "FX-MAT-A",
+      "spec_ref": "FX-SPEC@1"
+    },
+    {
+      "id": "FX-L1-S11",
+      "desde": "FX-L1-N11",
+      "hasta": "FX-L1-N12",
+      "od_mm": 100.0,
+      "sdr": 10.0,
+      "material": "FX-MAT-A",
+      "spec_ref": "FX-SPEC@1"
+    }
+  ],
+  "componentes": [
+    {
+      "id": "FX-L1-V1",
+      "tipo": "VALVULA",
+      "tramo": "FX-L1-S09",
+      "offset_m": 5.0,
+      "catalog_item": "FX-VALV-A",
+      "od_mm": 100.0,
+      "tag": "FX-V1"
+    }
+  ],
+  "soportes": [
+    {
+      "id": "FX-L1-SP1",
+      "tipo": "FX-SOP-TIPO-A",
+      "tramo": "FX-L1-S04",
+      "offset_m": 0.0,
+      "catalog_item": "FX-SOP-A"
+    },
+    {
+      "id": "FX-L1-SP2",
+      "tipo": "FX-SOP-TIPO-A",
+      "tramo": "FX-L1-S08",
+      "offset_m": 0.0,
+      "catalog_item": "FX-SOP-A"
+    }
+  ],
+  "relojes": {
+    "diseno": {
+      "valor": "2026-12-09T00:00:00Z",
+      "procedencia": "FIXTURE",
+      "fuente": "fixture sintético"
+    },
+    "captura": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "planificacion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "ejecucion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    }
+  }
+}

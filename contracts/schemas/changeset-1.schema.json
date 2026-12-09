@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:changeset:1",
+  "title": "Conjunto de cambios de diseño",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "linea_id", "base_version", "tipo", "estado", "autor", "operaciones",
+               "route_sha256_resultante", "qa_informe", "vinculos", "version", "relojes"],
+  "properties": {
+    "schema": { "const": "jej.changeset/1" },
+    "id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+    "linea_id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+    "base_version": { "type": ["integer", "null"], "minimum": 1 },
+    "tipo": { "enum": ["EDITADO", "IMPORTADO"] },
+    "estado": { "enum": ["BORRADOR", "EN_REVISION", "APROBADO", "RECHAZADO", "PUBLICADO"] },
+    "autor": { "type": "string", "minLength": 1 },
+    "operaciones": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/operacion" } },
+    "route_sha256_resultante": { "oneOf": [{ "$ref": "urn:jej:schema:common:1#/$defs/sha256" }, { "type": "null" }] },
+    "qa_informe": { "oneOf": [{ "$ref": "#/$defs/qa_informe" }, { "type": "null" }] },
+    "vinculos": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["tipo", "id"],
+        "properties": { "tipo": { "enum": ["ISSUE", "TASK", "RFI"] }, "id": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "version": { "type": "integer", "minimum": 1 },
+    "relojes": { "$ref": "urn:jej:schema:common:1#/$defs/relojes" }
+  },
+  "$defs": {
+    "id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+    "operacion": {
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["op", "nodo_id", "e_m", "n_m", "el_m"],
+          "properties": { "op": { "const": "MOVER_NODO" }, "nodo_id": { "$ref": "#/$defs/id" },
+                          "e_m": { "type": "number" }, "n_m": { "type": "number" }, "el_m": { "type": "number" } } },
+        { "type": "object", "additionalProperties": false, "required": ["op", "nodo_id", "el_m"],
+          "properties": { "op": { "const": "FIJAR_EL_NODO" }, "nodo_id": { "$ref": "#/$defs/id" }, "el_m": { "type": "number" } } },
+        { "type": "object", "additionalProperties": false, "required": ["op", "soporte"],
+          "properties": { "op": { "const": "AGREGAR_SOPORTE" }, "soporte": { "$ref": "urn:jej:schema:route-model:1#/$defs/soporte" } } },
+        { "type": "object", "additionalProperties": false, "required": ["op", "soporte_id"],
+          "properties": { "op": { "const": "QUITAR_SOPORTE" }, "soporte_id": { "$ref": "#/$defs/id" } } },
+        { "type": "object", "additionalProperties": false, "required": ["op", "componente_id", "atributo", "valor"],
+          "properties": { "op": { "const": "FIJAR_ATRIBUTO_COMPONENTE" }, "componente_id": { "$ref": "#/$defs/id" },
+                          "atributo": { "enum": ["catalog_item", "tag"] }, "valor": { "type": "string", "minLength": 1 } } },
+        { "type": "object", "additionalProperties": false, "required": ["op", "tramo_id", "nodo_nuevo", "tramo_a_id", "tramo_b_id"],
+          "properties": { "op": { "const": "PARTIR_TRAMO" }, "tramo_id": { "$ref": "#/$defs/id" },
+                          "nodo_nuevo": { "$ref": "urn:jej:schema:route-model:1#/$defs/nodo" },
+                          "tramo_a_id": { "$ref": "#/$defs/id" }, "tramo_b_id": { "$ref": "#/$defs/id" } } },
+        { "type": "object", "additionalProperties": false, "required": ["op", "route_model", "import_ref"],
+          "properties": { "op": { "const": "REEMPLAZAR_MODELO" }, "route_model": { "$ref": "urn:jej:schema:route-model:1" },
+                          "import_ref": { "type": "string", "minLength": 1 } } }
+      ]
+    },
+    "qa_informe": {
+      "type": "object", "additionalProperties": false,
+      "required": ["reglas_version", "parametros_ref", "resultados", "resumen", "publicable"],
+      "properties": {
+        "reglas_version": { "const": "jej.reglas/1" },
+        "parametros_ref": {
+          "type": "object", "additionalProperties": false, "required": ["proyecto", "version"],
+          "properties": { "proyecto": { "$ref": "#/$defs/id" }, "version": { "type": "integer", "minimum": 1 } }
+        },
+        "resultados": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["regla", "elemento_id", "veredicto", "valor", "unidad", "limite", "codigo"],
+            "properties": {
+              "regla": { "enum": ["R-PEND", "R-COTA", "R-VANO", "R-CONT"] },
+              "elemento_id": { "type": "string", "minLength": 1 },
+              "veredicto": { "enum": ["OK", "FALLA", "NO_EVALUADO"] },
+              "valor": { "type": ["number", "null"] },
+              "unidad": { "enum": ["m", "mm", "pct", "NA"] },
+              "limite": { "type": ["number", "null"] },
+              "codigo": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "resumen": {
+          "type": "object", "additionalProperties": false, "required": ["ok", "falla", "no_evaluado"],
+          "properties": { "ok": { "type": "integer" }, "falla": { "type": "integer" }, "no_evaluado": { "type": "integer" } }
+        },
+        "publicable": { "type": "boolean" }
+      }
+    }
+  }
+}

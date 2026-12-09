@@ -1,0 +1,59 @@
+{
+  "schema": "jej.layer-map/1",
+  "proyecto": "FX-PROY",
+  "version": 1,
+  "es_fixture": true,
+  "convencion": "jej.dxf-conv/1",
+  "app_xdata": "JEJ",
+  "capas": [
+    {
+      "nombre": "JEJ-ME-FX-L1-EJE",
+      "linea_codigo": "FX-L1",
+      "rol": "EJE"
+    },
+    {
+      "nombre": "JEJ-ME-FX-L1-SOP",
+      "linea_codigo": "FX-L1",
+      "rol": "SOPORTE"
+    },
+    {
+      "nombre": "JEJ-ME-FX-L1-VAL",
+      "linea_codigo": "FX-L1",
+      "rol": "COMPONENTE"
+    }
+  ],
+  "bloques": [
+    {
+      "nombre": "FX_SOPORTE_A",
+      "rol": "SOPORTE",
+      "tipo": "FX-SOP-TIPO-A"
+    },
+    {
+      "nombre": "FX_VALVULA",
+      "rol": "COMPONENTE",
+      "tipo": "VALVULA"
+    }
+  ],
+  "relojes": {
+    "diseno": {
+      "valor": "2026-12-09T00:00:00Z",
+      "procedencia": "FIXTURE",
+      "fuente": "fixture sintético"
+    },
+    "captura": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "planificacion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "ejecucion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    }
+  }
+}

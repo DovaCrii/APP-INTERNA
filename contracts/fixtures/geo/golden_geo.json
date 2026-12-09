@@ -1,0 +1,232 @@
+{
+  "aviso": "FIXTURE de aritmética. El origen 489573/7456835/2230 se usa solo para probar números grandes; NO valida EPSG, datum ni tipo de coordenadas (C-15 abierto).",
+  "tolerancia_mm": 0.01,
+  "marcos": {
+    "M0": {
+      "e0_m": 489573.0,
+      "n0_m": 7456835.0,
+      "h0_m": 2230.0,
+      "rotacion_deg": 0.0,
+      "factor_escala": 1.0
+    },
+    "M1": {
+      "e0_m": 489573.0,
+      "n0_m": 7456835.0,
+      "h0_m": 2230.0,
+      "rotacion_deg": 30.0,
+      "factor_escala": 0.9996
+    }
+  },
+  "glb_a_proyectado": [
+    {
+      "id": "G1",
+      "marco": "M0",
+      "glb_mm": [
+        0,
+        0,
+        0
+      ],
+      "escena_mm": [
+        0,
+        0,
+        0
+      ],
+      "proyectado_m": [
+        489573.0,
+        7456835.0,
+        2230.0
+      ]
+    },
+    {
+      "id": "G2",
+      "marco": "M0",
+      "glb_mm": [
+        1000,
+        0,
+        0
+      ],
+      "escena_mm": [
+        1000,
+        0,
+        0
+      ],
+      "proyectado_m": [
+        489574.0,
+        7456835.0,
+        2230.0
+      ]
+    },
+    {
+      "id": "G3",
+      "marco": "M0",
+      "glb_mm": [
+        0,
+        1000,
+        0
+      ],
+      "escena_mm": [
+        0,
+        0,
+        1000
+      ],
+      "proyectado_m": [
+        489573.0,
+        7456835.0,
+        2231.0
+      ]
+    },
+    {
+      "id": "G4",
+      "marco": "M0",
+      "glb_mm": [
+        0,
+        0,
+        1000
+      ],
+      "escena_mm": [
+        0,
+        -1000,
+        0
+      ],
+      "proyectado_m": [
+        489573.0,
+        7456834.0,
+        2230.0
+      ]
+    },
+    {
+      "id": "G5",
+      "marco": "M0",
+      "glb_mm": [
+        12345.678,
+        -2345.5,
+        -98765.432
+      ],
+      "escena_mm": [
+        12345.678,
+        98765.432,
+        -2345.5
+      ],
+      "proyectado_m": [
+        489585.345678,
+        7456933.765432,
+        2227.6545
+      ]
+    },
+    {
+      "id": "G6",
+      "marco": "M0",
+      "glb_mm": [
+        523456.789,
+        10.0,
+        -987654.321
+      ],
+      "escena_mm": [
+        523456.789,
+        987654.321,
+        10.0
+      ],
+      "proyectado_m": [
+        490096.456789,
+        7457822.654321,
+        2230.01
+      ]
+    },
+    {
+      "id": "R1",
+      "marco": "M1",
+      "glb_mm": [
+        1000,
+        500,
+        -2000
+      ],
+      "escena_mm": [
+        1000,
+        2000,
+        500
+      ],
+      "proyectado_m": [
+        489572.866079,
+        7456837.231158,
+        2230.5
+      ]
+    }
+  ],
+  "proyectado_a_glb": [
+    {
+      "id": "U1",
+      "marco": "M0",
+      "proyectado_m": [
+        489600.125,
+        7456800.5,
+        2235.25
+      ],
+      "escena_mm": [
+        27125,
+        -34500,
+        5250
+      ],
+      "glb_mm": [
+        27125,
+        5250,
+        34500
+      ]
+    }
+  ],
+  "ida_y_vuelta": {
+    "n_puntos": 1000,
+    "semilla": 20261209,
+    "rango_escena_mm": [
+      -10000000,
+      10000000
+    ],
+    "marcos": [
+      "M0",
+      "M1"
+    ],
+    "error_max_mm": 0.01
+  },
+  "rtc_float32": [
+    {
+      "id": "F1",
+      "valor_mm": 123456.789,
+      "centro_mm": 0,
+      "float32_mm": 123456.7890625,
+      "error_mm": 6.25e-05,
+      "cota_mm": 0.00390625,
+      "dentro_presupuesto": true
+    },
+    {
+      "id": "F2",
+      "valor_mm": 1000000.03,
+      "centro_mm": 0,
+      "float32_mm": 1000000.0,
+      "error_mm": 0.03,
+      "cota_mm": 0.03125,
+      "dentro_presupuesto": false
+    },
+    {
+      "id": "F3",
+      "valor_mm": 1000000.03,
+      "centro_mm": 1000000.0,
+      "float32_mm": 0.03,
+      "error_mm": 0.0,
+      "cota_mm": 5.960464477539063e-08,
+      "dentro_presupuesto": true
+    },
+    {
+      "id": "F4",
+      "valor_mm": 262143.0,
+      "centro_mm": 0,
+      "cota_mm": 0.0078125,
+      "dentro_presupuesto": true
+    },
+    {
+      "id": "F5",
+      "valor_mm": 262144.0,
+      "centro_mm": 0,
+      "cota_mm": 0.015625,
+      "dentro_presupuesto": false
+    }
+  ]
+}

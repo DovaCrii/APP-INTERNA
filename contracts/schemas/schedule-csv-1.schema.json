@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:schedule-csv:1",
+  "title": "Fila de cronograma CSV JEJ v1",
+  "x-jej-csv": {
+    "codificacion": "utf-8 (BOM opcional, se descarta)",
+    "delimitador": ";",
+    "decimal": ".",
+    "separador_predecesoras": "|",
+    "encabezado": ["id_externo", "wbs", "nombre", "inicio_plan", "fin_plan", "predecesoras", "peso_valor", "peso_unidad", "consulta_elementos", "fuente"]
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id_externo", "wbs", "nombre", "inicio_plan", "fin_plan", "predecesoras", "peso_valor", "peso_unidad", "consulta_elementos", "fuente"],
+  "properties": {
+    "id_externo": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" },
+    "wbs": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+)*$" },
+    "nombre": { "type": "string", "minLength": 1 },
+    "inicio_plan": { "type": "string", "format": "date" },
+    "fin_plan": { "type": "string", "format": "date" },
+    "predecesoras": { "type": "array", "items": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" } },
+    "peso_valor": { "type": "number", "minimum": 0 },
+    "peso_unidad": { "enum": ["m", "kg", "hh"] },
+    "consulta_elementos": { "type": "string" },
+    "fuente": { "type": "string", "minLength": 1 }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:layer-map:1",
+  "title": "Mapeo de capas y bloques DXF → roles del trazado",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "proyecto", "version", "es_fixture", "convencion", "app_xdata", "capas", "bloques", "relojes"],
+  "properties": {
+    "schema": { "const": "jej.layer-map/1" },
+    "proyecto": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+    "version": { "type": "integer", "minimum": 1 },
+    "es_fixture": { "type": "boolean" },
+    "convencion": { "const": "jej.dxf-conv/1" },
+    "app_xdata": { "const": "JEJ" },
+    "capas": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["nombre", "linea_codigo", "rol"],
+        "properties": {
+          "nombre": { "type": "string", "pattern": "^[A-Z0-9_-]{1,64}$" },
+          "linea_codigo": { "type": "string", "pattern": "^[A-Z0-9-]{1,32}$" },
+          "rol": { "enum": ["EJE", "SOPORTE", "COMPONENTE", "IGNORAR"] }
+        }
+      }
+    },
+    "bloques": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["nombre", "rol", "tipo"],
+        "properties": {
+          "nombre": { "type": "string", "pattern": "^[A-Z0-9_-]{1,64}$" },
+          "rol": { "enum": ["SOPORTE", "COMPONENTE"] },
+          "tipo": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "relojes": { "$ref": "urn:jej:schema:common:1#/$defs/relojes" }
+  }
+}

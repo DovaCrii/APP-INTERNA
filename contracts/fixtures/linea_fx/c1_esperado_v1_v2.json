@@ -1,0 +1,74 @@
+{
+  "AGREGADO": [
+    [
+      "FX-L1-SP3",
+      "SOPORTE",
+      null
+    ]
+  ],
+  "QUITADO": [
+    [
+      "FX-L1-SP1",
+      "SOPORTE",
+      null
+    ]
+  ],
+  "DESPLAZADO": [
+    [
+      "FX-L1-N05",
+      "NODO",
+      50.0
+    ],
+    [
+      "FX-L1-S04",
+      "TRAMO",
+      50.0
+    ],
+    [
+      "FX-L1-S05",
+      "TRAMO",
+      50.0
+    ]
+  ],
+  "MODIFICADO": [
+    [
+      "FX-L1-V1",
+      "COMPONENTE",
+      0.0,
+      [
+        "catalog_item"
+      ]
+    ]
+  ],
+  "SIN_CAMBIO_ids": [
+    "FX-L1-N01",
+    "FX-L1-N02",
+    "FX-L1-N03",
+    "FX-L1-N04",
+    "FX-L1-N06",
+    "FX-L1-N07",
+    "FX-L1-N08",
+    "FX-L1-N09",
+    "FX-L1-N10",
+    "FX-L1-N11",
+    "FX-L1-N12",
+    "FX-L1-S01",
+    "FX-L1-S02",
+    "FX-L1-S03",
+    "FX-L1-S06",
+    "FX-L1-S07",
+    "FX-L1-S08",
+    "FX-L1-S09",
+    "FX-L1-S10",
+    "FX-L1-S11",
+    "FX-L1-SP2"
+  ],
+  "resumen": {
+    "agregado": 1,
+    "quitado": 1,
+    "desplazado": 3,
+    "modificado": 1,
+    "sin_cambio": 21
+  },
+  "tolerancia_desplazamiento_mm": 0.001
+}

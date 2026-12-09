@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:georeference:1",
+  "title": "Referencia espacial de una escena o subproyecto",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "nombre", "es_fixture", "tipo_coordenadas", "crs_horizontal", "crs_vertical",
+               "origen", "rotacion_deg", "factor_escala", "convenciones", "puntos_comprobacion", "validacion", "relojes"],
+  "properties": {
+    "schema": { "const": "jej.georeference/1" },
+    "id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+    "nombre": { "type": "string", "minLength": 1 },
+    "es_fixture": { "type": "boolean" },
+    "tipo_coordenadas": {
+      "type": "object", "additionalProperties": false, "required": ["valor", "estado"],
+      "properties": {
+        "valor": { "enum": ["UTM_CUADRICULA", "PTL", "LOCAL_ARBITRARIO", "PENDIENTE"] },
+        "estado": { "$ref": "urn:jej:schema:common:1#/$defs/estado_dato" }
+      }
+    },
+    "crs_horizontal": {
+      "type": "object", "additionalProperties": false, "required": ["epsg", "wkt", "estado", "fuente"],
+      "properties": {
+        "epsg": { "type": ["integer", "null"], "minimum": 1024 },
+        "wkt": { "type": ["string", "null"] },
+        "estado": { "$ref": "urn:jej:schema:common:1#/$defs/estado_dato" },
+        "fuente": { "type": "string" }
+      }
+    },
+    "crs_vertical": {
+      "type": "object", "additionalProperties": false, "required": ["descripcion", "epsg", "modelo_geoide", "estado", "fuente"],
+      "properties": {
+        "descripcion": { "type": "string" },
+        "epsg": { "type": ["integer", "null"], "minimum": 1024 },
+        "modelo_geoide": { "type": ["string", "null"] },
+        "estado": { "$ref": "urn:jej:schema:common:1#/$defs/estado_dato" },
+        "fuente": { "type": "string" }
+      }
+    },
+    "origen": {
+      "type": "object", "additionalProperties": false, "required": ["e_m", "n_m", "el_m", "estado", "fuente"],
+      "properties": {
+        "e_m": { "type": "number" }, "n_m": { "type": "number" }, "el_m": { "type": "number" },
+        "estado": { "$ref": "urn:jej:schema:common:1#/$defs/estado_dato" },
+        "fuente": { "type": "string", "minLength": 1 }
+      }
+    },
+    "rotacion_deg": { "type": "number", "minimum": -360, "maximum": 360 },
+    "factor_escala": { "type": "number", "exclusiveMinimum": 0.9, "exclusiveMaximum": 1.1 },
+    "convenciones": {
+      "type": "object", "additionalProperties": false, "required": ["glb", "escena", "proyectado"],
+      "properties": {
+        "glb": { "const": "Y_UP_MM_LOCAL" },
+        "escena": { "const": "Z_UP_MM_LOCAL" },
+        "proyectado": { "const": "ENH_M" }
+      }
+    },
+    "puntos_comprobacion": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "escena_mm", "proyectado_m", "tolerancia_mm", "fuente"],
+        "properties": {
+          "id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+          "escena_mm": { "$ref": "urn:jej:schema:common:1#/$defs/vec3" },
+          "proyectado_m": { "$ref": "urn:jej:schema:common:1#/$defs/vec3" },
+          "tolerancia_mm": { "type": "number", "exclusiveMinimum": 0 },
+          "fuente": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "validacion": {
+      "type": "object", "additionalProperties": false, "required": ["estado", "validador", "fecha"],
+      "properties": {
+        "estado": { "enum": ["PENDIENTE", "POR_VERIFICAR", "VALIDADO"] },
+        "validador": { "type": ["string", "null"] },
+        "fecha": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "relojes": { "$ref": "urn:jej:schema:common:1#/$defs/relojes" }
+  }
+}

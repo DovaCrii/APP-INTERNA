@@ -1,0 +1,125 @@
+{
+  "PEND-NEG": {
+    "mods": [
+      {
+        "op": "set",
+        "coleccion": "nodos",
+        "id": "FX-L1-N08",
+        "campo": "el_m",
+        "valor": 99.52
+      }
+    ],
+    "esperado": {
+      "R-PEND": {
+        "FX-L1-S07": [
+          "FALLA",
+          0.2,
+          -0.3
+        ],
+        "FX-L1-S08": [
+          "FALLA",
+          -2.2,
+          -2.0
+        ]
+      },
+      "resto_R-PEND": "OK"
+    }
+  },
+  "COTA-NEG-EL": {
+    "mods": [
+      {
+        "op": "set",
+        "coleccion": "nodos",
+        "id": "FX-L1-N12",
+        "campo": "el_m",
+        "valor": 99.008
+      }
+    ],
+    "esperado": {
+      "R-COTA": {
+        "FX-L1-N12#EL": [
+          "FALLA",
+          8.0,
+          5.0
+        ],
+        "FX-L1-N12#POS": [
+          "OK",
+          0.0,
+          null
+        ]
+      }
+    }
+  },
+  "COTA-NEG-POS": {
+    "mods": [
+      {
+        "op": "set",
+        "coleccion": "nodos",
+        "id": "FX-L1-N01",
+        "campo": "e_m",
+        "valor": 300000.012
+      }
+    ],
+    "esperado": {
+      "R-COTA": {
+        "FX-L1-N01#POS": [
+          "FALLA",
+          12.0,
+          10.0
+        ],
+        "FX-L1-N01#EL": [
+          "OK",
+          0.0,
+          null
+        ]
+      }
+    }
+  },
+  "VANO-NEG": {
+    "mods": [
+      {
+        "op": "remove",
+        "coleccion": "soportes",
+        "id": "FX-L1-SP2"
+      }
+    ],
+    "esperado": {
+      "R-VANO": {
+        "VANO:FX-L1-N01->FX-L1-SP1": [
+          "OK",
+          30.001499962501875,
+          null
+        ],
+        "VANO:FX-L1-SP1->FX-L1-N12": [
+          "FALLA",
+          80.00324992344127,
+          45.0
+        ]
+      }
+    }
+  },
+  "CONT-NEG": {
+    "mods": [
+      {
+        "op": "set",
+        "coleccion": "tramos",
+        "id": "FX-L1-S06",
+        "campo": "od_mm",
+        "valor": 90.0
+      }
+    ],
+    "esperado": {
+      "R-CONT": {
+        "FX-L1-N06": [
+          "FALLA",
+          "DN_SIN_REDUCCION"
+        ],
+        "FX-L1-N07": [
+          "FALLA",
+          "DN_SIN_REDUCCION"
+        ]
+      },
+      "resto_R-CONT": "OK"
+    }
+  }
+}

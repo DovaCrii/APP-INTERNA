@@ -1,0 +1,41 @@
+{
+  "schema": "jej.drawing-view/1",
+  "id": "FX-QP-PLANTA-1",
+  "tipo": "PLANTA",
+  "linea_id": "FX-L1",
+  "design_version_numero": 1,
+  "escala_denominador": 500,
+  "estado": "BORRADOR",
+  "rotulo": {
+    "proyecto": "FX-PROY",
+    "titulo": "FIXTURE planta FX-L1",
+    "fecha_documento": "2026-12-09",
+    "autor": "fixture"
+  },
+  "generador": {
+    "nombre": "jej.plano_rapido",
+    "version": "0.1.0"
+  },
+  "relojes": {
+    "diseno": {
+      "valor": "2026-12-09T00:00:00Z",
+      "procedencia": "FIXTURE",
+      "fuente": "fixture sintético"
+    },
+    "captura": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "planificacion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "ejecucion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    }
+  }
+}

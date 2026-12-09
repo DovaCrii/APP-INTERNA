@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:model-manifest:1",
+  "title": "Manifiesto de publicación de un modelo 3D derivado o subido",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "es_fixture", "modelo", "origen", "georeference_id", "convenciones", "archivos", "elementos", "qa", "procedencia", "relojes"],
+  "properties": {
+    "schema": { "const": "jej.model-manifest/1" },
+    "es_fixture": { "type": "boolean" },
+    "modelo": {
+      "type": "object", "additionalProperties": false, "required": ["linea_codigo", "version_numero", "estado"],
+      "properties": {
+        "linea_codigo": { "type": "string", "pattern": "^[A-Z0-9-]{1,32}$" },
+        "version_numero": { "type": "integer", "minimum": 1 },
+        "estado": { "enum": ["BORRADOR", "VIGENTE", "CONGELADA", "OBSOLETA"] }
+      }
+    },
+    "origen": {
+      "type": "object", "additionalProperties": false, "required": ["tipo", "design_version_numero", "route_sha256"],
+      "properties": {
+        "tipo": { "enum": ["TRAZADO", "ARCHIVO"] },
+        "design_version_numero": { "type": ["integer", "null"], "minimum": 1 },
+        "route_sha256": { "oneOf": [{ "$ref": "urn:jej:schema:common:1#/$defs/sha256" }, { "type": "null" }] }
+      }
+    },
+    "georeference_id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+    "convenciones": {
+      "type": "object", "additionalProperties": false, "required": ["unidades_glb", "ejes_glb", "ejes_escena", "transformacion"],
+      "properties": {
+        "unidades_glb": { "const": "mm" },
+        "ejes_glb": { "const": "Y_UP" },
+        "ejes_escena": { "const": "Z_UP" },
+        "transformacion": { "const": "GLB_YUP_MM_A_ESCENA_ZUP_MM" }
+      }
+    },
+    "archivos": {
+      "type": "object", "additionalProperties": false, "required": ["glb", "meta", "ifc"],
+      "properties": {
+        "glb": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" },
+        "meta": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" },
+        "ifc": { "oneOf": [{ "$ref": "urn:jej:schema:common:1#/$defs/sha256" }, { "type": "null" }] }
+      }
+    },
+    "elementos": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["jej_id", "ifc_guid", "nodo_glb", "tipo", "capa", "props"],
+        "properties": {
+          "jej_id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+          "ifc_guid": { "type": ["string", "null"], "pattern": "^[0-9A-Za-z_$]{22}$" },
+          "nodo_glb": { "type": "string", "minLength": 1 },
+          "tipo": { "type": "string", "minLength": 1 },
+          "capa": { "type": "string", "minLength": 1 },
+          "props": { "type": "object" }
+        }
+      }
+    },
+    "qa": {
+      "type": "object", "additionalProperties": false, "required": ["resultado", "informe_sha256"],
+      "properties": {
+        "resultado": { "enum": ["OK", "FALLA", "NO_EJECUTADO"] },
+        "informe_sha256": { "oneOf": [{ "$ref": "urn:jej:schema:common:1#/$defs/sha256" }, { "type": "null" }] }
+      }
+    },
+    "procedencia": {
+      "type": "object", "additionalProperties": false, "required": ["generador", "generador_version", "fuentes_sha256"],
+      "properties": {
+        "generador": { "type": "string", "minLength": 1 },
+        "generador_version": { "type": "string", "minLength": 1 },
+        "fuentes_sha256": { "type": "array", "items": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" } }
+      }
+    },
+    "relojes": { "$ref": "urn:jej:schema:common:1#/$defs/relojes" }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "mods": [
+    {
+      "op": "set",
+      "coleccion": "nodos",
+      "id": "FX-L1-N05",
+      "campo": "n_m",
+      "valor": 6000010.05
+    },
+    {
+      "op": "remove",
+      "coleccion": "soportes",
+      "id": "FX-L1-SP1"
+    },
+    {
+      "op": "add",
+      "coleccion": "soportes",
+      "elemento": {
+        "id": "FX-L1-SP3",
+        "tipo": "FX-SOP-TIPO-A",
+        "tramo": "FX-L1-S10",
+        "offset_m": 0.0,
+        "catalog_item": "FX-SOP-A"
+      }
+    },
+    {
+      "op": "set",
+      "coleccion": "componentes",
+      "id": "FX-L1-V1",
+      "campo": "catalog_item",
+      "valor": "FX-VALV-B"
+    }
+  ]
+}

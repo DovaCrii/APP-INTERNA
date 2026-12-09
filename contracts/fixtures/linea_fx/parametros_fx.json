@@ -1,0 +1,94 @@
+{
+  "schema": "jej.project-parameters/1",
+  "proyecto": "FX-PROY",
+  "version": 1,
+  "estado": "VIGENTE",
+  "es_fixture": true,
+  "parametros": {
+    "pend_min_pct": {
+      "valor": -2.0,
+      "unidad": "pct",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE",
+      "motivo": "prueba"
+    },
+    "pend_max_pct": {
+      "valor": -0.3,
+      "unidad": "pct",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE",
+      "motivo": "prueba"
+    },
+    "cota_tol_pos_mm": {
+      "valor": 10.0,
+      "unidad": "mm",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE",
+      "motivo": "prueba"
+    },
+    "cota_tol_el_mm": {
+      "valor": 5.0,
+      "unidad": "mm",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE",
+      "motivo": "prueba"
+    },
+    "vano_max_m": {
+      "valor": 45.0,
+      "unidad": "m",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE",
+      "motivo": "prueba"
+    },
+    "cont_largo_min_m": {
+      "valor": 0.001,
+      "unidad": "m",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE",
+      "motivo": "prueba"
+    },
+    "imp_tol_extremo_mm": {
+      "valor": 1.0,
+      "unidad": "mm",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE",
+      "motivo": "prueba"
+    },
+    "imp_tol_insercion_mm": {
+      "valor": 1.0,
+      "unidad": "mm",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE",
+      "motivo": "prueba"
+    },
+    "c1_tol_pos_mm": {
+      "valor": 10.0,
+      "unidad": "mm",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE",
+      "motivo": "prueba"
+    }
+  },
+  "relojes": {
+    "diseno": {
+      "valor": "2026-12-09T00:00:00Z",
+      "procedencia": "FIXTURE",
+      "fuente": "fixture sintético"
+    },
+    "captura": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "planificacion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "ejecucion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    }
+  }
+}

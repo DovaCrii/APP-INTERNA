@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:project-parameters:1",
+  "title": "Parámetros de proyecto (sin valores por defecto en código)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "proyecto", "version", "estado", "es_fixture", "parametros", "relojes"],
+  "properties": {
+    "schema": { "const": "jej.project-parameters/1" },
+    "proyecto": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+    "version": { "type": "integer", "minimum": 1 },
+    "estado": { "enum": ["BORRADOR", "VIGENTE"] },
+    "es_fixture": { "type": "boolean" },
+    "parametros": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pend_min_pct", "pend_max_pct", "cota_tol_pos_mm", "cota_tol_el_mm", "vano_max_m",
+                   "cont_largo_min_m", "imp_tol_extremo_mm", "imp_tol_insercion_mm", "c1_tol_pos_mm"],
+      "properties": {
+        "pend_min_pct": { "$ref": "#/$defs/p_pct" },
+        "pend_max_pct": { "$ref": "#/$defs/p_pct" },
+        "cota_tol_pos_mm": { "$ref": "#/$defs/p_mm" },
+        "cota_tol_el_mm": { "$ref": "#/$defs/p_mm" },
+        "vano_max_m": { "$ref": "#/$defs/p_m" },
+        "cont_largo_min_m": { "$ref": "#/$defs/p_m" },
+        "imp_tol_extremo_mm": { "$ref": "#/$defs/p_mm" },
+        "imp_tol_insercion_mm": { "$ref": "#/$defs/p_mm" },
+        "c1_tol_pos_mm": { "$ref": "#/$defs/p_mm" }
+      }
+    },
+    "relojes": { "$ref": "urn:jej:schema:common:1#/$defs/relojes" }
+  },
+  "if": { "properties": { "es_fixture": { "const": false } } },
+  "then": {
+    "properties": { "parametros": { "patternProperties": { "^.*$": { "properties": { "procedencia": { "const": "INFORMADO_PERSONA" } } } } } }
+  },
+  "$defs": {
+    "base": {
+      "type": "object", "additionalProperties": false,
+      "required": ["valor", "unidad", "procedencia", "fuente", "motivo"],
+      "properties": {
+        "valor": { "type": "number" },
+        "unidad": { "enum": ["m", "mm", "pct", "deg"] },
+        "procedencia": { "enum": ["INFORMADO_PERSONA", "FIXTURE"] },
+        "fuente": { "type": "string", "minLength": 1 },
+        "motivo": { "type": "string" }
+      }
+    },
+    "p_pct": { "allOf": [{ "$ref": "#/$defs/base" }, { "properties": { "unidad": { "const": "pct" } } }] },
+    "p_mm": { "allOf": [{ "$ref": "#/$defs/base" }, { "properties": { "unidad": { "const": "mm" }, "valor": { "minimum": 0 } } }] },
+    "p_m": { "allOf": [{ "$ref": "#/$defs/base" }, { "properties": { "unidad": { "const": "m" }, "valor": { "minimum": 0 } } }] }
+  }
+}

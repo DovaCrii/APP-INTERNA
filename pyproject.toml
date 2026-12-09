@@ -11,3 +11,4 @@ extend-exclude = ["spikes", "web-viewer/node_modules"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]  # líneas largas aceptadas en tablas de datos y fixtures

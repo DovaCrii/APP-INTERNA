@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:exchange:1",
+  "title": "Intercambio E1: ejes desde la herramienta de autoría",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "es_fixture", "origen_herramienta", "unidades_lineales", "georeference_id", "linea", "nodos", "tramos", "componentes", "soportes", "relojes"],
+  "properties": {
+    "schema": { "const": "jej.exchange/1" },
+    "es_fixture": { "type": "boolean" },
+    "origen_herramienta": {
+      "type": "object", "additionalProperties": false,
+      "required": ["herramienta", "version", "archivo_sha256", "exportador", "exportador_version"],
+      "properties": {
+        "herramienta": { "enum": ["OPENPLANT", "MICROSTATION", "AUTOCAD", "CIVIL3D", "BRICSCAD", "PIPELINE_JEJ", "OTRO"] },
+        "version": { "type": "string" },
+        "archivo_sha256": { "oneOf": [{ "$ref": "urn:jej:schema:common:1#/$defs/sha256" }, { "type": "null" }] },
+        "exportador": { "type": "string", "minLength": 1 },
+        "exportador_version": { "type": "string", "minLength": 1 }
+      }
+    },
+    "unidades_lineales": { "const": "m" },
+    "georeference_id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+    "linea": {
+      "type": "object", "additionalProperties": false, "required": ["codigo"],
+      "properties": { "codigo": { "type": "string", "pattern": "^[A-Z0-9-]{1,32}$" } }
+    },
+    "nodos": {
+      "type": "array", "minItems": 2,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "tipo", "e_m", "n_m", "el_m"],
+        "properties": {
+          "id": { "oneOf": [{ "$ref": "urn:jej:schema:common:1#/$defs/id" }, { "type": "null" }] },
+          "tipo": { "enum": ["TIE_IN", "TIE_OUT", "LIBRE", "CODO", "PUNTO_FIJO"] },
+          "e_m": { "type": "number" }, "n_m": { "type": "number" }, "el_m": { "type": "number" },
+          "ref_herramienta": { "$ref": "#/$defs/ref" }
+        }
+      }
+    },
+    "tramos": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "desde", "hasta", "od_mm", "sdr", "material", "spec_ref"],
+        "properties": {
+          "id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+          "desde": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+          "hasta": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+          "od_mm": { "type": "number", "exclusiveMinimum": 0 },
+          "sdr": { "type": "number", "exclusiveMinimum": 1 },
+          "material": { "type": "string", "minLength": 1 },
+          "spec_ref": { "type": "string", "pattern": "^[A-Z0-9._-]+@[0-9]+$" },
+          "ref_herramienta": { "$ref": "#/$defs/ref" }
+        }
+      }
+    },
+    "componentes": { "type": "array", "items": { "$ref": "#/$defs/componente_ex" } },
+    "soportes": { "type": "array", "items": { "$ref": "#/$defs/soporte_ex" } },
+    "relojes": { "$ref": "urn:jej:schema:common:1#/$defs/relojes" }
+  },
+  "$defs": {
+    "ref": {
+      "type": "object", "additionalProperties": false, "required": ["tipo", "valor"],
+      "properties": {
+        "tipo": { "enum": ["HANDLE_DWG", "ELEMENT_ID_DGN", "GLOBALID_IFC", "OTRO"] },
+        "valor": { "type": "string", "minLength": 1 }
+      }
+    },
+    "componente_ex": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "tipo", "tramo", "offset_m", "catalog_item", "od_mm", "tag"],
+      "properties": {
+        "id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+        "tipo": { "enum": ["VALVULA", "REDUCCION", "BRIDA", "OTRO"] },
+        "tramo": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+        "offset_m": { "type": "number", "minimum": 0 },
+        "catalog_item": { "type": "string", "minLength": 1 },
+        "od_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "tag": { "type": "string", "minLength": 1 },
+        "ref_herramienta": { "$ref": "#/$defs/ref" }
+      }
+    },
+    "soporte_ex": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "tipo", "tramo", "offset_m", "catalog_item"],
+      "properties": {
+        "id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+        "tipo": { "type": "string", "minLength": 1 },
+        "tramo": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+        "offset_m": { "type": "number", "minimum": 0 },
+        "catalog_item": { "type": "string", "minLength": 1 },
+        "ref_herramienta": { "$ref": "#/$defs/ref" }
+      }
+    }
+  }
+}

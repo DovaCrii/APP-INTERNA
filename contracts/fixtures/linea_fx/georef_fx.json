@@ -1,0 +1,65 @@
+{
+  "schema": "jej.georeference/1",
+  "id": "FX-GEO-1",
+  "nombre": "FIXTURE marco sintético",
+  "es_fixture": true,
+  "tipo_coordenadas": {
+    "valor": "PENDIENTE",
+    "estado": "PENDIENTE"
+  },
+  "crs_horizontal": {
+    "epsg": null,
+    "wkt": null,
+    "estado": "PENDIENTE",
+    "fuente": ""
+  },
+  "crs_vertical": {
+    "descripcion": "PENDIENTE",
+    "epsg": null,
+    "modelo_geoide": null,
+    "estado": "PENDIENTE",
+    "fuente": ""
+  },
+  "origen": {
+    "e_m": 300000.0,
+    "n_m": 6000000.0,
+    "el_m": 100.0,
+    "estado": "INFORMADO",
+    "fuente": "FIXTURE"
+  },
+  "rotacion_deg": 0.0,
+  "factor_escala": 1.0,
+  "convenciones": {
+    "glb": "Y_UP_MM_LOCAL",
+    "escena": "Z_UP_MM_LOCAL",
+    "proyectado": "ENH_M"
+  },
+  "puntos_comprobacion": [],
+  "validacion": {
+    "estado": "PENDIENTE",
+    "validador": null,
+    "fecha": null
+  },
+  "relojes": {
+    "diseno": {
+      "valor": "2026-12-09T00:00:00Z",
+      "procedencia": "FIXTURE",
+      "fuente": "fixture sintético"
+    },
+    "captura": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "planificacion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "ejecucion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    }
+  }
+}
