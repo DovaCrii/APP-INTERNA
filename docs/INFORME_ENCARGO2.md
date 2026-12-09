@@ -45,4 +45,5 @@ pixi run lint ; pixi run test ; pixi run e2e ; pixi run gen-visor-fx ; pixi run 
 - No implementado: gltfpack, IFC4, R-CHOQUE, boceto Soporte/Flujo/Corte/Borrar, visor de planos, móvil/PWA, sombras, partición en teselas para modelos > 262 m de radio, tokens/UX de `ESPEC_UX_UI_v01.md` (el visor usa un CSS mínimo).
 - Las suposiciones [S] (snap, ⟂, Orto, plano A, «Iso SO», `3.5` como largo) deben confirmarse con alguien que use el visor actual.
 - FPS no medidos (Chrome con WebGL por software no es representativo).
-- Decisiones del usuario pendientes: D1 (recuperar el original desde el artifact de claude.ai), D2 (insumos mínimos), PARTIR_TRAMO (T5) y spike S1b.
+- **D1 cerrada: el original no es recuperable** (confirmado por el usuario). Este visor es la línea base; los modelos reales se regenerarán desde sus fuentes de ingeniería (E1/E2).
+- Decisiones del usuario pendientes: D2 (insumos mínimos: fuentes OpenPlant/DWG de L1–L4, parámetros reales, C-15), PARTIR_TRAMO (T5) y spike S1b.

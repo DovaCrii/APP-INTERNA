@@ -26,5 +26,12 @@ no existe en este equipo (solo el README y modelos publicados en un artifact ina
 Prioridad de snap (vértice > eje > cara) y radio de 12 px; significado de ⟂, Orto y plano «A»; «Iso SO», «Frontal» y «Lateral»; `3.5` como largo 3D hacia el cursor;
 triple absoluto si |E| > 1e5 o prefijo `@`; selección agrupada por `grupo` explícito del manifiesto.
 
+## Actualización (2026-12-09): D1 cerrada, el original NO es recuperable
+El usuario confirmó que el visor original y sus modelos no se pueden recuperar (ni del artifact ni de otro origen).
+Por lo tanto este visor reconstruido es la **línea base definitiva**, no un reemplazo temporal:
+- `CONTRATO_FUNCIONAL.md` pasa a ser la especificación viva; el máximo estado posible es `VERIFICADA_AUTO` y las filas `AMBIGUA(S)` se resuelven con usuarios del visor antiguo, no con código.
+- Los modelos reales L1–L4 deberán **regenerarse** desde sus fuentes de ingeniería (OpenPlant/DGN, DWG, IFC) por las rutas E1/E2 y el generador `jej_kernel.modelo`; se publican como versiones nuevas «reconstruidas», sin equivalencia con lo publicado antes.
+- Se descarta el arnés comparativo contra el original.
+
 ## Consecuencias
-Nada del visor puede llamarse «sin regresiones» mientras no exista el original. Cuando aparezca (D1), se agrega un arnés comparativo y se actualizan los estados.
+Nada del visor puede llamarse «sin regresiones»: no hay original contra qué medir. La calidad se garantiza con el contrato funcional, los oráculos analíticos y las pruebas E2E.

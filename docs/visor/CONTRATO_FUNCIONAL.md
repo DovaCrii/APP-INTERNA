@@ -45,5 +45,5 @@ Las pruebas E2E están en `web-viewer/e2e/*.spec.ts` (Chrome real, WebGL por sof
 ## Teclas que cambian de significado en modo boceto
 `H` = plano horizontal (fuera del boceto, ocultar paneles) y `Z` = restricción de eje Z (fuera, zoom extensión); `A/V` plano, `E/N` restricción, `O` orto, `Q` perpendicular, `Tab` entrada numérica. Está documentado en la ayuda (`?`).
 
-## Para pasar a `VERIFICADA_CONTRA_ORIGINAL`
-Recuperar el visor original y sus modelos (D1) y agregar un arnés que compare ambos visores sobre los mismos GLB.
+## Sobre `VERIFICADA_CONTRA_ORIGINAL`
+Queda **fuera de alcance**: el usuario confirmó (2026-12-09) que el original no es recuperable. Este contrato es la especificación definitiva; las filas `AMBIGUA(S)` se cierran con una sesión corta con usuarios del visor antiguo.
