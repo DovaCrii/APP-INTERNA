@@ -1,0 +1,48 @@
+{
+  "fecha": "2026-12-09",
+  "commit": "f0da3cb",
+  "equipo": {
+    "so": "Windows-11-10.0.26300-SP0",
+    "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+    "cpus_logicas": 20,
+    "python": "3.12.16",
+    "numpy": "2.4.6"
+  },
+  "nota": "Línea base del encargo 1; sin umbrales. Datos sintéticos (FIXTURE).",
+  "casos": [
+    {
+      "id": "geo_lote_1M",
+      "mediana_ms": 32.545,
+      "p95_ms": 34.618,
+      "n": 5
+    },
+    {
+      "id": "qa_fx_x1000",
+      "mediana_ms": 96.468,
+      "p95_ms": 106.448,
+      "n": 5
+    },
+    {
+      "id": "c1_sintetico_20k",
+      "mediana_ms": 432.736,
+      "p95_ms": 465.222,
+      "n": 5,
+      "verificacion": {
+        "resumen": {
+          "agregado": 0,
+          "quitado": 0,
+          "desplazado": 323,
+          "modificado": 0,
+          "sin_cambio": 22176
+        },
+        "elementos_totales": 22499
+      }
+    },
+    {
+      "id": "plano_planta_fx",
+      "mediana_ms": 9.406,
+      "p95_ms": 10.109,
+      "n": 5
+    }
+  ]
+}
