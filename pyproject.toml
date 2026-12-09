@@ -2,6 +2,10 @@
 pythonpath = ["server", "worker"]
 DJANGO_SETTINGS_MODULE = "config.settings.test"
 markers = ["e2e: pruebas de flujo completo en proceso"]
+filterwarnings = [
+  "ignore::DeprecationWarning:ezdxf",
+  "ignore::DeprecationWarning:pyparsing",
+]
 testpaths = ["server/tests"]
 
 [tool.ruff]

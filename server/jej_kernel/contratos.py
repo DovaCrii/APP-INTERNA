@@ -55,6 +55,18 @@ def errores(nombre: str, instancia) -> list[str]:
     return out
 
 
+def errores_ref(ref: str, instancia) -> list[str]:
+    """Valida contra una definición interna, p. ej. 'urn:jej:schema:changeset:1#/$defs/operacion'."""
+    registro, _ = _cargar()
+    validador = Draft202012Validator(
+        {"$ref": ref}, registry=registro, format_checker=Draft202012Validator.FORMAT_CHECKER
+    )
+    return [
+        f"{'/'.join(str(p) for p in e.absolute_path) or '(raíz)'}: {e.message}"
+        for e in validador.iter_errors(instancia)
+    ]
+
+
 def validar(nombre: str, instancia) -> None:
     errs = errores(nombre, instancia)
     if errs:
