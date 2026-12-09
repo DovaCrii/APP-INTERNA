@@ -101,7 +101,7 @@ def test_glb_abre_con_trimesh_y_extremos_de_eje_a_0_01_mm():
     orden = [t["id"] for t in route["tramos"]]
     # recortes (mm) por codo: t = R*tan(phi/2), con phi calculado independientemente
     trim = {}
-    for c_id, (a_id, b_id, c2_id, s_in, s_out) in {
+    for _c_id, (a_id, b_id, c2_id, s_in, s_out) in {
         "FX-L1-N04": ("FX-L1-N03", "FX-L1-N04", "FX-L1-N05", "FX-L1-S03", "FX-L1-S04"),
         "FX-L1-N06": ("FX-L1-N05", "FX-L1-N06", "FX-L1-N07", "FX-L1-S05", "FX-L1-S06"),
     }.items():

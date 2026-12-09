@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Visor J.E.J. · Levantamiento Digital LAB (reconstruido)</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/ui/estilos.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header id="cabecera">
+        <strong class="marca">LAB · Levantamiento Digital</strong>
+        <span id="titulo"></span>
+        <nav id="versiones" aria-label="Versiones del modelo"></nav>
+      </header>
+      <aside id="panel-izq" aria-label="Capas y vistas">
+        <section id="capas"></section>
+        <section id="vistas"></section>
+      </aside>
+      <main id="lienzo-contenedor">
+        <canvas id="lienzo" tabindex="0" aria-label="Escena 3D"></canvas>
+        <div id="carga" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="carga-barra"></div>
+          <span id="carga-texto">cargando…</span>
+        </div>
+        <div id="viewcube" aria-label="ViewCube"></div>
+        <div id="ayuda" hidden></div>
+      </main>
+      <aside id="panel-der" aria-label="Propiedades, medición y boceto">
+        <section id="propiedades"></section>
+        <section id="medicion"></section>
+        <section id="boceto"></section>
+      </aside>
+      <div id="barra-cad" role="toolbar" aria-label="Herramientas CAD"></div>
+      <footer id="barra-estado"></footer>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -41,8 +41,18 @@ def main() -> int:
     params_geom = contratos.cargar_json(FX / "visor_fx" / "generador_params_fx.json")
     parametros = contratos.cargar_json(lfx / "parametros_fx.json")["parametros"]
     resumen = {}
-    for numero, route in ((1, v1), (2, v2)):
-        cfg = contratos.cargar_json(FX / "visor_fx" / f"scene_config_fx_v{numero}.json")
+    # v1 y v2 son las versiones de diseño; v3 y v4 son COPIAS FIXTURE de v1 y v2 que solo sirven
+    # para probar el caché de 3 modelos del visor (README §2.1).
+    for numero, route, base in ((1, v1, 1), (2, v2, 2), (3, v1, 1), (4, v2, 2)):
+        cfg = contratos.cargar_json(FX / "visor_fx" / f"scene_config_fx_v{base}.json")
+        if numero != base:
+            cfg = {
+                **cfg,
+                "version": numero,
+                "titulo": f"FX-L1 v{numero} (copia FIXTURE de v{base} para probar el caché)",
+                "modelo": {k: f"v{numero}/{p.split('/')[-1]}" for k, p in cfg["modelo"].items()},
+            }
+        contratos.validar("scene-config-1", cfg)
         colores = {c["k"]: c["color"] for c in cfg["capas"]}
         qa = reglas.evaluar(route, parametros, {"proyecto": "FX-PROY", "version": 1})
         salida = generar.generar_modelo(
@@ -51,11 +61,11 @@ def main() -> int:
         )  # fmt: skip
         shas = generar.escribir_salidas(salida, SALIDA / f"v{numero}")
         resumen[f"v{numero}"] = shas
-    (SALIDA / "scene-config-v1.json").write_text(
-        (FX / "visor_fx" / "scene_config_fx_v1.json").read_text(encoding="utf-8"), encoding="utf-8"
-    )
-    (SALIDA / "scene-config-v2.json").write_text(
-        (FX / "visor_fx" / "scene_config_fx_v2.json").read_text(encoding="utf-8"), encoding="utf-8"
+        (SALIDA / f"scene-config-v{numero}.json").write_text(
+            json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+    (SALIDA / "versiones.json").write_text(
+        json.dumps({"versiones": [1, 2, 3, 4]}) + "\n", encoding="utf-8"
     )
     for nombre, origen in (("georef.json", "georef_fx.json"), ("georef-validada.json", None)):
         fuente = lfx / "georef_fx.json" if origen else FX / "visor_fx" / "georef_fx_validada.json"

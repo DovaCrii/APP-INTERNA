@@ -1,0 +1,13 @@
+{
+  "aviso": "Oráculo analítico (FIXTURE) calculado desde el route-model FX-L1 v1: tramo S01 de N01 (300000, 6000000, 100) a N02 (300010, 6000000, 99.9).",
+  "a_m": [300000.0, 6000000.0, 100.0],
+  "b_m": [300010.0, 6000000.0, 99.9],
+  "L3d_m": 10.000499987500625,
+  "Lh_m": 10.0,
+  "dE_m": 10.0,
+  "dN_m": 0.0,
+  "dZ_m": -0.1,
+  "pend_pct": -1.0,
+  "tolerancia_snap_vertice_mm": 0.05,
+  "tolerancia_snap_eje_mm": 0.5
+}

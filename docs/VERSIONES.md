@@ -13,6 +13,12 @@
 | ruff | 0.17.6 | conda-forge |
 | uvicorn | 0.55.0 | conda-forge |
 | Node.js | 26.14.0 | conda-forge |
+| trimesh | 5.2.3 | conda-forge (lector independiente de GLB en pruebas) |
+| three | 0.187.0 | npm (visor) |
+| three-mesh-bvh | 0.10.0 | npm (visor; `indirect: true`) |
+| vite | 8.4.2 | npm (visor) |
+| @playwright/test | 1.65.2 | npm (E2E con el Chrome instalado, `channel: "chrome"`) |
+| @types/three | 0.187.0 | npm |
 | pixi | 0.86.0 | scoop |
 | Caddy | 2.11.9 | scoop (no usado en el encargo 1) |
 

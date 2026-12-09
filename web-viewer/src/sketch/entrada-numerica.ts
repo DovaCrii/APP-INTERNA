@@ -1,0 +1,79 @@
+// Entrada numérica del boceto (README §2.7). Gramática cerrada:
+//   `3.5` largo (m)            `-1%` pendiente            `EL 2242.1` cota
+//   `dE dN dZ` incremento      `E N EL` o `@E N EL` punto absoluto
+// Acepta coma o punto decimal. Un triple se interpreta como absoluto si empieza con `@` o si |primer valor| > 1e5 [S].
+import type { Vec3 } from "../geo-core/geo";
+
+export type EntradaParseada =
+  | { tipo: "largo"; valor_m: number }
+  | { tipo: "pendiente"; pct: number }
+  | { tipo: "cota"; el_m: number }
+  | { tipo: "incremento"; d: Vec3 }
+  | { tipo: "absoluto"; p: Vec3 }
+  | { tipo: "invalida"; motivo: string };
+
+const NUM = String.raw`[-+]?\d+(?:[.,]\d+)?`;
+const RE_LARGO = new RegExp(`^(${NUM})$`);
+const RE_PEND = new RegExp(`^(${NUM})\\s*%$`);
+const RE_COTA = new RegExp(`^EL\\s+(${NUM})$`, "i");
+const RE_TRIPLE = new RegExp(`^(@)?\\s*(${NUM})[\\s;]+(${NUM})[\\s;]+(${NUM})$`);
+export const UMBRAL_ABSOLUTO_M = 1e5;
+
+function n(s: string): number {
+  return Number(s.replace(",", "."));
+}
+
+export function parsearEntrada(texto: string): EntradaParseada {
+  const t = texto.trim();
+  if (t === "") return { tipo: "invalida", motivo: "vacía" };
+  let m = RE_LARGO.exec(t);
+  if (m) return { tipo: "largo", valor_m: n(m[1]) };
+  m = RE_PEND.exec(t);
+  if (m) return { tipo: "pendiente", pct: n(m[1]) };
+  m = RE_COTA.exec(t);
+  if (m) return { tipo: "cota", el_m: n(m[1]) };
+  m = RE_TRIPLE.exec(t);
+  if (m) {
+    const v: Vec3 = [n(m[2]), n(m[3]), n(m[4])];
+    if (m[1] || Math.abs(v[0]) > UMBRAL_ABSOLUTO_M) return { tipo: "absoluto", p: v };
+    return { tipo: "incremento", d: v };
+  }
+  return { tipo: "invalida", motivo: "formato no reconocido" };
+}
+
+export interface ContextoEntrada {
+  /** Último punto del trazado (proyectado, m). */
+  prev: Vec3;
+  /** Punto actual del cursor (proyectado, m), ya con plano de trabajo/restricciones aplicados. */
+  cursor: Vec3;
+}
+
+/** Calcula el punto resultante de aplicar la entrada numérica. Devuelve null si no se puede (p. ej. largo con cursor sobre prev). */
+export function aplicarEntrada(e: EntradaParseada, ctx: ContextoEntrada): Vec3 | null {
+  const { prev, cursor } = ctx;
+  switch (e.tipo) {
+    case "absoluto":
+      return e.p;
+    case "incremento":
+      return [prev[0] + e.d[0], prev[1] + e.d[1], prev[2] + e.d[2]];
+    case "cota":
+      return [cursor[0], cursor[1], e.el_m];
+    case "largo": {
+      // Largo 3D en la dirección prev -> cursor [S].
+      const d: Vec3 = [cursor[0] - prev[0], cursor[1] - prev[1], cursor[2] - prev[2]];
+      const l = Math.hypot(d[0], d[1], d[2]);
+      if (l < 1e-9) return null;
+      const k = e.valor_m / l;
+      return [prev[0] + d[0] * k, prev[1] + d[1] * k, prev[2] + d[2] * k];
+    }
+    case "pendiente": {
+      // Mantiene la dirección y el largo horizontal del cursor y fija dZ = Lh·p/100.
+      const dE = cursor[0] - prev[0];
+      const dN = cursor[1] - prev[1];
+      if (Math.hypot(dE, dN) < 1e-9) return null;
+      return [cursor[0], cursor[1], prev[2] + (Math.hypot(dE, dN) * e.pct) / 100];
+    }
+    default:
+      return null;
+  }
+}

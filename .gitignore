@@ -5,6 +5,10 @@ web-viewer/node_modules/
 *.sqlite3-*
 server/.local/
 datos_locales/
+web-viewer/dist/
+web-viewer/dist-test/
+web-viewer/test-results/
+web-viewer/playwright-report/
 spikes/**/files/
 spikes/**/logs/
 spikes/**/.pixi/
