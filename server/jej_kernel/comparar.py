@@ -34,16 +34,18 @@ def _pos_nodo(n):
     return (n["e_m"], n["n_m"], n["el_m"])
 
 
-def _desplazamiento_mm(col: str, ea: dict, eb: dict, ra: dict, rb: dict) -> float:
-    ia, ib = ruta.indices(ra), ruta.indices(rb)
+def _desplazamiento_mm(
+    col: str, ea: dict, eb: dict, ra: dict, rb: dict, ia: dict, ib: dict
+) -> float:
+    """ia/ib son los índices precalculados de ra/rb (evita O(n^2))."""
     if col == "nodos":
         return _dist_mm(_pos_nodo(ea), _pos_nodo(eb))
     if col == "tramos":
         d1 = _dist_mm(_pos_nodo(ia["nodos"][ea["desde"]]), _pos_nodo(ib["nodos"][eb["desde"]]))
         d2 = _dist_mm(_pos_nodo(ia["nodos"][ea["hasta"]]), _pos_nodo(ib["nodos"][eb["hasta"]]))
         return max(d1, d2)
-    pa = ruta.posicion(ra, ea["tramo"], ea["offset_m"])
-    pb = ruta.posicion(rb, eb["tramo"], eb["offset_m"])
+    pa = ruta.posicion(ra, ea["tramo"], ea["offset_m"], ia)
+    pb = ruta.posicion(rb, eb["tramo"], eb["offset_m"], ib)
     return _dist_mm(pa, pb)
 
 
@@ -56,6 +58,7 @@ def comparar_c1(
     etiqueta_b: str = "B",
 ) -> dict:
     resultados = []
+    idx_a, idx_b = ruta.indices(route_a), ruta.indices(route_b)
     for col, clase in CLASES.items():
         a = {e["id"]: e for e in route_a[col]}
         b = {e["id"]: e for e in route_b[col]}
@@ -65,7 +68,7 @@ def comparar_c1(
             elif id_ not in a:
                 resultados.append(_fila(id_, clase, "AGREGADO", None, []))
             else:
-                desp = _desplazamiento_mm(col, a[id_], b[id_], route_a, route_b)
+                desp = _desplazamiento_mm(col, a[id_], b[id_], route_a, route_b, idx_a, idx_b)
                 cambios = [k for k in ATRIBUTOS[col] if a[id_].get(k) != b[id_].get(k)]
                 if desp > tol_pos_mm:
                     cat = "DESPLAZADO"

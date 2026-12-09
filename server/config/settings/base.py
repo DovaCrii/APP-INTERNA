@@ -30,8 +30,13 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "django_tasks_db",
-    # T11 agrega: core, accounts (AUTH_USER_MODEL), projects, design, jej_worker
+    "core",
+    "accounts",
+    "projects",
+    "design",
+    "jej_worker",
 ]
+AUTH_USER_MODEL = "accounts.User"
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import ezdxf
-
 from jej_kernel import ruta
 
 CAPA_EJE = "JEJ-ME-FX-L1-EJE"

@@ -7,6 +7,7 @@ filterwarnings = [
   "ignore::DeprecationWarning:pyparsing",
 ]
 testpaths = ["server/tests"]
+addopts = "--ds=config.settings.test"
 
 [tool.ruff]
 line-length = 100

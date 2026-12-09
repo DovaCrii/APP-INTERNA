@@ -117,8 +117,10 @@ def estacion_elemento(route: dict, elem: dict, est: dict) -> float:
     return est["tramos"][elem["tramo"]][0] + elem["offset_m"]
 
 
-def posicion(route: dict, tramo_id: str, offset_m: float) -> tuple[float, float, float]:
-    idx = indices(route)
+def posicion(
+    route: dict, tramo_id: str, offset_m: float, idx: dict | None = None
+) -> tuple[float, float, float]:
+    idx = idx or indices(route)
     t = idx["tramos"][tramo_id]
     a = idx["nodos"][t["desde"]]
     b = idx["nodos"][t["hasta"]]
