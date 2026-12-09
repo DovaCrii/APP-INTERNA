@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:sketch:1",
+  "title": "Boceto del visor 3D (README §5) + bloque _jej de trazabilidad",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["boceto", "linea", "modelo", "fecha", "coordenadas", "camara", "elementos", "_jej"],
+  "properties": {
+    "boceto": { "const": "visor 3D" },
+    "linea": { "type": "string", "minLength": 1 },
+    "modelo": { "type": "string", "minLength": 1 },
+    "fecha": { "type": "string", "format": "date-time" },
+    "coordenadas": { "type": "string", "minLength": 1 },
+    "camara": {
+      "type": "object", "additionalProperties": false, "required": ["pos", "mira"],
+      "properties": {
+        "pos": { "$ref": "urn:jej:schema:common:1#/$defs/vec3" },
+        "mira": { "$ref": "urn:jej:schema:common:1#/$defs/vec3" }
+      }
+    },
+    "elementos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "tipo"],
+        "properties": {
+          "id": { "type": "integer", "minimum": 1 },
+          "tipo": { "enum": ["Ruta", "Soporte", "Flujo", "Corte", "Borrar pieza", "Nota"] },
+          "puntos": { "type": "array", "items": { "$ref": "urn:jej:schema:common:1#/$defs/vec3" } },
+          "piezas": { "type": "array", "items": { "type": "string" } },
+          "snap": { "type": "array", "items": { "type": "string" } },
+          "diametro_mm": { "type": "number", "exclusiveMinimum": 0 },
+          "texto": { "type": "string" },
+          "tramos": {
+            "type": "array",
+            "items": {
+              "type": "object", "additionalProperties": false, "required": ["L_m", "horiz_m", "dZ_m", "pend_pct"],
+              "properties": {
+                "L_m": { "type": "number" }, "horiz_m": { "type": "number" },
+                "dZ_m": { "type": "number" }, "pend_pct": { "type": ["number", "null"] }
+              }
+            }
+          }
+        }
+      }
+    },
+    "_jej": {
+      "type": "object", "additionalProperties": false,
+      "required": ["georeference_id", "estado_georreferencia", "modelo_version", "piezas_jej_id"],
+      "properties": {
+        "georeference_id": { "type": ["string", "null"] },
+        "estado_georreferencia": { "enum": ["PENDIENTE", "POR_VERIFICAR", "VALIDADO"] },
+        "modelo_version": { "type": "integer", "minimum": 1 },
+        "piezas_jej_id": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

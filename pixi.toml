@@ -15,6 +15,8 @@ pytest = "*"
 pytest-django = "*"
 ruff = "*"
 nodejs = "*"
+# Lector independiente de GLB en pruebas (MIT; solo depende de numpy).
+trimesh = "5.2.*"
 
 [pypi-dependencies]
 django-ninja = "~=1.8.0"
@@ -29,7 +31,6 @@ proj = "*"
 pyproj = "*"
 ifcopenshell = "0.8.*"
 cadquery = "2.8.*"
-trimesh = "5.2.*"
 
 [environments]
 default = []
@@ -54,3 +55,7 @@ e2e = "pytest -m e2e"
 bench = "python bench/run.py"
 migrate = { cmd = "python manage.py migrate", cwd = "server" }
 dev = { cmd = "python scripts/dev.py", depends-on = ["migrate"] }
+gen-visor-fx = "python scripts/gen_visor_fx.py"
+test-visor = { cmd = "npm run test", cwd = "web-viewer" }
+build-visor = { cmd = "npm run build", cwd = "web-viewer" }
+e2e-visor = { cmd = "npx playwright test", cwd = "web-viewer", depends-on = ["gen-visor-fx"] }

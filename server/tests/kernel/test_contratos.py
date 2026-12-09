@@ -22,8 +22,53 @@ CASOS = [
 ]
 
 
-def test_hay_once_esquemas():
-    assert len(contratos.nombres()) == 11
+def test_hay_catorce_esquemas():
+    assert len(contratos.nombres()) == 14
+
+
+@pytest.mark.parametrize(
+    "nombre,archivo",
+    [
+        ("scene-config-1", "scene_config_fx_v1.json"),
+        ("scene-config-1", "scene_config_fx_v2.json"),
+        ("model-generator-params-1", "generador_params_fx.json"),
+        ("georeference-1", "georef_fx_validada.json"),
+    ],
+)
+def test_fixtures_del_visor_validan(nombre, archivo):
+    contratos.validar(nombre, contratos.cargar_json(contratos.DIR_FIXTURES / "visor_fx" / archivo))
+
+
+def test_sketch_1_acepta_el_ejemplo_del_readme_con_jej():
+    ejemplo = {
+        "boceto": "visor 3D",
+        "linea": "l2",
+        "modelo": "l2b",
+        "fecha": "2026-12-09T13:46:38.841Z",
+        "coordenadas": "UTM [E, N, EL] en m",
+        "camara": {"pos": [1.0, 2.0, 3.0], "mira": [1.0, 2.0, 0.0]},
+        "elementos": [
+            {
+                "id": 4,
+                "tipo": "Ruta",
+                "puntos": [[1.0, 2.0, 3.0], [2.0, 2.0, 3.0]],
+                "piezas": ["TUBO_hdpe_Cell_118", ""],
+                "snap": ["cara", "plano de trabajo"],
+                "diametro_mm": 110,
+                "tramos": [{"L_m": 1.0, "horiz_m": 1.0, "dZ_m": 0.0, "pend_pct": 0.0}],
+            },
+            {"id": 13, "tipo": "Soporte", "puntos": [[1.0, 2.0, 3.0]], "piezas": ["QFA_ACERO"]},
+        ],
+        "_jej": {
+            "georeference_id": None,
+            "estado_georreferencia": "PENDIENTE",
+            "modelo_version": 1,
+            "piezas_jej_id": [],
+        },
+    }
+    contratos.validar("sketch-1", ejemplo)
+    ejemplo["_jej"].pop("modelo_version")
+    assert contratos.errores("sketch-1", ejemplo)
 
 
 @pytest.mark.parametrize("nombre,ruta", CASOS, ids=lambda x: getattr(x, "name", x))
