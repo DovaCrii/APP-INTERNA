@@ -16,13 +16,14 @@ Tiempos: `pixi install` 26 s; lint + test + e2e en 18 s. `pixi run dev` levanta 
 - Django: `accounts` (User, Membership), `core` (AuditEvent y SourceFile inmutables), `projects`, `design` (Line, ChangeSet, DesignVersion, ToolElementRef + servicios), `jej_worker.tasks.qa_changeset`; migraciones versionadas (`makemigrations --check` limpio).
 - `bench/`: línea base. `docs/adr/`: 0002 (propuesto), 0004, 0005, 0012, 0016, 0017, 0018. `docs/INFORME_GATE_S0_S2.md`, `docs/ux/ESPEC_UX_UI_v01.md`.
 
-## Línea base del bench (`bench/resultados/2026-12-09_f0da3cb.json`; 5 repeticiones, sin umbrales)
+## Línea base del bench (`bench/resultados/2026-12-09_d1fd388.json`; 5 repeticiones, sin umbrales)
 | Caso | Mediana |
 |---|---|
-| geo_lote_1M (1 M puntos escena→proyectado, numpy) | 32,5 ms |
-| qa_fx_x1000 (QA de las 4 reglas × 1000) | 96,5 ms |
-| c1_sintetico_20k (10 000 nodos, 22 499 elementos, 1 % movido 50 mm) | 432,7 ms |
-| plano_planta_fx (planta DXF) | 9,4 ms |
+| geo_lote_1M (1 M puntos escena→proyectado, numpy) | 32,4 ms |
+| qa_fx_x1000 (QA de las 4 reglas × 1000, ahora incluye el SHA del modelo) | 827 ms (antes 96,5 ms) |
+| c1_sintetico_20k (10 000 nodos, 22 499 elementos, 1 % movido 50 mm; calcula 2 SHA) | 879 ms (antes 432,7 ms) |
+| plano_planta_fx (planta DXF) | 10,3 ms |
+El SHA canónico/2 (Python puro, formato entero por número) cuesta ~0,7 ms por modelo de 12 nodos: es un candidato natural de optimización medida (kernel o cache), no un problema de corrección.
 Equipo: PC de desarrollo, 20 CPU lógicos, Python 3.12.16, numpy 2.4.6. Datos sintéticos.
 
 ## Desviaciones y decisiones tomadas (revisar con Opus)
