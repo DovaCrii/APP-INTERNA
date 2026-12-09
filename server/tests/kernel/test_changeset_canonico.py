@@ -15,8 +15,8 @@ OPS_V2 = [
         "soporte": {
             "id": "FX-L1-SP3",
             "tipo": "FX-SOP-TIPO-A",
-            "tramo": "FX-L1-S10",
-            "offset_m": 0.0,
+            "tramo": "FX-L1-S04",
+            "offset_m": 5.0,
             "catalog_item": "FX-SOP-A",
         },
     },
@@ -27,11 +27,49 @@ OPS_V2 = [
         "valor": "FX-VALV-B",
     },
 ]
+# Variante antigua (SP3 en S10/0,0): deja el vano N01->SP2 en 70,003 m y R-VANO da FALLA (control negativo).
+OPS_V2_NEG_VANO = [
+    {**op, "soporte": {**op["soporte"], "tramo": "FX-L1-S10", "offset_m": 0.0}}
+    if op["op"] == "AGREGAR_SOPORTE"
+    else op
+    for op in OPS_V2
+]
 SHA_FILE = Path(contratos.DIR_FIXTURES / "linea_fx" / "sha_v1.txt")
+SHA_FILE_V2 = Path(contratos.DIR_FIXTURES / "linea_fx" / "sha_v2.txt")
 
 
 def test_sha_v1_coincide_con_archivo_versionado():
     assert canonico.sha256_route(h.route_v1()) == SHA_FILE.read_text(encoding="utf-8").strip()
+
+
+def test_v2_sha_qa_y_vanos():
+    from jej_kernel import reglas
+
+    v2 = changeset.aplicar(h.route_v1(), OPS_V2)
+    assert canonico.sha256_route(v2) == SHA_FILE_V2.read_text(encoding="utf-8").strip()
+    inf = reglas.evaluar(v2, h.parametros_fx(), {"proyecto": "FX-PROY", "version": 1})
+    assert inf["resumen"] == {"ok": 44, "falla": 0, "no_evaluado": 0} and inf["publicable"]
+    vanos = {r["elemento_id"]: r["valor"] for r in inf["resultados"] if r["regla"] == "R-VANO"}
+    assert vanos == pytest.approx(
+        {
+            "VANO:FX-L1-N01->FX-L1-SP3": 35.001499962501875,
+            "VANO:FX-L1-SP3->FX-L1-SP2": 35.00124997968869,
+            "VANO:FX-L1-SP2->FX-L1-N12": 40.001999950002514,
+        },
+        abs=1e-6,
+    )
+
+
+def test_v2_variante_negativa_falla_r_vano():
+    from jej_kernel import reglas
+
+    v2 = changeset.aplicar(h.route_v1(), OPS_V2_NEG_VANO)
+    inf = reglas.evaluar(v2, h.parametros_fx(), {"proyecto": "FX-PROY", "version": 1})
+    fallas = [
+        (r["regla"], r["elemento_id"]) for r in inf["resultados"] if r["veredicto"] == "FALLA"
+    ]
+    assert fallas == [("R-VANO", "VANO:FX-L1-N01->FX-L1-SP2")]
+    assert inf["publicable"] is False
 
 
 def test_sha_ignora_relojes_y_orden_de_colecciones():
@@ -57,9 +95,28 @@ def test_redondeo_por_sufijo_y_menos_cero():
     r = h.route_v1()
     r["nodos"][1]["e_m"] = 300010.0000004  # < 6 decimales: no cambia el SHA
     assert canonico.sha256_route(r) == canonico.sha256_route(h.route_v1())
-    c = canonico.canonico({"x": [{"id": "a", "v_m": -0.0, "w_mm": 1.00049}]})
-    assert c["x"][0]["v_m"] == 0
-    assert c["x"][0]["w_mm"] == 1.0
+    assert (
+        canonico.texto_canonico({"x": [{"id": "a", "v_m": -0.0, "w_mm": 1.00049}]})
+        == '{"x":[{"id":"a","v_m":0,"w_mm":1}]}'
+    )
+
+
+CASOS = contratos.cargar_json(contratos.DIR_FIXTURES / "geo" / "canonico_casos.json")["casos"]
+
+
+@pytest.mark.parametrize("caso", CASOS, ids=lambda c: f"{c['clave']}={c['valor']}")
+def test_casos_de_referencia_canonico_2(caso):
+    assert canonico.formatear_numero(caso["valor"], caso["clave"]) == caso["esperado"]
+
+
+def test_canonico_rechaza_nan_e_infinitos():
+    for malo in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError):
+            canonico.formatear_numero(malo, "x_m")
+
+
+def test_canonico_version_declarada():
+    assert canonico.CANONICO_VERSION == "jej.canonico/2"
 
 
 def test_ops_v2_equivalen_a_mods_v2_mismo_sha():

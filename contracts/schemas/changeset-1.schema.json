@@ -54,9 +54,10 @@
     },
     "qa_informe": {
       "type": "object", "additionalProperties": false,
-      "required": ["reglas_version", "parametros_ref", "resultados", "resumen", "publicable"],
+      "required": ["reglas_version", "route_sha256", "parametros_ref", "resultados", "resumen", "publicable"],
       "properties": {
-        "reglas_version": { "const": "jej.reglas/1" },
+        "reglas_version": { "const": "jej.reglas/2" },
+        "route_sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" },
         "parametros_ref": {
           "type": "object", "additionalProperties": false, "required": ["proyecto", "version"],
           "properties": { "proyecto": { "$ref": "#/$defs/id" }, "version": { "type": "integer", "minimum": 1 } }

@@ -1,7 +1,10 @@
 [tool.pytest.ini_options]
 pythonpath = ["server", "worker"]
 DJANGO_SETTINGS_MODULE = "config.settings.test"
-markers = ["e2e: pruebas de flujo completo en proceso"]
+markers = [
+  "e2e: pruebas de flujo completo en proceso",
+  "on_commit_real: conserva transaction.on_commit real (no ejecuta de inmediato)",
+]
 filterwarnings = [
   "ignore::DeprecationWarning:ezdxf",
   "ignore::DeprecationWarning:pyparsing",

@@ -6,6 +6,19 @@ from projects.models import GeoReference, Project, ProjectParameters
 from tests.kernel import helpers as h
 
 
+@pytest.fixture(autouse=True)
+def _on_commit_inmediato(request, monkeypatch):
+    """Dentro del test (transacción envolvente) on_commit nunca dispara: se ejecuta de inmediato.
+
+    Las pruebas marcadas `on_commit_real` conservan el comportamiento real de Django.
+    """
+    if request.node.get_closest_marker("on_commit_real"):
+        return
+    from django.db import transaction
+
+    monkeypatch.setattr(transaction, "on_commit", lambda func, using=None, robust=False: func())
+
+
 @pytest.fixture
 def proyecto(db):
     p = Project.objects.create(codigo="FX-PROY", nombre="Proyecto fixture")

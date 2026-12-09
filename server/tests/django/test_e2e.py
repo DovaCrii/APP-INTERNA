@@ -1,12 +1,8 @@
 """E2E en proceso (T13): importar DXF -> QA -> aprobar -> publicar v1 -> editar -> v2 -> C1 -> plano.
 
-Hallazgo para Opus (ficha §4.5/§8 T13): las operaciones de v2 quitan SP1 y dejan el vano N01->SP2 en
-70,003 m > vano_max_m 45 (FIXTURE), por lo que R-VANO da FALLA y v2 no es publicable con los
-parámetros de v1. El E2E lo verifica como control y publica v2 con parámetros FIXTURE v2
-(vano_max_m = 75), sin inventar valores de ingeniería.
+Decisión de Opus (revisión del encargo 1): v2 pone SP3 en S04/5,0 (vanos OK con los parámetros de v1);
+la variante antigua (SP3 en S10/0,0, vano 70,003 m) queda como control negativo y se rechaza.
 """
-
-import copy
 
 import pytest
 from accounts.models import Membership
@@ -15,11 +11,10 @@ from design import services as svc
 from design.models import DesignVersion, ToolElementRef
 from jej_kernel import canonico, comparar, contratos, dxf_e2, intercambio
 from jej_kernel import plano_rapido as pr
-from projects.models import ProjectParameters
 
 from tests.kernel import helpers as h
 from tests.kernel.dxf_fixture import generar_dxf
-from tests.kernel.test_changeset_canonico import OPS_V2
+from tests.kernel.test_changeset_canonico import OPS_V2, OPS_V2_NEG_VANO
 
 pytestmark = [pytest.mark.e2e, pytest.mark.django_db]
 
@@ -62,8 +57,8 @@ def test_flujo_completo(tmp_path, proyecto, linea, autor, revisor):
     assert dv1.numero == 1 and dv1.estado == "VIGENTE"
     assert dv1.route_sha256 == canonico.sha256_route(h.route_v1())
 
-    # --- 3) ChangeSet EDITADO (ops de v2). Con los parámetros de v1 R-VANO falla: control negativo.
-    cs2 = svc.crear_changeset(linea, autor, "EDITADO", OPS_V2, base_version=dv1)
+    # --- 3) Control negativo: SP3 en S10/0,0 deja el vano N01->SP2 en 70,003 m > 45 m -> FALLA -> rechazar
+    cs2 = svc.crear_changeset(linea, autor, "EDITADO", OPS_V2_NEG_VANO, base_version=dv1)
     cs2 = svc.enviar_a_revision(cs2, 1)
     assert cs2.qa_informe["publicable"] is False
     fallas = [r for r in cs2.qa_informe["resultados"] if r["veredicto"] == "FALLA"]
@@ -73,19 +68,18 @@ def test_flujo_completo(tmp_path, proyecto, linea, autor, revisor):
     assert fallas[0]["valor"] == pytest.approx(70.0027, abs=1e-3)
     with pytest.raises(svc.QaNoPublicable):
         svc.aprobar(cs2, revisor, cs2.version)
+    cs2 = svc.rechazar(cs2, revisor, "vano N01->SP2 excede el máximo", cs2.version)
+    assert cs2.estado == "RECHAZADO"
 
-    # --- 4) Parámetros FIXTURE v2 (vano_max_m = 75) y reenvío con un ChangeSet nuevo
-    ProjectParameters.objects.filter(project=proyecto, version=1).update(estado="BORRADOR")
-    p2 = copy.deepcopy(h.cargar("parametros_fx.json"))
-    p2["version"] = 2
-    p2["parametros"]["vano_max_m"]["valor"] = 75.0
-    ProjectParameters.objects.create(project=proyecto, version=2, estado="VIGENTE", datos=p2)
+    # --- 4) v2 correcto (SP3 en S04/5,0) con los mismos parámetros de v1: publicable
     cs3 = svc.crear_changeset(linea, autor, "EDITADO", OPS_V2, base_version=dv1)
     cs3 = svc.enviar_a_revision(cs3, 1)
     assert cs3.qa_informe["publicable"] is True
-    assert cs3.qa_informe["parametros_ref"]["version"] == 2
+    assert cs3.qa_informe["resumen"] == {"ok": 44, "falla": 0, "no_evaluado": 0}
+    assert cs3.qa_informe["parametros_ref"]["version"] == 1
     cs3 = svc.aprobar(cs3, revisor, cs3.version)
     dv2 = svc.publicar(cs3, revisor, cs3.version)
+    assert dv2.route_sha256 == (h.LFX / "sha_v2.txt").read_text(encoding="utf-8").strip()
 
     # --- 5) Estados de versión
     dv1.refresh_from_db()
@@ -113,6 +107,7 @@ def test_flujo_completo(tmp_path, proyecto, linea, autor, revisor):
     rotulo = [t["texto"] for t in pr.leer_textos(salida) if t["campo"] == "ROTULO"]
     assert "VERSION DISEÑO 2" in rotulo
     assert "BORRADOR – NO OFICIAL" in rotulo
+    assert "SOP FX-L1-SP3" in {t["texto"] for t in pr.leer_textos(salida)}
 
     # --- 8) Auditoría
     assert AuditEvent.objects.count() >= 8

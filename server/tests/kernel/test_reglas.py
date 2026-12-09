@@ -158,6 +158,71 @@ def test_cont_largo_cero_y_componente_fuera_de_tramo_y_dn():
     assert cont["FX-L1-V1"]["codigo"] == "DN_COMPONENTE_DISTINTO"
 
 
+def _cont(route):
+    return _por_regla(reglas.evaluar(route, PARAMS, REF))["R-CONT"]
+
+
+def test_sin_tie_out_no_es_publicable_jej_reglas_2():
+    # Defecto detectado por Opus: con N12 LIBRE la QA devolvía falla 0 y publicable True.
+    r = h.aplicar_mods(
+        h.route_v1(),
+        [{"op": "set", "coleccion": "nodos", "id": "FX-L1-N12", "campo": "tipo", "valor": "LIBRE"}],
+    )
+    inf = reglas.evaluar(r, PARAMS, REF)
+    assert inf["reglas_version"] == "jej.reglas/2"
+    por = _por_regla(inf)
+    assert por["R-CONT"]["FX-L1-N01"] == {
+        **por["R-CONT"]["FX-L1-N01"],
+        "veredicto": "FALLA",
+        "codigo": "CADENA_ROTA",
+    }
+    assert por["R-VANO"]["VANO:*"]["veredicto"] == "NO_EVALUADO"
+    assert inf["publicable"] is False
+
+
+def test_dos_tie_out_marca_todos_los_tie():
+    r = h.aplicar_mods(
+        h.route_v1(),
+        [
+            {
+                "op": "set",
+                "coleccion": "nodos",
+                "id": "FX-L1-N06",
+                "campo": "tipo",
+                "valor": "TIE_OUT",
+            }
+        ],
+    )
+    cont = _cont(r)
+    malos = {k for k, v in cont.items() if v["veredicto"] == "FALLA"}
+    assert malos == {"FX-L1-N01", "FX-L1-N06", "FX-L1-N12"}
+    assert all(cont[k]["codigo"] == "CADENA_ROTA" for k in malos)
+    assert reglas.evaluar(r, PARAMS, REF)["publicable"] is False
+
+
+def test_cadena_cortada_marca_solo_tramos_fuera_y_ultimo_nodo():
+    r = h.aplicar_mods(h.route_v1(), [{"op": "remove", "coleccion": "tramos", "id": "FX-L1-S06"}])
+    cont = _cont(r)
+    malos = {k for k, v in cont.items() if v["veredicto"] == "FALLA"}
+    assert malos == {"FX-L1-S07", "FX-L1-S08", "FX-L1-S09", "FX-L1-S10", "FX-L1-S11", "FX-L1-N06"}
+    assert reglas.evaluar(r, PARAMS, REF)["publicable"] is False
+
+
+def test_informe_incluye_sha_del_modelo_evaluado():
+    from jej_kernel import canonico
+
+    r = h.route_v1()
+    assert reglas.evaluar(r, PARAMS, REF)["route_sha256"] == canonico.sha256_route(r)
+
+
+def test_tramo_vertical_no_evaluado_bloquea_publicar():
+    r = h.route_v1()
+    r["nodos"][1]["e_m"], r["nodos"][1]["n_m"] = r["nodos"][0]["e_m"], r["nodos"][0]["n_m"]
+    inf = reglas.evaluar(r, PARAMS, REF)
+    assert any(x["codigo"] == "TRAMO_VERTICAL" for x in inf["resultados"])
+    assert inf["publicable"] is False
+
+
 def test_reduccion_explicita_evita_dn_sin_reduccion():
     r = h.aplicar_mods(h.route_v1(), NEG["CONT-NEG"]["mods"])
     r["componentes"].append(

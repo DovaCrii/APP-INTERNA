@@ -11,10 +11,10 @@ Decisiones de implementación no fijadas por la ficha (se informan en el informe
 
 from __future__ import annotations
 
-from jej_kernel import ruta
+from jej_kernel import canonico, ruta
 
 EPS = 1e-9
-REGLAS_VERSION = "jej.reglas/1"
+REGLAS_VERSION = "jej.reglas/2"
 ORDEN_CODIGOS = [
     "ID_DUPLICADO",
     "REFERENCIA_INEXISTENTE",
@@ -140,10 +140,25 @@ def r_cont(route: dict, parametros: dict) -> list[dict]:
     idx = ruta.indices(route)
     orden, completo = ruta.cadena(route)
     if not completo:
-        en_cadena = {t["id"] for t in orden}
-        for t in route["tramos"]:
-            if t["id"] not in en_cadena or len(orden) != len(route["tramos"]):
-                marcar(t["id"], "CADENA_ROTA")
+        ties_in = [n for n in route["nodos"] if n["tipo"] == "TIE_IN"]
+        ties_out = [n for n in route["nodos"] if n["tipo"] == "TIE_OUT"]
+        if len(ties_in) != 1 or len(ties_out) != 1:
+            # Sin exactamente un TIE_IN y un TIE_OUT: se marcan los nodos TIE_* (o el primero por id).
+            marcados = [n["id"] for n in route["nodos"] if n["tipo"] in ("TIE_IN", "TIE_OUT")]
+            for nid in marcados or [min(n["id"] for n in route["nodos"])]:
+                marcar(nid, "CADENA_ROTA")
+        else:
+            en_cadena = {t["id"] for t in orden}
+            fuera = [t for t in route["tramos"] if t["id"] not in en_cadena]
+            ultimo = orden[-1]["hasta"] if orden else ties_in[0]["id"]
+            if fuera:
+                # Camino cortado: solo los tramos fuera del camino y el último nodo alcanzado.
+                for t in fuera:
+                    marcar(t["id"], "CADENA_ROTA")
+                marcar(ultimo, "CADENA_ROTA")
+            elif ultimo != ties_out[0]["id"]:
+                # Cubre todos los tramos pero termina en un nodo que no es el TIE_OUT.
+                marcar(ultimo, "CADENA_ROTA")
     referenciados = {t["desde"] for t in route["tramos"]} | {t["hasta"] for t in route["tramos"]}
     for n in route["nodos"]:
         if n["id"] not in referenciados:
@@ -198,8 +213,10 @@ def evaluar(route: dict, parametros: dict, parametros_ref: dict) -> dict:
         resumen[{"OK": "ok", "FALLA": "falla", "NO_EVALUADO": "no_evaluado"}[r["veredicto"]]] += 1
     return {
         "reglas_version": REGLAS_VERSION,
+        "route_sha256": canonico.sha256_route(route),  # ata el informe al modelo evaluado
         "parametros_ref": parametros_ref,
         "resultados": resultados,
         "resumen": resumen,
-        "publicable": resumen["falla"] == 0,
+        # jej.reglas/2: un NO_EVALUADO (p. ej. cadena rota o tramo vertical) también bloquea publicar.
+        "publicable": resumen["falla"] == 0 and resumen["no_evaluado"] == 0,
     }

@@ -75,6 +75,19 @@ def test_extremo_abierto_5mm_rechaza_con_un_solo_error(tmp_path):
     assert errs[0] == {"codigo": "EXTREMO_ABIERTO", "nodo_id": "FX-L1-N06", "gap_mm": 5.0}
 
 
+def test_archivo_demasiado_grande_y_demasiadas_entidades(tmp_path):
+    p = tmp_path / "BASE.dxf"
+    generar_dxf(EX, "BASE", p)
+    args = (p, LM, "FX-GEO-1", 1.0, 1.0, EX["relojes"])
+    with pytest.raises(dxf_e2.ImportacionRechazada) as ei:
+        dxf_e2.importar_dxf(*args, max_bytes=100)
+    assert ei.value.errores[0]["codigo"] == "ARCHIVO_DEMASIADO_GRANDE"
+    with pytest.raises(dxf_e2.ImportacionRechazada) as ei:
+        dxf_e2.importar_dxf(*args, max_entidades=2)
+    assert ei.value.errores[0]["codigo"] == "DEMASIADAS_ENTIDADES"
+    assert dxf_e2.MAX_BYTES == 50 * 1024 * 1024
+
+
 def test_unidades_no_soportadas(tmp_path):
     import ezdxf
 

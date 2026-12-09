@@ -1,8 +1,13 @@
 """Servicios de diseño (sin HTTP). Cada uno audita y usa transaction.atomic().
 
-Roles que pueden aprobar/rechazar/publicar: COORDINADOR, REVISOR, DIRECCION (ficha §7).
-Desviación menor de la ficha: publicar también lo puede hacer el autor del ChangeSet aprobado
-(la política de roles más allá de «revisor ≠ autor» es una decisión abierta, §9.9).
+Política (Opus, revisión del encargo 1; PERMISOS como datos):
+- Crear EDITADO: MODELADOR, ESPECIALISTA, COORDINADOR, y solo si la línea es de la PLATAFORMA (C-7).
+- Crear IMPORTADO: lo anterior más TOPOGRAFO.
+- Aprobar/rechazar: REVISOR, COORDINADOR, DIRECCION, nunca el autor.
+- Publicar: COORDINADOR, DIRECCION, REVISOR, o el autor si conserva membresía con rol de diseño.
+Las transiciones usan UPDATE condicional (pk + versión + estado) y exigen exactamente 1 fila: no hay
+actualizaciones perdidas aunque el motor de BD no serialice las transacciones.
+La QA queda atada al modelo (route_sha256) y a la versión de parámetros vigente.
 """
 
 from __future__ import annotations
@@ -10,12 +15,21 @@ from __future__ import annotations
 from accounts.models import Membership
 from core import audit
 from django.db import transaction
+from django.db.models import F
+from django.utils import timezone
 from jej_kernel import canonico
 from jej_kernel import changeset as kc
+from projects.models import ProjectParameters
 
-from design.models import ChangeSet, DesignVersion, ToolElementRef
+from design.models import ChangeSet, DesignVersion, Line, ToolElementRef
 
-ROLES_REVISION = {"COORDINADOR", "REVISOR", "DIRECCION"}
+PERMISOS = {
+    "crear_editado": {"MODELADOR", "ESPECIALISTA", "COORDINADOR"},
+    "crear_importado": {"MODELADOR", "ESPECIALISTA", "COORDINADOR", "TOPOGRAFO"},
+    "revisar": {"REVISOR", "COORDINADOR", "DIRECCION"},
+    "publicar": {"COORDINADOR", "DIRECCION", "REVISOR"},
+}
+ROLES_DISENO = PERMISOS["crear_editado"] | PERMISOS["crear_importado"]
 
 
 class ErrorDeServicio(Exception):
@@ -34,7 +48,15 @@ class BaseDesactualizada(ErrorDeServicio):
     pass
 
 
+class BaseInvalida(ErrorDeServicio):
+    pass
+
+
 class RolNoHabilitado(ErrorDeServicio):
+    pass
+
+
+class LineaNoEditable(ErrorDeServicio):
     pass
 
 
@@ -46,14 +68,18 @@ class QaNoPublicable(ErrorDeServicio):
     pass
 
 
+class QaObsoleta(ErrorDeServicio):
+    pass
+
+
 def _rol(user, project):
     m = Membership.objects.filter(user=user, project=project).first()
     return m.rol if m else None
 
 
-def _exigir_revisor(user, cs):
-    if _rol(user, cs.line.project) not in ROLES_REVISION:
-        raise RolNoHabilitado(f"{user} no puede revisar en {cs.line.project}")
+def _exigir_rol(user, project, roles, accion):
+    if _rol(user, project) not in roles:
+        raise RolNoHabilitado(f"{user} no puede {accion} en {project}")
 
 
 def _verificar_version(cs, version_esperada):
@@ -66,17 +92,49 @@ def _estado(cs, esperado):
         raise EstadoInvalido(f"estado {cs.estado}, se esperaba {esperado}")
 
 
+def _transicionar(cs, version_esperada, estado_esperado, estado_nuevo):
+    """UPDATE condicional: solo cambia si pk, versión y estado siguen siendo los esperados."""
+    filas = ChangeSet.objects.filter(
+        pk=cs.pk, version=version_esperada, estado=estado_esperado
+    ).update(estado=estado_nuevo, version=F("version") + 1, actualizado_en=timezone.now())
+    if filas != 1:
+        raise ConflictoVersion("el ChangeSet cambió mientras se procesaba")
+    cs.refresh_from_db()
+    return cs
+
+
+def _qa_vigente(cs):
+    """La QA debe existir, ser publicable, corresponder al modelo actual y a los parámetros vigentes."""
+    inf = cs.qa_informe
+    if not inf or not inf["publicable"]:
+        raise QaNoPublicable("QA ausente o con fallas")
+    if inf["route_sha256"] != cs.route_sha256:
+        raise QaObsoleta("la QA no corresponde al modelo actual del ChangeSet")
+    vigente = ProjectParameters.objects.filter(project=cs.line.project, estado="VIGENTE").first()
+    if vigente is None or vigente.version != inf["parametros_ref"]["version"]:
+        raise QaObsoleta("cambiaron los parámetros de proyecto vigentes: se requiere una QA nueva")
+
+
 @transaction.atomic
 def crear_changeset(line, autor, tipo, operaciones, base_version=None, refs=None):
     kc.validar_operaciones(operaciones)
     es_import = any(o["op"] == "REEMPLAZAR_MODELO" for o in operaciones)
     if (tipo == "IMPORTADO") != es_import:
         raise kc.ChangeSetInvalido("tipo IMPORTADO <=> una operación REEMPLAZAR_MODELO")
+    clave = "crear_importado" if tipo == "IMPORTADO" else "crear_editado"
+    _exigir_rol(autor, line.project, PERMISOS[clave], "crear ChangeSet")
+    if tipo == "EDITADO" and line.dueno != "PLATAFORMA":
+        raise LineaNoEditable(f"la línea {line} pertenece a {line.dueno}: solo se importa")
+    if base_version is not None and base_version.line_id != line.pk:
+        raise BaseInvalida("la versión base pertenece a otra línea")
     base_route = base_version.route_model if base_version else None
     nuevo = kc.aplicar(base_route, operaciones)
-    n = ChangeSet.objects.filter(line=line).count() + 1
+    # Contador por línea bajo bloqueo: el cid no colisiona ni se reutiliza aunque se borren ChangeSets.
+    ln = Line.objects.select_for_update().get(pk=line.pk)
+    ln.contador_cs += 1
+    ln.save(update_fields=["contador_cs"])
     cs = ChangeSet.objects.create(
-        cid=f"CS-{line.project.codigo}-{line.codigo}-{n:04d}",
+        cid=f"CS-{line.project.codigo}-{line.codigo}-{ln.contador_cs:04d}",
         line=line,
         base_version=base_version,
         tipo=tipo,
@@ -84,15 +142,20 @@ def crear_changeset(line, autor, tipo, operaciones, base_version=None, refs=None
         operaciones=operaciones,
         route_model_resultante=nuevo,
         route_sha256=canonico.sha256_route(nuevo),
+        canonico_version=canonico.CANONICO_VERSION,
     )
     for r in refs or []:
         ToolElementRef.objects.create(
             import_changeset=cs, jej_id=r["jej_id"], tipo=r["tipo"], valor=r["valor"]
         )
     audit.registrar(
-        "CHANGESET_CREADO", "ChangeSet", cs.cid, actor=autor, proyecto=line.project,
+        "CHANGESET_CREADO",
+        "ChangeSet",
+        cs.cid,
+        actor=autor,
+        proyecto=line.project,
         despues={"tipo": tipo, "route_sha256": cs.route_sha256},
-    )  # fmt: skip
+    )
     return cs
 
 
@@ -100,15 +163,15 @@ def crear_changeset(line, autor, tipo, operaciones, base_version=None, refs=None
 def enviar_a_revision(cs, version_esperada):
     from jej_worker.tasks import qa_changeset
 
+    cs.refresh_from_db()
     _verificar_version(cs, version_esperada)
     _estado(cs, "BORRADOR")
-    cs.estado = "EN_REVISION"
-    cs.version += 1
-    cs.save(update_fields=["estado", "version", "actualizado_en"])
+    _transicionar(cs, version_esperada, "BORRADOR", "EN_REVISION")
     audit.registrar(
         "CHANGESET_A_REVISION", "ChangeSet", cs.cid, actor=cs.autor, proyecto=cs.line.project
     )
-    qa_changeset.enqueue(cs.pk)
+    pk = cs.pk
+    transaction.on_commit(lambda: qa_changeset.enqueue(pk))
     cs.refresh_from_db()
     return cs
 
@@ -118,14 +181,11 @@ def aprobar(cs, revisor, version_esperada):
     cs.refresh_from_db()
     _verificar_version(cs, version_esperada)
     _estado(cs, "EN_REVISION")
-    _exigir_revisor(revisor, cs)
+    _exigir_rol(revisor, cs.line.project, PERMISOS["revisar"], "revisar")
     if revisor.pk == cs.autor_id:
         raise AutoAprobacionProhibida("el revisor no puede ser el autor")
-    if not cs.qa_informe or not cs.qa_informe["publicable"]:
-        raise QaNoPublicable("QA ausente o con fallas")
-    cs.estado = "APROBADO"
-    cs.version += 1
-    cs.save(update_fields=["estado", "version", "actualizado_en"])
+    _qa_vigente(cs)
+    _transicionar(cs, version_esperada, "EN_REVISION", "APROBADO")
     audit.registrar(
         "CHANGESET_APROBADO", "ChangeSet", cs.cid, actor=revisor, proyecto=cs.line.project
     )
@@ -137,14 +197,16 @@ def rechazar(cs, revisor, motivo, version_esperada):
     cs.refresh_from_db()
     _verificar_version(cs, version_esperada)
     _estado(cs, "EN_REVISION")
-    _exigir_revisor(revisor, cs)
-    cs.estado = "RECHAZADO"
-    cs.version += 1
-    cs.save(update_fields=["estado", "version", "actualizado_en"])
+    _exigir_rol(revisor, cs.line.project, PERMISOS["revisar"], "revisar")
+    _transicionar(cs, version_esperada, "EN_REVISION", "RECHAZADO")
     audit.registrar(
-        "CHANGESET_RECHAZADO", "ChangeSet", cs.cid, actor=revisor, proyecto=cs.line.project,
+        "CHANGESET_RECHAZADO",
+        "ChangeSet",
+        cs.cid,
+        actor=revisor,
+        proyecto=cs.line.project,
         despues={"motivo": motivo},
-    )  # fmt: skip
+    )
     return cs
 
 
@@ -153,11 +215,15 @@ def publicar(cs, usuario, version_esperada):
     cs.refresh_from_db()
     _verificar_version(cs, version_esperada)
     _estado(cs, "APROBADO")
-    if usuario.pk != cs.autor_id:
-        _exigir_revisor(usuario, cs)
+    if usuario.pk == cs.autor_id:
+        _exigir_rol(usuario, cs.line.project, ROLES_DISENO, "publicar su ChangeSet")
+    else:
+        _exigir_rol(usuario, cs.line.project, PERMISOS["publicar"], "publicar")
+    _qa_vigente(cs)
     vigente = DesignVersion.objects.filter(line=cs.line, estado="VIGENTE").first()
     if cs.base_version_id != (vigente.pk if vigente else None):
         raise BaseDesactualizada("la base ya no es la versión vigente (sin rebase en el encargo 1)")
+    _transicionar(cs, version_esperada, "APROBADO", "PUBLICADO")
     ultimo = DesignVersion.objects.filter(line=cs.line).order_by("-numero").first()
     if vigente:
         vigente.estado = "OBSOLETA"
@@ -168,14 +234,16 @@ def publicar(cs, usuario, version_esperada):
         estado="VIGENTE",
         route_model=cs.route_model_resultante,
         route_sha256=cs.route_sha256,
+        canonico_version=cs.canonico_version,
         changeset=cs,
         publicada_por=usuario,
     )
-    cs.estado = "PUBLICADO"
-    cs.version += 1
-    cs.save(update_fields=["estado", "version", "actualizado_en"])
     audit.registrar(
-        "DESIGNVERSION_PUBLICADA", "DesignVersion", f"{cs.line.codigo}-v{dv.numero}",
-        actor=usuario, proyecto=cs.line.project, despues={"cs": cs.cid, "sha": dv.route_sha256},
-    )  # fmt: skip
+        "DESIGNVERSION_PUBLICADA",
+        "DesignVersion",
+        f"{cs.line.codigo}-v{dv.numero}",
+        actor=usuario,
+        proyecto=cs.line.project,
+        despues={"cs": cs.cid, "sha": dv.route_sha256},
+    )
     return dv

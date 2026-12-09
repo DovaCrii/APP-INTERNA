@@ -442,8 +442,10 @@ V2_MODS = {
             "elemento": {
                 "id": "FX-L1-SP3",
                 "tipo": "FX-SOP-TIPO-A",
-                "tramo": "FX-L1-S10",
-                "offset_m": 0.0,
+                # Opus (revisión del encargo 1): en S04/5,0 los vanos de v2 son 35,00/35,00/40,00 m (OK);
+                # en S10/0,0 el vano N01->SP2 daba 70,003 m > 45 m y v2 no era publicable.
+                "tramo": "FX-L1-S04",
+                "offset_m": 5.0,
                 "catalog_item": "FX-SOP-A",
             },
         },

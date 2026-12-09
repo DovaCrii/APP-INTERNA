@@ -19,6 +19,9 @@ import ezdxf
 SCHEMA = "jej.dxf-conv/1"
 EXPORTADOR = "jej.dxf_e2"
 EXPORTADOR_VERSION = "1.0.0"
+# Límites contra archivos no confiables (estimación de Opus; el tiempo máximo lo impone el worker).
+MAX_BYTES = 50 * 1024 * 1024
+MAX_ENTIDADES = 500_000
 ATTR_SOPORTE = ("JEJ_ID", "CAT")
 ATTR_COMPONENTE = ("JEJ_ID", "TAG", "CAT", "OD_MM")
 
@@ -78,11 +81,29 @@ def importar_dxf(
     imp_tol_insercion_mm: float,
     relojes: dict,
     es_fixture: bool = False,
+    max_bytes: int = MAX_BYTES,
+    max_entidades: int = MAX_ENTIDADES,
 ) -> tuple[dict, list[dict]]:
     """Devuelve (exchange/1, avisos). Lanza ImportacionRechazada ante cualquier error."""
     ruta_dxf = Path(ruta_dxf)
+    tam = ruta_dxf.stat().st_size
+    if tam > max_bytes:
+        raise ImportacionRechazada(
+            [{"codigo": "ARCHIVO_DEMASIADO_GRANDE", "bytes": tam, "max_bytes": max_bytes}]
+        )
     sha = hashlib.sha256(ruta_dxf.read_bytes()).hexdigest()
     doc = ezdxf.readfile(str(ruta_dxf))
+    n_entidades = len(doc.modelspace())
+    if n_entidades > max_entidades:
+        raise ImportacionRechazada(
+            [
+                {
+                    "codigo": "DEMASIADAS_ENTIDADES",
+                    "entidades": n_entidades,
+                    "max_entidades": max_entidades,
+                }
+            ]
+        )
     errores: list[dict] = []
     avisos: list[dict] = []
     if int(doc.header.get("$INSUNITS", 0)) != 6:

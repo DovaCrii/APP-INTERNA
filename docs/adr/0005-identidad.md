@@ -12,8 +12,11 @@ depende del orden de exportación (`visor_3D_README.md` §3.1). Eso no sirve par
 - Un tramo partido conservará los ids originales en `deriva_de` (la operación `PARTIR_TRAMO` queda solo en el esquema:
   su semántica es una decisión abierta devuelta a Opus).
 - El nombre de la malla GLB es solo una etiqueta; el `ifc_guid` se derivará de forma determinista desde `jej_id` (no implementado aún).
-- La forma canónica y el SHA-256 del route-model (`canonico.py`/`canonico.ts`) permiten detectar cambios reales:
-  se omiten `relojes`, se ordenan colecciones por id y se redondea por sufijo (_m 6, _mm 3, _pct 4, _deg 6).
+- La forma canónica y el SHA-256 del route-model (`canonico.py`/`canonico.ts`, versión `jej.canonico/2`) permiten detectar
+  cambios reales: se omiten `relojes`, se ordenan colecciones por id y se redondea por sufijo (_m 6, _mm 3, _pct 4, _deg 6)
+  escalando y con medio-par explícito; la salida se arma con aritmética entera (sin exponentes ni ceros finales), un float
+  entero se emite como entero y NaN/Inf se rechazan. Python y TS comparten 14 casos de referencia. La versión del algoritmo
+  se guarda junto al SHA (`canonico_version`).
 - Los vínculos con la herramienta de origen (handle DWG, ElementID DGN, GlobalId IFC) se guardan aparte (`ToolElementRef`).
 
 ## Consecuencias

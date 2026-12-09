@@ -1,12 +1,11 @@
-"""Forma canónica y SHA-256 del route-model (ficha §5.3). Mismo algoritmo existe en TS.
+"""Forma canónica y SHA-256 del route-model (jej.canonico/2). Mismo algoritmo existe en TS.
 
-- Copia profunda, sin la clave `relojes`.
-- Floats redondeados por sufijo de clave: _m -> 6 decimales; _mm -> 3; _pct -> 4; _deg -> 6; otros -> 6.
-  -0.0 -> 0.0.
-- Detalle necesario para igualdad Python/TS: un float de valor entero se emite como entero
-  (JSON.stringify de TS no distingue 100.0 de 100).
-- Colecciones nodos, tramos, componentes y soportes ordenadas por id.
-- json.dumps(sort_keys=True, separators=(",", ":"), ensure_ascii=False) en UTF-8 -> SHA-256 hex.
+Reglas (Opus, revisión del encargo 1):
+- Copia sin la clave `relojes`; colecciones nodos/tramos/componentes/soportes ordenadas por id.
+- Redondeo por sufijo de la clave: _mm -> 3 decimales; _pct -> 4; resto (_m, _deg, otros) -> 6.
+- El redondeo se hace escalando (y = x*10^d) y con medio-par explícito (sin round/toFixed del lenguaje);
+  la salida se construye con aritmética entera, sin notación exponencial ni ceros finales.
+- Un float de valor entero se emite como entero; -0 se emite como 0; NaN e infinitos se rechazan.
 """
 
 from __future__ import annotations
@@ -14,8 +13,11 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import math
 
+CANONICO_VERSION = "jej.canonico/2"
 COLECCIONES = ("nodos", "tramos", "componentes", "soportes")
+_LIMITE_ENTERO = 2.0**53
 
 
 def _decimales(clave: str) -> int:
@@ -23,43 +25,62 @@ def _decimales(clave: str) -> int:
         return 3
     if clave.endswith("_pct"):
         return 4
-    return 6  # _m, _deg y otros floats
+    return 6
 
 
-def _num(valor: float, clave: str):
-    r = round(valor, _decimales(clave))
-    if r == 0:
-        r = 0.0
-    if float(r).is_integer():
-        return int(r)
-    return r
+def formatear_numero(x, clave: str = "") -> str:
+    if isinstance(x, bool):
+        raise TypeError("bool no es número")
+    if isinstance(x, int):
+        return str(x)
+    if math.isnan(x) or math.isinf(x):
+        raise ValueError("NaN/Inf no permitidos en la forma canónica")
+    d = _decimales(clave)
+    escala = 10**d
+    escalado = x * float(escala)
+    if abs(escalado) >= _LIMITE_ENTERO:
+        raise ValueError(f"valor fuera de rango para la forma canónica: {x}")
+    n = math.floor(escalado)
+    resto = escalado - n
+    if resto > 0.5 or (resto == 0.5 and n % 2 != 0):
+        n += 1
+    signo = "-" if n < 0 else ""
+    entero, frac = divmod(abs(n), escala)
+    texto_frac = str(frac).rjust(d, "0").rstrip("0")
+    return f"{signo}{entero}" + (f".{texto_frac}" if texto_frac else "")
 
 
-def _normalizar(nodo, clave=""):
-    if isinstance(nodo, bool) or nodo is None or isinstance(nodo, str):
-        return nodo
-    if isinstance(nodo, int):
-        return nodo
-    if isinstance(nodo, float):
-        return _num(nodo, clave)
-    if isinstance(nodo, list):
-        return [_normalizar(v, clave) for v in nodo]
-    if isinstance(nodo, dict):
-        return {k: _normalizar(v, k) for k, v in nodo.items()}
-    raise TypeError(type(nodo))
+def _emitir(v, clave: str = "") -> str:
+    if v is None:
+        return "null"
+    if v is True:
+        return "true"
+    if v is False:
+        return "false"
+    if isinstance(v, str):
+        return json.dumps(v, ensure_ascii=False)
+    if isinstance(v, (int, float)):
+        return formatear_numero(v, clave)
+    if isinstance(v, list):
+        return "[" + ",".join(_emitir(i, clave) for i in v) + "]"
+    if isinstance(v, dict):
+        return (
+            "{"
+            + ",".join(
+                json.dumps(k, ensure_ascii=False) + ":" + _emitir(v[k], k) for k in sorted(v)
+            )
+            + "}"
+        )
+    raise TypeError(type(v))
 
 
-def canonico(route: dict) -> dict:
+def texto_canonico(route: dict) -> str:
     r = copy.deepcopy(route)
     r.pop("relojes", None)
     for col in COLECCIONES:
         if col in r:
             r[col] = sorted(r[col], key=lambda e: e["id"])
-    return _normalizar(r)
-
-
-def texto_canonico(route: dict) -> str:
-    return json.dumps(canonico(route), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return _emitir(r)
 
 
 def sha256_route(route: dict) -> str:

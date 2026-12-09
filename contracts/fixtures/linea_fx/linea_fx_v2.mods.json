@@ -18,8 +18,8 @@
       "elemento": {
         "id": "FX-L1-SP3",
         "tipo": "FX-SOP-TIPO-A",
-        "tramo": "FX-L1-S10",
-        "offset_m": 0.0,
+        "tramo": "FX-L1-S04",
+        "offset_m": 5.0,
         "catalog_item": "FX-SOP-A"
       }
     },

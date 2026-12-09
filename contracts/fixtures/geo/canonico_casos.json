@@ -1,0 +1,19 @@
+{
+  "aviso": "Casos de referencia compartidos Python/TS de jej.canonico/2 (empates de redondeo y formato). FIXTURE de aritmética.",
+  "casos": [
+    { "clave": "w_mm", "valor": 0.0625, "esperado": "0.062" },
+    { "clave": "w_mm", "valor": -0.0625, "esperado": "-0.062" },
+    { "clave": "p_pct", "valor": 0.03125, "esperado": "0.0312" },
+    { "clave": "x_m", "valor": 0.0078125, "esperado": "0.007812" },
+    { "clave": "x_m", "valor": 0.000012, "esperado": "0.000012" },
+    { "clave": "x_m", "valor": 0.00005, "esperado": "0.00005" },
+    { "clave": "x_m", "valor": 100.0, "esperado": "100" },
+    { "clave": "x_m", "valor": -0.0, "esperado": "0" },
+    { "clave": "x_m", "valor": 300010.0000004, "esperado": "300010" },
+    { "clave": "x_m", "valor": 99.651, "esperado": "99.651" },
+    { "clave": "x_m", "valor": 6000010.05, "esperado": "6000010.05" },
+    { "clave": "sdr", "valor": 1.5, "esperado": "1.5" },
+    { "clave": "w_mm", "valor": 1.00049, "esperado": "1" },
+    { "clave": "x_m", "valor": 0.0000004, "esperado": "0" }
+  ]
+}
