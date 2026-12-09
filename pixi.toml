@@ -1,0 +1,56 @@
+[workspace]
+name = "jej-plataforma"
+channels = ["conda-forge"]
+platforms = ["win-64", "linux-64"]
+
+[dependencies]
+python = "3.12.*"
+django = "6.1.*"
+ezdxf = "1.4.*"
+numpy = "2.4.*"
+jsonschema = "*"
+rfc3339-validator = "*"
+uvicorn = "*"
+pytest = "*"
+pytest-django = "*"
+ruff = "*"
+nodejs = "*"
+
+[pypi-dependencies]
+django-ninja = "~=1.8.0"
+django-tasks-db = "~=0.13.0"
+
+# NO se usa en el encargo 1; existe para no mezclar el entorno pesado (~5,8 GB en S0).
+[feature.geo.dependencies]
+gdal = "*"
+pdal = "*"
+python-pdal = "*"
+proj = "*"
+pyproj = "*"
+ifcopenshell = "0.8.*"
+cadquery = "2.8.*"
+trimesh = "5.2.*"
+
+[environments]
+default = []
+geo = ["geo"]
+
+[activation.env]
+PYTHONNOUSERSITE = "1"
+PYTHONUTF8 = "1"
+PYTHONDONTWRITEBYTECODE = "1"
+DJANGO_SETTINGS_MODULE = "config.settings.local"
+
+[tasks]
+npm-ci = { cmd = "npm ci", cwd = "web-viewer" }
+lint-py = "ruff check server worker bench scripts && ruff format --check server worker bench scripts && python scripts/lint_schemas.py"
+lint-ts = { cmd = "npm run lint", cwd = "web-viewer", depends-on = ["npm-ci"] }
+lint = { depends-on = ["lint-py", "lint-ts"] }
+pytest = "pytest"
+test-py = "pytest -m \"not e2e\""
+test-ts = { cmd = "npm run test", cwd = "web-viewer", depends-on = ["npm-ci"] }
+test = { depends-on = ["test-py", "test-ts"] }
+e2e = "pytest -m e2e"
+bench = "python bench/run.py"
+migrate = { cmd = "python manage.py migrate", cwd = "server" }
+dev = { cmd = "python scripts/dev.py", depends-on = ["migrate"] }

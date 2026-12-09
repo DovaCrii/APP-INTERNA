@@ -1,0 +1,13 @@
+[tool.pytest.ini_options]
+pythonpath = ["server", "worker"]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+markers = ["e2e: pruebas de flujo completo en proceso"]
+testpaths = ["server/tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["spikes", "web-viewer/node_modules"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

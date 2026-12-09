@@ -1,0 +1,8 @@
+<h2 id="panel-title">Panel: {{ name }}</h2>
+<p>Contenido renderizado por el servidor (htmx). Pedido a las <span class="t"></span>.</p>
+<ul>
+  <li>Dato A de {{ name }}</li>
+  <li>Dato B de {{ name }}</li>
+  <li>Dato C de {{ name }}</li>
+</ul>
+<script>document.querySelector('.t').textContent = new Date().toLocaleTimeString();</script>

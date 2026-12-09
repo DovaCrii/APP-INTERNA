@@ -1,0 +1,23 @@
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	# Archivos grandes con rangos HTTP, autorizados por Django (forward_auth)
+	handle /files/* {
+		route {
+			forward_auth 127.0.0.1:8000 {
+				uri /auth-check
+			}
+			root * ./
+			file_server
+		}
+	}
+	# Todo lo demás a Django (ASGI)
+	handle {
+		reverse_proxy 127.0.0.1:8000 {
+			flush_interval -1
+		}
+	}
+}

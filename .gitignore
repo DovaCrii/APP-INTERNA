@@ -1,0 +1,11 @@
+.pixi/
+web-viewer/node_modules/
+**/__pycache__/
+*.sqlite3
+*.sqlite3-*
+server/.local/
+datos_locales/
+spikes/**/files/
+spikes/**/logs/
+spikes/**/.pixi/
+spikes/**/*.sqlite3*

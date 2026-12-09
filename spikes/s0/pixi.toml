@@ -1,0 +1,29 @@
+# Spike S0 — instalación en un comando (desechable). Plan v2 §3 / §13 paso 0.
+[workspace]
+name = "jej-spike-s0"
+channels = ["conda-forge"]
+platforms = ["win-64"]
+
+[dependencies]
+python = "3.12.*"
+nodejs = "*"
+numpy = "*"
+gdal = "*"
+proj = "*"
+pyproj = "*"
+pdal = "*"
+python-pdal = "*"
+ifcopenshell = "*"
+cadquery = "*"
+ezdxf = "*"
+trimesh = "*"
+django = ">=6.1,<7"
+uvicorn = "*"
+
+[pypi-dependencies]
+django-ninja = "*"
+django-tasks-db = "*"
+httpx = "*"
+
+[tasks]
+check = "python check_imports.py"
