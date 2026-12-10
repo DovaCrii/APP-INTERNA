@@ -1,4 +1,4 @@
-# Estado del proyecto (actualizado 2026-12-10)
+# Estado del proyecto (actualizado 2026-12-10, tras H1)
 
 ## Confirmado [H]
 - Encargo 1 (contratos, kernel, Django) cerrado: `docs/INFORME_ENCARGO1.md`. Encargo 2 (visor mínimo reconstruido) cerrado en la rama `encargo-2-visor-min`: `docs/INFORME_ENCARGO2.md`. Encargo 3 (tokens de diseño, tema claro/oscuro, marca, fuentes y a11y del visor) fusionado en `encargo-2-visor-min` mediante el PR #2: `docs/INFORME_ENCARGO3.md`, ADR 0024 (propuesto). `main` contiene los encargos 1 a 4 (PR #3 fusionado el 2026-12-10).
@@ -6,13 +6,15 @@
 - Spike S1b cerrado: `docs/INFORME_SPIKE_S1B.md`. PostgreSQL con pool cumple p95 ≤ 200 ms hasta 5 M filas; SQLite IMMEDIATE hasta 1 M. Defecto abierto: `publicar` con dos ChangeSets sobre la misma base da `IntegrityError` en vez de `BaseDesactualizada` en PostgreSQL (va al encargo de correcciones).
 - El visor original NO es recuperable; el actual es una reconstrucción por contrato (ADR 0023, `docs/visor/CONTRATO_FUNCIONAL.md`).
 - Línea base de verificación al cerrar el encargo 3 (la skill `/verificar-cambios` la compara): lint verde; 163 pruebas Python (pytest sin e2e), **151 Vitest**, 2 E2E de Django y **46 E2E de Playwright**. (Encargo 2: 85 Vitest y 29 E2E.)
+- Encargo H1 (motor hidráulico 1D de agua, rama local `encargo-8-hid-agua`, sin push ni PR): `server/jej_hidraulica` (Python puro) con línea individual y red ramificada o mallada (GGA, Darcy-Weisbach con Colebrook-White), 6 contratos nuevos (`hid-common`, `fluid`, `material`, `component-catalog`, `hydraulic-case`, `hydraulic-result`; 20 esquemas en total), CLI `python -m jej_hidraulica`, sufijos SI en `lint_schemas`: `docs/INFORME_ENCARGO5.md`. **H1 cerrado.** Validado solo contra los oráculos listados (fluids, Hagen-Poiseuille, Hardy Cross propio, EPANET opcional); sin calibración; C-15 abierta. Hallazgo abierto: discontinuidad de f en Re = límite laminar puede dar NO_CONVERGIDO en mallas (decisión de modelo pendiente del planificador).
+- Línea base de verificación tras H1 (la skill `/verificar-cambios` la compara): lint verde; **290 pruebas Python** (pytest sin e2e, +1 omitida: oráculo EPANET opcional), **151 Vitest**, 2 E2E de Django y 46 E2E de Playwright (no re-ejecutados; el encargo no toca el visor). Antes de H1: 163 / 151 / 2 / 46.
 - Marcos y SHA canónico: ADR 0004 y 0005 (`jej.canonico/2`). QA: `jej.reglas/2` (`publicable = falla == 0 y no_evaluado == 0`).
 
 ## Propuesto (no decidido)
 - ADR 0002 (pila del servidor: Django ASGI + htmx + ninja + django-tasks-db), **condicionado al spike S1b** (SQLite frente a PostgreSQL): `docs/INFORME_GATE_S0_S2.md`.
 
 - ADR 0024 (tokens y marca del visor; Svelte 5 no se adopta hasta el spike S4).
-- ADR 0025 (motores hidráulicos: `server/jej_hidraulica` en Python puro, resultados derivados del trazado, catálogos con procedencia, OpenFOAM como proceso separado). Hoja de ruta: H1 1D agua → H2 bombas/NPSH → H4 reología → H10 informe → H3 integración (tras S1b y revisión integral) → H5 pulpas → H6 transitorio → H7/H8 CFD → H9 optimización. Arquitectura y contratos de H1 aprobados por el usuario.
+- ADR 0025 (motores hidráulicos: `server/jej_hidraulica` en Python puro, resultados derivados del trazado, catálogos con procedencia, OpenFOAM como proceso separado). Hoja de ruta: H1 1D agua → H2 bombas/NPSH → H4 reología → H10 informe → H3 integración (tras S1b y revisión integral) → H5 pulpas → H6 transitorio → H7/H8 CFD → H9 optimización. Arquitectura y contratos de H1 aprobados por el usuario; H1 implementado (ver arriba), el ADR sigue en estado propuesto.
 
 ## Pendiente del usuario
 - C-15: EPSG, datum vertical y si los orígenes de L1–L4 son UTM de cuadrícula o plano topográfico local.
