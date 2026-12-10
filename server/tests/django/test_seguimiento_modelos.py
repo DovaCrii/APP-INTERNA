@@ -195,3 +195,34 @@ def test_corte_inmutable_y_unico_por_fecha(proyecto, linea, dv1, autor):
 def test_las_pruebas_no_dejan_usuarios_reales(inc):
     assert not User.objects.filter(email__contains="@").exists() and Membership.objects.count() >= 0
     assert Line.objects.count() == 1
+
+
+def test_comentario_nace_interno_y_sigue_inmutable(inc, autor):
+    from seguimiento.models import ComentarioIncidencia
+
+    c = ComentarioIncidencia.objects.create(incidencia=inc, autor=autor, texto="x")
+    assert c.visibilidad == "INTERNO"  # falla cerrado
+    c.visibilidad = "COMPARTIDO"
+    with pytest.raises(AuditoriaInmutable):
+        c.save()
+    with pytest.raises(AuditoriaInmutable):
+        ComentarioIncidencia.objects.filter(pk=c.pk).update(visibilidad="COMPARTIDO")
+
+
+def test_migracion_comentarios_de_mandante_pasan_a_compartido(inc, autor, proyecto):
+    import importlib
+
+    from accounts.models import Membership, User
+    from django.apps import apps
+    from seguimiento.models import ComentarioIncidencia
+
+    mig = importlib.import_module("seguimiento.migrations.0003_comentario_visibilidad")
+    ma = User.objects.create_user("mand-mig", password="x")
+    Membership.objects.create(user=ma, project=proyecto, rol="CLIENTE_OBSERVADOR")
+    interno = ComentarioIncidencia.objects.create(incidencia=inc, autor=autor, texto="interno")
+    de_mandante = ComentarioIncidencia.objects.create(
+        incidencia=inc, autor=ma, texto="del mandante"
+    )
+    mig.comentarios_de_mandante_son_compartidos(apps, None)
+    assert ComentarioIncidencia.objects.get(pk=interno.pk).visibilidad == "INTERNO"
+    assert ComentarioIncidencia.objects.get(pk=de_mandante.pk).visibilidad == "COMPARTIDO"

@@ -119,6 +119,10 @@ class HistorialIncidencia(_Inmutable):
 
 
 class ComentarioIncidencia(_Inmutable):
+    """Comentario inmutable. `visibilidad` decide si lo ve el Mandante (ADR 0030); por defecto INTERNO."""
+
+    VISIBILIDADES = _choices(("INTERNO", "COMPARTIDO"))
+    visibilidad = models.CharField(max_length=10, choices=VISIBILIDADES, default="INTERNO")
     incidencia = models.ForeignKey(Incidencia, on_delete=models.PROTECT, related_name="comentarios")
     autor = models.ForeignKey(U, on_delete=models.PROTECT, related_name="+")
     texto = models.TextField()

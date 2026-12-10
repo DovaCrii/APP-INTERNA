@@ -4,15 +4,28 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('seguimiento', '0001_initial'),
+        ("seguimiento", "0001_initial"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='historialincidencia',
-            name='accion',
-            field=models.CharField(choices=[('CREAR', 'CREAR'), ('INICIAR', 'INICIAR'), ('RESOLVER', 'RESOLVER'), ('VERIFICAR_CERRAR', 'VERIFICAR_CERRAR'), ('RECHAZAR_RESOLUCION', 'RECHAZAR_RESOLUCION'), ('DESCARTAR', 'DESCARTAR'), ('REABRIR', 'REABRIR'), ('REASIGNAR', 'REASIGNAR'), ('COMPARTIR', 'COMPARTIR'), ('DEJAR_DE_COMPARTIR', 'DEJAR_DE_COMPARTIR')], max_length=24),
+            model_name="historialincidencia",
+            name="accion",
+            field=models.CharField(
+                choices=[
+                    ("CREAR", "CREAR"),
+                    ("INICIAR", "INICIAR"),
+                    ("RESOLVER", "RESOLVER"),
+                    ("VERIFICAR_CERRAR", "VERIFICAR_CERRAR"),
+                    ("RECHAZAR_RESOLUCION", "RECHAZAR_RESOLUCION"),
+                    ("DESCARTAR", "DESCARTAR"),
+                    ("REABRIR", "REABRIR"),
+                    ("REASIGNAR", "REASIGNAR"),
+                    ("COMPARTIR", "COMPARTIR"),
+                    ("DEJAR_DE_COMPARTIR", "DEJAR_DE_COMPARTIR"),
+                ],
+                max_length=24,
+            ),
         ),
     ]
