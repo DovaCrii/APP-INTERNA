@@ -427,6 +427,7 @@ class AvanceIn(Schema):
     jej_id: str
     completado: bool
     fecha: dt.date
+    motivo: str = ""  # obligatorio si la fecha es <= el último corte emitido (ADR 0031)
 
 
 @api.post("/proyectos/{codigo}/avance", response={201: dict})
@@ -436,12 +437,15 @@ def declarar(request, codigo: str, datos: AvanceIn):
     linea = Line.objects.filter(project=pr, codigo=datos.linea).first()
     if linea is None:
         raise servicios.DatoInvalido(f"línea desconocida: {datos.linea}")
-    a = crono.declarar_avance(pr, request.user, linea, datos.jej_id, datos.completado, datos.fecha)
+    a = crono.declarar_avance(
+        pr, request.user, linea, datos.jej_id, datos.completado, datos.fecha, motivo=datos.motivo
+    )
     return Status(201, {"id": a.pk, "jej_id": a.jej_id, "completado": a.completado})
 
 
 class VerificarIn(Schema):
     fecha: dt.date
+    motivo: str = ""
 
 
 @api.post("/proyectos/{codigo}/avance/{aid}/verificar")
@@ -455,8 +459,27 @@ def verificar(request, codigo: str, aid: int, datos: VerificarIn):
     )
     if a is None:
         raise NoEncontrada
-    a = crono.verificar_avance(a, request.user, datos.fecha)
+    a = crono.verificar_avance(a, request.user, datos.fecha, motivo=datos.motivo)
     return {"id": a.pk, "verificado_por": f"U-{a.verificado_por_id:04d}"}
+
+
+class AnularIn(Schema):
+    motivo: str
+
+
+@api.post("/proyectos/{codigo}/avance/{aid}/anular")
+def anular(request, codigo: str, aid: int, datos: AnularIn):
+    pr = _proyecto(codigo)
+    _perfil(request.user, pr)
+    a = (
+        AvanceElemento.objects.filter(pk=aid, line__project=pr)
+        .select_related("line__project")
+        .first()
+    )
+    if a is None:
+        raise NoEncontrada
+    an = crono.anular_avance(a, request.user, datos.motivo)
+    return {"id": a.pk, "anulada_en": an.anulada_en.isoformat()}
 
 
 def _contexto_corte(request, codigo: str, linea: str, version: int):

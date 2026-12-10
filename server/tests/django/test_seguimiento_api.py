@@ -315,3 +315,50 @@ def test_comentario_compartido_en_incidencia_interna_da_422(crear, P, g):
         g["rv"], f"{P}/incidencias/INC-000001/comentarios", {"texto": "x", "visible_mandante": True}
     )
     assert r.status_code == 422 and "solo puede ser interno" in r.json()["detalle"]
+
+
+# --- ADR 0031 por API
+def test_avance_tardio_anulacion_y_corte_fuera_de_orden_por_api(
+    P, g, proyecto, linea, dv1, monkeypatch
+):
+    import datetime as dt
+
+    monkeypatch.setattr("seguimiento.cronograma.hoy_santiago", lambda: dt.date(2026, 12, 31))
+    csv = (contratos.DIR_FIXTURES / "cronograma" / "fx_cronograma.csv").read_text(encoding="utf-8")
+    ora = contratos.cargar_json(contratos.DIR_FIXTURES / "cronograma" / "avance_esperado_fx.json")
+    par = ProjectParameters.objects.get(project=proyecto, estado="VIGENTE")
+    par.datos["parametros"].update(ora["entradas"]["parametros"])
+    par.save()
+    co, pr, rv, ma = g["co"], g["pr"], g["rv"], _c(g["ma"])
+    assert (
+        _post(co, f"{P}/cronogramas", {"nombre_original": "x.csv", "contenido": csv}).status_code
+        == 201
+    )
+    base = {"linea": linea.codigo, "jej_id": "FX-L1-S01", "completado": True, "fecha": "2026-12-15"}
+    av = _post(pr, f"{P}/avance", base).json()["id"]
+    corte = {"linea": linea.codigo, "cronograma_version": 1, "fecha_corte": "2026-12-25"}
+    assert _post(co, f"{P}/cortes", corte).status_code == 201
+    # corte con fecha anterior al último emitido -> 409
+    assert _post(co, f"{P}/cortes", {**corte, "fecha_corte": "2026-12-18"}).status_code == 409
+    # declaración con fecha <= último corte: 422 sin motivo, 201 con motivo
+    tarde = {**base, "jej_id": "FX-L1-S02", "fecha": "2026-12-20"}
+    r = _post(pr, f"{P}/avance", tarde)
+    assert r.status_code == 422 and "Indica el motivo" in r.json()["detalle"]
+    assert _post(pr, f"{P}/avance", {**tarde, "motivo": "faltó cargarla"}).status_code == 201
+    # verificación tardía igual
+    assert _post(rv, f"{P}/avance/{av}/verificar", {"fecha": "2026-12-16"}).status_code == 422
+    assert (
+        _post(
+            rv, f"{P}/avance/{av}/verificar", {"fecha": "2026-12-16", "motivo": "tarde"}
+        ).status_code
+        == 200
+    )
+    # anular: Proyectista y Mandante 403; sin motivo 422; Coordinador 200; otra vez 409
+    for quien in (pr, rv, ma):
+        assert _post(quien, f"{P}/avance/{av}/anular", {"motivo": "x"}).status_code == 403
+    assert _post(co, f"{P}/avance/{av}/anular", {"motivo": " "}).status_code == 422
+    assert _post(co, f"{P}/avance/{av}/anular", {"motivo": "duplicada"}).status_code == 200
+    assert _post(co, f"{P}/avance/{av}/anular", {"motivo": "otra vez"}).status_code == 409
+    assert _post(co, f"{P}/avance/99999/anular", {"motivo": "x"}).status_code == 404
+    # el Mandante no accede a nada de esto
+    assert _post(ma, f"{P}/avance", base).status_code == 403
