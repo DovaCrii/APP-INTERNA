@@ -194,3 +194,22 @@ def test_leer_rutas_rechaza_linea_duplicada(tmp_path):
         shutil.copy(HFX / "troncal_fx.route.json", tmp_path / f"t{i}.route.json")
     with pytest.raises(CasoInvalido):
         R.leer_rutas([tmp_path])
+
+
+def test_friccion_transicion_ausente_es_faltante_global_con_su_motivo():
+    red = construir(mods=[{"remove": "parametros/friccion_transicion"}])
+    assert red.parametros.friccion_transicion is None
+    assert [f.motivo.codigo for f in red.faltantes] == ["METODO_TRANSICION_NO_DECLARADO"]
+    assert red.faltantes[0].lineas == ()
+    assert construir().parametros.friccion_transicion == "HERMITE_CUBICA_RE"
+
+
+def test_friccion_transicion_con_procedencia_incoherente_con_es_fixture():
+    from jej_hidraulica.errores import ProcedenciaIncoherente
+
+    with pytest.raises(ProcedenciaIncoherente):
+        construir(
+            mods=[
+                {"set": "parametros/friccion_transicion/procedencia", "valor": "INFORMADO_PERSONA"}
+            ]
+        )

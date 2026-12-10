@@ -264,3 +264,39 @@ def test_errores_de_entrada_dan_codigo_2(tmp_path):
     )
     cod, res = correr(tmp_path, caso)
     assert cod == 2 and res is None
+
+
+@pytest.mark.parametrize("caso", ["caso_linea_fx.json", "caso_rama_fx.json", "caso_malla_fx.json"])
+def test_fixtures_con_friccion_transicion_siguen_calculados(tmp_path, caso):
+    cod, res = correr(tmp_path, cargar(caso))
+    assert cod == 0 and res["estado"] == "CALCULADO" and res["no_evaluado"] == []
+
+
+def test_sin_friccion_transicion_el_caso_es_no_evaluado_con_motivo(tmp_path):
+    caso = aplicar(cargar("caso_malla_fx.json"), [{"remove": "parametros/friccion_transicion"}])
+    cod, res = correr(tmp_path, caso)
+    assert cod == 1 and res["estado"] == "NO_EVALUADO"
+    assert [m["codigo"] for m in res["no_evaluado"]] == ["METODO_TRANSICION_NO_DECLARADO"]
+    assert all(t["estado"] == "NO_EVALUADO" and t["caudal_m3_s"] is None for t in res["tramos"])
+
+
+def test_el_metodo_declarado_cambia_el_resultado_y_la_advertencia(tmp_path):
+    """Control: con Re en la banda, los dos métodos dan resultados distintos y declaran su método."""
+    base = cargar("caso_rama_fx.json")
+    # demanda baja: Re en la banda en algún tubo (D = 80 mm: Re 3000 <-> q ~ 1,9e-4 m3/s)
+    caso_h = aplicar(base, [{"set": "condiciones/1/caudal/valor", "valor": 2.0e-4}])
+    caso_c = aplicar(
+        caso_h,
+        [{"set": "parametros/friccion_transicion/metodo", "valor": "COLEBROOK_SIN_INTERPOLAR"}],
+    )
+    (tmp_path / "h").mkdir()
+    (tmp_path / "c").mkdir()
+    ch, rh = correr(tmp_path / "h", caso_h)
+    cc, rc = correr(tmp_path / "c", caso_c)
+    assert ch == 0 and cc == 0
+    ah = [m for m in rh["advertencias"] if m["codigo"] == "REGIMEN_TRANSICION"]
+    ac = [m for m in rc["advertencias"] if m["codigo"] == "REGIMEN_TRANSICION"]
+    assert ah and ac
+    assert all("HERMITE_CUBICA_RE" in m["mensaje"] for m in ah)
+    assert all("COLEBROOK_SIN_INTERPOLAR" in m["mensaje"] for m in ac)
+    assert rh["resultado_sha256"] != rc["resultado_sha256"]
