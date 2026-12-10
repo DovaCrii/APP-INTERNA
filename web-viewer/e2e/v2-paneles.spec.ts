@@ -17,7 +17,7 @@ test("T1: dos tablist con las pestañas pedidas, roles ARIA y paneles ocultos co
   await expect(izq).toHaveAttribute("role", "tablist");
   await expect(der).toHaveAttribute("role", "tablist");
   expect(await izq.getByRole("tab").allInnerTexts()).toEqual(["Árbol", "Capas", "Vistas"]) // v3 T8: «Estructura» pasa a «Árbol» y se ordena Árbol · Capas · Vistas;
-  expect(await der.getByRole("tab").allInnerTexts()).toEqual(["Propiedades", "Medición", "Boceto"]) // v3 T8: Leyenda pasa al dock inferior;
+  expect(await der.getByRole("tab").allInnerTexts()).toEqual(["Propiedades", "Medición", "Corte", "Boceto"]) // v3 T8: Leyenda pasa al dock inferior;
   await page.locator("#dock-inf-alternar").click(); // el dock inferior plegado oculta su cuerpo: se abre para comprobar su panel
   for (const t of await page.locator("#tabs-izq, #tabs-der, #tabs-inf").getByRole("tab").all()) { // solo los docks; la cinta se prueba en cinta.spec.ts
     const ctrl = await t.getAttribute("aria-controls");

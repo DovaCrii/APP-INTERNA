@@ -88,7 +88,7 @@ test("F-2.7-boceto: Backspace deshace el último punto, Esc cancela y Enter con 
   await page.keyboard.press("Enter");
   await expect(page.locator("#msg-boceto")).toContainText("al menos 2 puntos");
   await page.keyboard.press("Escape");
-  await expect(page.locator("#boceto")).toContainText("Ruta activa: —");
+  await expect(page.locator("#boceto-ruta")).toHaveText(/^—/);
   expect((await page.evaluate(() => (window as any).__jej.boceto())).elementos).toHaveLength(0);
 });
 
@@ -99,7 +99,7 @@ test("F-2.7-entrada-numerica: una entrada inválida muestra un mensaje y no agre
   await page.keyboard.press("Tab");
   await entrada(page, "abc");
   await expect(page.locator("#msg-boceto")).toContainText("Entrada inválida");
-  await expect(page.locator("#boceto")).toContainText("Ruta activa: —");
+  await expect(page.locator("#boceto-ruta")).toHaveText(/^—/);
 });
 
 test("F-2.7-persistencia: el boceto se conserva por línea al recargar (localStorage)", async ({ page }) => {
@@ -122,7 +122,7 @@ test("F-2.7-restricciones: la restricción E y el plano H se pueden activar con 
   await page.keyboard.press("e");
   await expect(page.locator('#boceto button[data-bt="rest-E"]')).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("h");
-  await expect(page.locator('#boceto button[data-bt="plano-H"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('#barra-cad [data-cmd="plano-h"]')).toHaveAttribute("aria-pressed", "true"); // D-14: los planos viven solo en la cinta
   await page.keyboard.press("o");
   await expect(page.locator('#boceto button[data-bt="rest-orto"]')).toHaveAttribute("aria-pressed", "true");
 });

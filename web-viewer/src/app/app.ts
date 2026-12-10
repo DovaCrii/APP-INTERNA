@@ -574,6 +574,7 @@ export class App {
       fn();
       this.redibujarBoceto();
       this.pintarBoceto();
+      this.pintarBarraCad(); // D-14: herramienta y plano se ven solo en la cinta
     };
     switch (id) {
       case "zoom-ext": this.zoomExtension(); break;
@@ -1523,6 +1524,7 @@ export class App {
       });
       return x;
     };
+    const param = (nombre: string, campo: HTMLElement, para?: string) => [el(para ? "label" : "span", { class: "param-nombre", for: para ?? null }, nombre), el("div", { class: "param-campo" }, campo)];
     const opciones = (valores: Array<[string, string]>, actual: string) => valores.map(([v, t]) => el("option", { value: v, selected: v === actual }, t));
     const selSnap = el("select", { id: "sel-snap", "aria-label": "Modo de snap" }, ...["Auto", "Eje", "Superficie"].map((x) => el("option", { selected: x === this.snapModo }, x)));
     selSnap.addEventListener("change", () => {
@@ -1546,26 +1548,22 @@ export class App {
         return el("li", {}, `#${e.id} ${e.tipo}${e.texto ? ": " + e.texto : ""} · ${e.puntos.length} pt `, del);
       }),
     );
-    const exportar = el("button", { type: "button", id: "exportar-boceto" }, "Exportar JSON");
-    exportar.addEventListener("click", () => this.descargarBoceto());
-    const limpiar = el("button", { type: "button", id: "limpiar-boceto" }, "Limpiar");
-    limpiar.addEventListener("click", () => {
-      this.boceto!.limpiar();
-      this.redibujarBoceto();
-      this.pintarBoceto();
-    });
     reemplazar(
       cont,
       el("h2", { class: "solo-lectores" }, "Boceto 3D"),
-      el("div", { class: "fila" }, bt("Ruta", "Ruta", this.herramienta === "Ruta"), bt("Nota", "Nota", this.herramienta === "Nota"), selSnap),
-      el("div", { class: "fila" }, "Plano: ", ...(["A", "H", "V"] as const).map((p) => bt("plano-" + p, p, this.plano === p))),
-      el("div", { class: "fila" }, "Restricción: ", ...[["E", "E"], ["N", "N"], ["Z", "Z"], ["perp", "\u27c2"], ["orto", "Orto"]].map(([r, t]) => bt("rest-" + r, t, this.restriccion === r))),
-      el("div", { class: "fila" }, el("label", {}, "Pendiente ", selPend), el("label", {}, "Ø ", selDiam, " mm")),
-      el("div", { class: "fila" }, el("input", { type: "text", id: "nota-texto", placeholder: "Texto de la nota", "aria-label": "Texto de la nota" })),
+      // D-14: Ruta, Nota, Plano A/H/V, Exportar y Limpiar viven solo en la cinta; el inspector es la rejilla de parámetros
+      el(
+        "div",
+        { class: "rejilla-param", role: "group", "aria-label": "Parámetros del boceto" },
+        ...param("Snap", selSnap, "sel-snap"),
+        ...param("Restricción", el("span", { class: "fila-botones", role: "group", "aria-label": "Restricción" }, ...[["E", "E"], ["N", "N"], ["Z", "Z"], ["perp", "\u27c2"], ["orto", "Orto"]].map(([r, t]) => bt("rest-" + r, t, this.restriccion === r)))),
+        ...param("Pendiente", selPend, "sel-pend"),
+        ...param("Ø (mm)", selDiam, "sel-diam"),
+        ...param("Texto de la nota", el("input", { type: "text", id: "nota-texto", placeholder: "Texto de la nota" }), "nota-texto"),
+        ...param("Ruta activa", el("span", { class: "mono", id: "boceto-ruta" }, `${b.activo ? b.activo.puntos.length + " punto(s)" : "—"}${this.cursorBoceto ? ` · cursor ${this.cursorBoceto.map((v) => formatoEsCL(v, 3)).join(" ; ")} (${this.cursorSnap})` : ""}`)),
+      ),
       el("p", { id: "msg-boceto", role: "status" }, this.mensajeBoceto || b.mensaje),
-      el("p", { class: "mono" }, `Ruta activa: ${b.activo ? b.activo.puntos.length + " punto(s)" : "—"}${this.cursorBoceto ? ` · cursor ${this.cursorBoceto.map((v) => formatoEsCL(v, 3)).join(" ; ")} (${this.cursorSnap})` : ""}`),
       lista,
-      el("div", { class: "fila" }, exportar, limpiar),
     );
   }
 

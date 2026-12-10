@@ -248,10 +248,10 @@ table.tabla-datos tr[aria-current="true"] button.enlace-fila { color: var(--text
 .patron-7 { background-image: linear-gradient(45deg, var(--patron-trazo) 25%, transparent 25% 75%, var(--patron-trazo) 75%), linear-gradient(45deg, var(--patron-trazo) 25%, transparent 25% 75%, var(--patron-trazo) 75%); background-size: 6px 6px; background-position: 0 0, 3px 3px; }
 .patron-8 { background-image: linear-gradient(var(--patron-trazo), var(--patron-trazo)), linear-gradient(var(--patron-trazo), var(--patron-trazo)); background-size: 100% 2px, 2px 100%; background-position: center, center; background-repeat: no-repeat; }
 .patron-sin-dato { background-image: repeating-linear-gradient(90deg, var(--patron-trazo) 0 2px, transparent 2px 4px), repeating-linear-gradient(0deg, var(--patron-trazo) 0 2px, transparent 2px 4px); opacity: 0.85; }
-.leyenda-lista { list-style: none; margin: var(--esp-2) 0; padding: 0; }
+.leyenda-lista { list-style: none; margin: var(--esp-2) 0; padding: 0; max-width: 40rem; } /* D-14: la etiqueta nunca queda a más de 40 rem de su n */
 .leyenda-fila { display: flex; gap: var(--esp-3); align-items: center; padding: var(--esp-1) 0; }
 .leyenda-texto { flex: 1; word-break: break-word; }
-.leyenda-n { font-size: var(--fs-12); color: var(--text-muted); }
+.leyenda-n { font-size: var(--fs-12); color: var(--text-muted); text-align: right; font-variant-numeric: tabular-nums; min-width: 5rem; }
 .simbolo { width: 1.2em; text-align: center; font-weight: 600; }
 .encabezado-cmp { font-weight: 600; word-break: break-word; }
 #cmp-tabla th { text-align: left; font-size: var(--fs-12); }
@@ -318,6 +318,13 @@ table.rejilla-prop th, table.rejilla-prop td { height: var(--h-fila); padding: v
 #lista-mediciones td.num, #lista-mediciones th.num { text-align: right; font-variant-numeric: tabular-nums slashed-zero; }
 details.vista-previa { margin: var(--esp-3) 0; }
 details.vista-previa > summary { cursor: pointer; padding: var(--esp-2) 0; font-size: var(--fs-12); color: var(--text-muted); }
+
+/* inspector Boceto como rejilla de parámetros nombre | campo (D-14) */
+.rejilla-param { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--esp-2) var(--esp-3); align-items: center; margin: var(--esp-2) 0; }
+.rejilla-param .param-nombre { color: var(--text-muted); font-size: var(--fs-12); }
+.rejilla-param .param-campo { min-width: 0; }
+.rejilla-param .param-campo > input, .rejilla-param .param-campo > select { width: 100%; }
+.fila-botones { display: inline-flex; flex-wrap: wrap; gap: var(--esp-1); }
 
 /* tabla de elementos (T10) */
 .tabla-barra { margin-top: 0; }
