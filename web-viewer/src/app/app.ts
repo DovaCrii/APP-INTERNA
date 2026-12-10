@@ -19,6 +19,7 @@ import { colorToken } from "../ui/tokens";
 import { el, reemplazar, tablaClaveValor } from "../ui/dom";
 import { Pestanas } from "../ui/pestanas";
 import { PanelEstructura } from "../estructura/panel";
+import { PanelTabla } from "../tabla/panel";
 import { atributosDisponibles, clasificar, type Clasificacion, type DefAtributo } from "../color/coloreo";
 import { aplicarColoreo, hayColoreo, quitarColoreo } from "../color/aplicar";
 import { PanelLeyenda, type VMComparacion } from "../leyenda/panel";
@@ -129,12 +130,13 @@ export class App {
   private cols: Record<string, THREE.Color>;
   private docks!: Docks;
   private estructura: PanelEstructura;
+  private tabla!: PanelTabla;
   private leyenda: PanelLeyenda;
   private panelCorte: PanelCorte;
   shell!: Shell;
   private cinta!: Cinta;
-  /** Comandos del registro aún sin implementación: no se dibujan (D6). T10 quita «abrir-tabla». */
-  private readonly noImplementados = new Set(["abrir-tabla"]);
+  /** Comandos del registro aún sin implementación: no se dibujan (D6). Vacío desde T10 (la Tabla ya existe). */
+  private readonly noImplementados = new Set<string>();
   private panelVistas: PanelVistas;
   private contCorte = el("div", { id: "corte" });
 
@@ -165,7 +167,7 @@ export class App {
       listas: { izq: $("tabs-izq"), der: $("tabs-der"), inf: $("tabs-inf") },
       cuerpos: { izq: $("panel-izq"), der: $("panel-der"), inf: $("dock-inf-cuerpo") },
       menus: { izq: $("menu-izq"), der: $("menu-der"), inf: $("menu-inf") },
-      // Árbol · Capas · Vistas | Propiedades · Medición · Boceto | Leyenda · Resultados. «Tabla» (T10) y «Mensajes» (sin contenido definido) se ocultan (D6).
+      // Árbol · Capas · Vistas | Propiedades · Medición · Boceto | Tabla · Leyenda · Resultados. «Mensajes» (sin contenido definido) se oculta (D6).
       paneles: [
         { id: "estructura", etiqueta: "Árbol", panel: "estructura", defecto: "izq" },
         { id: "capas", etiqueta: "Capas", panel: "capas", defecto: "izq" },
@@ -173,10 +175,11 @@ export class App {
         { id: "propiedades", etiqueta: "Propiedades", panel: "propiedades", defecto: "der" },
         { id: "medicion", etiqueta: "Medición", panel: "medicion", defecto: "der" },
         { id: "boceto", etiqueta: "Boceto", panel: "boceto", defecto: "der" },
+        { id: "tabla", etiqueta: "Tabla", panel: "tabla", defecto: "inf" },
         { id: "leyenda", etiqueta: "Leyenda", panel: "leyenda", defecto: "inf" },
         { id: "resultados", etiqueta: "Resultados", panel: "resultados", defecto: "inf" },
       ],
-      iniciales: { izq: "capas", der: "propiedades", inf: "leyenda" },
+      iniciales: { izq: "capas", der: "propiedades", inf: "tabla" },
       anchoActual: (r) => this.shell.layout[r].ancho,
       fijarAncho: (r, px) => {
         this.shell.fijarAncho(r, px);
@@ -188,6 +191,7 @@ export class App {
     $("tabs-inf").addEventListener("click", () => {
       if (!this.shell.visibles().inf) this.alternarDock("inf");
     });
+    this.tabla = new PanelTabla($("tabla"), (id) => this.seleccionar(this.expandirGrupo(id)));
     this.estructura = new PanelEstructura($("estructura"), (id) => this.seleccionar(this.expandirGrupo(id)));
     this.leyenda = new PanelLeyenda($("leyenda"), {
       alElegirAtributo: (k) => this.colorearPor(k),
@@ -295,6 +299,7 @@ export class App {
     this.corteTexto = this.textoDeCaja(cajaDeBBox(m.bbox, m.marco));
     this.aplicarXray();
     this.estructura.mostrar(m.elementos, cfg.capas);
+    this.tabla.mostrar(m.elementos);
     this.seleccionar([]);
     this.limpiarMedicion();
     this.boceto = new Boceto(`jej.boceto.${cfg.linea}`);
@@ -510,6 +515,7 @@ export class App {
       case "abrir-vistas": this.abrirPanel("vistas"); break;
       case "abrir-propiedades": this.abrirPanel("propiedades"); break;
       case "abrir-leyenda": this.abrirPanel("leyenda"); break;
+      case "abrir-tabla": this.abrirPanel("tabla"); break;
       case "guardar-vista": this.abrirPanel("vistas"); document.getElementById("vista-nombre")?.focus(); break;
       case "corte-alternar":
         if (this.corteActivo) this.apagarCorte();
@@ -703,6 +709,7 @@ export class App {
     this.reconstruirResalte();
     this.pintarPropiedades();
     this.estructura.sincronizar(ids);
+    this.tabla.sincronizar(ids);
     this.sincronizarFilaCmp();
     this.esc.pedirRender();
     this.actualizarUrl();
@@ -1478,6 +1485,8 @@ export class App {
         if (b) self.nav.encuadrar(b);
         return !!b;
       },
+      /** Selecciona por jej_id como lo haría un clic en 3D (pruebas de sincronía). */
+      seleccionar: (ids: string[]) => self.seleccionar(ids),
       ultimaMedicion: () => self.medActual,
       mediciones: () => ({ lista: [...self.mediciones], texto: formatoTecnico(self.mediciones) }),
       boceto: () => self.exportarBoceto(),
@@ -1490,6 +1499,12 @@ export class App {
       cargarVersion: (n: number) => self.cargarVersion(n),
       /** Ejecuta un comando del registro por su id (cinta, teclado y ayuda llaman al mismo punto). */
       ejecutar: (id: string) => self.ejecutar(id),
+      /** Prueba de D6: marca o desmarca un comando como «sin implementar» (la cinta lo oculta). */
+      ocultarComando: (id: string, oculto: boolean) => {
+        if (oculto) self.noImplementados.add(id);
+        else self.noImplementados.delete(id);
+        self.cinta.refrescar();
+      },
       shell: () => ({ layout: JSON.parse(JSON.stringify(self.shell.layout)), visibles: self.shell.visibles(), lienzo: self.shell.lienzo, hoja: self.shell.hoja, invalido: self.shell.layoutInvalido }),
       /** Frustum de la cámara activa y tamaño del lienzo (prueba de redimensión, v3 T5). */
       frustum() {

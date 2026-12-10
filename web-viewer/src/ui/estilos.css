@@ -233,3 +233,22 @@ table.rejilla-prop td.prop-valor { font-size: var(--fs-13); overflow-wrap: anywh
 table.rejilla-prop td.prop-valor.num { text-align: right; font-variant-numeric: tabular-nums slashed-zero; }
 table.rejilla-prop td.prop-unidad { font-size: var(--fs-12); color: var(--text-muted); }
 table.rejilla-prop th, table.rejilla-prop td { height: var(--h-fila); padding: var(--esp-1) var(--esp-2); border-bottom: 1px solid var(--border); vertical-align: top; }
+
+/* tabla de elementos (T10) */
+.tabla-barra { margin-top: 0; }
+.tabla-conteo { margin: 0; color: var(--text-muted); font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
+.tabla-scroll { overflow: auto; }
+table.tabla-datos { width: 100%; border-collapse: collapse; font-size: var(--fs-13); }
+table.tabla-datos th { position: sticky; top: 0; z-index: 1; background: var(--surface-3); height: var(--h-cabecera-tabla); text-align: left; font-size: var(--fs-12); font-weight: 600; color: var(--text-muted); border-bottom: 1px solid var(--border-strong); padding: 0 var(--esp-2); }
+table.tabla-datos td { height: var(--h-fila); padding: 0 var(--esp-2); border-bottom: 1px solid var(--border); }
+table.tabla-datos tbody tr:nth-child(even) { background: var(--zebra); }
+table.tabla-datos tbody tr:hover { background: var(--hover-bg); cursor: default; }
+table.tabla-datos tbody tr[aria-current="true"] { background: var(--sel-bg); }
+table.tabla-datos tbody tr[aria-current="true"] td:first-child { border-left: 3px solid var(--sel-borde); }
+table.tabla-datos tr.tabla-vacia { background: transparent; }
+button.orden-col { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: var(--esp-1); cursor: pointer; font: inherit; color: inherit; height: 100%; }
+button.orden-col:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+th[aria-sort="ascending"] button.orden-col::after { content: "\25B2"; font-size: var(--fs-12); }
+th[aria-sort="descending"] button.orden-col::after { content: "\25BC"; font-size: var(--fs-12); }
+button.enlace-fila { all: unset; cursor: pointer; color: var(--primary); text-decoration: underline; }
+button.enlace-fila:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }

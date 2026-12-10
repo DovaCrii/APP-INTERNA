@@ -4,12 +4,12 @@ import { abrir, expect } from "./util";
 
 const nombres = (page: Page, lista: string) => page.locator(`${lista} [role=tab]`).allInnerTexts();
 
-test("T8: pestañas de cada dock según la ficha (Tabla y Mensajes ocultos por D6)", async ({ page }) => {
+test("T8: pestañas de cada dock según la ficha (Mensajes oculto por D6; Tabla llega con T10)", async ({ page }) => {
   await abrir(page);
   expect(await nombres(page, "#tabs-izq")).toEqual(["Árbol", "Capas", "Vistas"]);
   expect(await nombres(page, "#tabs-der")).toEqual(["Propiedades", "Medición", "Boceto"]);
-  expect(await nombres(page, "#tabs-inf")).toEqual(["Leyenda", "Resultados"]);
-  await expect(page.locator("#tabs-inf [role=tab]", { hasText: /Tabla|Mensajes/ })).toHaveCount(0);
+  expect(await nombres(page, "#tabs-inf")).toEqual(["Tabla", "Leyenda", "Resultados"]);
+  await expect(page.locator("#tabs-inf [role=tab]", { hasText: /Mensajes/ })).toHaveCount(0);
   for (const id of ["#tabs-izq", "#tabs-der", "#tabs-inf"]) await expect(page.locator(id)).toHaveAttribute("role", "tablist");
 });
 

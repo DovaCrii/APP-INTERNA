@@ -3,7 +3,7 @@ import { test } from "@playwright/test";
 import { COMANDOS, PESTANAS_CINTA } from "../src/ui/shell/comandos";
 import { abrir, expect, tecla } from "./util";
 
-const NO_IMPL = new Set(["abrir-tabla"]); // T10 lo implementa y debe quitarlo de la lista de App.noImplementados y de aquí
+const NO_IMPL = new Set<string>(); // comandos del registro sin implementar (D6); vacío desde T10
 const esperados = (p: string) => COMANDOS.filter((c) => c.pestana === p && !NO_IMPL.has(c.id)).map((c) => c.id);
 const ids = (page: import("@playwright/test").Page) => page.locator("#barra-cad button[data-cmd]").evaluateAll((bs) => bs.filter((b) => !(b as HTMLElement).hidden).map((b) => (b as HTMLElement).dataset.cmd));
 const tab = (page: import("@playwright/test").Page, id: string) => page.locator(`#cinta-tab-${id}`);
@@ -51,13 +51,20 @@ test("T7: cada pestaña muestra exactamente sus comandos del registro (sin los n
   }
 });
 
-test("T7 D6: «abrir-tabla» existe en el registro pero no se dibuja en ninguna pestaña", async ({ page }) => {
+test("T7 D6: un comando marcado sin implementar no se dibuja (se prueba con uno forzado) y «abrir-tabla» ya sí aparece", async ({ page }) => {
   await abrir(page);
-  expect(COMANDOS.some((c) => c.id === "abrir-tabla")).toBe(true); // control: el comando sí existe
-  for (const p of PESTANAS_CINTA) {
-    await tab(page, p.id).click();
-    await expect(page.locator('[data-cmd="abrir-tabla"], [data-cmd-menu="abrir-tabla"]')).toHaveCount(0);
-  }
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await tab(page, "modelo").click();
+  await expect(page.locator('#barra-cad [data-cmd="abrir-tabla"]')).toHaveCount(1);
+  // control: ocultarlo desde el estado de la app lo quita de la cinta
+  await page.evaluate(() => (window as any).__jej.ocultarComando("abrir-tabla", true));
+  await tab(page, "vista").click();
+  await tab(page, "modelo").click();
+  await expect(page.locator('#barra-cad [data-cmd="abrir-tabla"]')).toHaveCount(0);
+  await page.evaluate(() => (window as any).__jej.ocultarComando("abrir-tabla", false));
+  await tab(page, "vista").click();
+  await tab(page, "modelo").click();
+  await expect(page.locator('#barra-cad [data-cmd="abrir-tabla"]')).toHaveCount(1);
 });
 
 test("T7: Resultados sin datos dice que el motor hidráulico no está integrado y no deja una barra vacía", async ({ page }) => {
