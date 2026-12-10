@@ -97,7 +97,7 @@
     ],
     "esperado": {
       "no_evaluado": "NODO_SIN_CARGA_FIJA",
-      "nodos": [
+      "lineas": [
         "FX-RB"
       ]
     }
