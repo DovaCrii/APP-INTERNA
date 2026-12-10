@@ -1,13 +1,15 @@
 # Estado del proyecto (actualizado 2026-12-10)
 
 ## Confirmado [H]
-- Encargo 1 (contratos, kernel, Django) cerrado: `docs/INFORME_ENCARGO1.md`. Encargo 2 (visor mínimo reconstruido) cerrado en la rama `encargo-2-visor-min`: `docs/INFORME_ENCARGO2.md`.
+- Encargo 1 (contratos, kernel, Django) cerrado: `docs/INFORME_ENCARGO1.md`. Encargo 2 (visor mínimo reconstruido) cerrado en la rama `encargo-2-visor-min`: `docs/INFORME_ENCARGO2.md`. Encargo 3 (tokens de diseño, tema claro/oscuro, marca, fuentes y a11y del visor) implementado en `encargo-3-ux-visor`, sin push: `docs/INFORME_ENCARGO3.md`, ADR 0024 (propuesto).
 - El visor original NO es recuperable; el actual es una reconstrucción por contrato (ADR 0023, `docs/visor/CONTRATO_FUNCIONAL.md`).
-- Línea base de verificación al cerrar el encargo 2 (la skill `/verificar-cambios` la compara): lint verde; 163 pruebas Python (pytest sin e2e), 85 Vitest, 2 E2E de Django y 29 E2E de Playwright.
+- Línea base de verificación al cerrar el encargo 3 (la skill `/verificar-cambios` la compara): lint verde; 163 pruebas Python (pytest sin e2e), **151 Vitest**, 2 E2E de Django y **46 E2E de Playwright**. (Encargo 2: 85 Vitest y 29 E2E.)
 - Marcos y SHA canónico: ADR 0004 y 0005 (`jej.canonico/2`). QA: `jej.reglas/2` (`publicable = falla == 0 y no_evaluado == 0`).
 
 ## Propuesto (no decidido)
 - ADR 0002 (pila del servidor: Django ASGI + htmx + ninja + django-tasks-db), **condicionado al spike S1b** (SQLite frente a PostgreSQL): `docs/INFORME_GATE_S0_S2.md`.
+
+- ADR 0024 (tokens y marca del visor; Svelte 5 no se adopta hasta el spike S4).
 
 ## Pendiente del usuario
 - C-15: EPSG, datum vertical y si los orígenes de L1–L4 son UTM de cuadrícula o plano topográfico local.
@@ -17,4 +19,4 @@
 - Ubicación y versionado del «plan v2» (lo citan README y ADR, pero no está en el repositorio).
 
 ## No implementado
-Ver «Límites y pendiente» en `docs/INFORME_ENCARGO2.md` y «Límites conocidos» en `docs/INFORME_ENCARGO1.md`.
+Ver «Límites y pendiente» en `docs/INFORME_ENCARGO2.md`, «Límites» en `docs/INFORME_ENCARGO3.md` y «Límites conocidos» en `docs/INFORME_ENCARGO1.md`. Pendiente de UX (ESPEC v01 P0/P1): plantillas Django, formato es-CL, atajos con foco en el lienzo, selector de color del lienzo, revisión manual con lectores de pantalla; y subir vitest (npm audit).

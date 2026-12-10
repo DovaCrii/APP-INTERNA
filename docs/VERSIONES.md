@@ -19,6 +19,9 @@
 | vite | 8.4.2 | npm (visor) |
 | @playwright/test | 1.65.2 | npm (E2E con el Chrome instalado, `channel: "chrome"`) |
 | @types/three | 0.187.0 | npm |
+| @fontsource/inter | 5.3.1 | npm (devDependency, OFL-1.1; solo `latin-400` y `latin-600`; autoalojada en el build, sin CDN) |
+| @fontsource/space-grotesk | 5.3.1 | npm (devDependency, OFL-1.1; solo `latin-700`; marca y títulos) |
+| @axe-core/playwright | 4.14.1 | npm (devDependency; arrastra axe-core 4.14.1, MPL-2.0; solo pruebas) |
 | pixi | 0.86.0 | scoop |
 | Caddy | 2.11.9 | scoop (no usado en el encargo 1) |
 
