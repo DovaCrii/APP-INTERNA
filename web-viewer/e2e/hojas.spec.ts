@@ -50,11 +50,8 @@ test.describe("D-1 control negativo (640×400)", () => {
   test.use({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 });
   test("con el top calculado desde tokens y la cabecera en 2 líneas la hoja invade la cinta (la prueba detecta la regresión)", async ({ page }) => {
     await abrir(page);
-    // D-11 evita el salto de línea de la cabecera a 640 px con «Preferencias»; se fuerza de nuevo (botones sueltos) para reproducir la cabecera en 2 líneas
-    await page.evaluate(() => {
-      document.getElementById("cabecera")!.dataset.pref = "0";
-      document.getElementById("preferencias")!.hidden = true;
-    });
+    // D-11 evita el salto de línea de la cabecera a 640 px con «Preferencias»; se fuerza de nuevo (botones sueltos, por CSS porque el observador restablece data-pref) para reproducir la cabecera en 2 líneas
+    await page.addStyleTag({ content: "#cabecera { flex-wrap: wrap !important; } #cabecera #densidad, #cabecera #tema { display: inline-flex !important; } #preferencias { display: none !important; } #cabecera #versiones, #cabecera #titulo-docks { flex-wrap: wrap !important; }" });
     await page.addStyleTag({ content: '#app[data-modo-ancho="hojas"] #panel-der { top: calc(var(--h-titulo) + var(--h-cinta)) !important; }' });
     await page.locator('button[data-cmd="dock-der"]').click();
     const hoja = await rect(page, "#panel-der");
