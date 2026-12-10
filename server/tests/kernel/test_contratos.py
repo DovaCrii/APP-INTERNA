@@ -23,7 +23,7 @@ CASOS = [
 
 
 def test_hay_veintitres_esquemas():
-    assert len(contratos.nombres()) == 24
+    assert len(contratos.nombres()) == 25
 
 
 @pytest.mark.parametrize(
