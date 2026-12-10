@@ -226,3 +226,66 @@ def test_migracion_comentarios_de_mandante_pasan_a_compartido(inc, autor, proyec
     mig.comentarios_de_mandante_son_compartidos(apps, None)
     assert ComentarioIncidencia.objects.get(pk=interno.pk).visibilidad == "INTERNO"
     assert ComentarioIncidencia.objects.get(pk=de_mandante.pk).visibilidad == "COMPARTIDO"
+
+
+# --- ADR 0031: fechas de registro y anulación
+def _avance(linea, autor, **kw):
+    import datetime as dt
+
+    from seguimiento.models import AvanceElemento
+
+    return AvanceElemento.objects.create(
+        line=linea, jej_id="FX-L1-S01", completado=True, fecha_declaracion=dt.date(2026, 12, 1),
+        declarado_por=autor, **kw,
+    )  # fmt: skip
+
+
+def test_avance_guarda_fecha_de_registro_del_servidor_y_motivos(linea, dv1, autor):
+    a = _avance(linea, autor)
+    assert a.creado_en is not None and a.verificado_en is None
+    assert a.motivo_registro == "" and a.motivo_verificacion == ""
+
+
+def test_verificado_en_sin_verificador_se_rechaza(linea, dv1, autor):
+    from django.db import IntegrityError, transaction
+    from django.utils import timezone
+
+    with pytest.raises(IntegrityError), transaction.atomic():
+        _avance(linea, autor, verificado_en=timezone.now())
+
+
+def test_el_update_de_verificacion_admite_verificado_en_y_motivo(linea, dv1, autor, revisor):
+    import datetime as dt
+
+    from django.utils import timezone
+    from seguimiento.models import AvanceElemento
+
+    a = _avance(linea, autor)
+    n = AvanceElemento.objects.filter(pk=a.pk, verificado_por__isnull=True).update(
+        verificado_por=revisor, fecha_verificacion=dt.date(2026, 12, 2),
+        verificado_en=timezone.now(), motivo_verificacion="m",
+    )  # fmt: skip
+    assert n == 1
+    with pytest.raises(AuditoriaInmutable):
+        AvanceElemento.objects.filter(pk=a.pk).update(motivo_registro="otro")
+
+
+def test_anulacion_es_inmutable_unica_y_exige_motivo(linea, dv1, autor, coordinador):
+    from django.db import IntegrityError, transaction
+    from seguimiento.models import AnulacionAvance
+
+    a = _avance(linea, autor)
+    an = AnulacionAvance.objects.create(
+        avance=a, anulada_por=coordinador, motivo="error de captura"
+    )
+    assert an.anulada_en is not None
+    an.motivo = "otro"
+    with pytest.raises(AuditoriaInmutable):
+        an.save()
+    with pytest.raises(AuditoriaInmutable):
+        an.delete()
+    with pytest.raises(IntegrityError), transaction.atomic():
+        AnulacionAvance.objects.create(avance=a, anulada_por=coordinador, motivo="otra vez")
+    b = _avance(linea, autor)
+    with pytest.raises(IntegrityError), transaction.atomic():
+        AnulacionAvance.objects.create(avance=b, anulada_por=coordinador, motivo="")

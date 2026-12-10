@@ -216,7 +216,15 @@ class VinculoTareaElemento(_Inmutable):
 class _AvanceQuerySet(models.QuerySet):
     """Solo se admite el UPDATE de verificación (`verificado_por`, `fecha_verificacion`); nada se borra."""
 
-    _CAMPOS_VERIFICACION = frozenset({"verificado_por", "verificado_por_id", "fecha_verificacion"})
+    _CAMPOS_VERIFICACION = frozenset(
+        {
+            "verificado_por",
+            "verificado_por_id",
+            "fecha_verificacion",
+            "verificado_en",
+            "motivo_verificacion",
+        }
+    )
 
     def update(self, **kwargs):
         if not kwargs or not set(kwargs) <= self._CAMPOS_VERIFICACION:
@@ -245,7 +253,12 @@ class AvanceElemento(models.Model):
         U, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
     fecha_verificacion = models.DateField(null=True, blank=True)
+    # Fecha del HECHO = `fecha_declaracion` / `fecha_verificacion` (la declara el usuario). Fecha de REGISTRO =
+    # `creado_en` / `verificado_en` (la pone el servidor; nunca se acepta del cliente). ADR 0031.
     creado_en = models.DateTimeField(auto_now_add=True)
+    verificado_en = models.DateTimeField(null=True, blank=True)
+    motivo_registro = models.TextField(blank=True, default="")  # exigido si la fecha ≤ último corte
+    motivo_verificacion = models.TextField(blank=True, default="")
 
     def save(self, *args, **kwargs):
         if not self._state.adding:
@@ -270,6 +283,30 @@ class AvanceElemento(models.Model):
                 | (Q(verificado_por__isnull=False, fecha_verificacion__isnull=False)),
                 name="avance_verificacion_completa_o_vacia",
             ),
+            # verificado_en sin verificador es incoherente (el inverso puede darse en filas anteriores al ADR 0031).
+            models.CheckConstraint(
+                condition=Q(verificado_en__isnull=True) | Q(verificado_por__isnull=False),
+                name="avance_verificado_en_exige_verificador",
+            ),
+        ]
+
+
+class AnulacionAvance(_Inmutable):
+    """Anulación de una declaración de avance (corrección). Una por declaración; no se edita ni se borra.
+
+    El cálculo deja de contar la declaración desde `anulada_en`; el dato correcto se declara aparte (ADR 0031).
+    """
+
+    avance = models.OneToOneField(
+        AvanceElemento, on_delete=models.PROTECT, related_name="anulacion"
+    )
+    anulada_por = models.ForeignKey(U, on_delete=models.PROTECT, related_name="+")
+    motivo = models.TextField()
+    anulada_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=~Q(motivo=""), name="anulacion_exige_motivo"),
         ]
 
 
