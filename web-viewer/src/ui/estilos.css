@@ -121,5 +121,8 @@ button.vista-tarjeta img { display: block; width: 160px; height: 90px; max-width
 
 /* modo presentación: sin paneles, cabecera ni barra CAD; la barra de estado (insignia de georreferencia) sigue visible */
 #app[data-presentacion="true"] { grid-template-columns: 0 1fr 0; grid-template-rows: 0 1fr 0 28px; }
-#app[data-presentacion="true"] #cabecera, #app[data-presentacion="true"] #barra-cad { display: none; }
+#app[data-presentacion="true"] #barra-cad { display: none; }
+/* la cabecera sale de la vista pero conserva el h1 (solo lectores): la página sigue teniendo encabezado de nivel 1 */
+#app[data-presentacion="true"] #cabecera > :not(h1) { display: none; }
+#app[data-presentacion="true"] #cabecera { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 #aviso-presentacion { position: absolute; left: var(--esp-4); bottom: var(--esp-4); z-index: 5; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radio-2); padding: var(--esp-2) var(--esp-3); }

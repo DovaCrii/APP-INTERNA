@@ -95,7 +95,6 @@ export class PanelEstructura {
           "aria-setsize": hermanos.length,
           "aria-expanded": f.expandido === null ? null : String(f.expandido),
           "aria-selected": String(sel),
-          "aria-label": n.tipo === "elemento" ? n.etiqueta : `${n.etiqueta} (${n.hojas} elementos)`,
           tabindex: n.id === this.foco ? "0" : "-1",
           class: "arbol-fila",
           style: `padding-left: calc(var(--esp-3) * ${f.nivel - 1} + var(--esp-2))`,

@@ -3,11 +3,11 @@ import { test } from "@playwright/test";
 import { abrir, estado, expect, tecla } from "./util";
 import { BASE_RENDER, infoRender, LIENZO_BASE } from "./util-v2";
 
-test("T9: T entra y sale; en presentación no hay paneles, cabecera ni barra CAD y la insignia de georreferencia sigue visible", async ({ page }) => {
+test("T9: T entra y sale; en presentación no hay paneles, controles de cabecera ni barra CAD y la insignia de georreferencia sigue visible", async ({ page }) => {
   await abrir(page);
   await tecla(page, "T");
   expect((await estado(page)).presentacion).toBe(true);
-  for (const id of ["#panel-izq", "#panel-der", "#cabecera", "#barra-cad"]) await expect(page.locator(id)).toBeHidden();
+  for (const id of ["#panel-izq", "#panel-der", "#tema", "#versiones", "#barra-cad"]) await expect(page.locator(id)).toBeHidden();
   await expect(page.locator("#estado-georef")).toBeVisible();
   await expect(page.locator("#estado-georef")).toContainText("Georreferencia NO validada");
   await expect(page.locator("#estado-epsg")).toBeVisible();
@@ -18,7 +18,7 @@ test("T9: T entra y sale; en presentación no hay paneles, cabecera ni barra CAD
   expect(b.width).toBeGreaterThan(LIENZO_BASE.width); // el lienzo aprovecha el espacio de los paneles
   await tecla(page, "T");
   expect((await estado(page)).presentacion).toBe(false);
-  for (const id of ["#panel-izq", "#panel-der", "#cabecera", "#barra-cad"]) await expect(page.locator(id)).toBeVisible();
+  for (const id of ["#panel-izq", "#panel-der", "#tema", "#versiones", "#barra-cad"]) await expect(page.locator(id)).toBeVisible();
 });
 
 test("T9: la insignia también se ve en presentación con georreferencia validada", async ({ page }) => {
