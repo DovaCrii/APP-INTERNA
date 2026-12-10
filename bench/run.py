@@ -173,6 +173,19 @@ def main() -> int:
         "residuo_continuidad_m3_s": sol_hid.residuo_continuidad_m3_s,
     }
 
+    # H1b: demanda baja (muchos tubos en la banda de transición), informativo y con campo `convergido`.
+    # El método antiguo no converge aquí; HERMITE_CUBICA_RE sí (ADR 0026). Sin umbral.
+    correr_baja = _caso_hid_red_sint(1000, "HERMITE_CUBICA_RE", (1e-4, 5e-4))
+    sol_baja = correr_baja()
+    casos.append(_fila("hid_red_sint_1000_baja_demanda", _tiempo(correr_baja)))
+    casos[-1]["verificacion"] = {
+        "tubos": 1000,
+        "metodo_transicion": "HERMITE_CUBICA_RE",
+        "convergido": sol_baja.convergido,
+        "iteraciones": sol_baja.iteraciones,
+        "residuo_continuidad_m3_s": sol_baja.residuo_continuidad_m3_s,
+    }
+
     with tempfile.TemporaryDirectory() as tmp:
         destino = Path(tmp) / "planta.dxf"
         casos.append(
