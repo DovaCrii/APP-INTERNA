@@ -19,7 +19,7 @@ for (const tema of ["claro", "oscuro"] as const) {
     await page.evaluate((t) => (document.documentElement.dataset.tema = t), tema);
     await page.locator("#tab-capas").click();
     const cb = page.locator("label.fila-capa input").first();
-    const st = () => cb.evaluate((e) => { const s = getComputedStyle(e), a = getComputedStyle(e, "::after"); return { app: s.appearance, w: s.width, h: s.height, bw: s.borderTopWidth, bc: s.borderTopColor, bg: s.backgroundColor, visto: a.backgroundColor, content: a.content, fila: e.closest("label")!.getBoundingClientRect().height }; });
+    const st = () => cb.evaluate((e) => { const s = getComputedStyle(e), a = getComputedStyle(e, "::after"); return { app: s.appearance, w: s.width, h: s.height, bw: s.borderTopWidth, bc: s.borderTopColor, bg: s.backgroundColor, visto: a.borderRightColor, content: a.content, fila: e.closest("label")!.getBoundingClientRect().height }; });
     const sin = await (async () => { if (await cb.isChecked()) await cb.uncheck(); return st(); })();
     expect(sin).toMatchObject({ app: "none", w: "16px", h: "16px", bw: "1px", bc: await token(page, "--border-strong"), bg: await token(page, "--surface") });
     expect(sin.fila).toBeGreaterThanOrEqual(24);
@@ -39,6 +39,15 @@ test("D-15: el filtro de la tabla usa --surface, borde --border-strong y la altu
   expect(r).toMatchObject({ bg: await token(page, "--surface"), bc: await token(page, "--border-strong"), bw: "1px" });
   const control = await page.evaluate(() => { const d = document.createElement("div"); d.style.height = "var(--control-h)"; document.body.append(d); const h = d.getBoundingClientRect().height; d.remove(); return h; });
   expect(r.h).toBeGreaterThanOrEqual(control - 1);
+});
+
+test("D-15: la fila de cada casilla de capa mide al menos 24×24 px (objetivo de puntero) y una casilla sin fila de 16 px se detecta", async ({ page }) => {
+  await abrir(page);
+  await page.locator("#tab-capas").click();
+  const filas = await page.locator("label.fila-capa").evaluateAll((ls) => ls.map((l) => { const r = l.getBoundingClientRect(); return [r.width, r.height]; }));
+  for (const [w, h] of filas) expect(Math.min(w, h)).toBeGreaterThanOrEqual(24);
+  const solo = await page.evaluate(() => { const c = document.createElement("input"); c.type = "checkbox"; document.body.append(c); const r = c.getBoundingClientRect(); c.remove(); return Math.min(r.width, r.height); });
+  expect(solo).toBeLessThan(24); // negativo: sin fila, la casilla sola no cumple 2.5.8
 });
 
 test("D-15 negativo: con el estilo nativo de casilla (appearance: auto) la medición detecta que ya no es la casilla propia", async ({ page }) => {

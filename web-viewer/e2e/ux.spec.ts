@@ -109,7 +109,9 @@ test("UX-4: todos los controles visibles miden al menos 24×24 px (WCAG 2.5.8), 
   const chicos = await page.evaluate(() => {
     const out: string[] = [];
     for (const el of document.querySelectorAll<HTMLElement>("button, select, input")) {
-      const r = el.getBoundingClientRect();
+      // D-15: la casilla mide 1 rem; su objetivo de puntero es la fila (label) que la contiene, que debe medir >= 24 px; una casilla sin fila se mide a sí misma
+      const objetivo = el instanceof HTMLInputElement && el.type === "checkbox" ? (el.closest("label") ?? el) : el;
+      const r = objetivo.getBoundingClientRect();
       if (r.width === 0 && r.height === 0) continue;
       if (r.width < 24 || r.height < 24) out.push(`${el.tagName}#${el.id || el.dataset.cad || el.dataset.bt || el.dataset.capa || ""} ${r.width}×${r.height}`);
     }
