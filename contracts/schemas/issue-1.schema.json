@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:issue:1",
+  "title": "Incidencia JEJ v1 (defecto, consulta, observación o tarea anclada a un elemento)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "proyecto", "tipo", "titulo", "descripcion", "prioridad", "estado", "visibilidad", "ancla", "personas", "resolucion", "motivo", "vence", "relojes", "historial", "version", "es_fixture"],
+  "properties": {
+    "schema": { "const": "jej.issue/1" },
+    "id": { "type": "string", "pattern": "^INC-[0-9]{6}$" },
+    "proyecto": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+    "tipo": { "enum": ["DEFECTO", "CONSULTA", "OBSERVACION", "TAREA"] },
+    "titulo": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "descripcion": { "type": "string" },
+    "prioridad": { "enum": ["ALTA", "MEDIA", "BAJA"] },
+    "estado": { "enum": ["ABIERTA", "EN_CURSO", "RESUELTA", "CERRADA", "DESCARTADA"] },
+    "visibilidad": { "enum": ["INTERNA", "COMPARTIDA_MANDANTE"] },
+    "ancla": { "$ref": "#/$defs/ancla" },
+    "personas": { "$ref": "#/$defs/personas" },
+    "resolucion": { "type": "string", "description": "Texto de la resolución (obligatorio en RESUELTA y CERRADA)." },
+    "motivo": { "type": "string", "description": "Motivo del descarte (obligatorio en DESCARTADA)." },
+    "vence": { "type": ["string", "null"], "format": "date" },
+    "relojes": {
+      "allOf": [
+        { "$ref": "urn:jej:schema:common:1#/$defs/relojes" },
+        {
+          "properties": {
+            "captura": { "properties": { "procedencia": { "const": "NO_APLICA" } } },
+            "planificacion": { "properties": { "procedencia": { "const": "NO_APLICA" } } }
+          }
+        }
+      ]
+    },
+    "historial": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/evento" } },
+    "version": { "type": "integer", "minimum": 1 },
+    "es_fixture": { "type": "boolean" }
+  },
+  "allOf": [
+    { "if": { "properties": { "estado": { "enum": ["RESUELTA", "CERRADA"] } }, "required": ["estado"] },
+      "then": { "properties": { "resolucion": { "minLength": 1 } } } },
+    { "if": { "properties": { "estado": { "const": "DESCARTADA" } }, "required": ["estado"] },
+      "then": { "properties": { "motivo": { "minLength": 1 } } } }
+  ],
+  "$defs": {
+    "persona": { "type": "string", "pattern": "^U-[0-9]{4,}$" },
+    "personas": {
+      "type": "object", "additionalProperties": false,
+      "required": ["autor", "responsable", "resuelta_por", "cerrada_por"],
+      "properties": {
+        "autor": { "$ref": "#/$defs/persona" },
+        "responsable": { "$ref": "#/$defs/persona" },
+        "resuelta_por": { "oneOf": [{ "$ref": "#/$defs/persona" }, { "type": "null" }] },
+        "cerrada_por": { "oneOf": [{ "$ref": "#/$defs/persona" }, { "type": "null" }] }
+      }
+    },
+    "ancla": {
+      "type": "object", "additionalProperties": false,
+      "required": ["jej_id", "clase_elemento", "linea", "design_version_numero", "route_sha256"],
+      "properties": {
+        "jej_id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+        "clase_elemento": { "enum": ["NODO", "TRAMO", "COMPONENTE", "SOPORTE"] },
+        "linea": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+        "design_version_numero": { "type": "integer", "minimum": 1 },
+        "route_sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" },
+        "punto": {
+          "type": "object", "additionalProperties": false,
+          "required": ["e_m", "n_m", "el_m", "georeference_id", "georef_validada"],
+          "properties": {
+            "e_m": { "type": "number" }, "n_m": { "type": "number" }, "el_m": { "type": "number" },
+            "georeference_id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+            "georef_validada": { "type": "boolean" }
+          }
+        },
+        "camara": {
+          "type": "object", "additionalProperties": false,
+          "required": ["tipo", "marco", "pos", "objetivo", "arriba", "fov_deg"],
+          "properties": {
+            "tipo": { "enum": ["PERSPECTIVA", "ORTOGRAFICA"] },
+            "marco": { "enum": ["ESCENA_ZUP_MM", "PROYECTADO_ENEL_M"], "description": "Marco y unidad de pos y objetivo (ADR 0004); arriba es un vector sin unidad." },
+            "pos": { "$ref": "urn:jej:schema:common:1#/$defs/vec3" },
+            "objetivo": { "$ref": "urn:jej:schema:common:1#/$defs/vec3" },
+            "arriba": { "$ref": "urn:jej:schema:common:1#/$defs/vec3" },
+            "fov_deg": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 180 }
+          }
+        }
+      }
+    },
+    "evento": {
+      "type": "object", "additionalProperties": false,
+      "required": ["ts", "actor", "accion", "estado_nuevo", "nota"],
+      "properties": {
+        "ts": { "type": "string", "format": "date-time" },
+        "actor": { "$ref": "#/$defs/persona" },
+        "accion": { "enum": ["CREAR", "INICIAR", "RESOLVER", "VERIFICAR_CERRAR", "RECHAZAR_RESOLUCION", "DESCARTAR", "REABRIR", "REASIGNAR", "COMPARTIR"] },
+        "estado_nuevo": { "enum": ["ABIERTA", "EN_CURSO", "RESUELTA", "CERRADA", "DESCARTADA"] },
+        "nota": { "type": "string" }
+      }
+    }
+  }
+}
