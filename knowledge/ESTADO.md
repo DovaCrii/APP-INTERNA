@@ -17,7 +17,7 @@
 - `PARTIR_TRAMO` (cambia el contrato `changeset/1`) y política de roles más allá de «revisor ≠ autor».
 - Spike S1b.
 - Parámetros reales de L2 con su fuente; insumos OpenPlant/DWG de L1–L4 (D2).
-- Ubicación y versionado del «plan v2» (lo citan README y ADR, pero no está en el repositorio).
+- (Resuelto 2026-12-10) El «plan v2» se versionó con datos ficticios en `knowledge/archivo/PLAN_V2_2026-12-09.md`; las cifras de proyecto reales no están en el repo.
 
 ## No implementado
 Ver «Límites y pendiente» en `docs/INFORME_ENCARGO2.md`, «Límites» en `docs/INFORME_ENCARGO3.md` y «Límites conocidos» en `docs/INFORME_ENCARGO1.md`. Pendiente de UX (ESPEC v01 P0/P1): plantillas Django, formato es-CL, atajos con foco en el lienzo, selector de color del lienzo, revisión manual con lectores de pantalla.
