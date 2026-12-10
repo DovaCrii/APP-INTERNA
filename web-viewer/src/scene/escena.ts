@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { colorToken } from "../ui/tokens";
 
 // Sistema Z-up (CAD): debe fijarse antes de crear cualquier objeto o cámara.
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
@@ -14,12 +15,15 @@ export class Escena {
   private sucio = true;
   /** Cuenta de renders (para pruebas y diagnóstico). */
   renders = 0;
+  /** Se invoca tras cada render real (p. ej. para reubicar rótulos DOM sobre el lienzo). */
+  alRender: (() => void) | null = null;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     // iPad: se limita el pixelRatio a 1,5 (README §2.8).
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, logarithmicDepthBuffer: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    this.scene.background = new THREE.Color(0xd5dbe1); // lienzo neutro (UX §2.1), independiente del tema de la UI
+    this.renderer.localClippingEnabled = true; // caja de sección (encargo 9); sin planos asignados no cambia nada
+    this.scene.background = colorToken("lienzo-escena"); // lienzo neutro (UX §2.1), independiente del tema de la UI
     this.scene.add(this.raiz, this.overlay);
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x667788, 1.6));
     const sol = new THREE.DirectionalLight(0xffffff, 1.4);
@@ -33,6 +37,7 @@ export class Escena {
         this.sucio = false;
         this.renderer.render(this.scene, this.camara);
         this.renders++;
+        this.alRender?.();
       }
       requestAnimationFrame(bucle);
     };
@@ -41,6 +46,27 @@ export class Escena {
 
   pedirRender(): void {
     this.sucio = true;
+  }
+
+  /** Render inmediato y síncrono (pruebas de rendimiento y miniaturas): no cuenta en `renders`. */
+  renderAhora(): void {
+    this.renderer.render(this.scene, this.camara);
+  }
+
+  /** Miniatura PNG (data URL) del lienzo actual, recortada «cover» a ancho×alto. Se renderiza y se copia en la misma tarea. */
+  capturarMiniatura(ancho: number, alto: number): string {
+    this.renderAhora();
+    const src = this.canvas;
+    const c = document.createElement("canvas");
+    c.width = ancho;
+    c.height = alto;
+    const g = c.getContext("2d");
+    if (!g) return "";
+    const k = Math.max(ancho / src.width, alto / src.height);
+    const w = ancho / k;
+    const h = alto / k;
+    g.drawImage(src, (src.width - w) / 2, (src.height - h) / 2, w, h, 0, 0, ancho, alto);
+    return c.toDataURL("image/png");
   }
 
   get aspecto(): number {

@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import type { ModeloCargado } from "../models/glb";
 import { pickear } from "../models/picking";
+import { dentroDeCaja, recortarSegmento } from "../corte/caja";
 
 export type ModoSnap = "Auto" | "Eje" | "Superficie";
 
@@ -81,13 +82,17 @@ export function buscarSnap(args: {
   modo: ModoSnap;
   ignorarFondo: boolean;
   radioPx?: number;
+  /** Planos de la caja de sección activa (D7): lo que queda fuera del corte no engancha. Sin planos, comportamiento original. */
+  corte?: readonly THREE.Plane[] | null;
 }): ResultadoSnap | null {
   const { modelo, camara, rayo, px, ancho, alto, modo, ignorarFondo } = args;
+  const corte = args.corte && args.corte.length ? args.corte : null;
   const radio = args.radioPx ?? RADIO_SNAP_PX;
   const { segmentos, vertices } = datos(modelo);
   if (modo !== "Superficie") {
     let mejorV: { v: Vertice; d: number } | null = null;
     for (const v of vertices) {
+      if (corte && !dentroDeCaja(corte, v.p)) continue;
       const q = aPx(v.p, camara, ancho, alto);
       if (!q) continue;
       const d = Math.hypot(q.x - px.x, q.y - px.y);
@@ -96,7 +101,9 @@ export function buscarSnap(args: {
     if (mejorV) return { tipo: "vértice", punto: mejorV.v.p.clone(), pieza: mejorV.v.id };
     let mejorE: { s: Segmento; p: THREE.Vector3; d: number } | null = null;
     for (const s of segmentos) {
-      const p = cercanoRayoSegmento(rayo.ray.origin, rayo.ray.direction, s.a, s.b);
+      const tramo = corte ? recortarSegmento(s.a, s.b, corte) : ([s.a, s.b] as [THREE.Vector3, THREE.Vector3]);
+      if (!tramo) continue;
+      const p = cercanoRayoSegmento(rayo.ray.origin, rayo.ray.direction, tramo[0], tramo[1]);
       const q = aPx(p, camara, ancho, alto);
       if (!q) continue;
       const d = Math.hypot(q.x - px.x, q.y - px.y);
@@ -105,7 +112,7 @@ export function buscarSnap(args: {
     if (mejorE) return { tipo: "eje", punto: mejorE.p, pieza: mejorE.s.id };
   }
   if (modo !== "Eje") {
-    const h = pickear(modelo, rayo, ignorarFondo ? new Set(["terreno", "ortofoto"]) : new Set());
+    const h = pickear(modelo, rayo, ignorarFondo ? new Set(["terreno", "ortofoto"]) : new Set(), corte ? (p) => dentroDeCaja(corte, p) : null);
     if (h) return { tipo: "cara", punto: h.punto, pieza: h.jej_id };
   }
   return null;

@@ -55,6 +55,7 @@ test("F-2.4-vistas-guardadas A8: cada vista del scene-config deja pos y mira a Â
   await abrir(page);
   const cfg = await (await page.request.get("/datos/scene-config-v1.json")).json();
   expect(cfg.vistas.length).toBeGreaterThanOrEqual(3);
+  await page.getByRole("tab", { name: "Vistas" }).click(); // encargo 9: las vistas viven en una pestaÃ±a del panel izquierdo
   for (const v of cfg.vistas) {
     await page.locator(`#vistas button[data-vista="${v.k}"]`).click();
     const cam = (await estado(page)).camara;

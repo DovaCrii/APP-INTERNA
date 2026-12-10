@@ -21,7 +21,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 h2 { font-size: var(--fs-13); margin: var(--esp-3) 0 var(--esp-2); }
 
 /* controles: borde fuerte (1.4.11), objetivo mínimo (2.5.8), 44 px con pointer:coarse */
-button, select, input[type="text"] {
+button, select, input[type="text"], textarea {
   font: inherit; color: var(--text); background: var(--surface);
   border: 1px solid var(--border-strong); border-radius: var(--radio-2); padding: 3px var(--esp-3);
   min-height: var(--control-h);
@@ -29,17 +29,17 @@ button, select, input[type="text"] {
 button { cursor: pointer; min-width: var(--objetivo-min); }
 input[type="checkbox"] { width: var(--objetivo-min); height: var(--objetivo-min); margin: 0; flex: none; }
 /* botón activo: --on-primary y barra inferior interna de 3 px (no cambia el ancho; no depende solo del color) */
-button[aria-pressed="true"], button.activo {
+button[aria-pressed="true"], button.activo, button[role="tab"][aria-selected="true"] {
   background: var(--primary); color: var(--on-primary); border-color: var(--primary);
   box-shadow: inset 0 -3px 0 var(--on-primary);
 }
 /* foco: anillo 2 px --focus con halo (WCAG 2.4.7 / 2.4.11) */
-button:focus-visible, canvas:focus-visible, input:focus-visible, select:focus-visible {
+button:focus-visible, canvas:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [role="treeitem"]:focus-visible {
   outline: 2px solid var(--focus); outline-offset: 1px; box-shadow: 0 0 0 4px var(--focus-halo);
 }
 /* #lienzo tiene outline:none por id; el foco por teclado del lienzo se pinta por dentro para no quedar tapado por los paneles */
 #lienzo:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; box-shadow: none; }
-button[aria-pressed="true"]:focus-visible, button.activo:focus-visible {
+button[aria-pressed="true"]:focus-visible, button.activo:focus-visible, button[role="tab"][aria-selected="true"]:focus-visible {
   box-shadow: inset 0 -3px 0 var(--on-primary), 0 0 0 4px var(--focus-halo);
 }
 
@@ -68,3 +68,58 @@ ul.lista { margin: 0; padding-left: var(--esp-5); }
 }
 
 #tema { margin-left: auto; }
+
+/* ---------------------------------------------------------------- visor v2 (encargo 9): solo var(--…) */
+.solo-lectores { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+h3 { font-size: var(--fs-13); margin: var(--esp-4) 0 var(--esp-2); }
+.bloque { margin-bottom: var(--esp-4); }
+.nota { font-size: var(--fs-12); color: var(--text-muted); margin: var(--esp-2) 0; }
+.error-texto { background: var(--error-bg); color: var(--error-fg); padding: var(--esp-2) var(--esp-3); border-radius: var(--radio-2); font-weight: 600; }
+.error-texto:empty { display: none; }
+.aviso-texto { background: var(--aviso-bg); color: var(--aviso-fg); padding: var(--esp-2) var(--esp-3); border-radius: var(--radio-2); font-weight: 600; }
+textarea { width: 100%; font-size: var(--fs-12); resize: vertical; }
+input[type="text"], select { max-width: 100%; }
+
+/* pestañas ARIA de los paneles */
+.pestanas { display: flex; flex-wrap: wrap; gap: var(--esp-1); margin-bottom: var(--esp-3); }
+button.pestana { font-size: var(--fs-12); padding: 3px var(--esp-3); }
+
+/* árbol de estructura (filas planas con aria-level) */
+#estructura-arbol { list-style: none; margin: var(--esp-3) 0 0; padding: 0; }
+.arbol-fila { display: flex; gap: var(--esp-2); align-items: center; min-height: var(--objetivo-min); cursor: pointer; border-radius: var(--radio-1); overflow-wrap: anywhere; }
+.arbol-marca { width: 1em; flex: none; text-align: center; }
+.arbol-meta { font-size: var(--fs-12); }
+.arbol-fila:hover { background: var(--surface-2); }
+[role="treeitem"][aria-selected="true"] { background: var(--primary); color: var(--on-primary); font-weight: 600; box-shadow: inset 3px 0 0 var(--on-primary); }
+[role="treeitem"]:focus-visible { outline-offset: -2px; box-shadow: none; }
+
+/* leyenda y comparación */
+.muestra { display: inline-block; width: 14px; height: 14px; flex: none; border: 1px solid var(--border-strong); border-radius: var(--radio-1); }
+.leyenda-lista { list-style: none; margin: var(--esp-2) 0; padding: 0; }
+.leyenda-fila { display: flex; gap: var(--esp-3); align-items: center; padding: var(--esp-1) 0; }
+.leyenda-texto { flex: 1; word-break: break-word; }
+.leyenda-n { font-size: var(--fs-12); color: var(--text-muted); }
+.simbolo { width: 1.2em; text-align: center; font-weight: 700; }
+.encabezado-cmp { font-weight: 600; word-break: break-word; }
+#cmp-tabla th { text-align: left; font-size: var(--fs-12); }
+#cmp-tabla td { word-break: normal; overflow-wrap: anywhere; }
+#cmp-tabla td:first-child, #cmp-tabla button { white-space: nowrap; }
+#cmp-tabla tr[aria-current="true"] { background: var(--surface-2); font-weight: 600; box-shadow: inset 3px 0 0 var(--primary); }
+.campo-corte input { width: 7em; }
+
+/* vistas del usuario y versiones */
+.lista-vistas, .lista-versiones { list-style: none; margin: var(--esp-2) 0; padding: 0; }
+.lista-vistas li { display: flex; gap: var(--esp-2); align-items: flex-start; margin-bottom: var(--esp-3); }
+button.vista-tarjeta { display: flex; flex-direction: column; align-items: flex-start; gap: var(--esp-1); padding: var(--esp-2); }
+button.vista-tarjeta img { display: block; width: 160px; height: 90px; max-width: 100%; }
+.lista-versiones li { margin-bottom: var(--esp-2); }
+.lista-versiones button { width: 100%; text-align: left; }
+
+/* rótulos de medición sobre el lienzo */
+#rotulos { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; }
+.rotulo-med { position: absolute; left: 0; top: 0; background: var(--surface); color: var(--text); border: 1px solid var(--escena-medicion); border-radius: var(--radio-2); padding: 1px var(--esp-2); font-size: var(--fs-12); white-space: nowrap; font-variant-numeric: tabular-nums slashed-zero; }
+
+/* modo presentación: sin paneles, cabecera ni barra CAD; la barra de estado (insignia de georreferencia) sigue visible */
+#app[data-presentacion="true"] { grid-template-columns: 0 1fr 0; grid-template-rows: 0 1fr 0 28px; }
+#app[data-presentacion="true"] #cabecera, #app[data-presentacion="true"] #barra-cad { display: none; }
+#aviso-presentacion { position: absolute; left: var(--esp-4); bottom: var(--esp-4); z-index: 5; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radio-2); padding: var(--esp-2) var(--esp-3); }

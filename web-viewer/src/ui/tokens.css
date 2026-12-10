@@ -42,6 +42,43 @@
   /* lienzo 3D neutro e independiente del tema (ESPEC §2) */
   --lienzo: #d5dbe1;
 
+  /* encargo 9 (visor v2). Fuera de ESPEC v01: la ESPEC no define colores de datos ni de escena.
+     Fondo del lienzo 3D (antes literal 0xd5dbe1 en escena.ts), independiente del tema. */
+  --lienzo-escena: #d5dbe1;
+
+  /* categorías (coloreo por atributo): cada una >= 3:1 contra --lienzo-escena, --lienzo oscuro y las superficies de ambos temas
+     (test/contraste.test.ts). Misma luminancia aproximada: la distinción es de matiz; el significado va siempre en la leyenda de texto. */
+  --cat-1: #2f76da;
+  --cat-2: #b66116;
+  --cat-3: #288a41;
+  --cat-4: #c84197;
+  --cat-5: #8a790f;
+  --cat-6: #1c827f;
+  --cat-7: #905ec9;
+  --cat-8: #d1473d;
+  --cat-sin-dato: #72787e;
+
+  /* comparación C1: +, −, ↔ (desplazado), Δ (modificado) y = (sin cambio); el símbolo y el texto acompañan siempre al color */
+  --cmp-agregado: #288a41;
+  --cmp-quitado: #d1473d;
+  --cmp-desplazado: #b66116;
+  --cmp-modificado: #905ec9;
+  --cmp-sin-cambio: #72787e;
+
+  /* overlays de la escena 3D (antes literales 0x… en app.ts y picking.ts; mismos valores: el comportamiento no cambia) */
+  --escena-resalte: #ff8a00;
+  --escena-medicion: #ff8a00;
+  --escena-boceto-activo: #ff8a00;
+  --escena-boceto-ruta: #00a86b;
+  --escena-nota: #e6c200;
+  --escena-cursor-linea: #888888;
+  --escena-snap-vertice: #ffd400;
+  --escena-snap-eje: #00c853;
+  --escena-snap-cara: #2979ff;
+  --escena-snap-plano: #9e9e9e;
+  /* caja de sección (nuevo): >= 3:1 contra el lienzo, comprobado en test */
+  --escena-corte: #c84197;
+
   /* fuera de ESPEC v01: barra de progreso de #carga sobre fondo --header, igual en ambos temas (contraste >= 3 comprobado en test) */
   --carga-barra: #58b7e6;
 

@@ -40,6 +40,8 @@ export interface ModeloCargado {
   /** Caja del modelo en world (mm relativos al centro RTC). */
   bbox: BBox;
   bytes: number;
+  /** SHA-256 del route-model del que salió el modelo (manifiesto.origen); vincula el modelo con un lado de la comparación C1. */
+  routeSha256: string | null;
 }
 
 export interface SceneConfig {
@@ -207,6 +209,7 @@ export async function cargarModelo(
     marco,
     bbox,
     bytes: buf.byteLength,
+    routeSha256: typeof manifiesto.origen?.route_sha256 === "string" ? manifiesto.origen.route_sha256 : null,
   };
 }
 

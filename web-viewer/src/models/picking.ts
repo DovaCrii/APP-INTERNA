@@ -1,6 +1,7 @@
 // Picking por BVH sobre las mallas fusionadas (README §2.1): clic → pieza original; el grupo (válvula completa) se expande.
 import * as THREE from "three";
 import { buscarRango } from "./fusion";
+import { colorToken } from "../ui/tokens";
 import type { ModeloCargado } from "./glb";
 
 export interface Impacto {
@@ -13,17 +14,22 @@ export interface Impacto {
   distancia: number;
 }
 
+/**
+ * `dentro` (opcional): con la caja de sección activa decide si un punto de impacto (world, mm) está dentro del corte.
+ * Sin `dentro` el comportamiento es el de siempre (primer impacto por capa); con `dentro` se salta lo recortado.
+ */
 export function pickear(
   modelo: ModeloCargado,
   rayo: THREE.Raycaster,
   excluirCapas: ReadonlySet<string> = new Set(),
+  dentro: ((p: THREE.Vector3) => boolean) | null = null,
 ): Impacto | null {
-  (rayo as any).firstHitOnly = true;
+  (rayo as any).firstHitOnly = !dentro;
   let mejor: Impacto | null = null;
   for (const [capa, c] of modelo.capas) {
     if (!c.mesh.visible || excluirCapas.has(capa)) continue;
     const hits = rayo.intersectObject(c.mesh, false);
-    const h = hits[0];
+    const h = dentro ? hits.find((x) => x.faceIndex != null && dentro(x.point)) : hits[0];
     if (!h || h.faceIndex == null) continue;
     const r = buscarRango(c.rangos, h.faceIndex);
     if (!r) continue;
@@ -39,7 +45,7 @@ export function pickear(
 }
 
 /** Malla de resalte con las caras de los elementos seleccionados (comparte el atributo de posición). */
-export function construirResalte(modelo: ModeloCargado, ids: readonly string[]): THREE.Mesh[] {
+export function construirResalte(modelo: ModeloCargado, ids: readonly string[], planos: THREE.Plane[] | null = null): THREE.Mesh[] {
   const mallas: THREE.Mesh[] = [];
   const conjunto = new Set(ids);
   for (const c of modelo.capas.values()) {
@@ -56,7 +62,14 @@ export function construirResalte(modelo: ModeloCargado, ids: readonly string[]):
     g.computeVertexNormals();
     const m = new THREE.Mesh(
       g,
-      new THREE.MeshBasicMaterial({ color: 0xff8a00, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+      new THREE.MeshBasicMaterial({
+        color: colorToken("escena-resalte"),
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+        clippingPlanes: planos,
+      }),
     );
     m.name = "resalte";
     mallas.push(m);
