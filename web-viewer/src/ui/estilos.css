@@ -64,3 +64,5 @@ ul.lista { margin: 0; padding-left: var(--esp-5); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
 }
+
+#tema { margin-left: auto; }
