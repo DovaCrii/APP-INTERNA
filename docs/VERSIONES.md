@@ -15,6 +15,8 @@
 | uvicorn | 0.55.0 | conda-forge |
 | Node.js | 26.14.0 | conda-forge |
 | trimesh | 5.2.3 | conda-forge (lector independiente de GLB en pruebas) |
+| scipy | 1.18.1 | conda-forge (BSD-3-Clause; H1: solver lineal disperso y raíces del motor hidráulico propio) |
+| fluids | 1.3.1 | conda-forge (MIT; H1: solo oráculo de prueba de fricción y Colebrook, nunca solver de producción; ADR 0025) |
 | three | 0.187.0 | npm (visor) |
 | three-mesh-bvh | 0.10.0 | npm (visor; `indirect: true`) |
 | vite | 8.4.2 | npm (visor) |

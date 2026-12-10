@@ -18,6 +18,10 @@ ruff = "*"
 nodejs = "*"
 # Lector independiente de GLB en pruebas (MIT; solo depende de numpy).
 trimesh = "5.2.*"
+# Motor hidráulico H1 (ADR 0025): física propia con NumPy/SciPy.
+scipy = "1.18.*"
+# Oráculo de prueba (MIT), nunca solver de producción (ADR 0025).
+fluids = "~=1.3.1"
 
 [pypi-dependencies]
 django-ninja = "~=1.8.0"

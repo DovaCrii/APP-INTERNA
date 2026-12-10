@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:hid-common:1",
+  "title": "Definiciones comunes de hidráulica JEJ v1 (ADR 0025)",
+  "$comment": "Todo dato de ingeniería es {valor, unidad, procedencia, fuente}. Sin fuente no hay dato (DatoSinFuente). Unidades SI; sufijos en scripts/lint_schemas.py.",
+  "$defs": {
+    "procedencia_hid": { "enum": ["FIXTURE", "INFORMADO_PERSONA", "REFERENCIA_PUBLICADA", "ENSAYO"] },
+    "dato": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["valor", "unidad", "procedencia", "fuente"],
+      "properties": {
+        "valor": { "type": "number" },
+        "unidad": { "type": "string", "minLength": 1 },
+        "procedencia": { "$ref": "#/$defs/procedencia_hid" },
+        "fuente": { "type": "string", "minLength": 1 }
+      }
+    },
+    "dato_pa": { "allOf": [{ "$ref": "#/$defs/dato" }, { "properties": { "unidad": { "const": "Pa" } } }] },
+    "dato_m3_s": { "allOf": [{ "$ref": "#/$defs/dato" }, { "properties": { "unidad": { "const": "m3/s" } } }] },
+    "dato_kg_m3": { "allOf": [{ "$ref": "#/$defs/dato" }, { "properties": { "unidad": { "const": "kg/m3" }, "valor": { "exclusiveMinimum": 0 } } }] },
+    "dato_pa_s": { "allOf": [{ "$ref": "#/$defs/dato" }, { "properties": { "unidad": { "const": "Pa.s" }, "valor": { "exclusiveMinimum": 0 } } }] },
+    "dato_m_s2": { "allOf": [{ "$ref": "#/$defs/dato" }, { "properties": { "unidad": { "const": "m/s2" }, "valor": { "exclusiveMinimum": 0 } } }] },
+    "dato_k": { "allOf": [{ "$ref": "#/$defs/dato" }, { "properties": { "unidad": { "const": "K" }, "valor": { "exclusiveMinimum": 0 } } }] },
+    "dato_m": { "allOf": [{ "$ref": "#/$defs/dato" }, { "properties": { "unidad": { "const": "m" }, "valor": { "minimum": 0 } } }] },
+    "dato_mm": { "allOf": [{ "$ref": "#/$defs/dato" }, { "properties": { "unidad": { "const": "mm" }, "valor": { "minimum": 0 } } }] },
+    "dato_adim": { "allOf": [{ "$ref": "#/$defs/dato" }, { "properties": { "unidad": { "const": "adim" } } }] },
+    "dato_metodo": {
+      "$comment": "Método declarado (no numérico) con procedencia y fuente. H1b, ADR 0026.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metodo", "procedencia", "fuente"],
+      "properties": {
+        "metodo": { "enum": ["COLEBROOK_SIN_INTERPOLAR", "HERMITE_CUBICA_RE"] },
+        "procedencia": { "$ref": "#/$defs/procedencia_hid" },
+        "fuente": { "type": "string", "minLength": 1 }
+      }
+    },
+    "ref_nodo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["linea", "nodo"],
+      "properties": {
+        "linea": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+        "nodo": { "$ref": "urn:jej:schema:common:1#/$defs/id" }
+      }
+    },
+    "motivo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["codigo", "ref", "mensaje"],
+      "properties": {
+        "codigo": { "type": "string", "pattern": "^[A-Z0-9_]+$" },
+        "ref": { "type": "string" },
+        "mensaje": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

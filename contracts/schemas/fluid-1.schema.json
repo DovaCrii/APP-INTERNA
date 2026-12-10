@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:fluid:1",
+  "title": "Fluido newtoniano con propiedades declaradas (ADR 0025)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "nombre", "es_fixture", "modelo", "propiedades", "relojes"],
+  "properties": {
+    "schema": { "const": "jej.fluid/1" },
+    "id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+    "nombre": { "type": "string", "minLength": 1 },
+    "es_fixture": { "type": "boolean" },
+    "modelo": { "const": "NEWTONIANO" },
+    "propiedades": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "densidad": { "$ref": "urn:jej:schema:hid-common:1#/$defs/dato_kg_m3" },
+        "viscosidad_dinamica": { "$ref": "urn:jej:schema:hid-common:1#/$defs/dato_pa_s" },
+        "temperatura": { "$ref": "urn:jej:schema:hid-common:1#/$defs/dato_k" }
+      }
+    },
+    "relojes": { "$ref": "urn:jej:schema:common:1#/$defs/relojes" }
+  }
+}
