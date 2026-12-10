@@ -16,3 +16,7 @@ spikes/**/.pixi/
 spikes/**/*.sqlite3*
 metricas/
 .coverage
+
+# Spike S1b (encargo 6): PostgreSQL local, bases generadas y registros (desechables)
+bench/s1b/.datos/
+bench/s1b/resultados/
