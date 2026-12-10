@@ -106,6 +106,12 @@ table.props td { border-bottom: 1px solid var(--border); padding: var(--esp-1) v
 ul.lista { margin: 0; padding-left: var(--esp-5); }
 .fila { display: flex; gap: var(--esp-2); flex-wrap: wrap; align-items: center; margin: var(--esp-2) 0; }
 .mono { font-variant-numeric: tabular-nums slashed-zero; }
+/* truncado (T-t5): .trunc marca lo que se recorta a propósito (con tooltip y texto completo para lectores); ID/SHA en mono 12 truncado al medio */
+.trunc { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.trunc-medio { font-family: var(--font-mono); font-size: var(--fs-12); font-variant-numeric: normal; }
+/* tooltip propio (T-t5/T7): 12 px sobre --tooltip-bg; sin title nativo */
+#tooltip { position: fixed; z-index: 30; max-width: 28rem; padding: var(--esp-1) var(--esp-3); background: var(--tooltip-bg); color: var(--tooltip-fg); border: 1px solid var(--tooltip-borde); border-radius: var(--radio-2); box-shadow: var(--elev-pop); font-size: var(--fs-12); line-height: var(--lh-ui); overflow-wrap: anywhere; }
+#tooltip[hidden] { display: none; }
 .swatch { display: inline-block; width: 10px; height: 10px; border: 1px solid var(--border-strong); }
 
 
