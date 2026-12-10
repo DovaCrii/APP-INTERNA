@@ -1,0 +1,34 @@
+# ADR 0027 — Visor v3: interfaz de aplicación de ingeniería
+
+- Estado: propuesto
+- Fecha: 2026-12-10
+- Origen: ficha `docs/ux/FICHA_VISOR_V3.md` (Opus 5.5, aprobada por el usuario); `docs/ux/ESPEC_UX_UI_v01.md`; ADR 0024 (tokens y marca), ADR 0023 (visor reconstruido)
+- Enmienda: ADR 0024 §5 (fuentes) y §2 (la ESPEC v01 no define los tokens nuevos; cada uno lleva «fuera de ESPEC v01»). ADR 0024 no se edita.
+
+## Contexto
+El visor de los encargos 3 y 9 tiene tres columnas fijas (220/300 px) y paneles de texto. La ficha del visor v3 lo convierte en una interfaz de aplicación de ingeniería:
+barra de título, cinta de herramientas por pestañas, docks redimensionables, rejilla de propiedades, tabla de datos y barra de estado técnica. El lienzo, el picking y los marcos espaciales
+(ADR 0004) no cambian de comportamiento.
+
+## Decisión
+1. **Tokens v3** en `tokens.css` (único archivo con literales de color): `--surface-3`, `--hover-bg`, `--sel-bg/--sel-borde`, `--pulsado-bg`, `--tab-activa`, `--divisor(-activo)`, `--tooltip-*`,
+   `--zebra`, `--deshabilitado-fg`, `--on-header-muted`, alturas de región/control/fila/cabecera/banda en rem, `--icono`, `--font-mono`, `--elev-pop`. Cada par de texto o de no texto está en
+   `test/contraste.test.ts` (fórmula WCAG 2.x sin redondeo; control negativo con un par a 2,85:1).
+2. **Densidad**: compacta (control 28, fila 24) y cómoda (36/32) con `html[data-densidad]`; `pointer:coarse` impone 44 px.
+3. **Regiones**: título 32 · pestañas de cinta 28 · banda 40 (cómoda 56) · dock izquierdo 260 (200–480) · derecho 320 (260–520) · inferior 28 plegado / 220 abierto · estado 28 · divisores 4 px.
+   El lienzo es el único `1fr` (mínimo 320×240). La disposición se guarda en `localStorage["jej.layout/1"]`; un valor inválido vuelve al defecto.
+4. **Íconos**: paquete Tabler (MIT) más íconos CAD propios dibujados en la misma rejilla de 24 px, solo trazo, `currentColor`. Versión exacta en `docs/VERSIONES.md`.
+5. **Fuentes**: Inter 400/600 y Space Grotesk 700 (ADR 0024) más JetBrains Mono 400 latín (OFL-1.1, `@fontsource`, autoalojada) solo para identificadores y SHA.
+6. **Atajos de una tecla solo con foco en el lienzo** (el registro único de comandos genera cinta, tooltips, ayuda y atajos).
+7. **Funciones no implementadas, ocultas** (sin botones deshabilitados «próximamente»): incidencias/BCF, Ctrl+K, ventanas flotantes, acople por arrastre, minimapa, selector de color del lienzo.
+
+## Consecuencias
+- Efecto sobre coordenadas, unidades y precisión: **ninguno** en el código de escena (no se tocan `geo-core`, `contracts/` ni `reglas.py`). Cambia el tamaño del lienzo (se mide y se declara en cada prueba).
+- El lienzo por defecto es menor que en v2 (760×692 a 1280×800); el modo lienzo (H) lo recupera a ≈85 % del área.
+- Los E2E que dependían de la posición de paneles se actualizan solo donde la ficha lo manda (UX-1, UX-6b) o donde un componente cambia de región (declarado en `docs/INFORME_ENCARGO7.md`).
+- Sin framework de UI: la decisión del spike S4 sigue abierta.
+
+## Alternativas descartadas
+- Ventanas flotantes y acople por arrastre: complejidad sin evidencia de uso (queda «Mover a…» con menú, alternativa sin arrastre, WCAG 2.5.7).
+- Adoptar un framework o una librería de componentes: contradice ADR 0023 hasta el spike S4.
+- Íconos desde CDN o fuentes de íconos: viola «sin CDN».

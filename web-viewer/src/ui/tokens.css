@@ -46,6 +46,22 @@
      Fondo del lienzo 3D (antes literal 0xd5dbe1 en escena.ts), independiente del tema. */
   --lienzo-escena: #d5dbe1;
 
+  /* ---- visor v3 (encargo 10): fuera de ESPEC v01 salvo donde se indica; pares verificados en test/contraste.test.ts ---- */
+  --surface-3: #dde9f3; /* tercera elevación de superficie (cabeceras de tabla y de dock) */
+  --hover-bg: #e1eef8; /* fondo de hover */
+  --sel-bg: #cfe3f5; /* fila o elemento seleccionado (siempre con borde y aria-selected, no solo color) */
+  --sel-borde: #1f6fa8;
+  --pulsado-bg: #c4d9ec; /* botón en :active */
+  --tab-activa: #1f6fa8; /* borde inferior de 3 px de la pestaña activa */
+  --divisor: #c8d3de;
+  --divisor-activo: #1f6fa8;
+  --tooltip-bg: #0b3d6e; /* tooltip sobre --header (ficha: tooltip 12 px sobre --header) */
+  --tooltip-fg: #ffffff;
+  --tooltip-borde: #6b7c8f;
+  --zebra: #f1f6fa; /* filas alternas de tabla */
+  --deshabilitado-fg: #6e7c8c; /* control deshabilitado (exento de 1.4.3; siempre con motivo en texto) */
+  --on-header-muted: #b8cde0; /* texto secundario sobre --header */
+
   /* categorías (coloreo por atributo): cada una >= 3:1 contra --lienzo-escena, --lienzo oscuro y las superficies de ambos temas
      (test/contraste.test.ts). Misma luminancia aproximada: la distinción es de matiz; el significado va siempre en la leyenda de texto. */
   --cat-1: #2f76da;
@@ -121,8 +137,30 @@
   --dur-camara: 400ms;
 
   /* densidad: compacta 28 px; objetivo mínimo 24 px (WCAG 2.5.8); 44 px con pointer:coarse (ESPEC §2) */
-  --control-h: 28px;
-  --objetivo-min: 24px;
+  --control-h: 1.75rem;
+  --objetivo-min: 1.5rem;
+
+  /* visor v3 (encargo 10): alturas de región, control, fila, cabecera y banda en rem (base 16 px; compacta). La densidad cómoda las sobrescribe
+     con html[data-densidad="comoda"]; pointer:coarse impone 44 px. Fuera de ESPEC v01: la ESPEC fija solo 28/24/44. */
+  --h-titulo: 2rem;
+  --h-tabs-cinta: 1.75rem;
+  --h-banda: 2.5rem;
+  --h-estado: 1.75rem;
+  --h-dock-inf-plegado: 1.75rem;
+  --h-fila: 1.5rem;
+  --h-cabecera-tabla: 1.5rem;
+  --divisor-w: 0.25rem;
+  --icono: 1.25rem;
+  --icono-s: 1rem;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --elev-pop: 0 6px 16px rgb(11 26 46 / 32%); /* popover y tooltip */
+}
+
+html[data-densidad="comoda"] {
+  --control-h: 2.25rem;
+  --h-banda: 3.5rem;
+  --h-fila: 2rem;
+  --h-cabecera-tabla: 2rem;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -151,6 +189,20 @@
     --ok-bg: #0b2e1f; /* fuera de ESPEC v01: ídem */
     --info-fg: #84caff;
     --info-bg: #0b2a4d; /* fuera de ESPEC v01: ídem */
+    --surface-3: #1c3856; /* v3, fuera de ESPEC v01: tercera elevación de superficie oscura (cabeceras de tabla y de dock) */
+    --hover-bg: #1a3350; /* v3, fuera de ESPEC v01: fondo de hover sobre superficies oscuras */
+    --sel-bg: #1f4a73; /* v3, fuera de ESPEC v01: fila o elemento seleccionado (se acompaña de borde y de aria-selected) */
+    --sel-borde: #84caff;
+    --pulsado-bg: #26527e; /* v3, fuera de ESPEC v01: botón en :active */
+    --tab-activa: #58b7e6; /* v3: borde inferior de 3 px de la pestaña activa */
+    --divisor: #2a4562;
+    --divisor-activo: #58b7e6;
+    --tooltip-bg: #e6edf3; /* v3, fuera de ESPEC v01: tooltip invertido respecto del tema oscuro */
+    --tooltip-fg: #0b1a2e;
+    --tooltip-borde: #6f89a3;
+    --zebra: #112840; /* v3, fuera de ESPEC v01: filas alternas de tabla */
+    --deshabilitado-fg: #8095aa; /* v3: control deshabilitado (exento de 1.4.3; se acompaña de motivo en texto) */
+    --on-header-muted: #b8cde0; /* v3, fuera de ESPEC v01: texto secundario sobre --header */
     --lienzo: #1b1f24;
   }
 }
@@ -180,13 +232,29 @@
   --ok-bg: #0b2e1f; /* fuera de ESPEC v01: ídem */
   --info-fg: #84caff;
   --info-bg: #0b2a4d; /* fuera de ESPEC v01: ídem */
+  --surface-3: #1c3856; /* v3, fuera de ESPEC v01: tercera elevación de superficie oscura (cabeceras de tabla y de dock) */
+  --hover-bg: #1a3350; /* v3, fuera de ESPEC v01: fondo de hover sobre superficies oscuras */
+  --sel-bg: #1f4a73; /* v3, fuera de ESPEC v01: fila o elemento seleccionado (se acompaña de borde y de aria-selected) */
+  --sel-borde: #84caff;
+  --pulsado-bg: #26527e; /* v3, fuera de ESPEC v01: botón en :active */
+  --tab-activa: #58b7e6; /* v3: borde inferior de 3 px de la pestaña activa */
+  --divisor: #2a4562;
+  --divisor-activo: #58b7e6;
+  --tooltip-bg: #e6edf3; /* v3, fuera de ESPEC v01: tooltip invertido respecto del tema oscuro */
+  --tooltip-fg: #0b1a2e;
+  --tooltip-borde: #6f89a3;
+  --zebra: #112840; /* v3, fuera de ESPEC v01: filas alternas de tabla */
+  --deshabilitado-fg: #8095aa; /* v3: control deshabilitado (exento de 1.4.3; se acompaña de motivo en texto) */
+  --on-header-muted: #b8cde0; /* v3, fuera de ESPEC v01: texto secundario sobre --header */
   --lienzo: #1b1f24;
 }
 
 /* táctil: objetivos de 44 px (ESPEC §6); fuera de ESPEC v01: el selector pointer:coarse no se puede emular de forma fiable en el E2E */
 @media (pointer: coarse) {
-  :root {
-    --control-h: 44px;
-    --objetivo-min: 44px;
+  :root, html[data-densidad="comoda"] {
+    --control-h: 2.75rem;
+    --objetivo-min: 2.75rem;
+    --h-fila: 2.75rem;
+    --h-banda: 3.5rem;
   }
 }

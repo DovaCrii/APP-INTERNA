@@ -32,6 +32,13 @@ const TEMAS: Record<string, Tokens> = {
   oscuro: { ...bloqueClaro, ...bloqueOscuroManual },
 };
 
+/** Valor de un token; si es un alias ar(--otro) lo resuelve (los alias solo se usan dentro del mismo tema). */
+function valor(t: Tokens, k: string): string {
+  let v = t[k];
+  for (let i = 0; i < 5 && v !== undefined && v.startsWith("var(--"); i++) v = t[v.slice(6, -1)];
+  return v;
+}
+
 function rgb(hex: string): [number, number, number] {
   let h = hex.trim().replace("#", "");
   if (!/^[0-9a-fA-F]{3}$|^[0-9a-fA-F]{6}$/.test(h)) throw new Error(`no es un color hex: ${hex}`);
@@ -53,9 +60,14 @@ export function contraste(a: string, b: string): number {
 }
 
 const SUPERFICIES = ["bg", "surface", "surface-2"];
+// Encargo 10 (visor v3): superficies nuevas donde se escribe texto (cabeceras de dock/tabla, hover, selección, filas alternas).
+const SUPERFICIES_V3 = ["surface-3", "hover-bg", "sel-bg", "zebra"];
 const TEXTO: Array<[string, string]> = [
   ...SUPERFICIES.flatMap((s): Array<[string, string]> => [["text", s], ["text-muted", s], ["text-subtle", s]]),
+  ...SUPERFICIES_V3.flatMap((s): Array<[string, string]> => [["text", s], ["text-muted", s]]),
   ["on-header", "header"],
+  ["on-header-muted", "header"],
+  ["tooltip-fg", "tooltip-bg"],
   ["on-primary", "primary"],
   ["primary", "surface"],
   ["primary", "surface-2"],
@@ -68,6 +80,9 @@ const DATOS = [...Array.from({ length: 8 }, (_, i) => `cat-${i + 1}`), "cat-sin-
 const NO_TEXTO: Array<[string, string]> = [
   ...SUPERFICIES.flatMap((s): Array<[string, string]> => [["border-strong", s], ["focus", s]]),
   ["carga-barra", "header"],
+  ...["surface", "surface-2", "surface-3", "sel-bg"].flatMap((s): Array<[string, string]> => [["sel-borde", s], ["tab-activa", s], ["divisor-activo", s]]),
+  ["border-strong", "surface-3"],
+  ["deshabilitado-fg", "surface"],
   ...DATOS.flatMap((d): Array<[string, string]> => [[d, "lienzo-escena"], [d, "lienzo"], ...SUPERFICIES.map((s): [string, string] => [d, s])]),
 ];
 
@@ -76,6 +91,13 @@ describe("fórmula WCAG 2.2: controles negativos", () => {
   it("color contra sí mismo = 1", () => expect(contraste("#1f6fa8", "#1f6fa8")).toBeCloseTo(1, 10));
   it("#58B7E6 sobre #FFF no llega a 4,5 (ESPEC: 2,25)", () => expect(contraste("#58b7e6", "#ffffff")).toBeLessThan(4.5));
   it("#2A9D8F sobre #FFF no llega a 4,5 (ESPEC: 3,32)", () => expect(contraste("#2a9d8f", "#ffffff")).toBeLessThan(4.5));
+  it("encargo 10, negativo: un par a 2,85:1 (#999 sobre #FFF) falla el umbral de texto y el de no texto", () => {
+    const c = contraste("#999999", "#ffffff");
+    expect(c).toBeGreaterThan(2.8);
+    expect(c).toBeLessThan(2.9);
+    expect(c >= 3).toBe(false);
+    expect(c >= 4.5).toBe(false);
+  });
   it("#FFF sobre #58B7E6 no llega a 4,5 (defecto del botón activo en oscuro)", () => expect(contraste("#ffffff", "#58b7e6")).toBeLessThan(4.5));
   it("valores de la ESPEC: #FFF sobre header claro = 11,01 y texto claro = 14,44", () => {
     expect(contraste("#ffffff", "#0b3d6e")).toBeCloseTo(11.01, 1);
@@ -90,7 +112,7 @@ describe("tokens.css: estructura", () => {
   });
   it("todo token usado en los pares existe en ambos temas", () => {
     for (const [nombre, t] of Object.entries(TEMAS)) {
-      for (const k of [...TEXTO, ...NO_TEXTO].flat()) expect(t[k], `${nombre}: --${k}`).toBeDefined();
+      for (const k of [...TEXTO, ...NO_TEXTO].flat()) expect(valor(t, k), `${nombre}: --${k}`).toBeDefined();
     }
   });
   it("estilos.css no contiene literales de color (solo var(--…))", () => {
@@ -105,10 +127,10 @@ describe("tokens.css: estructura", () => {
 for (const [tema, t] of Object.entries(TEMAS)) {
   describe(`contraste, tema ${tema}`, () => {
     for (const [fg, bg] of TEXTO) {
-      it(`texto --${fg} sobre --${bg} >= 4,5`, () => expect(contraste(t[fg], t[bg])).toBeGreaterThanOrEqual(4.5));
+      it(`texto --${fg} sobre --${bg} >= 4,5`, () => expect(contraste(valor(t, fg), valor(t, bg))).toBeGreaterThanOrEqual(4.5));
     }
     for (const [fg, bg] of NO_TEXTO) {
-      it(`no texto --${fg} sobre --${bg} >= 3`, () => expect(contraste(t[fg], t[bg])).toBeGreaterThanOrEqual(3));
+      it(`no texto --${fg} sobre --${bg} >= 3`, () => expect(contraste(valor(t, fg), valor(t, bg))).toBeGreaterThanOrEqual(3));
     }
   });
 }
