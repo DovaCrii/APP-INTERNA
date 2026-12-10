@@ -23,6 +23,8 @@ sys.path.insert(0, str(RAIZ / "bench"))
 
 import numpy as np  # noqa: E402
 from generar_sintetico import linea_sintetica, mover_fraccion  # noqa: E402
+from jej_hidraulica.base import friccion  # noqa: E402
+from jej_hidraulica.motor_1d import solver as solver_1d  # noqa: E402
 from jej_kernel import comparar, contratos, geo, plano_rapido, reglas  # noqa: E402
 
 REPS = 5
@@ -46,6 +48,54 @@ def _fila(id_: str, ms: list[float]) -> dict:
         "p95_ms": round(ms_orden[min(len(ms_orden) - 1, int(len(ms_orden) * 0.95))], 3),
         "n": len(ms),
     }
+
+
+def red_hidraulica_sintetica(n_tubos: int, semilla: int) -> dict:
+    """Red 1D de agua sintética: árbol + cuerdas, un nodo de carga fija. Todos los valores son FIXTURE."""
+    rng = np.random.default_rng(semilla)
+    n_nodos = int(n_tubos * 0.7)
+    desde = list(
+        rng.integers(0, np.arange(1, n_nodos))
+    )  # árbol: cada nodo i cuelga de uno anterior
+    hasta = list(range(1, n_nodos))
+    pares = set(zip(desde, hasta, strict=True))
+    while len(desde) < n_tubos:
+        a, b = sorted(rng.choice(n_nodos, size=2, replace=False))
+        if (a, b) not in pares:
+            pares.add((a, b))
+            desde.append(int(a))
+            hasta.append(int(b))
+    n = len(desde)
+    demanda = np.where(rng.random(n_nodos) < 0.5, rng.uniform(1e-3, 5e-3, n_nodos), 0.0)
+    demanda[0] = 0.0
+    return {
+        "desde": np.array(desde, dtype=int),
+        "hasta": np.array(hasta, dtype=int),
+        "n_nodos": n_nodos,
+        "L": rng.uniform(20.0, 200.0, n),
+        "D": rng.choice([0.063, 0.08, 0.1, 0.15], n),
+        "eps": np.full(n, 1.5e-6),
+        "K": rng.uniform(0.0, 1.0, n),
+        "demanda": demanda,
+    }
+
+
+def _caso_hid_red_sint(n_tubos: int):
+    r = red_hidraulica_sintetica(n_tubos, 11)
+    # FIXTURE sintéticos: agua, g y límites de régimen de prueba (no son datos de ingeniería reales)
+    kw = dict(rho=998.0, mu=1.0e-3, g=9.81, re_lam_max=2000.0, re_turb_min=4000.0,
+              tol_colebrook=1e-14, max_iter_colebrook=100)  # fmt: skip
+
+    def ley(q):
+        p = friccion.perdida_tuberia(q, r["L"], r["D"], r["eps"], r["K"], **kw)
+        return p.h_m, p.dh
+
+    def correr():
+        return solver_1d.resolver(
+            r["desde"], r["hasta"], r["n_nodos"], ley, r["demanda"], [0], [150.0], 1e-12, 100
+        )
+
+    return correr
 
 
 def _commit() -> str:
@@ -102,6 +152,16 @@ def main() -> int:
     casos[-1]["verificacion"] = {
         "resumen": resumen_c1,
         "elementos_totales": sum(resumen_c1.values()),
+    }
+
+    correr_hid = _caso_hid_red_sint(1000)
+    sol_hid = correr_hid()
+    casos.append(_fila("hid_red_sint_1000", _tiempo(correr_hid)))
+    casos[-1]["verificacion"] = {
+        "tubos": 1000,
+        "convergido": sol_hid.convergido,
+        "iteraciones": sol_hid.iteraciones,
+        "residuo_continuidad_m3_s": sol_hid.residuo_continuidad_m3_s,
     }
 
     with tempfile.TemporaryDirectory() as tmp:

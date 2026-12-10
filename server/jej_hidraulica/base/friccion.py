@@ -159,7 +159,10 @@ def perdida_tuberia(
     h_f = a_lam * q
     dh_f = a_lam.copy()
     f = np.full(q.shape, np.nan)  # f en Q = 0 no está definido
-    f[lam & (re > 0)] = 64.0 / re[lam & (re > 0)]
+    with np.errstate(
+        over="ignore"
+    ):  # Re denormal: f -> inf solo en el informe (h usa la forma lineal)
+        f[lam & (re > 0)] = 64.0 / re[lam & (re > 0)]
     convergido = True
     turb = ~lam
     if np.any(turb):
