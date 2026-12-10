@@ -52,3 +52,50 @@ Contrato: tres negativos de fixture, rutas inseguras, reloj con fecha sin fuente
 5. `jej_topo` lee lo declarado; no valida EPSG, datum ni unidades (C-15 abierta). `candidato_cog` no verifica el orden de los IFD. Los LAZ/COPC de prueba son solo cabecera sintética (no hay datos comprimidos): la verificación de tamaño de la sección de puntos se omite en ellos. El oráculo `pdal info` está escrito y no se ejecutó (sin `pdal` en el entorno por defecto).
 6. Los lectores portados se probaron solo con archivos sintéticos; no con archivos de escáneres o fotogrametría reales.
 7. No se afirma «sin regresiones»: las pruebas existentes pasan con los conteos de la tabla, y `web-viewer/` no cambió.
+
+---
+
+# Segunda parte: servidor S0 y seguimiento C4D (Sonnet 5.5, `claude-sonnet-5-5`)
+
+Rama local `encargo-11-mvp-base`, sin push ni PR. Un commit por tarea. No se tocó `web-viewer/`, `geo-core`, `reglas.py`, `.claude/settings.json` ni CLAUDE.md. `contracts/` solo para lo autorizado (issue/1, progress-cut/1, `c3_*` en project-parameters, gramática de `consulta_elementos`).
+
+## Tareas
+
+- **T-d5 (avance C3, antes T7)** `server/jej_kernel/avance.py`, `consulta_elementos.py`; contratos `progress-cut-1`; fixtures de cronograma con oráculo calculado aparte (`math.dist`): 5 casos más la curva.
+- **T5 (servidor S0)** `accounts/roles.py` (matriz única de roles), `acceso.py`, bloqueo tras 5 intentos fallidos (`bloqueo.py`, modelo `IntentoLogin`), `server/registro/` (entregables y revisiones con subida validada por firma, MIME y tamaño, clave por SHA, escritura atómica y verificación en la descarga), `config/settings/db.py` (PostgreSQL con pool sin valor por defecto), ADR 0002 aceptado.
+- **T-d1 a T-d4, T-d6** contratos y kernel: `issue/1`, `seguimiento.py` (máquina de estados como datos, 1800 combinaciones probadas), `bandeja.py` (tramos excluyentes, «hoy» inyectado).
+- **T-d7** `server/seguimiento/` modelos y migración 0001 (restricciones de resolución, motivo y verificador distinto).
+- **T-d8** `seguimiento/servicios.py`: crear, transicionar con UPDATE condicional, comentar, ancla obsoleta con C1, notificaciones y auditoría.
+- **T-d9** `seguimiento/cronograma.py`: importar todo o nada, declarar y verificar avance, vista previa y emisión de cortes inmutables.
+- **T-d10** `seguimiento/api.py` montada en `/api/v1/`: 401/403/404/409/422; el Mandante solo accede a lo compartido (resto 404).
+- **T-d11** `docs/adr/0029-seguimiento-incidencias-y-avance-c3.md` (propuesto; enmienda ADR 0018 §C3).
+
+## Qué se portó y de dónde
+
+AeroBim `b7ded835434255c1bff86dbffa71ec873d92495e`: matriz de roles (`accounts/roles.py`), almacén de archivos (`registro/almacen.py`) y modelos de registro (`registro/models.py`). AeroConvert: ver primera parte. Filas en `docs/PROCEDENCIA.md`. Nada de AeroNexo ni AeroLink.
+
+## Conteos
+
+| | Antes | Después |
+|---|---|---|
+| pytest (sin e2e) | 408 | 661 (2 omitidas) |
+| Vitest | 409 | 409 |
+| e2e Django | 2 | 2 |
+
+`pixi run lint`, `pixi run build-visor` ejecutados; `web-viewer/` sin cambios; `git status` limpio. Playwright no se ejecutó (el visor v3 usa el puerto 5174).
+
+## Efecto sobre coordenadas, unidades y precisión
+
+Ninguno sobre marcos espaciales. El avance usa longitud 3D de tramos del route-model (m); porcentajes redondeados a 4 decimales.
+
+## Desviaciones y límites
+
+1. Bloqueo de login propio (modelo `IntentoLogin`) en vez de django-axes; cubre también `/admin/`.
+2. La unidad de peso admitida es solo `m`; otras se alertan.
+3. El Mandante no tiene acciones en el registro de documentos.
+4. Sin comprobación de idoneidad ISO en el registro.
+5. progress-cut usa `design_version_numero` y arrays `tareas_evaluadas`/`tareas_no_evaluadas` (por la regla de sufijos de unidad del lint).
+6. La prueba de concurrencia intercala una transición dentro de la misma transacción de test (SQLite); no se probó con PostgreSQL real ni con hilos.
+7. CLAUDE.md sigue diciendo ADR 0002 «propuesto»; no se tocó (requiere al humano).
+8. Sin UI (Bloque B). Las fechas de los cortes son las de la fixture (dic. 2026) y las pruebas inyectan «hoy».
+9. No se afirma «sin regresiones»: las pruebas existentes pasan con los conteos de la tabla.
