@@ -33,9 +33,18 @@ pyproj = "*"
 ifcopenshell = "0.8.*"
 cadquery = "2.8.*"
 
+# Spike S1b (encargo 6): PostgreSQL local + cliente + perfilador. Entorno aparte; no afecta al por defecto ni a la CI.
+[feature.s1b.dependencies]
+postgresql = "*"
+psycopg = "*"
+psycopg-pool = "*"
+httpx = "*"
+py-spy = "*"
+
 [environments]
 default = []
 geo = ["geo"]
+s1b = ["s1b"]
 
 [activation.env]
 PYTHONNOUSERSITE = "1"
