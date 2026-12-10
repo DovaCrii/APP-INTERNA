@@ -11,13 +11,15 @@
 - ADR 0002 (pila del servidor: Django ASGI + htmx + ninja + django-tasks-db), **condicionado al spike S1b** (SQLite frente a PostgreSQL): `docs/INFORME_GATE_S0_S2.md`.
 
 - ADR 0024 (tokens y marca del visor; Svelte 5 no se adopta hasta el spike S4).
+- ADR 0025 (motores hidráulicos: `server/jej_hidraulica` en Python puro, resultados derivados del trazado, catálogos con procedencia, OpenFOAM como proceso separado). Hoja de ruta: H1 1D agua → H2 bombas/NPSH → H4 reología → H10 informe → H3 integración (tras S1b y revisión integral) → H5 pulpas → H6 transitorio → H7/H8 CFD → H9 optimización. Arquitectura y contratos de H1 aprobados por el usuario.
 
 ## Pendiente del usuario
 - C-15: EPSG, datum vertical y si los orígenes de L1–L4 son UTM de cuadrícula o plano topográfico local.
 - `PARTIR_TRAMO` (cambia el contrato `changeset/1`) y política de roles más allá de «revisor ≠ autor».
-- Spike S1b.
+- Spike S1b (en curso, rama `encargo-6-s1b`).
+- Motor hidráulico: licencias de betaSigmaSlurryFoam (sin archivo de licencia) y de MFiX; variante de OpenFOAM (openfoam.org o ESI); datos reales para calibrar (reometría, granulometría, curvas de bomba, presiones de planta).
 - Parámetros reales de L2 con su fuente; insumos OpenPlant/DWG de L1–L4 (D2).
-- Ubicación y versionado del «plan v2» (lo citan README y ADR, pero no está en el repositorio).
+- (Resuelto 2026-12-10) El «plan v2» se versionó con datos ficticios en `knowledge/archivo/PLAN_V2_2026-12-09.md`; las cifras de proyecto reales no están en el repo.
 
 ## No implementado
 Ver «Límites y pendiente» en `docs/INFORME_ENCARGO2.md`, «Límites» en `docs/INFORME_ENCARGO3.md` y «Límites conocidos» en `docs/INFORME_ENCARGO1.md`. Pendiente de UX (ESPEC v01 P0/P1): plantillas Django, formato es-CL, atajos con foco en el lienzo, selector de color del lienzo, revisión manual con lectores de pantalla.
