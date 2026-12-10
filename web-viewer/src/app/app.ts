@@ -31,6 +31,7 @@ import { Shell } from "../ui/shell/shell";
 import { Toolbar } from "../ui/shell/toolbar";
 import { comando, comandoDeTecla, lineasAyuda, normalizarTecla, textoTooltip } from "../ui/shell/comandos";
 import { icono } from "../ui/iconos";
+import { insignia } from "../ui/estado";
 import { agregarVista, borrarVista, leerVistas, MINIATURA_ALTO, MINIATURA_ANCHO, type Almacen, type VistaUsuario } from "../ui/vistas-usuario";
 
 const BASE = "/datos";
@@ -1391,9 +1392,9 @@ export class App {
       el("span", { id: "estado-epsg" }, `EPSG: ${epsg ?? "sin dato"}`),
       el("span", { id: "estado-datum" }, `Datum vertical: ${datum ?? "sin dato"}`),
       validada
-        ? el("span", { class: "badge-ok", id: "estado-georef" }, "✔ Georreferencia validada")
-        : el("span", { class: "badge-aviso", id: "estado-georef", role: "status" }, "⚠ Georreferencia NO validada"),
-      g?.es_fixture || this.cfg ? el("span", { id: "estado-modelo" }, `${this.cfg?.linea ?? ""} v${this.params.version} · ${this.modelo?.elementos.length ?? 0} elementos${g?.es_fixture ? " · FIXTURE" : ""}`) : null,
+        ? insignia("ok", "Georreferencia validada", { id: "estado-georef" }, { palabra: "", clase: "badge-ok" })
+        : insignia("aviso", "Georreferencia NO validada", { id: "estado-georef", role: "status" }, { palabra: "", clase: "badge-aviso" }),
+      g?.es_fixture || this.cfg ? el("span", { id: "estado-modelo" }, `${this.cfg?.linea ?? ""} v${this.params.version} · ${this.modelo?.elementos.length ?? 0} elementos`, g?.es_fixture ? " " : null, g?.es_fixture ? insignia("fixture") : null) : null,
       el("span", { id: "estado-modo" }, modo),
     );
   }

@@ -145,24 +145,23 @@ test("UX-5: con prefers-reduced-motion ninguna transición dura >= 50 ms (contro
   expect(await maxMs()).toBeLessThan(50);
 });
 
-test("UX-6: el botón activo se distingue del inactivo sin depender del color (box-shadow distinto) y aria-pressed es correcto", async ({ page }) => {
+test("UX-6 (actualizado en v3, T-t3): el botón activo se distingue del inactivo sin depender del color (borde inferior de 3 px, no box-shadow) y aria-pressed es correcto", async ({ page }) => {
   await abrir(page);
   const x = page.locator('#barra-cad button[data-cad="X"]');
-  const sombra = () => x.evaluate((e) => getComputedStyle(e).boxShadow);
+  const borde = () => x.evaluate((e) => getComputedStyle(e).borderBottomWidth);
   await expect(x).toHaveAttribute("aria-pressed", "false");
-  const inactivo = await sombra();
+  const inactivo = await borde();
+  expect(inactivo).toBe("1px");
   await tecla(page, "x");
   await expect(x).toHaveAttribute("aria-pressed", "true");
-  const activo = await sombra();
-  expect(activo).not.toBe(inactivo);
-  expect(activo).not.toBe("none");
+  expect(await borde()).toBe("3px");
+  expect(await x.evaluate((e) => getComputedStyle(e).boxShadow)).toBe("none"); // la señal NO es una sombra (forced-colors la anula)
   await expect(page.locator("#estado-modo")).toContainText("Rayos X");
   await tecla(page, "x");
   await expect(x).toHaveAttribute("aria-pressed", "false");
-  expect(await sombra()).toBe(inactivo);
+  expect(await borde()).toBe(inactivo);
   await expect(page.locator("#estado-modo")).not.toContainText("Rayos X");
 });
-
 test("UX-6b (actualizado en v3 por la ficha): H marca «paneles ocultos» en texto y los docks vuelven a 260/320 al mostrarlos (v2: 220/300)", async ({ page }) => {
   await abrir(page);
   await tecla(page, "h");

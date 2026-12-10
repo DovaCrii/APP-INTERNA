@@ -2,6 +2,7 @@
 // y comparación C1 (encabezado con tolerancia y fuente, leyenda con símbolos y conteos, tabla vinculada, «qué no demuestra»).
 // Solo renderiza un modelo de vista; el estado vive en App.
 import { el, reemplazar } from "../ui/dom";
+import { mensajeEstado } from "../ui/estado";
 import { formatoNumero, type Clasificacion, type DefAtributo } from "../color/coloreo";
 import { CATEGORIAS, NOMBRE, SIMBOLO, TOKEN, type Categoria, type ComparacionC1, type FilaC1 } from "../comparar/c1";
 
@@ -95,7 +96,7 @@ export class PanelLeyenda {
     boton.addEventListener("click", () => this.cb.alComparar());
     const bloque = el("section", { class: "bloque", "aria-label": "Comparación C1" }, el("h3", {}, "Comparación C1 (diseño contra diseño)"), el("div", { class: "fila" }, boton));
     if (v.estado === "error") {
-      bloque.appendChild(el("p", { id: "cmp-error", role: "alert", class: "error-texto" }, "Comparación rechazada (no se aplicó nada):"));
+      bloque.appendChild(mensajeEstado("error", "Comparación rechazada (no se aplicó nada):", { id: "cmp-error", role: "alert" }));
       bloque.appendChild(el("ul", { class: "lista" }, ...v.errores.map((e) => el("li", {}, e))));
       return bloque;
     }

@@ -24,7 +24,7 @@ export class Pestanas {
     for (const d of defs) {
       const panel = document.getElementById(d.panel);
       if (!panel) throw new Error(`pestañas: no existe el panel #${d.panel}`);
-      const b = el("button", { type: "button", role: "tab", id: `tab-${d.id}`, "aria-controls": d.panel, "data-tab": d.id, class: "pestana" }, d.etiqueta);
+      const b = el("button", { type: "button", role: "tab", id: `tab-${d.id}`, "aria-controls": d.panel, "data-tab": d.id, "data-etiqueta": d.etiqueta, class: "pestana" }, d.etiqueta);
       b.addEventListener("click", () => this.seleccionar(d.id));
       b.addEventListener("keydown", (e) => this.alTecla(e, d.id));
       panel.setAttribute("role", "tabpanel");

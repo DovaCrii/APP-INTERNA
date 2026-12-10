@@ -1,5 +1,6 @@
 // Panel «Caja de sección»: seis entradas numéricas E/N/EL (m), aplicar, ajustar a selección y restablecer.
 import { el, reemplazar } from "../ui/dom";
+import { mensajeEstado } from "../ui/estado";
 import { CLAVES_CAJA, type Caja } from "./caja";
 
 export interface EstadoCorte {
@@ -57,7 +58,7 @@ export class PanelCorte {
     ajustar.addEventListener("click", () => this.cb.alAjustar());
     const reset = el("button", { type: "button", id: "corte-reset" }, "Restablecer");
     reset.addEventListener("click", () => this.cb.alRestablecer());
-    this.msg = el("p", { id: "corte-mensaje", role: "status", class: e.mensaje ? "error-texto" : "" }, e.mensaje);
+    this.msg = mensajeEstado("error", e.mensaje, { id: "corte-mensaje", role: "status" });
     this.resumen = el("p", { id: "corte-resumen", class: "nota" }, e.activo ? `Corte activo: ${e.planos} planos.` : "Corte apagado: 0 planos.");
     const bloque = el(
       "section",

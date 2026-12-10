@@ -28,7 +28,7 @@ em, i, cite, dfn, var, address { font-style: normal; }
 #titulo-docks { display: flex; gap: var(--esp-1); margin-left: auto; }
 /* botones sobre la barra de título (--header): contorno claro; activo = invertido (fondo --on-header) con barra inferior, no solo color */
 #cabecera button { background: transparent; color: var(--on-header); border-color: var(--on-header-muted); }
-#cabecera button[aria-pressed="true"] { background: var(--on-header); color: var(--header); border-color: var(--on-header); box-shadow: inset 0 -3px 0 var(--header); }
+#cabecera button[aria-pressed="true"] { background: var(--on-header); color: var(--header); border-color: var(--on-header); border-bottom: 3px solid var(--header); }
 .icono { width: var(--icono-s); height: var(--icono-s); flex: none; vertical-align: middle; }
 button.btn-icono { display: inline-flex; align-items: center; justify-content: center; padding: 0 var(--esp-2); }
 button.btn-icono .icono { width: var(--icono); height: var(--icono); }
@@ -72,24 +72,30 @@ button, select, input[type="text"], textarea {
 }
 button { cursor: pointer; min-width: var(--objetivo-min); }
 input[type="checkbox"] { width: var(--objetivo-min); height: var(--objetivo-min); margin: 0; flex: none; }
-/* botón activo: --on-primary y barra inferior interna de 3 px (no cambia el ancho; no depende solo del color) */
-button[aria-pressed="true"], button.activo, button[role="tab"][aria-selected="true"] {
-  background: var(--primary); color: var(--on-primary); border-color: var(--primary);
-  box-shadow: inset 0 -3px 0 var(--on-primary);
-}
+/* activo: borde inferior de 3 px (NO box-shadow: forced-colors lo anula) + fondo de selección; el significado no depende del color (ficha, anexo) */
+button[aria-pressed="true"], button.activo { background: var(--sel-bg); color: var(--text); border-color: var(--sel-borde); border-bottom: 3px solid var(--tab-activa); }
+button[role="tab"][aria-selected="true"] { background: var(--surface); color: var(--text); border-color: var(--border-strong); border-bottom: 3px solid var(--tab-activa); font-weight: 600; }
+button:active:not(:disabled) { background: var(--pulsado-bg); }
+button:disabled, select:disabled, input:disabled { color: var(--deshabilitado-fg); cursor: not-allowed; }
 /* foco: anillo 2 px --focus con halo (WCAG 2.4.7 / 2.4.11) */
 button:focus-visible, canvas:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [role="treeitem"]:focus-visible {
   outline: 2px solid var(--focus); outline-offset: 1px; box-shadow: 0 0 0 4px var(--focus-halo);
 }
 /* #lienzo tiene outline:none por id; el foco por teclado del lienzo se pinta por dentro para no quedar tapado por los paneles */
 #lienzo:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; box-shadow: none; }
-button[aria-pressed="true"]:focus-visible, button.activo:focus-visible, button[role="tab"][aria-selected="true"]:focus-visible {
-  box-shadow: inset 0 -3px 0 var(--on-primary), 0 0 0 4px var(--focus-halo);
-}
 
 /* insignias de estado con fondo propio (no dependen del fondo de la barra) */
-.badge-aviso { background: var(--aviso-bg); color: var(--aviso-fg); padding: 1px var(--esp-3); border-radius: var(--radio-2); font-weight: 600; }
-.badge-ok { background: var(--ok-bg); color: var(--ok-fg); padding: 1px var(--esp-3); border-radius: var(--radio-2); font-weight: 600; }
+/* estados (v3 T-t3): siempre ícono + palabra; el color acompaña, no informa solo */
+.estado { display: inline-flex; align-items: center; gap: var(--esp-2); font-weight: 600; padding: 1px var(--esp-3); border: 1px solid transparent; border-radius: var(--radio-2); }
+.estado-error { background: var(--error-bg); color: var(--error-fg); border-color: var(--error-fg); }
+.estado-aviso { background: var(--aviso-bg); color: var(--aviso-fg); border-color: var(--aviso-fg); }
+.estado-ok { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-fg); }
+.estado-info { background: var(--info-bg); color: var(--info-fg); border-color: var(--info-fg); }
+.estado-fixture { background: var(--surface-2); color: var(--text-muted); border: 1px dashed var(--border-strong); }
+.estado-msg { display: flex; align-items: flex-start; gap: var(--esp-2); padding: var(--esp-2) var(--esp-3); border: 1px solid transparent; border-radius: var(--radio-2); font-weight: 600; }
+.estado-msg:empty { display: none; }
+.estado-msg .icono { margin-top: 0.15em; }
+.sin-dato { color: var(--text-muted); }
 
 #carga { position: absolute; left: var(--esp-4); right: var(--esp-4); top: var(--esp-4); background: var(--header); color: var(--on-header); padding: 6px 10px; border-radius: var(--radio-2); z-index: 5; }
 #carga-barra { height: 4px; width: 0; background: var(--carga-barra); margin-bottom: var(--esp-2); transition: width var(--dur-hover); }
@@ -114,15 +120,14 @@ ul.lista { margin: 0; padding-left: var(--esp-5); }
 h3 { font-size: var(--fs-13); margin: var(--esp-4) 0 var(--esp-2); }
 .bloque { margin-bottom: var(--esp-4); }
 .nota { font-size: var(--fs-12); color: var(--text-muted); margin: var(--esp-2) 0; }
-.error-texto { background: var(--error-bg); color: var(--error-fg); padding: var(--esp-2) var(--esp-3); border-radius: var(--radio-2); font-weight: 600; }
-.error-texto:empty { display: none; }
-.aviso-texto { background: var(--aviso-bg); color: var(--aviso-fg); padding: var(--esp-2) var(--esp-3); border-radius: var(--radio-2); font-weight: 600; }
 textarea { width: 100%; font-size: var(--fs-12); resize: vertical; }
 input[type="text"], select { max-width: 100%; }
 
 /* pestañas ARIA de los paneles */
 .pestanas { display: flex; flex-wrap: wrap; gap: var(--esp-1); margin-bottom: var(--esp-3); }
-button.pestana { font-size: var(--fs-12); padding: 3px var(--esp-3); }
+/* pestaña: 600 al activarse sin cambiar el ancho (la etiqueta en negrita reserva su ancho con ::after oculto) */
+button.pestana { font-size: var(--fs-12); padding: 3px var(--esp-3); display: inline-flex; flex-direction: column; align-items: center; }
+button.pestana::after { content: attr(data-etiqueta); font-weight: 600; height: 0; overflow: hidden; visibility: hidden; user-select: none; }
 
 /* árbol de estructura (filas planas con aria-level) */
 #estructura-arbol { list-style: none; margin: var(--esp-3) 0 0; padding: 0; }
@@ -130,7 +135,8 @@ button.pestana { font-size: var(--fs-12); padding: 3px var(--esp-3); }
 .arbol-marca { width: 1em; flex: none; text-align: center; }
 .arbol-meta { font-size: var(--fs-12); }
 .arbol-fila:hover { background: var(--surface-2); }
-[role="treeitem"][aria-selected="true"] { background: var(--primary); color: var(--on-primary); font-weight: 600; box-shadow: inset 3px 0 0 var(--on-primary); }
+.arbol-fila { border-left: 3px solid transparent; }
+[role="treeitem"][aria-selected="true"] { background: var(--sel-bg); color: var(--text); font-weight: 600; border-left-color: var(--sel-borde); }
 [role="treeitem"]:focus-visible { outline-offset: -2px; box-shadow: none; }
 
 /* leyenda y comparación */
@@ -144,7 +150,8 @@ button.pestana { font-size: var(--fs-12); padding: 3px var(--esp-3); }
 #cmp-tabla th { text-align: left; font-size: var(--fs-12); }
 #cmp-tabla td { word-break: normal; overflow-wrap: anywhere; }
 #cmp-tabla td:first-child, #cmp-tabla button { white-space: nowrap; }
-#cmp-tabla tr[aria-current="true"] { background: var(--surface-2); font-weight: 600; box-shadow: inset 3px 0 0 var(--primary); }
+#cmp-tabla tr[aria-current="true"] { background: var(--sel-bg); font-weight: 600; }
+#cmp-tabla tr[aria-current="true"] td:first-child { border-left: 3px solid var(--sel-borde); }
 .campo-corte input { width: 7em; }
 
 /* vistas del usuario y versiones */
@@ -166,3 +173,17 @@ button.vista-tarjeta img { display: block; width: 160px; height: 90px; max-width
 #app[data-presentacion="true"] #cabecera > :not(h1) { display: none; }
 #app[data-presentacion="true"] #cabecera { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 #aviso-presentacion { position: absolute; left: var(--esp-4); bottom: var(--esp-4); z-index: 5; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radio-2); padding: var(--esp-2) var(--esp-3); }
+
+/* forced-colors (v3 T-t3): el sistema impone los colores y anula box-shadow; el activo se reconoce por el borde de 3 px y por Highlight; las muestras de datos conservan su color */
+@media (forced-colors: active) {
+  button[aria-pressed="true"], button.activo, button[role="tab"][aria-selected="true"], [role="treeitem"][aria-selected="true"], #cmp-tabla tr[aria-current="true"] {
+    background: Highlight; color: HighlightText; border-color: Highlight; forced-color-adjust: none;
+  }
+  .divisor:hover, .divisor[data-arrastrando], .divisor:focus-visible { background: Highlight; }
+  .divisor { background: ButtonText; }
+  .muestra, .swatch { forced-color-adjust: none; }
+  .estado, .estado-msg { border: 1px solid CanvasText; }
+  .estado-fixture { border-style: dashed; }
+  button, select, input[type="text"], textarea { border: 1px solid ButtonText; }
+  button[aria-pressed="true"], button[role="tab"][aria-selected="true"] { border-bottom: 3px solid HighlightText; }
+}
