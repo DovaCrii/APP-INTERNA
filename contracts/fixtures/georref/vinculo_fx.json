@@ -94,51 +94,51 @@
       "id": "FX-P1",
       "uso": "AJUSTE",
       "de_mm": 0.0,
-      "dn_mm": 0.0,
+      "dn_mm": -1e-06,
       "dh_mm": 0.0,
-      "d2d_mm": 0.0
+      "d2d_mm": 1e-06
     },
     {
       "id": "FX-P2",
       "uso": "AJUSTE",
       "de_mm": -0.0,
-      "dn_mm": -0.0,
+      "dn_mm": -1e-06,
       "dh_mm": 0.0,
-      "d2d_mm": 0.0
+      "d2d_mm": 1e-06
     },
     {
       "id": "FX-P3",
       "uso": "AJUSTE",
       "de_mm": 0.0,
-      "dn_mm": 0.0,
+      "dn_mm": -1e-06,
       "dh_mm": 0.0,
-      "d2d_mm": 0.0
+      "d2d_mm": 1e-06
     },
     {
       "id": "FX-P4",
       "uso": "AJUSTE",
-      "de_mm": -0.0,
-      "dn_mm": -0.0,
+      "de_mm": 0.0,
+      "dn_mm": -1e-06,
       "dh_mm": 0.0,
-      "d2d_mm": 0.0
+      "d2d_mm": 1e-06
     },
     {
       "id": "FX-C1",
       "uso": "COMPROBACION",
-      "de_mm": 0.499999,
-      "dn_mm": 0.0,
+      "de_mm": 0.5,
+      "dn_mm": -1e-06,
       "dh_mm": 0.0,
-      "d2d_mm": 0.499999
+      "d2d_mm": 0.5
     }
   ],
   "rms": {
-    "ajuste_2d_mm": 0.0,
+    "ajuste_2d_mm": 1e-06,
     "ajuste_h_mm": 0.0
   },
   "maximos": {
-    "ajuste_2d_mm": 0.0,
+    "ajuste_2d_mm": 1e-06,
     "ajuste_h_mm": 0.0,
-    "comprobacion_2d_mm": 0.499999,
+    "comprobacion_2d_mm": 0.5,
     "comprobacion_h_mm": 0.0
   },
   "tolerancias": {
