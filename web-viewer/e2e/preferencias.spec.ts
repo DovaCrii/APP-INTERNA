@@ -52,10 +52,8 @@ test.describe("D-11 estrecho (640×400)", () => {
 
   test("negativo: sin el agrupamiento (botones sueltos) la cabecera salta de línea y mide más que --h-titulo", async ({ page }) => {
     await abrir(page);
-    await page.evaluate(() => {
-      document.getElementById("cabecera")!.dataset.pref = "0";
-      document.getElementById("preferencias")!.hidden = true;
-    });
+    // por CSS (no por data-pref): el observador de tamaño restablece el atributo
+    await page.addStyleTag({ content: "#cabecera { flex-wrap: wrap !important; } #cabecera #densidad, #cabecera #tema { display: inline-flex !important; } #preferencias { display: none !important; } #cabecera #versiones, #cabecera #titulo-docks { flex-wrap: wrap !important; }" });
     const a = await altos(page);
     expect(a.cab).toBeGreaterThan(a.ht + 1);
   });
