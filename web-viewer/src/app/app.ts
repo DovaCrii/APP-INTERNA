@@ -452,6 +452,9 @@ export class App {
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // D5 (v3 T12): los atajos de una tecla solo valen con el foco en el lienzo, para no dispararse al escribir o al operar un control.
+    // Escape es la excepción: siempre cancela (y saca de la presentación) aunque el foco esté en otra región.
+    if (e.key !== "Escape" && t !== this.esc.canvas) return;
     // El registro único de comandos decide qué tecla vale en cada modo (y en presentación); aquí solo se despacha.
     const c = comandoDeTecla(normalizarTecla(e.key), this.modo, this.presentacion);
     if (!c) return;
@@ -672,6 +675,7 @@ export class App {
     reemplazar(
       a,
       el("h2", {}, "Ayuda: atajos del visor"),
+      el("p", {}, "Los atajos de una tecla funcionan con el foco en el lienzo (clic en él o Tab hasta «Escena 3D»); Esc cancela desde cualquier lugar."),
       el("p", {}, "Rueda: zoom hacia el cursor · Botón central: desplazar · Shift+central: orbitar · Izquierdo: orbitar · Shift/Ctrl+izquierdo o derecho: desplazar · Doble clic en pieza: enfocar · Doble clic central: zoom extensión."),
       el("p", {}, ...teclas(l.general)),
       el("p", {}, "En modo boceto: ", ...teclas(l.boceto)),

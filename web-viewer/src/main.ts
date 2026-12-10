@@ -1,9 +1,11 @@
 import "./scene/escena"; // fija Z-up antes de crear cualquier objeto three.js
 import { App } from "./app/app";
 import "./ui/fuentes";
+import { iniciarDensidad } from "./ui/densidad";
 import { iniciarTema } from "./ui/tema";
 
 iniciarTema(document.getElementById("tema") as HTMLButtonElement);
+iniciarDensidad(document.getElementById("densidad") as HTMLButtonElement);
 
 const q = new URLSearchParams(location.search);
 const app = new App({

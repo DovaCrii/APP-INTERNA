@@ -81,6 +81,7 @@ export class Shell {
       }),
     };
     window.addEventListener("resize", () => this.aplicar());
+    window.addEventListener("jej:densidad", () => this.aplicar()); // la densidad cambia alturas de marcos (límite del dock inferior)
     window.addEventListener("keydown", (e) => this.alF6(e));
     for (const [id, nombre] of [["cabecera", "titulo"], ["cinta", "cinta"], ["panel-izq", "izq"], ["panel-der", "der"], ["dock-inf", "inf"], ["barra-estado", "estado"]] as const) {
       const r = $(id);
