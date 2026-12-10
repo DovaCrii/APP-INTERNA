@@ -44,6 +44,8 @@ button.btn-cinta[hidden] { display: none; }
 #cinta-menu button.item-menu { justify-content: flex-start; width: 100%; }
 #barra-estado .seg { display: inline-flex; align-items: center; gap: var(--esp-2); }
 #barra-estado .seg-flex { flex: 1 1 0; min-width: 5rem; }
+#barra-estado #estado-sel { min-width: 6.5rem; } /* nunca menos de ~8 caracteres visibles: antes de truncar más, la barra salta de línea */
+#barra-estado #estado-modelo { min-width: 6rem; } /* cabe la insignia FIXTURE sola */
 #barra-estado .seg-flex-2 { flex-grow: 2; }
 #barra-estado .seg-flex .trunc { flex: 0 1 auto; min-width: 0; }
 #barra-estado .seg + .seg { margin-left: var(--esp-3); padding-left: var(--esp-3); border-left: 1px solid var(--on-header-muted); }

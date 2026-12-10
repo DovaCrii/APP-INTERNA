@@ -1609,6 +1609,9 @@ export class App {
   private claveModelo = "";
   private textoModelo = "";
   private coordCopia: Vec3 | null = null;
+  /** 0 = ancho (≥72 rem), 1 = medio (48–72 rem), 2 = estrecho (<48 rem). */
+  private nivelBarra = 0;
+  private selTexto: Text = document.createTextNode("");
 
   private iniciarBarraEstado(): void {
     const crear = (id: string, ...hijos: Parameters<typeof el>[2][]) => (this.segmentos[id] = el("span", { id: `estado-${id}`, class: "seg" }, ...hijos));
@@ -1637,6 +1640,23 @@ export class App {
     });
     this.segmentos.sel.classList.add("seg-flex");
     this.segmentos.modelo.classList.add("seg-flex", "seg-flex-2");
+    // D-10: la selección es [ícono][prefijo «Selección: »][texto truncable]; el prefijo pasa a solo-lectores cuando la barra es estrecha (el texto accesible no cambia)
+    this.selTexto = document.createTextNode("");
+    this.segmentos.sel.append(icono("enfocar"), el("span", { class: "trunc" }, el("span", { class: "estado-pref" }, "Selección: "), this.selTexto));
+    // D-10 (consulta de contenedor): <72 rem selección corta y modelo «v1 · 18 el.»; <48 rem el modelo se reduce a la insignia FIXTURE
+    const barra = $("barra-estado");
+    const medir = () => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const w = barra.getBoundingClientRect().width / rem;
+      const n = w < 48 ? 2 : w < 72 ? 1 : 0;
+      if (n !== this.nivelBarra) {
+        this.nivelBarra = n;
+        barra.dataset.nivel = String(n);
+        this.pintarBarraEstado();
+      }
+    };
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(medir).observe(barra);
+    medir();
     adjuntarTooltip(this.segmentos.modelo, () => this.textoModelo, false);
     adjuntarTooltip(this.segmentos.sel, () => this.segmentos.sel.textContent ?? "", false);
   }
@@ -1670,17 +1690,21 @@ export class App {
       if (previo) previo.replaceWith(nueva);
       else sg["georef-lugar"].replaceChildren(nueva);
     }
-    const textoSel = this.seleccion.length ? `Selección: ${this.seleccion.length} · ${truncarMedio(this.seleccion[0])}` : "Selección: ninguna";
-    const nodoSel = sg.sel.firstElementChild ?? sg.sel.appendChild(el("span", { class: "trunc" }));
-    poner(nodoSel as HTMLElement, textoSel);
+    const textoSel = this.seleccion.length ? `${this.seleccion.length} · ${truncarMedio(this.seleccion[0])}` : "ninguna";
+    const corta = this.nivelBarra >= 1;
+    (sg.sel.children[0] as HTMLElement).hidden = !corta;
+    (sg.sel.querySelector(".estado-pref") as HTMLElement).className = corta ? "estado-pref solo-lectores" : "estado-pref";
+    if (this.selTexto.data !== textoSel) this.selTexto.data = textoSel;
     const sinModelo = this.errorCarga && !this.modelo;
-    const clave = `${sinModelo ? "S" : ""}${g?.es_fixture ? 1 : 0}|${this.cfg?.linea ?? ""}|${this.params.version}|${this.modelo?.elementos.length ?? 0}`;
+    const clave = `${this.nivelBarra}|${sinModelo ? "S" : ""}${g?.es_fixture ? 1 : 0}|${this.cfg?.linea ?? ""}|${this.params.version}|${this.modelo?.elementos.length ?? 0}`;
     if (clave !== this.claveModelo) {
       this.claveModelo = clave;
       // la insignia FIXTURE va primero y no se recorta; el texto cede ancho con puntos suspensivos y su valor completo sale en el tooltip
       const texto = sinModelo ? "Sin modelo" : g?.es_fixture || this.cfg ? `${this.cfg?.linea ?? ""} v${this.params.version} · ${this.modelo?.elementos.length ?? 0} elementos` : "";
-      this.textoModelo = texto;
-      sg.modelo.replaceChildren(...(g?.es_fixture ? [insignia("fixture")] : []), ...(texto ? [el("span", { class: "trunc" }, texto)] : []));
+      this.textoModelo = texto; // el tooltip conserva siempre el texto completo
+      const corto = sinModelo ? texto : `v${this.params.version} · ${this.modelo?.elementos.length ?? 0} el.`;
+      const mostrado = this.nivelBarra === 0 ? texto : this.nivelBarra === 1 ? (texto ? corto : "") : g?.es_fixture ? "" : sinModelo ? texto : texto ? `v${this.params.version}` : "";
+      sg.modelo.replaceChildren(...(g?.es_fixture ? [insignia("fixture")] : []), ...(mostrado ? [el("span", { class: "trunc" }, mostrado)] : []));
     }
   }
 
