@@ -82,6 +82,7 @@ class Red:
     carga_fija_m: dict[int, float]
     demanda_m3_s: list[float]
     subredes: list[Subred]
+    relojes: dict = field(default_factory=dict)
     faltantes: list[Faltante] = field(default_factory=list)
 
     def motivos_de(self, sub: Subred) -> list[Motivo]:
@@ -440,5 +441,6 @@ def construir_red(caso: dict, rutas: dict[str, dict], catalogos: Catalogos) -> R
         carga_fija_m=carga_fija,
         demanda_m3_s=demanda,
         subredes=subredes,
+        relojes=caso["relojes"],
         faltantes=faltantes,
     )
