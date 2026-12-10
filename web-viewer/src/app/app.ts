@@ -272,7 +272,7 @@ export class App {
       case "P": this.nav.alternarProyeccion(); this.pintarBarraCad(); break;
       case "M": this.fijarModo(this.modo === "medir" ? "nav" : "medir"); break;
       case "D": this.fijarModo(this.modo === "boceto" ? "nav" : "boceto"); break;
-      case "X": this.xray = !this.xray; this.aplicarXray(); this.pintarBarraCad(); break;
+      case "X": this.xray = !this.xray; this.aplicarXray(); this.pintarBarraCad(); this.pintarBarraEstado(); break;
       case "H": this.alternarPaneles(); break;
       case "?": this.alternarAyuda(); break;
       case "Escape":
@@ -311,7 +311,9 @@ export class App {
   alternarPaneles(): void {
     this.panelesOcultos = !this.panelesOcultos;
     for (const id of ["panel-izq", "panel-der"]) $(id).hidden = this.panelesOcultos;
-    document.getElementById("app")!.style.gridTemplateColumns = this.panelesOcultos ? "0 1fr 0" : "220px 1fr 300px";
+    if (this.panelesOcultos) document.getElementById("app")!.dataset.paneles = "ocultos";
+    else delete document.getElementById("app")!.dataset.paneles;
+    this.pintarBarraEstado();
     this.esc.redimensionar();
     this.pintarBarraCad();
   }
@@ -647,7 +649,7 @@ export class App {
       this.cfg.capas
         .map((c) => {
           const vis = this.modelo!.capas.get(c.k)?.mesh.visible ?? true;
-          return `<label class="fila"><input type="checkbox" data-capa="${c.k}" ${vis ? "checked" : ""}/> <span style="display:inline-block;width:10px;height:10px;background:${c.color};border:1px solid #666"></span> ${c.label}</label>`;
+          return `<label class="fila"><input type="checkbox" data-capa="${c.k}" ${vis ? "checked" : ""}/> <span class="swatch" style="background:${c.color}"></span> ${c.label}</label>`;
         })
         .join("") +
       `<label class="fila"><input type="checkbox" id="ignorar-fondo" ${this.ignorarFondo ? "checked" : ""}/> Ignorar fondo en snap</label>`;
@@ -788,7 +790,7 @@ export class App {
         ? `<span class="badge-ok" id="estado-georef">✔ Georreferencia validada</span>`
         : `<span class="badge-aviso" id="estado-georef" role="status">⚠ Georreferencia NO validada</span>`,
       g?.es_fixture || this.cfg ? `<span id="estado-modelo">${this.cfg?.linea ?? ""} v${this.params.version} · ${this.modelo?.elementos.length ?? 0} elementos${g?.es_fixture ? " · FIXTURE" : ""}</span>` : "",
-      `<span id="estado-modo">${this.modo === "nav" ? "Navegación" : this.modo === "medir" ? "Medir" : "Boceto"}${this.nav.esOrtografica ? " · paralela" : ""}</span>`,
+      `<span id="estado-modo">${this.modo === "nav" ? "Navegación" : this.modo === "medir" ? "Medir" : "Boceto"}${this.nav.esOrtografica ? " · paralela" : ""}${this.xray ? " · Rayos X" : ""}${this.panelesOcultos ? " · paneles ocultos" : ""}</span>`,
     ].join("");
   }
 
