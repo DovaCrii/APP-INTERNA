@@ -22,11 +22,22 @@ barra de título, cinta de herramientas por pestañas, docks redimensionables, r
 6. **Atajos de una tecla solo con foco en el lienzo** (el registro único de comandos genera cinta, tooltips, ayuda y atajos).
 7. **Funciones no implementadas, ocultas** (sin botones deshabilitados «próximamente»): incidencias/BCF, Ctrl+K, ventanas flotantes, acople por arrastre, minimapa, selector de color del lienzo.
 
+8. **Tipografía** (enmienda a ADR 0024 §5; detalle en `docs/ux/ADDENDUM_TIPOGRAFIA_v3.md`): escala `--fs-*` en rem (mínimo 12 px), pesos 400/600 de Inter y 700 de Space Grotesk solo en la marca,
+   `font-synthesis: none`, sin cursiva ni versalitas; cifras tabulares (`tnum`) en toda columna numérica. Validado por `test/tipografia.test.ts` y `e2e/legibilidad.spec.ts`.
+9. **Formato numérico es-CL**: coma decimal, agrupación de miles desde 1.000, «−» U+2212 para negativos, «sin dato» literal. La copia técnica conserva punto decimal y no agrupa miles (`formatoEsCL`, `parsearEsCL`, `textoCopia`).
+10. **Estado con ícono y palabra** (Error, Advertencia, Correcto, Información, FIXTURE): el color nunca es la única señal; hay reglas para `forced-colors`.
+11. **Paleta categórica derivada de Okabe-Ito** con ajuste de luminancia al 3:1 de ambos temas; distancia mínima entre pares ΔE76 >= 10 (FIXTURE, pendiente de validar por el usuario) en visión normal y simulada protan/deutan (Machado 2009);
+    la leyenda lleva patrón, etiqueta y conteo. No se afirma aptitud para daltónicos: se mide una distancia de color simulada.
+12. **Tooltips propios** (`role=tooltip`, 500 ms con puntero, inmediato con foco, Esc lo cierra, persistente al pasar el puntero encima); sin atributo `title`.
+13. **Glosario de la interfaz** (`docs/ux/GLOSARIO_UI.md`) como fuente de los nombres visibles, comprobado por `test/glosario.test.ts`.
+
 ## Consecuencias
 - Efecto sobre coordenadas, unidades y precisión: **ninguno** en el código de escena (no se tocan `geo-core`, `contracts/` ni `reglas.py`). Cambia el tamaño del lienzo (se mide y se declara en cada prueba).
 - El lienzo por defecto es menor que en v2 (760×692 a 1280×800); el modo lienzo (H) lo recupera a ≈85 % del área.
 - Los E2E que dependían de la posición de paneles se actualizan solo donde la ficha lo manda (UX-1, UX-6b) o donde un componente cambia de región (declarado en `docs/INFORME_ENCARGO7.md`).
 - Sin framework de UI: la decisión del spike S4 sigue abierta.
+- Límites declarados: no se afirma accesibilidad completa, uso con lector de pantalla, iPad, WCAG AA global ni APCA; el contraste se mide con la fórmula WCAG 2.x y axe cubre solo lo que axe detecta.
+- El umbral ΔE76 >= 10 y los presets de ancho de dock (400 izq / 440 der) son FIXTURE o suposición [S] pendientes de validación.
 
 ## Alternativas descartadas
 - Ventanas flotantes y acople por arrastre: complejidad sin evidencia de uso (queda «Mover a…» con menú, alternativa sin arrastre, WCAG 2.5.7).

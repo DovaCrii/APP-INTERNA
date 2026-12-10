@@ -1,0 +1,117 @@
+// Capturas de revisión de diseño tipo (visor v3 T-t9). Etiqueta @capturas: NO corren en el e2e normal; se lanzan con `pixi run capturas-visor`.
+// Matriz: 2 temas × 3 configuraciones × 7 estados + extras (densidad cómoda, raíz 24 px, forced-colors). Salen a web-viewer/capturas/<CAPTURAS_DIR>
+// (por defecto «tipo»); esa carpeta no se versiona. Solo datos sintéticos FIXTURE. No afirma nada: son imágenes para la revisión posterior de Opus.
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { test, type Page } from "@playwright/test";
+import { abrir, clicEn, tecla } from "./util";
+
+const DIR = join(import.meta.dirname, "..", "capturas", process.env.CAPTURAS_DIR ?? "tipo");
+mkdirSync(DIR, { recursive: true });
+
+const CONFIGS = [
+  { id: "1920x1080", viewport: { width: 1920, height: 1080 }, dsf: 1 },
+  { id: "1024x768", viewport: { width: 1024, height: 768 }, dsf: 1 },
+  { id: "1280x800-200", viewport: { width: 640, height: 400 }, dsf: 2 }, // 1280×800 a 200 % de zoom
+] as const;
+
+/** Fixture de estrés tipográfico (solo sintético): ID de 64 caracteres, N = 6.289.573,214, negativos de 9 dígitos y campos vacíos. */
+const ESTRES = {
+  jej_id: "FX-ESTRES-" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-".repeat(2).slice(0, 54),
+  nodo: "FX-L1-N-ESTRES",
+  capa: "FX-CAPA",
+  tipo: "TUBO",
+  grupo: null,
+  desc: "",
+  ifc_guid: null,
+  props: { norte_m: 6289573.214, este_m: -123456789.5, cota_m: -987654321.125, largo_mm: 0.003, espesor_mm: null, vacio: "" },
+};
+
+type Estado = { id: string; preparar: (p: Page) => Promise<void> };
+const ESTADOS: Estado[] = [
+  { id: "reposo-seleccion", preparar: async (p) => void (await p.evaluate(() => (window as any).__jej.seleccionar(["FX-L1-S02"]))) },
+  {
+    id: "medir-resultado",
+    preparar: async (p) => {
+      await tecla(p, "m");
+      const [a, b] = await p.evaluate(() => [(window as any).__jej.centroElemento("FX-L1-S02"), (window as any).__jej.centroElemento("FX-L1-S05")]);
+      await clicEn(p, a);
+      await clicEn(p, b);
+    },
+  },
+  {
+    id: "tabla-id-largo",
+    preparar: async (p) => {
+      await p.locator("#dock-inf-alternar").click();
+      await p.locator("#tab-tabla").click();
+      await p.evaluate((e) => (window as any).__jej.mostrarPropiedades(e), ESTRES);
+    },
+  },
+  { id: "error-carga", preparar: async () => {} }, // se abre con una línea inexistente (ver abajo)
+  { id: "georref-no-validada", preparar: async (p) => void (await p.locator("#barra-estado").scrollIntoViewIfNeeded()) },
+  {
+    id: "tooltip-id-truncado",
+    preparar: async (p) => {
+      await p.evaluate((e) => (window as any).__jej.mostrarPropiedades(e), ESTRES);
+      // en 1024 y a 200 % el dock derecho puede estar oculto: el comando «Propiedades» de la cinta lo abre
+      await p.locator("#cinta-tab-modelo").click();
+      await p.locator('#barra-cad button[data-comando="abrir-propiedades"], #barra-cad button:has-text("Propiedades")').first().click();
+      const t = p.locator("#propiedades .trunc").first();
+      await t.scrollIntoViewIfNeeded();
+      await t.hover({ timeout: 5000 });
+      await p.waitForTimeout(700);
+    },
+  },
+  {
+    id: "control-deshabilitado",
+    preparar: async (p) => {
+      await p.locator("#cinta-tab-corte").click();
+      const b = p.locator('#barra-cad button[aria-disabled="true"]').first();
+      if (await b.count()) await b.hover();
+      await p.waitForTimeout(700);
+    },
+  },
+];
+
+for (const esquema of ["light", "dark"] as const) {
+  for (const cfg of CONFIGS) {
+    test.describe(`@capturas tipo ${esquema} ${cfg.id}`, () => {
+      test.use({ colorScheme: esquema, viewport: cfg.viewport, deviceScaleFactor: cfg.dsf });
+      for (const est of ESTADOS) {
+        test(`${est.id} (${esquema}, ${cfg.id})`, async ({ page }) => {
+          await abrir(page, est.id === "error-carga" ? "linea=FX-NO-EXISTE&v=1" : "linea=FX-L1&v=1").catch(async () => {
+            if (est.id !== "error-carga") throw new Error("no abrió");
+            await page.goto("/?linea=FX-NO-EXISTE&v=1");
+            await page.waitForTimeout(1500);
+          });
+          await est.preparar(page);
+          await page.screenshot({ path: join(DIR, `${est.id}-${esquema}-${cfg.id}.png`) });
+        });
+      }
+    });
+  }
+}
+
+test.describe("@capturas tipo extras", () => {
+  test("densidad cómoda (claro y oscuro)", async ({ page }) => {
+    for (const esquema of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: esquema });
+      await abrir(page);
+      await page.locator("#densidad").click();
+      await page.locator("#dock-inf-alternar").click();
+      await page.screenshot({ path: join(DIR, `extra-comoda-${esquema}.png`) });
+    }
+  });
+  test("raíz de 24 px", async ({ page }) => {
+    await abrir(page);
+    await page.evaluate(() => (document.documentElement.style.fontSize = "24px"));
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: join(DIR, "extra-raiz-24px.png") });
+  });
+  test("forced-colors", async ({ page }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    await abrir(page);
+    await page.locator("#dock-inf-alternar").click();
+    await page.screenshot({ path: join(DIR, "extra-forced-colors.png") });
+  });
+});
