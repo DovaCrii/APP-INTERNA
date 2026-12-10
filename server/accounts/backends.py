@@ -13,7 +13,7 @@ class BackendConBloqueo(ModelBackend):
             username = kwargs.get(get_user_model().USERNAME_FIELD)
         if username is None or password is None:
             return None
-        if bloqueo.esta_bloqueado(username):
+        if not bloqueo.reservar_intento(username):  # cuenta el intento ANTES de mirar la contraseña
             raise PermissionDenied  # Django lo traduce a «no autenticado»
         usuario = super().authenticate(request, username=username, password=password, **kwargs)
         if usuario is None:

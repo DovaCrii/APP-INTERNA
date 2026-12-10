@@ -2,7 +2,8 @@
 
 Portado de AeroBim b7ded835434255c1bff86dbffa71ec873d92495e services/api/apps/documents/storage.py — MIT © 2026 Cristóbal Muñoz — DovaCrii
 
-Reglas (las mismas de AeroBim, que a su vez las traía de AeroControl):
+Reglas (las mismas de AeroBim, cuyo storage.py las describe como heredadas de AeroControl;
+de AeroControl no se copió código aquí, solo el criterio):
 - La extensión no basta: se comprueba la FIRMA real de los primeros bytes y el MIME declarado.
 - El nombre del cliente nunca toca el disco: la clave se construye con el SHA-256 del contenido.
 - El SHA-256 hace idempotente volver a subir lo mismo y prueba que lo descargado es lo guardado.
@@ -190,14 +191,29 @@ def _escribir_de_una_pieza(destino: Path, volcar) -> None:
         temporal.unlink(missing_ok=True)
 
 
-def guardar_subida(clave: str, archivo, tamano_esperado: int) -> Path:
-    """Copia el archivo subido al almacén sin cargarlo en memoria. Idempotente por clave."""
+def guardar_subida(clave: str, archivo, tamano_esperado: int, sha256_esperado: str) -> Path:
+    """Copia el archivo subido al almacén sin cargarlo en memoria. Idempotente por clave.
+
+    Si ya hay un archivo con esa clave NO se confía en él por el tamaño: se calcula su SHA-256 y solo se
+    reutiliza si coincide; si no (archivo corrupto o manipulado) se reemplaza con la subida ya validada.
+    """
     destino = ruta_de(clave)
-    if destino.exists() and destino.stat().st_size == tamano_esperado:
-        return destino
+    if destino.is_file() and destino.stat().st_size == tamano_esperado:
+        if sha256_de_archivo(destino) == sha256_esperado:
+            return destino
     archivo.seek(0)
     _escribir_de_una_pieza(destino, lambda salida: shutil.copyfileobj(archivo, salida, TROZO))
     return destino
+
+
+def sha256_de_descriptor(f) -> str:
+    """SHA-256 de un archivo ya abierto (desde la posición 0); deja el puntero al inicio."""
+    f.seek(0)
+    digest = hashlib.sha256()
+    for trozo in iter(lambda: f.read(TROZO), b""):
+        digest.update(trozo)
+    f.seek(0)
+    return digest.hexdigest()
 
 
 def sha256_de_archivo(ruta: Path) -> str:

@@ -15,6 +15,7 @@ from core import audit
 from django.contrib.auth import authenticate, login, logout
 from django.core.exceptions import ValidationError
 from django.http import FileResponse, JsonResponse
+from django.middleware.csrf import CsrfViewMiddleware, get_token
 from ninja import File, Form, NinjaAPI, Schema, Status, UploadedFile
 from ninja.security import django_auth
 from projects.models import Project
@@ -84,12 +85,25 @@ class LoginIn(Schema):
     password: str
 
 
+@api.get("/auth/csrf", auth=None)
+def obtener_csrf(request):
+    """Entrega la cookie CSRF y el token: el cliente los reenvía en `X-CSRFToken` (login incluido)."""
+    return {"csrf": get_token(request)}
+
+
+def _verificar_csrf(request) -> bool:
+    """El login no tiene sesión previa, pero también exige CSRF (evita iniciar sesión «por otro»)."""
+    mw = CsrfViewMiddleware(lambda r: None)
+    return mw.process_view(request, lambda r: None, (), {}) is None
+
+
 @api.post("/auth/login", auth=None)
 def iniciar_sesion(request, datos: LoginIn):
+    if request.content_type != "application/json":  # estricto: nada de text/plain ni formularios
+        return _json(request, 415, "El inicio de sesión exige Content-Type: application/json.")
+    if not _verificar_csrf(request):
+        return _json(request, 403, "Falta o es inválido el token CSRF.")
     if bloqueo.esta_bloqueado(datos.username):
-        audit.registrar(
-            "LOGIN_BLOQUEADO", "User", bloqueo.clave_de(datos.username), origen="SISTEMA"
-        )
         return _json(request, 429, "Cuenta bloqueada temporalmente por intentos fallidos.")
     usuario = authenticate(request, username=datos.username, password=datos.password)
     if usuario is None:
