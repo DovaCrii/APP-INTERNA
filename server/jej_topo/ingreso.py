@@ -60,3 +60,72 @@ def avisos_de_cabecera(cabecera: dict, marco: dict) -> list[str]:
     if en_cabecera is not None and declarado is not None and en_cabecera != declarado:
         return [AVISO_CRS_DIFIERE]
     return []
+
+
+AVISO_VINCULO_IFC = "El vínculo del IFC lo declara el archivo: requiere puntos de comprobación"
+AVISO_SOLO_SITIO = (
+    "El IFC solo trae IfcSite: sitúa el proyecto pero no orienta ni escala; no hay vínculo"
+)
+AVISO_SIN_GEO_IFC = (
+    "El IFC no declara georreferencia (IfcMapConversion ni IfcSite con coordenadas): decida el caso"
+)
+
+
+def sugerir_declaracion_ifc(info: dict) -> dict:
+    """Sugerencia de declaración desde la georreferencia leída de un IFC (`jej_worker.ifc_cabecera`).
+
+    Siempre PENDIENTE_DECLARAR (R1): lo que el archivo dice no es una declaración de persona ni valida un vínculo.
+    Con `IfcMapConversion` se sugiere el caso C (geometría local) con el vínculo declarado en el archivo como dato
+    informativo; ese vínculo exige puntos de comprobación. Sin conversión, o con solo IfcSite, decide una persona.
+    Nunca devuelve VINCULADO ni EPSG_VALIDADO ni sugiere EPSG horizontal (R5).
+    """
+    base = {
+        "estado_georreferencia": ESTADO_SUGERENCIA,
+        "levantamiento_sha256": info.get("sha256"),
+        "unidades_lineales": "SIN_VERIFICAR",
+        "metros_por_unidad_local": info.get("metros_por_unidad_local"),
+        "crs_horizontal_sugerido": None,
+        "caso_sugerido": None,
+        "requiere_confirmacion": False,
+        "requiere_decision_humana": True,
+        "requiere_puntos_comprobacion": False,
+        "vinculo_declarado_en_archivo": None,
+        "avisos": [],
+    }
+    if "error" in info:
+        base["avisos"].append(f"No se pudo leer el IFC: {info['error']}")
+        return base
+    validas = [c for c in info.get("conversiones", []) if "error" not in c]
+    for c in info.get("conversiones", []):
+        if "error" in c:
+            base["avisos"].append(f"IfcMapConversion ilegible: {c['error']}")
+    if validas:
+        c = validas[0]
+        base.update(
+            caso_sugerido="C",
+            requiere_confirmacion=True,
+            requiere_decision_humana=False,
+            requiere_puntos_comprobacion=True,
+            vinculo_declarado_en_archivo={
+                "este": c["este"],
+                "norte": c["norte"],
+                "altura": c["altura"],
+                "escala": c["escala"],
+                "giro_deg": c["giro_deg"],
+                "sistema": c["sistema"],
+                "epsg": c["epsg"],
+            },
+        )
+        base["avisos"].append(AVISO_VINCULO_IFC)
+        if len(validas) > 1:
+            base["avisos"].append(
+                "El IFC trae más de un IfcMapConversion: se informa solo el primero"
+            )
+        if c["escala"] is None:
+            base["avisos"].append("El IFC no declara Scale: no se supone 1 (C-15 abierta)")
+        return base
+    if info.get("via") == "IfcSite":
+        base["avisos"].append(AVISO_SOLO_SITIO)
+    else:
+        base["avisos"].append(AVISO_SIN_GEO_IFC)
+    return base

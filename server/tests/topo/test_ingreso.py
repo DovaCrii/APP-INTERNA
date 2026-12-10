@@ -71,3 +71,80 @@ def test_aviso_si_el_crs_de_la_cabecera_difiere_del_declarado(tmp_path):
     sin_epsg = copy.deepcopy(marco)
     sin_epsg["crs_horizontal"]["epsg"] = None
     assert ingreso.avisos_de_cabecera(otra, sin_epsg) == []
+
+
+# --- IFC (R-T4): la sugerencia nunca es estado ---
+
+
+def _conv(**kw):
+    base = {"este": 1000.0, "norte": 2000.0, "altura": 5.0, "escala": 1.0, "eje_x": [1.0, 0.0], "giro_deg": 0.0,
+            "sistema": "EPSG:65432", "epsg": 65432, "crs": None}  # fmt: skip
+    base.update(kw)
+    return base
+
+
+IFC4_EPSG = {"sha256": "a" * 64, "metros_por_unidad_local": 0.001, "via": "IfcMapConversion",
+             "conversiones": [_conv()], "sitios": []}  # fmt: skip
+IFC4_SIN_EPSG = {**IFC4_EPSG, "conversiones": [_conv(sistema="UTM 19S", epsg=None)]}
+IFC2X3 = {
+    "sha256": "b" * 64,
+    "metros_por_unidad_local": 1.0,
+    "via": "",
+    "conversiones": [],
+    "sitios": [],
+}
+SOLO_SITE = {
+    **IFC2X3,
+    "via": "IfcSite",
+    "sitios": [{"nombre": "S", "latitud": -0.5, "longitud": 1.0, "situa": True}],
+}
+
+
+def test_ifc4_con_epsg_sugiere_caso_c_con_vinculo_informativo():
+    s = ingreso.sugerir_declaracion_ifc(IFC4_EPSG)
+    assert s["caso_sugerido"] == "C" and s["estado_georreferencia"] == "PENDIENTE_DECLARAR"
+    assert s["requiere_confirmacion"] is True and s["requiere_puntos_comprobacion"] is True
+    assert s["vinculo_declarado_en_archivo"]["epsg"] == 65432
+    assert (
+        "El vínculo del IFC lo declara el archivo: requiere puntos de comprobación" in s["avisos"]
+    )
+    assert s["crs_horizontal_sugerido"] is None  # R5: no se sugiere EPSG horizontal
+
+
+def test_ifc4_sin_epsg_tambien_caso_c_sin_codigo():
+    s = ingreso.sugerir_declaracion_ifc(IFC4_SIN_EPSG)
+    assert s["caso_sugerido"] == "C" and s["vinculo_declarado_en_archivo"]["epsg"] is None
+
+
+def test_ifc2x3_y_solo_ifcsite_exigen_decision_humana():
+    for info in (IFC2X3, SOLO_SITE):
+        s = ingreso.sugerir_declaracion_ifc(info)
+        assert s["caso_sugerido"] is None and s["requiere_decision_humana"] is True
+        assert (
+            s["vinculo_declarado_en_archivo"] is None and s["requiere_puntos_comprobacion"] is False
+        )
+    assert "solo trae IfcSite" in " ".join(ingreso.sugerir_declaracion_ifc(SOLO_SITE)["avisos"])
+
+
+def test_scale_ausente_se_avisa_y_error_de_lectura_no_levanta():
+    s = ingreso.sugerir_declaracion_ifc({**IFC4_EPSG, "conversiones": [_conv(escala=None)]})
+    assert s["vinculo_declarado_en_archivo"]["escala"] is None and any(
+        "Scale" in a for a in s["avisos"]
+    )
+    e = ingreso.sugerir_declaracion_ifc({"error": "no se pudo abrir el IFC: x"})
+    assert (
+        e["requiere_decision_humana"] is True and e["estado_georreferencia"] == "PENDIENTE_DECLARAR"
+    )
+
+
+def test_ninguna_salida_ifc_contiene_vinculado_ni_validado():
+    import json
+
+    casos = [IFC4_EPSG, IFC4_SIN_EPSG, IFC2X3, SOLO_SITE, {"error": "x"}]
+    for info in casos:
+        texto = json.dumps(ingreso.sugerir_declaracion_ifc(info), ensure_ascii=False)
+        assert (
+            "VINCULADO" not in texto
+            and "EPSG_VALIDADO" not in texto
+            and "EPSG_DECLARADO" not in texto
+        )
