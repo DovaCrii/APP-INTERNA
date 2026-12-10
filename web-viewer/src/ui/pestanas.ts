@@ -1,6 +1,7 @@
 // Pestañas ARIA (patrón WAI-ARIA APG «Tabs» con activación automática): tablist/tab/tabpanel,
 // tabindex itinerante, flechas ←/→, Inicio y Fin. Los paneles inactivos llevan `hidden`.
 import { el } from "./dom";
+import { adjuntarTooltip } from "./tooltip";
 
 export interface DefPestana {
   /** Identificador de la pestaña (p. ej. "capas"). */
@@ -30,7 +31,8 @@ export class Pestanas {
   agregar(d: DefPestana, indice?: number, pintar = true): void {
     const panel = document.getElementById(d.panel);
     if (!panel) throw new Error(`pestañas: no existe el panel #${d.panel}`);
-    const b = el("button", { type: "button", role: "tab", id: `tab-${d.id}`, "aria-controls": d.panel, "data-tab": d.id, "data-etiqueta": d.etiqueta, class: "pestana" }, d.etiqueta);
+    const b = el("button", { type: "button", role: "tab", id: `tab-${d.id}`, "aria-controls": d.panel, "data-tab": d.id, "data-etiqueta": d.etiqueta, class: "pestana" }, el("span", { class: "trunc pestana-texto" }, d.etiqueta));
+    adjuntarTooltip(b, () => this.defs.find((x) => x.id === d.id)?.etiqueta ?? d.etiqueta, false); // D-13: la etiqueta completa si la pestaña se recorta
     b.addEventListener("click", () => this.seleccionar(d.id));
     b.addEventListener("keydown", (e) => this.alTecla(e, d.id));
     panel.setAttribute("role", "tabpanel");
@@ -60,7 +62,9 @@ export class Pestanas {
     const d = this.defs.find((x) => x.id === id);
     if (!b || !d || d.etiqueta === texto) return;
     d.etiqueta = texto;
-    b.textContent = texto;
+    const t = b.querySelector(".pestana-texto");
+    if (t) t.textContent = texto;
+    else b.textContent = texto;
     b.dataset.etiqueta = texto;
   }
 

@@ -215,6 +215,13 @@ button.dock-menu { flex: none; }
 .pestanas button.pestana:not(.tab-cinta):hover { background: var(--hover-bg); }
 .pestanas button.pestana:not(.tab-cinta)[aria-selected="true"] { background: var(--surface); border-bottom-color: var(--tab-activa); font-weight: 600; }
 /* pestaña: 600 al activarse sin cambiar el ancho (la etiqueta en negrita reserva su ancho con ::after oculto) */
+/* D-13: las pestañas nunca saltan de línea; cada una se encoge y recorta con «…» (tooltip con la etiqueta completa) */
+.pestanas { flex-wrap: nowrap; }
+.pestanas button.pestana { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.pestana-texto { display: block; max-width: 100%; }
+/* D-13: fila de capa = casilla | muestra | etiqueta; la etiqueta nunca baja bajo la casilla */
+label.fila-capa { display: grid; grid-template-columns: auto auto 1fr; align-items: center; column-gap: var(--esp-2); min-height: var(--h-fila); }
+label.fila-capa > .trunc { min-width: 0; }
 button.pestana { font-size: var(--fs-12); padding: 3px var(--esp-3); display: inline-flex; flex-direction: column; align-items: center; }
 button.pestana::after { content: attr(data-etiqueta); font-weight: 600; height: 0; overflow: hidden; visibility: hidden; user-select: none; }
 

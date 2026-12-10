@@ -1419,7 +1419,7 @@ export class App {
       });
       const sw = el("span", { class: "swatch" });
       sw.style.background = c.color;
-      return el("label", { class: "fila" }, cb, " ", sw, ` ${c.label}`);
+      return el("label", { class: "fila fila-capa" }, cb, sw, el("span", { class: "trunc" }, c.label));
     });
     const ign = el("input", { type: "checkbox", id: "ignorar-fondo" });
     ign.checked = this.ignorarFondo;
