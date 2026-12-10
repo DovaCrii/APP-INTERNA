@@ -13,6 +13,7 @@ rfc3339-validator = "*"
 uvicorn = "*"
 pytest = "*"
 pytest-django = "*"
+pytest-cov = "*"
 ruff = "*"
 nodejs = "*"
 # Lector independiente de GLB en pruebas (MIT; solo depende de numpy).
@@ -59,3 +60,5 @@ gen-visor-fx = "python scripts/gen_visor_fx.py"
 test-visor = { cmd = "npm run test", cwd = "web-viewer" }
 build-visor = { cmd = "npm run build", cwd = "web-viewer" }
 e2e-visor = { cmd = "npx playwright test", cwd = "web-viewer", depends-on = ["gen-visor-fx"] }
+cov-py = "pytest -m \"not e2e\" --cov=server --cov=worker --cov-report=term --cov-report=json:metricas/cov_py.json"
+cov-ts = { cmd = "npx vitest run --coverage --coverage.include=src/** --coverage.reporter=text --coverage.reporter=json-summary --coverage.reportsDirectory=../metricas/cov_ts", cwd = "web-viewer", depends-on = ["npm-ci"] }
