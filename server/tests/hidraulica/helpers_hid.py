@@ -95,3 +95,24 @@ def red_sint(n: int, semilla: int, q_min: float, q_max: float) -> dict:
         "K": rng.uniform(0.0, 1.0, m),
         "demanda": demanda,
     }
+
+
+def malla_banda() -> dict:
+    """Malla de 6 nodos y 8 tubos (3 lazos), D = 80 mm, con Re en la banda 2000-4000. FIXTURE sintético.
+
+    Nodo 0 = depósito (carga fija 100 m). Demandas en m3/s por nodo.
+    """
+    import numpy as np
+
+    n = 8
+    return {
+        "desde": [0, 1, 2, 0, 1, 3, 4, 2],
+        "hasta": [1, 2, 3, 3, 4, 4, 5, 5],
+        "n_nodos": 6,
+        "L": np.array([80.0, 120.0, 60.0, 150.0, 90.0, 70.0, 110.0, 130.0]),
+        "D": np.full(n, 0.08),
+        "eps": np.full(n, 1.5e-6),
+        "K": np.array([0.5, 0.0, 0.9, 0.2, 0.0, 0.5, 0.0, 0.3]),
+        "demanda": np.array([0.0, 0.0, 2.0e-4, 1.5e-4, 1.0e-4, 2.5e-4]),
+        "h_fija_m": 100.0,
+    }

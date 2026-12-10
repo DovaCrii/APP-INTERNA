@@ -5,7 +5,7 @@ import pytest
 from jej_hidraulica.base import friccion as F
 from jej_hidraulica.motor_1d import solver as S
 
-from .helpers_hid import red_sint
+from .helpers_hid import malla_banda, red_sint
 from .oraculo_hardy_cross import hardy_cross, suma_por_lazo
 
 # Valores FIXTURE de prueba (no son datos de ingeniería reales).
@@ -53,15 +53,10 @@ def test_hermite_converge_con_las_tres_semillas_y_dos_rangos_de_demanda(semilla,
 
 
 def test_hermite_malla_pequena_con_re_en_la_banda_vs_hardy_cross():
-    # Malla de 6 nodos y 8 tubos (3 lazos); FIXTURE sintético. Nodo 0 = carga fija.
-    desde = [0, 1, 2, 0, 1, 3, 4, 2]
-    hasta = [1, 2, 3, 3, 4, 4, 5, 5]
-    n = len(desde)
-    L = np.array([80.0, 120.0, 60.0, 150.0, 90.0, 70.0, 110.0, 130.0])
-    D = np.full(n, 0.08)
-    eps = np.full(n, 1.5e-6)
-    K = np.array([0.5, 0.0, 0.9, 0.2, 0.0, 0.5, 0.0, 0.3])
-    dem = np.array([0.0, 0.0, 2.0e-4, 1.5e-4, 1.0e-4, 2.5e-4])
+    m = malla_banda()
+    desde, hasta, L, D, eps, K, dem = (
+        m[k] for k in ("desde", "hasta", "L", "D", "eps", "K", "demanda")
+    )
 
     def h_fn(q):
         return F.perdida_tuberia(q, L, D, eps, K, metodo_transicion=HERMITE, **KW).h_m
@@ -70,7 +65,7 @@ def test_hermite_malla_pequena_con_re_en_la_banda_vs_hardy_cross():
         p = F.perdida_tuberia(q, L, D, eps, K, metodo_transicion=HERMITE, **KW)
         return p.h_m, p.dh
 
-    sol = S.resolver(desde, hasta, 6, ley, dem, [0], [100.0], 1e-12, MAX_IT)
+    sol = S.resolver(desde, hasta, 6, ley, dem, [0], [m["h_fija_m"]], 1e-12, MAX_IT)
     assert sol.convergido
     p = F.perdida_tuberia(sol.q_m3_s, L, D, eps, K, metodo_transicion=HERMITE, **KW)
     assert int(np.sum(p.regimen == F.TRANSICION)) >= 3  # el oráculo debe ejercitar la banda
