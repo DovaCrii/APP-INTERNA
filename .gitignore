@@ -1,11 +1,22 @@
 .pixi/
+.claude/settings.local.json
 web-viewer/node_modules/
 **/__pycache__/
 *.sqlite3
 *.sqlite3-*
 server/.local/
 datos_locales/
+web-viewer/dist/
+web-viewer/dist-test/
+web-viewer/test-results/
+web-viewer/playwright-report/
 spikes/**/files/
 spikes/**/logs/
 spikes/**/.pixi/
 spikes/**/*.sqlite3*
+metricas/
+.coverage
+
+# Spike S1b (encargo 6): PostgreSQL local, bases generadas y registros (desechables)
+bench/s1b/.datos/
+bench/s1b/resultados/

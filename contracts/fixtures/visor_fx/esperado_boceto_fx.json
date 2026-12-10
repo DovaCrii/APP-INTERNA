@@ -1,0 +1,10 @@
+{
+  "aviso": "Oráculo (FIXTURE) del boceto: clic en el vértice N01 (snap), entrada «10» con cursor hacia +E y entrada «-1%» con cursor a 10 m al este.",
+  "diametro_mm": 110,
+  "puntos": [[300000.0, 6000000.0, 100.0], [300010.0, 6000000.0, 100.0], [300020.0, 6000000.0, 99.9]],
+  "tramos": [
+    { "L_m": 10.0, "horiz_m": 10.0, "dZ_m": 0.0, "pend_pct": 0.0 },
+    { "L_m": 10.0, "horiz_m": 10.0, "dZ_m": -0.1, "pend_pct": -1.0 }
+  ],
+  "tolerancia_punto_mm": 0.1
+}

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:scene-config:1",
+  "title": "Configuración de una escena del visor (línea + versión): modelo, capas, vistas, planos",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "es_fixture", "linea", "version", "modelo", "georeference", "capas", "vistas", "planos", "relojes"],
+  "properties": {
+    "schema": { "const": "jej.scene-config/1" },
+    "es_fixture": { "type": "boolean" },
+    "linea": { "type": "string", "pattern": "^[A-Z0-9-]{1,32}$" },
+    "version": { "type": "integer", "minimum": 1 },
+    "titulo": { "type": "string" },
+    "modelo": {
+      "type": "object", "additionalProperties": false, "required": ["glb", "meta", "manifiesto"],
+      "properties": {
+        "glb": { "type": "string", "minLength": 1 },
+        "meta": { "type": "string", "minLength": 1 },
+        "manifiesto": { "type": "string", "minLength": 1 }
+      }
+    },
+    "georeference": { "type": "string", "minLength": 1 },
+    "capas": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["k", "label", "color", "opacidad"],
+        "properties": {
+          "k": { "type": "string", "pattern": "^[a-z0-9_]{1,32}$" },
+          "label": { "type": "string", "minLength": 1 },
+          "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "opacidad": { "type": "number", "minimum": 0, "maximum": 1 }
+        }
+      }
+    },
+    "vistas": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["k", "label", "pos", "mira", "proyeccion"],
+        "properties": {
+          "k": { "type": "string", "pattern": "^[a-z0-9_]{1,32}$" },
+          "label": { "type": "string", "minLength": 1 },
+          "pos": { "$ref": "urn:jej:schema:common:1#/$defs/vec3" },
+          "mira": { "$ref": "urn:jej:schema:common:1#/$defs/vec3" },
+          "proyeccion": { "enum": ["perspectiva", "ortografica"] }
+        }
+      }
+    },
+    "planos": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["k", "label", "img"],
+        "properties": {
+          "k": { "type": "string" }, "label": { "type": "string" }, "img": { "type": "string" }
+        }
+      }
+    },
+    "relojes": { "$ref": "urn:jej:schema:common:1#/$defs/relojes" }
+  }
+}

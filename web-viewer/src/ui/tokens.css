@@ -1,0 +1,155 @@
+/*
+  Tokens de diseño del visor (ADR 0024, docs/ux/ESPEC_UX_UI_v01.md §2).
+  ÚNICO archivo con literales de color del visor: estilos.css solo usa var(--…).
+  Los valores sin marca provienen de la ESPEC v01; lo no especificado lleva «fuera de ESPEC v01: motivo».
+  Los dos bloques oscuros deben ser idénticos (test/contraste.test.ts lo comprueba).
+*/
+:root {
+  color-scheme: light;
+
+  /* superficies y texto (ESPEC §2) */
+  --bg: #f5f8fb;
+  --surface: #ffffff;
+  --surface-2: #eaf4fb;
+  --header: #0b3d6e;
+  --on-header: #ffffff;
+  --text: #1a2b3c;
+  --text-muted: #4a5b6e;
+  --text-subtle: #5b6b7c;
+
+  /* marca y acento */
+  --primary: #1f6fa8;
+  --on-primary: #ffffff;
+  --accent: #2a9d8f; /* solo relleno/gráfico (3,32:1): nunca como texto */
+  --accent-text: #1e7f72;
+
+  /* bordes y foco */
+  --border: #c8d3de; /* decorativo (1,52:1) */
+  --border-strong: #6b7c8f; /* controles (WCAG 1.4.11) */
+  --focus: #1f6fa8;
+  --focus-halo: #ffffff;
+
+  /* estados: siempre ícono + palabra (ESPEC §2) */
+  --error-fg: #b42318;
+  --error-bg: #fee4e2;
+  --aviso-fg: #b54708;
+  --aviso-bg: #fef0c7;
+  --ok-fg: #067647;
+  --ok-bg: #dcfae6;
+  --info-fg: #175cd3;
+  --info-bg: #d1e9ff;
+
+  /* lienzo 3D neutro e independiente del tema (ESPEC §2) */
+  --lienzo: #d5dbe1;
+
+  /* fuera de ESPEC v01: barra de progreso de #carga sobre fondo --header, igual en ambos temas (contraste >= 3 comprobado en test) */
+  --carga-barra: #58b7e6;
+
+  /* espaciado 2/4/8/12/16/24/32/48 (ESPEC §2) */
+  --esp-1: 2px;
+  --esp-2: 4px;
+  --esp-3: 8px;
+  --esp-4: 12px;
+  --esp-5: 16px;
+  --esp-6: 24px;
+  --esp-7: 32px;
+  --esp-8: 48px;
+
+  /* radios 2/4/8 (ESPEC §2) */
+  --radio-1: 2px;
+  --radio-2: 4px;
+  --radio-3: 8px;
+
+  /* elevación 0/1/2 (ESPEC §2); fuera de ESPEC v01: la ESPEC no da valores de sombra */
+  --elev-0: none;
+  --elev-1: 0 1px 2px rgb(11 26 46 / 20%);
+  --elev-2: 0 4px 12px rgb(11 26 46 / 28%);
+
+  /* tipografía: escala 12/13/14/16/20/24/32 (ESPEC §2); pila de sistema de respaldo fuera de ESPEC v01: mientras la fuente carga o si falta */
+  --font-ui: "Inter", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-marca: "Space Grotesk", "Inter", system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  --fs-12: 12px;
+  --fs-13: 13px;
+  --fs-14: 14px;
+  --fs-16: 16px;
+  --fs-20: 20px;
+  --fs-24: 24px;
+  --fs-32: 32px;
+  --lh-ui: 1.4;
+  --lh-tabla: 1.25;
+
+  /* movimiento (ESPEC §2): 120 ms hover/foco, 200 ms paneles, cámara <= 400 ms */
+  --dur-hover: 120ms;
+  --dur-panel: 200ms;
+  --dur-camara: 400ms;
+
+  /* densidad: compacta 28 px; objetivo mínimo 24 px (WCAG 2.5.8); 44 px con pointer:coarse (ESPEC §2) */
+  --control-h: 28px;
+  --objetivo-min: 24px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) {
+    color-scheme: dark;
+    --bg: #0b1a2e;
+    --surface: #0f2238;
+    --surface-2: #152b45;
+    --header: #0b2f57;
+    --on-header: #ffffff;
+    --text: #e6edf3;
+    --text-muted: #a9b8c8;
+    --text-subtle: #9cb0c4; /* fuera de ESPEC v01: la ESPEC no lo define en oscuro; derivado de --text-muted con contraste >= 4,5 sobre las 3 superficies */
+    --primary: #58b7e6;
+    --on-primary: #0b1a2e;
+    --accent-text: #5cc4b6;
+    --border: #2a4562; /* fuera de ESPEC v01: borde decorativo oscuro no definido */
+    --border-strong: #6f89a3;
+    --focus: #58b7e6;
+    --focus-halo: #0f2238;
+    --error-fg: #f97066;
+    --error-bg: #3b1512; /* fuera de ESPEC v01: fondos de estado oscuros no definidos */
+    --aviso-fg: #fdb022;
+    --aviso-bg: #3a2a07; /* fuera de ESPEC v01: ídem */
+    --ok-fg: #47cd89;
+    --ok-bg: #0b2e1f; /* fuera de ESPEC v01: ídem */
+    --info-fg: #84caff;
+    --info-bg: #0b2a4d; /* fuera de ESPEC v01: ídem */
+    --lienzo: #1b1f24;
+  }
+}
+
+:root[data-tema="oscuro"] {
+  color-scheme: dark;
+  --bg: #0b1a2e;
+  --surface: #0f2238;
+  --surface-2: #152b45;
+  --header: #0b2f57;
+  --on-header: #ffffff;
+  --text: #e6edf3;
+  --text-muted: #a9b8c8;
+  --text-subtle: #9cb0c4; /* fuera de ESPEC v01: la ESPEC no lo define en oscuro; derivado de --text-muted con contraste >= 4,5 sobre las 3 superficies */
+  --primary: #58b7e6;
+  --on-primary: #0b1a2e;
+  --accent-text: #5cc4b6;
+  --border: #2a4562; /* fuera de ESPEC v01: borde decorativo oscuro no definido */
+  --border-strong: #6f89a3;
+  --focus: #58b7e6;
+  --focus-halo: #0f2238;
+  --error-fg: #f97066;
+  --error-bg: #3b1512; /* fuera de ESPEC v01: fondos de estado oscuros no definidos */
+  --aviso-fg: #fdb022;
+  --aviso-bg: #3a2a07; /* fuera de ESPEC v01: ídem */
+  --ok-fg: #47cd89;
+  --ok-bg: #0b2e1f; /* fuera de ESPEC v01: ídem */
+  --info-fg: #84caff;
+  --info-bg: #0b2a4d; /* fuera de ESPEC v01: ídem */
+  --lienzo: #1b1f24;
+}
+
+/* táctil: objetivos de 44 px (ESPEC §6); fuera de ESPEC v01: el selector pointer:coarse no se puede emular de forma fiable en el E2E */
+@media (pointer: coarse) {
+  :root {
+    --control-h: 44px;
+    --objetivo-min: 44px;
+  }
+}

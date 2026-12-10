@@ -37,6 +37,10 @@ LISTA_BLANCA = {
     "design_version_numero",
     # Extensión menor respecto de la ficha: versión base del changeset (entero sin unidad física).
     "base_version",
+    # Visor (encargo 2): opacidad 0..1 (adimensional), id correlativo del boceto, versión del modelo.
+    "opacidad",
+    "id",
+    "modelo_version",
 }
 
 

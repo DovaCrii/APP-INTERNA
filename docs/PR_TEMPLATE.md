@@ -21,4 +21,4 @@
 - [ ] Solo fixtures sintéticos marcados FIXTURE; ningún dato de cliente ni del piloto en el repo
 
 ## Modelo ejecutor
-- Modelo verificado en /status: (debe ser Sonnet 5.5)
+- Modelo verificado con /model: (debe ser Sonnet 5.5)

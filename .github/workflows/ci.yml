@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  verificar:
+    # Windows: es la plataforma de trabajo y la que valida pixi.lock
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: prefix-dev/setup-pixi@v0.8.1
+        with:
+          locked: true
+      - run: pixi run lint
+      - run: pixi run test
+      - run: pixi run e2e
+      - run: pixi run build-visor
+
+  e2e-visor:
+    # Playwright usa el Chrome instalado (channel "chrome"). No se sabe si
+    # windows-latest lo trae: continue-on-error hasta confirmarlo en el PR.
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: prefix-dev/setup-pixi@v0.8.1
+        with:
+          locked: true
+      - run: pixi run e2e-visor

@@ -1,0 +1,115 @@
+{
+  "schema": "jej.scene-config/1",
+  "es_fixture": true,
+  "linea": "FX-L1",
+  "version": 2,
+  "titulo": "FX-L1 v2 (FIXTURE sintético: no es un modelo real)",
+  "modelo": {
+    "glb": "v2/modelo.glb",
+    "meta": "v2/meta.json",
+    "manifiesto": "v2/manifiesto.json"
+  },
+  "georeference": "georef.json",
+  "capas": [
+    {
+      "k": "hdpe",
+      "label": "HDPE (FIXTURE)",
+      "color": "#2b2b30",
+      "opacidad": 1
+    },
+    {
+      "k": "valvula",
+      "label": "Válvula (FIXTURE)",
+      "color": "#1f6fa8",
+      "opacidad": 1
+    },
+    {
+      "k": "actuador",
+      "label": "Actuador (FIXTURE)",
+      "color": "#58b7e6",
+      "opacidad": 1
+    },
+    {
+      "k": "soporte",
+      "label": "Soporte (FIXTURE)",
+      "color": "#8a6d3b",
+      "opacidad": 1
+    },
+    {
+      "k": "terreno",
+      "label": "Terreno plano (FIXTURE)",
+      "color": "#9aa7a0",
+      "opacidad": 1
+    }
+  ],
+  "vistas": [
+    {
+      "k": "general",
+      "label": "General",
+      "pos": [
+        300045.0,
+        5999960.0,
+        130.0
+      ],
+      "mira": [
+        300045.0,
+        6000010.0,
+        99.5
+      ],
+      "proyeccion": "perspectiva"
+    },
+    {
+      "k": "valvula",
+      "label": "Válvula V1",
+      "pos": [
+        300065.0,
+        6000012.0,
+        102.0
+      ],
+      "mira": [
+        300065.0,
+        6000020.0,
+        99.2
+      ],
+      "proyeccion": "perspectiva"
+    },
+    {
+      "k": "planta",
+      "label": "Planta",
+      "pos": [
+        300045.0,
+        6000010.0,
+        200.0
+      ],
+      "mira": [
+        300045.0,
+        6000010.0,
+        99.0
+      ],
+      "proyeccion": "ortografica"
+    }
+  ],
+  "planos": [],
+  "relojes": {
+    "diseno": {
+      "valor": "2026-12-09T00:00:00Z",
+      "procedencia": "FIXTURE",
+      "fuente": "fixture sintético"
+    },
+    "captura": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "planificacion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "ejecucion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    }
+  }
+}

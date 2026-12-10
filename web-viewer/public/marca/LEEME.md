@@ -1,0 +1,19 @@
+# Marca: Levantamiento Digital · LAB (íconos)
+
+Copia byte a byte de dos archivos del kit de marca interno (`D:\I+D\_marca\levantamiento_digital\svg\`), copiados el 2026-12-10.
+Solo estos dos archivos: el repositorio es público y no incluye nada más del kit (sellos, PNG, firma de correo, script generador).
+
+| Archivo | SHA-256 |
+|---|---|
+| `LD_icono_claro.svg` | `3F75CA50B8FDA38BCA6122ED56675AA4683714133D48E6BE6F160620694B1864` |
+| `LD_icono_oscuro.svg` | `5E7484C6143D7EAB6A3E9BFB5F91C6BD3AF4F55103B5F30350995CD19B5592F6` |
+
+Los SVG llevan `xmlns="http://www.w3.org/2000/svg"`: es un espacio de nombres, no una petición de red.
+
+## Reglas de uso (de `README_USO.md` del kit)
+- **Claro u oscuro:** versión **claro** sobre fondos claros; versión **oscuro** sobre fondos oscuros. En el visor: favicon claro; cabecera (siempre azul oscuro en ambos temas) con el ícono oscuro.
+- **Tamaño mínimo:** el sello completo 120 px; bajo eso se usa el **ícono** (aquí 28 px).
+- **Espacio libre:** alrededor, al menos el alto de la banda del nombre.
+- **No deformar ni cambiar los colores** (Blue Marble: océano #0B3D6E / #0B2F57, azul #1F6FA8, atmósfera #58B7E6 / #EAF4FB, tierra #2A9D8F). Sin sombras ni efectos.
+- El sello no reemplaza el logo de la empresa ni el rótulo de las láminas.
+- Tipografía de marca: Space Grotesk Bold (OFL-1.1), autoalojada vía `@fontsource/space-grotesk`.

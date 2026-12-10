@@ -1,0 +1,22 @@
+{
+  "schema": "jej.model-generator-params/1",
+  "es_fixture": true,
+  "parametros": {
+    "cuerda_tol_mm": { "valor": 1.0, "unidad": "mm", "fuente": "FIXTURE" },
+    "codo_r_sobre_od": { "valor": 1.5, "unidad": "adim", "fuente": "FIXTURE" },
+    "valvula_largo_sobre_od": { "valor": 2.0, "unidad": "adim", "fuente": "FIXTURE" },
+    "valvula_ancho_sobre_od": { "valor": 1.4, "unidad": "adim", "fuente": "FIXTURE" },
+    "actuador_radio_sobre_od": { "valor": 0.6, "unidad": "adim", "fuente": "FIXTURE" },
+    "actuador_altura_sobre_od": { "valor": 2.5, "unidad": "adim", "fuente": "FIXTURE" },
+    "soporte_ancho_sobre_od": { "valor": 1.2, "unidad": "adim", "fuente": "FIXTURE" },
+    "soporte_altura_sobre_od": { "valor": 3.0, "unidad": "adim", "fuente": "FIXTURE" },
+    "terreno_margen_m": { "valor": 10.0, "unidad": "m", "fuente": "FIXTURE" },
+    "terreno_desnivel_m": { "valor": 1.0, "unidad": "m", "fuente": "FIXTURE" }
+  },
+  "relojes": {
+    "diseno": { "valor": "2026-12-09T00:00:00Z", "procedencia": "FIXTURE", "fuente": "fixture sintético" },
+    "captura": { "valor": null, "procedencia": "NO_APLICA", "fuente": "" },
+    "planificacion": { "valor": null, "procedencia": "NO_APLICA", "fuente": "" },
+    "ejecucion": { "valor": null, "procedencia": "NO_APLICA", "fuente": "" }
+  }
+}

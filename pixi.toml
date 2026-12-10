@@ -13,8 +13,11 @@ rfc3339-validator = "*"
 uvicorn = "*"
 pytest = "*"
 pytest-django = "*"
+pytest-cov = "*"
 ruff = "*"
 nodejs = "*"
+# Lector independiente de GLB en pruebas (MIT; solo depende de numpy).
+trimesh = "5.2.*"
 
 [pypi-dependencies]
 django-ninja = "~=1.8.0"
@@ -29,11 +32,19 @@ proj = "*"
 pyproj = "*"
 ifcopenshell = "0.8.*"
 cadquery = "2.8.*"
-trimesh = "5.2.*"
+
+# Spike S1b (encargo 6): PostgreSQL local + cliente + perfilador. Entorno aparte; no afecta al por defecto ni a la CI.
+[feature.s1b.dependencies]
+postgresql = "*"
+psycopg = "*"
+psycopg-pool = "*"
+httpx = "*"
+py-spy = "*"
 
 [environments]
 default = []
 geo = ["geo"]
+s1b = ["s1b"]
 
 [activation.env]
 PYTHONNOUSERSITE = "1"
@@ -54,3 +65,9 @@ e2e = "pytest -m e2e"
 bench = "python bench/run.py"
 migrate = { cmd = "python manage.py migrate", cwd = "server" }
 dev = { cmd = "python scripts/dev.py", depends-on = ["migrate"] }
+gen-visor-fx = "python scripts/gen_visor_fx.py"
+test-visor = { cmd = "npm run test", cwd = "web-viewer" }
+build-visor = { cmd = "npm run build", cwd = "web-viewer" }
+e2e-visor = { cmd = "npx playwright test", cwd = "web-viewer", depends-on = ["gen-visor-fx"] }
+cov-py = "pytest -m \"not e2e\" --cov=server --cov=worker --cov-report=term --cov-report=json:metricas/cov_py.json"
+cov-ts = { cmd = "npx vitest run --coverage --coverage.include=src/** --coverage.reporter=text --coverage.reporter=json-summary --coverage.reportsDirectory=../metricas/cov_ts", cwd = "web-viewer", depends-on = ["npm-ci"] }

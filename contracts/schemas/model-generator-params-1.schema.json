@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:model-generator-params:1",
+  "title": "Parámetros GEOMÉTRICOS del generador de modelo 3D (no son parámetros de ingeniería)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "es_fixture", "parametros", "relojes"],
+  "properties": {
+    "schema": { "const": "jej.model-generator-params/1" },
+    "es_fixture": { "type": "boolean" },
+    "parametros": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cuerda_tol_mm", "codo_r_sobre_od", "valvula_largo_sobre_od", "valvula_ancho_sobre_od",
+                   "actuador_radio_sobre_od", "actuador_altura_sobre_od", "soporte_ancho_sobre_od",
+                   "soporte_altura_sobre_od", "terreno_margen_m", "terreno_desnivel_m"],
+      "properties": {
+        "cuerda_tol_mm": { "$ref": "#/$defs/p_mm" },
+        "codo_r_sobre_od": { "$ref": "#/$defs/p_adim" },
+        "valvula_largo_sobre_od": { "$ref": "#/$defs/p_adim" },
+        "valvula_ancho_sobre_od": { "$ref": "#/$defs/p_adim" },
+        "actuador_radio_sobre_od": { "$ref": "#/$defs/p_adim" },
+        "actuador_altura_sobre_od": { "$ref": "#/$defs/p_adim" },
+        "soporte_ancho_sobre_od": { "$ref": "#/$defs/p_adim" },
+        "soporte_altura_sobre_od": { "$ref": "#/$defs/p_adim" },
+        "terreno_margen_m": { "$ref": "#/$defs/p_m" },
+        "terreno_desnivel_m": { "$ref": "#/$defs/p_m" }
+      }
+    },
+    "relojes": { "$ref": "urn:jej:schema:common:1#/$defs/relojes" }
+  },
+  "$defs": {
+    "base": {
+      "type": "object", "additionalProperties": false, "required": ["valor", "unidad", "fuente"],
+      "properties": {
+        "valor": { "type": "number", "exclusiveMinimum": 0 },
+        "unidad": { "enum": ["m", "mm", "adim"] },
+        "fuente": { "type": "string", "minLength": 1 }
+      }
+    },
+    "p_mm": { "allOf": [{ "$ref": "#/$defs/base" }, { "properties": { "unidad": { "const": "mm" } } }] },
+    "p_m": { "allOf": [{ "$ref": "#/$defs/base" }, { "properties": { "unidad": { "const": "m" } } }] },
+    "p_adim": { "allOf": [{ "$ref": "#/$defs/base" }, { "properties": { "unidad": { "const": "adim" } } }] }
+  }
+}
