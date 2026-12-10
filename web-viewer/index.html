@@ -9,13 +9,18 @@
   </head>
   <body>
     <div id="app">
-      <header id="cabecera">
+      <header id="cabecera" aria-label="Título del visor">
         <img class="logo" src="/marca/LD_icono_oscuro.svg" alt="" width="28" height="28" />
         <h1 class="marca">Levantamiento Digital · LAB</h1>
         <span id="titulo"></span>
         <nav id="versiones" aria-label="Versiones del modelo"></nav>
+        <div id="titulo-docks" role="group" aria-label="Paneles"></div>
         <button id="tema" type="button">Tema: automático</button>
       </header>
+      <div id="cinta" role="region" aria-label="Cinta de herramientas">
+        <div id="cinta-tabs"></div>
+        <div id="cinta-banda"><div id="barra-cad"></div></div>
+      </div>
       <aside id="panel-izq" aria-label="Capas, vistas y estructura">
         <div id="tabs-izq" class="pestanas" role="tablist" aria-label="Paneles de la izquierda"></div>
         <section id="capas"></section>
@@ -23,6 +28,8 @@
         <section id="estructura"></section>
       </aside>
       <main id="lienzo-contenedor">
+        <div id="div-izq"></div>
+        <div id="div-der"></div>
         <canvas id="lienzo" tabindex="0" aria-label="Escena 3D"></canvas>
         <div id="rotulos" aria-hidden="true"></div>
         <div id="carga" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -39,7 +46,11 @@
         <section id="boceto"></section>
         <section id="leyenda"></section>
       </aside>
-      <nav id="barra-cad" aria-label="Herramientas CAD"></nav>
+      <section id="dock-inf" aria-label="Datos, leyenda y mensajes">
+        <div id="div-inf"></div>
+        <div id="dock-inf-cab"></div>
+        <div id="dock-inf-cuerpo"></div>
+      </section>
       <footer id="barra-estado"></footer>
     </div>
     <script type="module" src="/src/main.ts"></script>

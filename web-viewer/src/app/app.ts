@@ -27,7 +27,10 @@ import { aristasCaja, cajaDeBBox, CLAVES_CAJA, dentroDeCaja, planosDeCaja, valid
 import { PanelCorte } from "../corte/panel";
 import { itemVersion, type ItemVersion } from "../ui/versiones";
 import { PanelVistas } from "../ui/panel-vistas";
+import { Shell } from "../ui/shell/shell";
+import { Toolbar } from "../ui/shell/toolbar";
 import { comando, comandoDeTecla, lineasAyuda, normalizarTecla, textoTooltip } from "../ui/shell/comandos";
+import { icono } from "../ui/iconos";
 import { agregarVista, borrarVista, leerVistas, MINIATURA_ALTO, MINIATURA_ANCHO, type Almacen, type VistaUsuario } from "../ui/vistas-usuario";
 
 const BASE = "/datos";
@@ -122,6 +125,8 @@ export class App {
   private estructura: PanelEstructura;
   private leyenda: PanelLeyenda;
   private panelCorte: PanelCorte;
+  shell!: Shell;
+  private barraCad!: Toolbar;
   private panelVistas: PanelVistas;
   private contCorte = el("div", { id: "corte" });
 
@@ -195,9 +200,13 @@ export class App {
     });
     $("lienzo-contenedor").appendChild(el("div", { id: "aviso-presentacion", role: "status", hidden: true }, "Modo presentación · Esc para salir"));
 
+    this.barraCad = new Toolbar($("barra-cad"), "Herramientas CAD");
+    this.shell = new Shell($("app"), almacenLocal(), () => this.alCambiarShell());
     this.nav.aplicar();
     this.conectarEventos(canvas);
     this.construirBarraCad();
+    this.pintarDocksTitulo();
+    this.pintarDockInfCab();
     this.pintarBarraEstado();
     this.pintarLeyenda();
   }
@@ -451,6 +460,10 @@ export class App {
       case "modo-lienzo": this.alternarPaneles(); break;
       case "presentacion": this.alternarPresentacion(); break;
       case "ayuda": this.alternarAyuda(); break;
+      case "dock-izq": this.alternarDock("izq"); break;
+      case "dock-der": this.alternarDock("der"); break;
+      case "dock-inf": this.alternarDock("inf"); break;
+      case "restablecer-diseno": this.shell.restablecer(); this.panelesOcultos = false; delete $("app").dataset.paneles; this.esc.redimensionar(); this.pintarBarraEstado(); this.pintarBarraCad(); break;
       case "esc":
         if (this.modo === "boceto") {
           boceto(() => b!.cancelar());
@@ -507,7 +520,7 @@ export class App {
 
   alternarPaneles(): void {
     this.panelesOcultos = !this.panelesOcultos;
-    for (const id of ["panel-izq", "panel-der"]) $(id).hidden = this.panelesOcultos;
+    this.shell.fijarLienzo(this.panelesOcultos);
     if (this.panelesOcultos) document.getElementById("app")!.dataset.paneles = "ocultos";
     else delete document.getElementById("app")!.dataset.paneles;
     this.pintarBarraEstado();
@@ -515,20 +528,18 @@ export class App {
     this.pintarBarraCad();
   }
 
-  /** Modo presentación: oculta paneles, cabecera y barra CAD; la barra de estado (insignia de georreferencia) sigue visible. Esc sale. */
+  /** Modo presentación: oculta paneles, cabecera y cinta; la barra de estado (insignia de georreferencia) sigue visible. Esc sale. */
   alternarPresentacion(): void {
     const app = $("app");
     this.presentacion = !this.presentacion;
     if (this.presentacion) {
       if (this.modo !== "nav") this.fijarModo("nav");
       this.cerrarAyuda();
-      this.panelesAntesDePresentar = this.panelesOcultos;
       app.dataset.presentacion = "true";
-      for (const id of ["panel-izq", "panel-der"]) $(id).hidden = true;
     } else {
       delete app.dataset.presentacion;
-      for (const id of ["panel-izq", "panel-der"]) $(id).hidden = this.panelesAntesDePresentar;
     }
+    this.shell.fijarPresentacion(this.presentacion);
     $("aviso-presentacion").hidden = !this.presentacion;
     this.pintarBarraEstado();
     this.pintarBarraCad();
@@ -536,6 +547,52 @@ export class App {
     this.esc.canvas.focus();
   }
 
+  /** Se invoca cada vez que el shell cambia la disposición: refresca los botones de dock del título. */
+  private alCambiarShell(): void {
+    this.pintarDocksTitulo();
+    this.pintarDockInfCab();
+  }
+
+  /** Abre o pliega un dock; si está activo el modo lienzo, primero lo deja. */
+  alternarDock(region: "izq" | "der" | "inf"): void {
+    if (this.panelesOcultos && region !== "inf") this.alternarPaneles();
+    this.shell.alternarDock(region);
+    this.esc.redimensionar();
+  }
+
+  /** Cabecera provisional del dock inferior (T6): un botón que lo abre o pliega; las pestañas llegan en T8. Se crea una vez y solo se actualiza. */
+  private pintarDockInfCab(): void {
+    if (!this.shell) return;
+    const abierto = this.shell.visibles().inf;
+    let b = document.getElementById("dock-inf-alternar") as HTMLButtonElement | null;
+    if (!b) {
+      b = el("button", { type: "button", "aria-controls": "dock-inf-cuerpo", id: "dock-inf-alternar" });
+      b.addEventListener("click", () => this.ejecutar("dock-inf"));
+      reemplazar($("dock-inf-cab"), b);
+    }
+    b.setAttribute("aria-expanded", String(abierto));
+    reemplazar(b, icono(abierto ? "abajo" : "arriba"), " Panel inferior");
+  }
+
+  /** Botones del título que abren o pliegan los docks (alternables: aria-pressed); se crean una vez y solo se actualiza su estado. */
+  private pintarDocksTitulo(): void {
+    if (!this.shell) return;
+    const v = this.shell.visibles();
+    const estado = { "dock-izq": v.izq, "dock-inf": v.inf, "dock-der": v.der };
+    const cont = $("titulo-docks");
+    if (!cont.children.length) {
+      reemplazar(
+        cont,
+        ...(["dock-izq", "dock-inf", "dock-der"] as const).map((id) => {
+          const c = comando(id);
+          const b = el("button", { type: "button", "data-cmd": id, "aria-label": c.etiqueta, class: "btn-icono" }, icono(c.icono));
+          b.addEventListener("click", () => this.ejecutar(id));
+          return b;
+        }),
+      );
+    }
+    for (const b of cont.querySelectorAll<HTMLButtonElement>("button")) b.setAttribute("aria-pressed", String(estado[b.dataset.cmd as keyof typeof estado]));
+  }
   private alternarAyuda(): void {
     const a = $("ayuda");
     a.hidden = !a.hidden;
@@ -1388,6 +1445,9 @@ export class App {
       capasVisibles: () => (self.modelo ? [...self.modelo.capas].filter(([, c]) => c.mesh.visible).map(([k]) => k) : []),
       opacidades: () => (self.modelo ? Object.fromEntries([...self.modelo.capas].map(([k, c]) => [k, (c.mesh.material as THREE.MeshStandardMaterial).opacity])) : {}),
       cargarVersion: (n: number) => self.cargarVersion(n),
+      /** Ejecuta un comando del registro por su id (cinta, teclado y ayuda llaman al mismo punto). */
+      ejecutar: (id: string) => self.ejecutar(id),
+      shell: () => ({ layout: JSON.parse(JSON.stringify(self.shell.layout)), visibles: self.shell.visibles(), lienzo: self.shell.lienzo, hoja: self.shell.hoja, invalido: self.shell.layoutInvalido }),
       /** Frustum de la cámara activa y tamaño del lienzo (prueba de redimensión, v3 T5). */
       frustum() {
         const c = self.esc.camara;

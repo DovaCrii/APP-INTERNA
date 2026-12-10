@@ -54,6 +54,7 @@ export const COMANDOS: readonly Comando[] = [
   C({ id: "presentacion", etiqueta: "Presentación", icono: "presentacion", ayuda: "Oculta paneles y herramientas; Esc sale", tecla: "T", presentacion: true, pestana: "vista", grupo: "Visualización", primario: false, alternable: true }),
   C({ id: "modo-lienzo", etiqueta: "Modo lienzo", icono: "modo-lienzo", ayuda: "Oculta los paneles laterales para ampliar el lienzo", tecla: "H", modos: ["nav", "medir"], pestana: "vista", grupo: "Visualización", primario: false, alternable: true }),
   C({ id: "ayuda", etiqueta: "Ayuda", icono: "ayuda", ayuda: "Muestra los atajos y los controles del visor", tecla: "?", pestana: "vista", grupo: "Ayuda", primario: false }),
+  C({ id: "restablecer-diseno", etiqueta: "Restablecer diseño", icono: "restablecer", ayuda: "Vuelve a los tamaños y paneles por defecto", pestana: "vista", grupo: "Diseño", primario: false }),
   // ---- Modelo (navegación a los paneles)
   C({ id: "abrir-arbol", etiqueta: "Árbol", icono: "arbol", ayuda: "Abre el árbol de elementos", pestana: "modelo", grupo: "Paneles", primario: true }),
   C({ id: "abrir-capas", etiqueta: "Capas", icono: "capas", ayuda: "Abre las capas y su visibilidad", pestana: "modelo", grupo: "Paneles", primario: true }),
@@ -94,7 +95,10 @@ export const COMANDOS: readonly Comando[] = [
   C({ id: "cmp-ver-b", etiqueta: "Ver lado B", icono: "versiones", ayuda: "Carga la versión del lado B de la comparación", pestana: "comparar", grupo: "Comparación", primario: false }),
   C({ id: "abrir-leyenda", etiqueta: "Leyenda", icono: "leyenda", ayuda: "Abre la leyenda y el coloreo por atributo", pestana: "comparar", grupo: "Coloreo", primario: true }),
   // ---- Resultados: sin comandos (el motor hidráulico no está integrado al visor)
-  // ---- Transversal
+  // ---- Transversal (botones del título)
+  C({ id: "dock-izq", etiqueta: "Panel izquierdo", icono: "dock-izq", ayuda: "Muestra u oculta el panel izquierdo (árbol, capas, vistas)", grupo: "Paneles" }),
+  C({ id: "dock-inf", etiqueta: "Panel inferior", icono: "dock-inf", ayuda: "Muestra u oculta el panel inferior (tabla, leyenda, mensajes)", grupo: "Paneles" }),
+  C({ id: "dock-der", etiqueta: "Panel derecho", icono: "dock-der", ayuda: "Muestra u oculta el panel derecho (propiedades, medición, boceto)", grupo: "Paneles" }),
   C({ id: "esc", etiqueta: "Cancelar", icono: "cerrar", ayuda: "Cancela la acción en curso, limpia la selección o sale de la presentación", tecla: "Escape", presentacion: true, grupo: "General" }),
 ];
 

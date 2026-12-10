@@ -33,7 +33,9 @@ export class Escena {
     this.scene.add(sol);
     this.persp.position.set(1e5, -1e5, 1e5);
     this.redimensionar();
-    new ResizeObserver(() => this.redimensionar()).observe(canvas.parentElement ?? canvas);
+    const ro = new ResizeObserver(() => this.redimensionar());
+    ro.observe(canvas);
+    if (canvas.parentElement) ro.observe(canvas.parentElement);
     const bucle = () => {
       if (this.sucio) {
         this.sucio = false;
@@ -76,8 +78,9 @@ export class Escena {
   }
 
   redimensionar(): void {
-    const w = this.canvas.parentElement?.clientWidth ?? this.canvas.clientWidth;
-    const h = this.canvas.parentElement?.clientHeight ?? this.canvas.clientHeight;
+    // tamaño CSS del propio lienzo (v3: los divisores laterales le restan ancho al contenedor)
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
     this.renderer.setSize(w, h, false);
     this.persp.aspect = w / Math.max(1, h);
     this.persp.updateProjectionMatrix();

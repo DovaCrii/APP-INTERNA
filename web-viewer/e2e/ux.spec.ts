@@ -2,7 +2,8 @@
 import { test, type Page } from "@playwright/test";
 import { abrir, expect, tecla } from "./util";
 
-const LIENZO_T0 = { width: 760, height: 692 }; // línea base del encargo 2 a 1280×800 (medida en T0)
+// Línea base del encargo 2 (760×692 a 1280×800, 3 columnas fijas 220/300). Visor v3 (ficha, D8): el lienzo por defecto es menor porque la cinta, el título y los docks 260/320 con dock inferior plegado ocupan más; medido: 692×644.
+const LIENZO_T0 = { width: 692, height: 644 };
 
 interface Medida {
   sel: string;
@@ -56,7 +57,7 @@ function exigir(medidas: Medida[], sels: string[], minimo = 4.5) {
   expect(malos).toEqual([]);
 }
 
-test("UX-1: el lienzo mide lo mismo que la línea base del encargo 2 (760×692 a 1280×800)", async ({ page }) => {
+test("UX-1 (actualizado en v3 por la ficha): el lienzo por defecto mide 692×644 a 1280×800 (v2: 760×692)", async ({ page }) => {
   await abrir(page);
   const b = await page.locator("#lienzo").boundingBox();
   expect(b?.width).toBe(LIENZO_T0.width);
@@ -162,7 +163,7 @@ test("UX-6: el botón activo se distingue del inactivo sin depender del color (b
   await expect(page.locator("#estado-modo")).not.toContainText("Rayos X");
 });
 
-test("UX-6b: H marca «paneles ocultos» en texto y la grilla vuelve a 220/300 al mostrarlos", async ({ page }) => {
+test("UX-6b (actualizado en v3 por la ficha): H marca «paneles ocultos» en texto y los docks vuelven a 260/320 al mostrarlos (v2: 220/300)", async ({ page }) => {
   await abrir(page);
   await tecla(page, "h");
   await expect(page.locator("#estado-modo")).toContainText("paneles ocultos");
@@ -170,8 +171,8 @@ test("UX-6b: H marca «paneles ocultos» en texto y la grilla vuelve a 220/300 a
   await expect(page.locator("#panel-izq")).toHaveAttribute("hidden", "");
   await tecla(page, "h");
   await expect(page.locator("#app")).not.toHaveAttribute("data-paneles", /.*/);
-  expect((await page.locator("#panel-izq").boundingBox())?.width).toBe(220);
-  expect((await page.locator("#panel-der").boundingBox())?.width).toBe(300);
+  expect((await page.locator("#panel-izq").boundingBox())?.width).toBe(260);
+  expect((await page.locator("#panel-der").boundingBox())?.width).toBe(320);
 });
 
 test("UX-7: la marca y el favicon cargan y no hay peticiones fuera del origen", async ({ page, baseURL }) => {

@@ -146,6 +146,7 @@
   --h-tabs-cinta: 1.75rem;
   --h-banda: 2.5rem;
   --h-estado: 1.75rem;
+  --h-cinta: calc(var(--h-tabs-cinta) + var(--h-banda));
   --h-dock-inf-plegado: 1.75rem;
   --h-fila: 1.5rem;
   --h-cabecera-tabla: 1.5rem;
@@ -256,5 +257,8 @@ html[data-densidad="comoda"] {
     --objetivo-min: 2.75rem;
     --h-fila: 2.75rem;
     --h-banda: 3.5rem;
+    --h-titulo: 3rem;
+    --h-tabs-cinta: 2.75rem;
+    --h-estado: 2.25rem;
   }
 }

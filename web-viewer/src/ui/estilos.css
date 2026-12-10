@@ -3,21 +3,60 @@
 [hidden] { display: none !important; }
 html { height: 100%; }
 body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: var(--fs-13)/var(--lh-ui) var(--font-ui); }
+/* ---- shell del visor v3: regiones en rejilla; el lienzo es el único «1fr» en cada eje. Las variables --w-* y --h-dock-inf las escribe shell/shell.ts. ---- */
 #app {
-  display: grid; height: 100vh;
-  grid-template-columns: 220px 1fr 300px;
-  grid-template-rows: 40px 1fr 40px 28px;
-  grid-template-areas: "cab cab cab" "izq lienzo der" "cad cad cad" "est est est";
+  display: grid; height: 100vh; position: relative;
+  grid-template-columns: var(--w-izq, 260px) minmax(0, 1fr) var(--w-der, 320px);
+  grid-template-rows: var(--h-titulo) var(--h-cinta) minmax(0, 1fr) var(--h-dock-inf, var(--h-dock-inf-plegado)) var(--h-estado);
+  grid-template-areas: "tit tit tit" "cin cin cin" "izq lienzo der" "inf inf inf" "est est est";
 }
-#app[data-paneles="ocultos"] { grid-template-columns: 0 1fr 0; }
-#cabecera { grid-area: cab; background: var(--header); color: var(--on-header); display: flex; align-items: center; gap: var(--esp-4); padding: 0 var(--esp-4); }
-#panel-izq { grid-area: izq; overflow: auto; background: var(--surface); border-right: 1px solid var(--border); padding: var(--esp-3); }
-#panel-der { grid-area: der; overflow: auto; background: var(--surface); border-left: 1px solid var(--border); padding: var(--esp-3); }
+#cabecera { grid-area: tit; background: var(--header); color: var(--on-header); display: flex; align-items: center; gap: var(--esp-4); padding: 0 var(--esp-4); min-width: 0; overflow: hidden; }
+#cinta { grid-area: cin; display: flex; flex-direction: column; min-width: 0; background: var(--surface-2); border-bottom: 1px solid var(--border); overflow: hidden; }
+#cinta-tabs { flex: none; height: var(--h-tabs-cinta); display: flex; align-items: stretch; gap: var(--esp-1); padding: 0 var(--esp-3); border-bottom: 1px solid var(--border); }
+#cinta-banda { flex: none; height: var(--h-banda); display: flex; align-items: center; padding: 0 var(--esp-3); min-width: 0; }
+#panel-izq { grid-area: izq; overflow: auto; background: var(--surface); border-right: 1px solid var(--border); padding: var(--esp-3); min-width: 0; }
+#panel-der { grid-area: der; overflow: auto; background: var(--surface); border-left: 1px solid var(--border); padding: var(--esp-3); min-width: 0; }
 #lienzo-contenedor { grid-area: lienzo; position: relative; background: var(--lienzo); min-width: 0; min-height: 0; overflow: hidden; }
 /* el lienzo llena el contenedor sin aportar tamaño intrínseco: evita el bucle contenedor↔canvas al redimensionar (v3 T5) */
-#lienzo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
-#barra-cad { grid-area: cad; background: var(--surface-2); display: flex; gap: var(--esp-2); align-items: center; padding: 0 var(--esp-3); border-top: 1px solid var(--border); flex-wrap: wrap; }
+/* los divisores laterales viven dentro de <main> (landmark) y ocupan 4 px a cada borde: el lienzo mide el ancho menos ellos */
+#lienzo { position: absolute; top: 0; left: var(--w-div-izq, 0px); width: calc(100% - var(--w-div-izq, 0px) - var(--w-div-der, 0px)); height: 100%; display: block; outline: none; }
+#barra-cad { display: flex; gap: var(--esp-2); align-items: center; min-width: 0; overflow: hidden; flex-wrap: nowrap; }
 #barra-estado { grid-area: est; background: var(--header); color: var(--on-header); display: flex; gap: var(--esp-5); align-items: center; padding: 0 var(--esp-4); font-variant-numeric: tabular-nums slashed-zero; white-space: nowrap; overflow: hidden; }
+#titulo-docks { display: flex; gap: var(--esp-1); margin-left: auto; }
+/* botones sobre la barra de título (--header): contorno claro; activo = invertido (fondo --on-header) con barra inferior, no solo color */
+#cabecera button { background: transparent; color: var(--on-header); border-color: var(--on-header-muted); }
+#cabecera button[aria-pressed="true"] { background: var(--on-header); color: var(--header); border-color: var(--on-header); box-shadow: inset 0 -3px 0 var(--header); }
+.icono { width: var(--icono-s); height: var(--icono-s); flex: none; vertical-align: middle; }
+button.btn-icono { display: inline-flex; align-items: center; justify-content: center; padding: 0 var(--esp-2); }
+button.btn-icono .icono { width: var(--icono); height: var(--icono); }
+
+/* divisores: 4 px visibles, área de agarre de 10 px; el activo (hover, foco, arrastre) usa --divisor-activo */
+.divisor { background: var(--divisor); position: relative; touch-action: none; z-index: 2; }
+.divisor::after { content: ""; position: absolute; }
+#div-izq, #div-der { position: absolute; top: 0; bottom: 0; width: var(--divisor-w); cursor: col-resize; }
+#div-izq { left: 0; }
+#div-der { right: 0; }
+#div-izq::after, #div-der::after { inset: 0 -3px; }
+#div-inf { position: absolute; top: 0; left: 0; right: 0; height: var(--divisor-w); cursor: row-resize; }
+#div-inf::after { inset: -3px 0; }
+.divisor:hover, .divisor[data-arrastrando], .divisor:focus-visible { background: var(--divisor-activo); }
+.divisor:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+/* dock inferior: 28 px plegado, 220 abierto (variable --h-dock-inf); la cabecera con las pestañas llega en T8 */
+#dock-inf { grid-area: inf; position: relative; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; background: var(--surface); border-top: 1px solid var(--border); }
+#dock-inf-cab { flex: none; height: var(--h-dock-inf-plegado); display: flex; align-items: center; gap: var(--esp-2); padding: var(--esp-1) var(--esp-3) 0; background: var(--surface-3); }
+#dock-inf-cuerpo { flex: 1; min-height: 0; overflow: auto; padding: var(--esp-3); }
+#app[data-dock-inf="plegado"] #dock-inf-cuerpo { display: none; }
+
+/* regiones enfocables con F6: anillo visible por dentro (no queda tapado por los vecinos) */
+[data-region]:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+/* bajo 1024 px los docks laterales son hojas superpuestas al lienzo */
+#app[data-modo-ancho="hojas"] #panel-izq, #app[data-modo-ancho="hojas"] #panel-der {
+  position: absolute; z-index: 7; top: calc(var(--h-titulo) + var(--h-cinta)); bottom: calc(var(--h-estado) + var(--h-dock-inf-plegado)); box-shadow: var(--elev-pop);
+}
+#app[data-modo-ancho="hojas"] #panel-izq { left: 0; width: var(--w-hoja-izq); }
+#app[data-modo-ancho="hojas"] #panel-der { right: 0; width: var(--w-hoja-der); }
 .marca { font-family: var(--font-marca); font-weight: 700; font-size: inherit; line-height: inherit; margin: 0; }
 .logo { display: block; flex: none; }
 h2 { font-size: var(--fs-13); margin: var(--esp-3) 0 var(--esp-2); }
@@ -60,10 +99,6 @@ ul.lista { margin: 0; padding-left: var(--esp-5); }
 .mono { font-variant-numeric: tabular-nums slashed-zero; }
 .swatch { display: inline-block; width: 10px; height: 10px; border: 1px solid var(--border-strong); }
 
-/* táctil: filas más altas para objetivos de 44 px (ESPEC §6) */
-@media (pointer: coarse) {
-  #app { grid-template-rows: 48px 1fr 56px 32px; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
@@ -122,8 +157,8 @@ button.vista-tarjeta img { display: block; width: 160px; height: 90px; max-width
 .rotulo-med { position: absolute; left: 0; top: 0; background: var(--surface); color: var(--text); border: 1px solid var(--escena-medicion); border-radius: var(--radio-2); padding: 1px var(--esp-2); font-size: var(--fs-12); white-space: nowrap; font-variant-numeric: tabular-nums slashed-zero; }
 
 /* modo presentación: sin paneles, cabecera ni barra CAD; la barra de estado (insignia de georreferencia) sigue visible */
-#app[data-presentacion="true"] { grid-template-columns: 0 1fr 0; grid-template-rows: 0 1fr 0 28px; }
-#app[data-presentacion="true"] #barra-cad { display: none; }
+#app[data-presentacion="true"] { grid-template-columns: 0 minmax(0, 1fr) 0; grid-template-rows: 0 0 minmax(0, 1fr) 0 var(--h-estado); }
+#app[data-presentacion="true"] #cinta { display: none; }
 /* la cabecera sale de la vista pero conserva el h1 (solo lectores): la página sigue teniendo encabezado de nivel 1 */
 #app[data-presentacion="true"] #cabecera > :not(h1) { display: none; }
 #app[data-presentacion="true"] #cabecera { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
