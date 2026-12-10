@@ -115,7 +115,7 @@ export function normalizarTecla(k: string): string {
   return k.length === 1 ? k.toUpperCase() : k;
 }
 
-const modosDe = (c: Comando): readonly ModoApp[] => c.modos ?? MODOS;
+export const modosDe = (c: Comando): readonly ModoApp[] => c.modos ?? MODOS;
 
 /** Comando que atiende `tecla` en un modo (y en presentación solo los marcados). Con ambigüedad, el que declara menos modos (más específico) gana. */
 export function comandoDeTecla(tecla: string, modo: ModoApp, presentacion = false): Comando | null {
