@@ -87,7 +87,7 @@ test("T1 negativo: una propiedad con <img onerror> se muestra como texto y no se
   expect(await page.locator("#propiedades img, #propiedades script, #propiedades b:not(#prop-id)").count()).toBe(0);
   const t = await page.locator("#propiedades").innerText();
   expect(t).toContain('<img src=x onerror="window.__xss=2">');
-  expect(t).toContain("<script>window.__xss=3</script>, 1.235");
+  expect(t).toContain("<script>window.__xss=3</script>, 1,235");
   expect(t).toContain("<b>nodo</b>");
   // control del detector: el mismo texto vía innerHTML SÍ ejecutaría el manejador (si no, la prueba anterior no probaría nada)
   await page.evaluate(() => {

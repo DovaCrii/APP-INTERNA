@@ -25,8 +25,8 @@ test("T5: dos mediciones quedan en la lista como M1 y M2, con rótulo en el lien
   await expect(page.locator("#lista-mediciones tbody tr")).toHaveCount(2);
   expect(await page.locator("#lista-mediciones tbody tr td:first-child").allInnerTexts()).toEqual(["M1", "M2"]);
   await expect(page.locator("#rotulos .rotulo-med")).toHaveCount(2);
-  await expect(page.locator('#rotulos [data-rotulo="1"]')).toHaveText("M1 · 10.000 m");
-  await expect(page.locator('#rotulos [data-rotulo="2"]')).toHaveText("M2 · 10.000 m");
+  await expect(page.locator('#rotulos [data-rotulo="1"]')).toHaveText("M1 · 10,000 m");
+  await expect(page.locator('#rotulos [data-rotulo="2"]')).toHaveText("M2 · 10,000 m");
   await expect(page.locator("#medicion h3").first()).toContainText("M2");
   // M2 es la inversa de M1
   expect(Math.abs(r.lista[1].dZ_m + r.lista[0].dZ_m)).toBeLessThan(1e-9);

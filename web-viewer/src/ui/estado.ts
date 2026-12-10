@@ -1,6 +1,7 @@
 // Estados del visor v3 (T-t3): siempre ícono + palabra, nunca solo color. Error, Advertencia, Correcto, Información y FIXTURE (neutro,
 // borde discontinuo, ícono matraz) más el literal «sin dato» (nunca vacío ni «—» solo). Todo texto entra por textContent (dom.ts).
 import { el, reemplazar, type Atributos, type Hijo } from "./dom";
+import { SIN_DATO } from "./formato";
 import { icono, type NombreIcono } from "./iconos";
 
 export type TipoEstado = "error" | "aviso" | "ok" | "info" | "fixture";
@@ -8,7 +9,7 @@ export type TipoEstado = "error" | "aviso" | "ok" | "info" | "fixture";
 export const PALABRA: Record<TipoEstado, string> = { error: "Error", aviso: "Advertencia", ok: "Correcto", info: "Información", fixture: "FIXTURE" };
 const ICONO: Record<TipoEstado, NombreIcono> = { error: "error", aviso: "aviso", ok: "ok", info: "info", fixture: "fixture" };
 
-export const SIN_DATO = "sin dato";
+export { SIN_DATO } from "./formato";
 
 export interface OpcionesEstado {
   /** Palabra visible; por defecto la del tipo. Con "" el propio texto ya la contiene (p. ej. «Georreferencia NO validada»). */

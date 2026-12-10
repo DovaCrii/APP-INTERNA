@@ -1,3 +1,4 @@
+import { parsearEsCL } from "../src/ui/formato";
 import { test } from "@playwright/test";
 import { abrir, aPantalla, expect } from "./util";
 
@@ -22,9 +23,9 @@ test("F-2.2-coordenadas A6: E/N/EL sobre un vértice conocido a ±1 mm", async (
   const p = await aPantalla(page, [300000.0, 6000000.0, 100.0]);
   await page.mouse.move(p.x - 3, p.y + 2);
   await page.mouse.move(p.x, p.y);
-  await expect(page.locator("#estado-coord")).toContainText("E 300000.000", { timeout: 5000 });
+  await expect(page.locator("#estado-coord")).toContainText("E 300.000,000", { timeout: 5000 }); // es-CL (T-t4)
   const t = await page.locator("#estado-coord").innerText();
-  const n = (t.match(/-?\d+\.\d+/g) ?? []).map(Number);
+  const n = (t.match(/[-\u2212]?[\d.]+,\d+/g) ?? []).map((x) => parsearEsCL(x) as number);
   expect(n).toHaveLength(3);
   expect(Math.abs(n[0] - 300000.0)).toBeLessThanOrEqual(0.001);
   expect(Math.abs(n[1] - 6000000.0)).toBeLessThanOrEqual(0.001);

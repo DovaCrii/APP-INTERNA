@@ -32,13 +32,15 @@ import { Toolbar } from "../ui/shell/toolbar";
 import { comando, comandoDeTecla, lineasAyuda, normalizarTecla, textoTooltip } from "../ui/shell/comandos";
 import { icono } from "../ui/iconos";
 import { insignia } from "../ui/estado";
+import { conUnidad, formatoEsCL, SIN_DATO } from "../ui/formato";
 import { agregarVista, borrarVista, leerVistas, MINIATURA_ALTO, MINIATURA_ANCHO, type Almacen, type VistaUsuario } from "../ui/vistas-usuario";
 
 const BASE = "/datos";
 type Modo = "nav" | "medir" | "boceto";
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
-const fmt = (v: number, d = 3) => v.toFixed(d);
+const fmt = (v: number, d = 3) => formatoEsCL(v, d);
+const fmt2 = (v: number | null) => formatoEsCL(v, 2);
 
 export interface Parametros {
   linea: string;
@@ -1238,7 +1240,7 @@ export class App {
       reemplazar(cont, el("h2", {}, "Propiedades"), el("p", {}, "Haz clic en una pieza."));
       return;
     }
-    const valor = (v: unknown) => (Array.isArray(v) ? v.map((x) => (typeof x === "number" ? x.toFixed(3) : String(x))).join(", ") : String(v));
+    const valor = (v: unknown) => (Array.isArray(v) ? v.map((x) => (typeof x === "number" ? formatoEsCL(x, 3) : String(x))).join(", ") : String(v));
     const filas: Array<[string, string]> = [
       ["tipo", e.tipo],
       ["capa", e.capa],
@@ -1274,7 +1276,7 @@ export class App {
         ["ΔE", `${fmt(m!.dE_m)} m`],
         ["ΔN", `${fmt(m!.dN_m)} m`],
         ["ΔZ", `${fmt(m!.dZ_m)} m`],
-        ["Pendiente", m!.pend_pct === null ? "—" : `${fmt(m!.pend_pct, 2)} %`],
+        ["Pendiente", conUnidad(m!.pend_pct, "%", 2)],
       ],
       { id: "resultado-medicion", class: "props mono" },
     );
@@ -1285,7 +1287,7 @@ export class App {
     this.mediciones.forEach((x, i) => {
       const borrar = el("button", { type: "button", "data-borrar-med": i + 1, "aria-label": `Borrar ${rotuloMedicion(i)}` }, "✕");
       borrar.addEventListener("click", () => this.borrarMedicion(i));
-      cuerpo.appendChild(el("tr", {}, el("td", {}, rotuloMedicion(i)), el("td", {}, fmt(x.L3d_m)), el("td", {}, fmt(x.dZ_m)), el("td", {}, x.pend_pct === null ? "—" : fmt(x.pend_pct, 2)), el("td", {}, borrar)));
+      cuerpo.appendChild(el("tr", {}, el("td", {}, rotuloMedicion(i)), el("td", {}, fmt(x.L3d_m)), el("td", {}, fmt(x.dZ_m)), el("td", {}, fmt2(x.pend_pct)), el("td", {}, borrar)));
     });
     lista.appendChild(cuerpo);
     const copiar = el("button", { type: "button", id: "med-copiar" }, "Copiar (formato técnico)");
@@ -1325,7 +1327,7 @@ export class App {
       <div class="fila"><label>⌨ <input type="text" id="entrada-num" placeholder="3.5 · -1% · EL 99.9 · dE dN dZ" aria-label="Entrada numérica"/></label></div>
       <div class="fila"><input type="text" id="nota-texto" placeholder="Texto de la nota" aria-label="Texto de la nota"/></div>
       <p id="msg-boceto" role="status">${escaparHtml(this.mensajeBoceto || b.mensaje)}</p>
-      <p class="mono">Ruta activa: ${b.activo ? b.activo.puntos.length + " punto(s)" : "—"}${this.cursorBoceto ? ` · cursor ${this.cursorBoceto.map((v) => v.toFixed(3)).join(", ")} (${escaparHtml(this.cursorSnap)})` : ""}</p>
+      <p class="mono">Ruta activa: ${b.activo ? b.activo.puntos.length + " punto(s)" : "—"}${this.cursorBoceto ? ` · cursor ${this.cursorBoceto.map((v) => formatoEsCL(v, 3)).join(" ; ")} (${escaparHtml(this.cursorSnap)})` : ""}</p>
       <ul class="lista" id="lista-boceto">${b.elementos.map((e) => `<li>#${e.id} ${e.tipo}${e.texto ? ": " + escaparHtml(e.texto) : ""} · ${e.puntos.length} pt <button data-del="${e.id}" aria-label="Borrar elemento ${e.id}">✕</button></li>`).join("")}</ul>
       <div class="fila"><button id="exportar-boceto">Exportar JSON</button><button id="limpiar-boceto">Limpiar</button></div>`;
     for (const el of cont.querySelectorAll<HTMLButtonElement>("button[data-bt]")) {
@@ -1388,7 +1390,7 @@ export class App {
     const modo = `${this.modo === "nav" ? "Navegación" : this.modo === "medir" ? "Medir" : "Boceto"}${this.nav.esOrtografica ? " · paralela" : ""}${this.xray ? " · Rayos X" : ""}${this.panelesOcultos ? " · paneles ocultos" : ""}${this.presentacion ? " · presentación" : ""}`;
     reemplazar(
       $("barra-estado"),
-      el("span", { id: "estado-coord", class: "mono" }, c ? `E ${fmt(c[0])} · N ${fmt(c[1])} · EL ${fmt(c[2])} m` : "E — · N — · EL —"),
+      el("span", { id: "estado-coord", class: "mono" }, c ? `E ${fmt(c[0])} · N ${fmt(c[1])} · EL ${fmt(c[2])} m` : `E ${SIN_DATO} · N ${SIN_DATO} · EL ${SIN_DATO}`),
       el("span", { id: "estado-epsg" }, `EPSG: ${epsg ?? "sin dato"}`),
       el("span", { id: "estado-datum" }, `Datum vertical: ${datum ?? "sin dato"}`),
       validada

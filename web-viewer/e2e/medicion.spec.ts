@@ -23,8 +23,8 @@ test("F-2.2-medir A5: snap a vértices (tie-in y tie-out del tramo S01) da L3d, 
     expect(Math.abs(m.a[i] - ESP.a_m[i])).toBeLessThanOrEqual(tolM);
     expect(Math.abs(m.b[i] - ESP.b_m[i])).toBeLessThanOrEqual(tolM);
   }
-  await expect(page.locator("#resultado-medicion")).toContainText("10.000 m");
-  await expect(page.locator("#resultado-medicion")).toContainText("-1.00 %");
+  await expect(page.locator("#resultado-medicion")).toContainText("10,000 m");
+  await expect(page.locator("#resultado-medicion")).toContainText("\u22121,00 %");
 });
 
 test("F-2.2-medir: Esc limpia la medición y M vuelve a navegación", async ({ page }) => {
