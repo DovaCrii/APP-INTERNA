@@ -121,13 +121,14 @@
   /* tipografía: escala 12/13/14/16/20/24/32 (ESPEC §2); pila de sistema de respaldo fuera de ESPEC v01: mientras la fuente carga o si falta */
   --font-ui: "Inter", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-marca: "Space Grotesk", "Inter", system-ui, "Segoe UI", Roboto, Arial, sans-serif;
-  --fs-12: 12px;
-  --fs-13: 13px;
-  --fs-14: 14px;
-  --fs-16: 16px;
-  --fs-20: 20px;
-  --fs-24: 24px;
-  --fs-32: 32px;
+  /* v3 T-t1: escala en rem sobre la raíz del navegador (16 px); el mínimo es 0,75 rem = 12 px (ficha D-T3, sin 11 px) */
+  --fs-12: 0.75rem;
+  --fs-13: 0.8125rem;
+  --fs-14: 0.875rem;
+  --fs-16: 1rem;
+  --fs-20: 1.25rem;
+  --fs-24: 1.5rem;
+  --fs-32: 2rem;
   --lh-ui: 1.4;
   --lh-tabla: 1.25;
 

@@ -2,7 +2,10 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { height: 100%; }
-body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: var(--fs-13)/var(--lh-ui) var(--font-ui); }
+/* v3 T-t1: html sin font-size (raíz 16 px o la del usuario); la escala vive en tokens (rem). Solo pesos 400/600 (Inter) y 700 (Space Grotesk, marca): sin síntesis, sin cursiva ni versalitas. */
+body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: var(--fs-13)/var(--lh-ui) var(--font-ui); font-synthesis: none; }
+b, strong, th, h1, h2, h3, h4 { font-weight: 600; }
+em, i, cite, dfn, var, address { font-style: normal; }
 /* ---- shell del visor v3: regiones en rejilla; el lienzo es el único «1fr» en cada eje. Las variables --w-* y --h-dock-inf las escribe shell/shell.ts. ---- */
 #app {
   display: grid; height: 100vh; position: relative;
@@ -136,7 +139,7 @@ button.pestana { font-size: var(--fs-12); padding: 3px var(--esp-3); }
 .leyenda-fila { display: flex; gap: var(--esp-3); align-items: center; padding: var(--esp-1) 0; }
 .leyenda-texto { flex: 1; word-break: break-word; }
 .leyenda-n { font-size: var(--fs-12); color: var(--text-muted); }
-.simbolo { width: 1.2em; text-align: center; font-weight: 700; }
+.simbolo { width: 1.2em; text-align: center; font-weight: 600; }
 .encabezado-cmp { font-weight: 600; word-break: break-word; }
 #cmp-tabla th { text-align: left; font-size: var(--fs-12); }
 #cmp-tabla td { word-break: normal; overflow-wrap: anywhere; }
