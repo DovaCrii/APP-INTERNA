@@ -18,13 +18,20 @@
 - ADR 0024 (tokens y marca del visor; Svelte 5 no se adopta hasta el spike S4).
 - ADR 0025 (motores hidráulicos: `server/jej_hidraulica` en Python puro, resultados derivados del trazado, catálogos con procedencia, OpenFOAM como proceso separado). Hoja de ruta: H1 1D agua → H2 bombas/NPSH → H4 reología → H10 informe → H3 integración (tras S1b y revisión integral) → H5 pulpas → H6 transitorio → H7/H8 CFD → H9 optimización. Arquitectura y contratos de H1 aprobados por el usuario; H1 implementado (ver arriba), el ADR sigue en estado propuesto.
 
+## Decisiones por delegación (2026-12-10: «seguir con lo recomendado»)
+El usuario delegó estas decisiones en la recomendación del asistente; quedan registradas como adoptadas y reversibles:
+- **Tolerancia FIXTURE de la comparación C1** (`c1_tol_pos_mm` del visor v2): se acepta mientras esté marcada FIXTURE con fuente «FIXTURE»; se reemplaza por un valor con fuente real cuando exista. No es un valor de ingeniería.
+- **Licencias:** betaSigmaSlurryFoam NO se usa (sin licencia declarada) hasta tener permiso escrito del autor; MFiX se verifica (nombre y términos de la licencia) dentro del spike H7, antes de usarlo; ninguno se versiona en el repo.
+- **Variante de OpenFOAM para el spike H7:** openfoam.org v14 en WSL2 (GPLv3, proceso separado). Se reevalúa la variante ESI solo si se consigue licencia para betaSigmaSlurryFoam (que apunta a ESI).
+- **`PARTIR_TRAMO`:** se recomienda aprobarlo como operación de `changeset/1`, pero no se toca el contrato todavía: Opus redacta su ficha después de la revisión integral (ola A) y el usuario aprueba el cambio concreto.
+
 ## Pendiente del usuario
-- C-15: EPSG, datum vertical y si los orígenes de L1–L4 son UTM de cuadrícula o plano topográfico local.
-- `PARTIR_TRAMO` (cambia el contrato `changeset/1`) y política de roles más allá de «revisor ≠ autor».
+- C-15: EPSG, datum vertical y si los orígenes de L1–L4 son UTM de cuadrícula o plano topográfico local. **No se puede decidir por recomendación** (es un dato del levantamiento): hasta tenerlo, la georreferencia sigue «NO validada» en el visor y los resultados lo declaran en `que_no_demuestra`.
+- `PARTIR_TRAMO`: aprobación del cambio concreto de contrato (ver «Decisiones por delegación»); política de roles más allá de «revisor ≠ autor».
 - Aceptar o ajustar el ADR 0002 a la luz del S1b (recomendación: PostgreSQL con pool desde el piloto).
 - Revisión de diseño y desempeño (UX, rendimiento del visor y de los motores) cuando el producto esté más maduro, con carácter técnico y riguroso; el usuario pidió no hacerla todavía.
-- Motor hidráulico: licencias de betaSigmaSlurryFoam (sin archivo de licencia) y de MFiX; variante de OpenFOAM (openfoam.org o ESI); datos reales para calibrar (reometría, granulometría, curvas de bomba, presiones de planta).
-- Parámetros reales de L2 con su fuente; insumos OpenPlant/DWG de L1–L4 (D2).
+- Motor hidráulico: datos reales para calibrar (reometría, granulometría, curvas de bomba, presiones de planta); permiso del autor de betaSigmaSlurryFoam si se quiere usar.
+- Parámetros reales de L2 con su fuente; insumos OpenPlant/DWG de L1–L4 (D2). **No se inventan:** todo valor de ingeniería sigue siendo FIXTURE marcado hasta que el usuario entregue la fuente.
 - (Resuelto 2026-12-10) El «plan v2» se versionó con datos ficticios en `knowledge/archivo/PLAN_V2_2026-12-09.md`; las cifras de proyecto reales no están en el repo.
 
 ## No implementado
