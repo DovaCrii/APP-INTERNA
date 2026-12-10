@@ -1,5 +1,6 @@
 import "./scene/escena"; // fija Z-up antes de crear cualquier objeto three.js
 import { App } from "./app/app";
+import "./ui/fuentes";
 import { iniciarTema } from "./ui/tema";
 
 iniciarTema(document.getElementById("tema") as HTMLButtonElement);

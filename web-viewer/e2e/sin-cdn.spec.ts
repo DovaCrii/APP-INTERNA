@@ -28,6 +28,10 @@ test("A13: el build no referencia CDN ni usa eval", async () => {
     }
     expect(malos).toEqual([]);
     expect(archivos(salida).some((f) => f.endsWith(".js"))).toBe(true);
+    // fuentes autoalojadas (@fontsource, OFL-1.1): Inter 400/600 y Space Grotesk 700 como woff2 dentro del build; el CSS no apunta fuera
+    const woff2 = archivos(salida).map((f) => f.replace(/^.*[\\/]/, "")).filter((n) => n.endsWith(".woff2"));
+    expect(woff2.length).toBe(3);
+    for (const f of archivos(salida).filter((x) => x.endsWith(".css"))) expect(readFileSync(f, "utf-8")).not.toMatch(/https?:\/\//);
   } finally {
     rmSync(salida, { recursive: true, force: true });
   }
