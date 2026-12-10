@@ -51,6 +51,32 @@ const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) 
 const fmt = (v: number, d = 3) => formatoEsCL(v, d);
 const fmt2 = (v: number | null) => formatoEsCL(v, 2);
 
+/** Falla de carga con el recurso y el motivo (D-6): «HTTP 404» + «scene-config-v1.json». */
+class ErrorCarga extends Error {
+  constructor(
+    readonly motivo: string,
+    readonly recurso: string,
+  ) {
+    super(`${motivo} · ${recurso}`);
+  }
+}
+
+async function obtenerJson(url: string): Promise<any> {
+  const recurso = url.split("/").pop() ?? url;
+  let r: Response;
+  try {
+    r = await fetch(url);
+  } catch (e) {
+    throw new ErrorCarga(e instanceof Error ? e.message : "sin conexión", recurso);
+  }
+  if (!r.ok) throw new ErrorCarga(`HTTP ${r.status}`, recurso);
+  try {
+    return await r.json();
+  } catch {
+    throw new ErrorCarga("JSON no válido", recurso);
+  }
+}
+
 export interface Parametros {
   linea: string;
   version: number;
@@ -248,7 +274,15 @@ export class App {
 
   // ------------------------------------------------------------------ carga
   async iniciar(): Promise<void> {
-    const v = await (await fetch(`${BASE}/versiones.json`)).json();
+    try {
+      await this.iniciarSinCaptura();
+    } catch (e) {
+      this.mostrarErrorCarga(e, this.params.version);
+    }
+  }
+
+  private async iniciarSinCaptura(): Promise<void> {
+    const v = await obtenerJson(`${BASE}/versiones.json`);
     this.versiones = v.versiones;
     const cfgs = await Promise.all(
       this.versiones.map(async (n) => {
@@ -262,6 +296,7 @@ export class App {
     );
     this.itemsVersion = this.versiones.map((n, i) => itemVersion(n, cfgs[i]));
     await this.cargarVersion(this.params.version, true);
+    if (!this.modelo) return; // la carga falló: el estado de error ya se mostró
     if (this.params.vista) this.aplicarVistaPorClave(this.params.vista);
     if (this.params.pieza && this.modelo?.porId.has(this.params.pieza)) this.seleccionar(this.expandirGrupo(this.params.pieza));
   }
@@ -276,18 +311,67 @@ export class App {
   async cargarVersion(n: number, primera = false): Promise<void> {
     const id = ++this.cargaId;
     const clave = `${this.params.linea}:v${n}`;
-    let m = this.cache.get(clave);
-    const cfg: SceneConfig = await (await fetch(`${BASE}/scene-config-v${n}.json`)).json();
-    this.georef = await (await fetch(`${BASE}/${this.params.georef === "validada" ? "georef-validada.json" : cfg.georeference}`)).json();
-    if (!m) {
-      this.progreso(0);
-      m = await cargarModelo(BASE, cfg, this.marcoGeo(), (f) => this.progreso(f));
-      this.cache.set(clave, m);
-    } else {
-      $("carga").hidden = true;
+    try {
+      let m = this.cache.get(clave);
+      const cfg: SceneConfig = await obtenerJson(`${BASE}/scene-config-v${n}.json`);
+      const georef = await obtenerJson(`${BASE}/${this.params.georef === "validada" ? "georef-validada.json" : cfg.georeference}`);
+      if (id !== this.cargaId) return; // llegó otra carga más reciente
+      this.georef = georef;
+      if (!m) {
+        this.progreso(0);
+        m = await cargarModelo(BASE, cfg, this.marcoGeo(), (f) => this.progreso(f));
+        this.cache.set(clave, m);
+      } else {
+        $("carga").hidden = true;
+      }
+      if (id !== this.cargaId) return;
+      this.ocultarErrorCarga();
+      this.montar(m, cfg, primera);
+    } catch (e) {
+      if (id !== this.cargaId) return;
+      this.mostrarErrorCarga(e, n);
     }
-    if (id !== this.cargaId) return; // llegó otra carga más reciente
-    this.montar(m, cfg, primera);
+  }
+
+  private errorCarga = false;
+
+  /** Estado de error centrado en el lienzo (D-6): ícono + «Error», título, detalle «línea vN · motivo · recurso», «Reintentar» y «Ver mensajes»; se registra en Mensajes. */
+  private mostrarErrorCarga(e: unknown, n: number): void {
+    const motivo = e instanceof ErrorCarga ? e.motivo : e instanceof Error ? e.message : String(e);
+    const recurso = e instanceof ErrorCarga ? e.recurso : "";
+    const detalle = [motivo, recurso].filter(Boolean).join(" · ");
+    this.errorCarga = true;
+    $("carga").hidden = true;
+    const reintentar = el("button", { type: "button", id: "carga-reintentar" }, "Reintentar");
+    reintentar.addEventListener("click", () => {
+      this.ocultarErrorCarga();
+      void this.iniciar();
+    });
+    const ver = el("button", { type: "button", id: "carga-ver-mensajes" }, "Ver mensajes");
+    ver.addEventListener("click", () => this.abrirPanel("mensajes"));
+    const caja = $("carga-error");
+    reemplazar(
+      caja,
+      el(
+        "div",
+        { class: "carga-tarjeta", role: "alert" },
+        insignia("error"),
+        el("p", { class: "carga-titulo" }, "No se pudo cargar el modelo"),
+        el("p", { class: "carga-detalle", id: "carga-detalle" }, `${this.params.linea} v${n} · ${detalle}`),
+        el("div", { class: "fila" }, reintentar, ver),
+      ),
+    );
+    caja.hidden = false;
+    // el role=alert ya anuncia el error: no se repite en la región aria-live de Mensajes
+    this.mensajes.registrar({ ...CATALOGO.cargaError(this.params.linea, n, detalle), anunciar: false });
+    this.pintarBarraEstado();
+  }
+
+  private ocultarErrorCarga(): void {
+    this.errorCarga = false;
+    const caja = $("carga-error");
+    caja.hidden = true;
+    caja.replaceChildren();
   }
 
   private marcoGeo(): Marco {
@@ -1550,11 +1634,12 @@ export class App {
     const textoSel = this.seleccion.length ? `Selección: ${this.seleccion.length} · ${truncarMedio(this.seleccion[0])}` : "Selección: ninguna";
     const nodoSel = sg.sel.firstElementChild ?? sg.sel.appendChild(el("span", { class: "trunc" }));
     poner(nodoSel as HTMLElement, textoSel);
-    const clave = `${g?.es_fixture ? 1 : 0}|${this.cfg?.linea ?? ""}|${this.params.version}|${this.modelo?.elementos.length ?? 0}`;
+    const sinModelo = this.errorCarga && !this.modelo;
+    const clave = `${sinModelo ? "S" : ""}${g?.es_fixture ? 1 : 0}|${this.cfg?.linea ?? ""}|${this.params.version}|${this.modelo?.elementos.length ?? 0}`;
     if (clave !== this.claveModelo) {
       this.claveModelo = clave;
       // la insignia FIXTURE va primero y no se recorta; el texto cede ancho con puntos suspensivos y su valor completo sale en el tooltip
-      const texto = g?.es_fixture || this.cfg ? `${this.cfg?.linea ?? ""} v${this.params.version} · ${this.modelo?.elementos.length ?? 0} elementos` : "";
+      const texto = sinModelo ? "Sin modelo" : g?.es_fixture || this.cfg ? `${this.cfg?.linea ?? ""} v${this.params.version} · ${this.modelo?.elementos.length ?? 0} elementos` : "";
       this.textoModelo = texto;
       sg.modelo.replaceChildren(...(g?.es_fixture ? [insignia("fixture")] : []), ...(texto ? [el("span", { class: "trunc" }, texto)] : []));
     }

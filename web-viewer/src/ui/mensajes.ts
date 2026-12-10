@@ -14,6 +14,8 @@ export interface Mensaje {
   nivel: Nivel;
   origen: string;
   texto: string;
+  /** false: no pasa por la región aria-live (ya lo anuncia otro elemento, p. ej. el role=alert de la carga). */
+  anunciar?: boolean;
 }
 
 export type FiltroMensajes = "todos" | "error" | "aviso" | "info";
@@ -158,7 +160,7 @@ export class PanelMensajes {
   private alCambiarRegistro(): void {
     const nuevos = this.reg.todos.slice(this.vistas).filter(requiereAtencion);
     this.vistas = this.reg.todos.length;
-    for (const m of nuevos) this.anunciador.anunciar(`${PALABRA[m.nivel]}: ${m.texto}`);
+    for (const m of nuevos.filter((x) => x.anunciar !== false)) this.anunciador.anunciar(`${PALABRA[m.nivel]}: ${m.texto}`);
     this.pintar();
   }
 

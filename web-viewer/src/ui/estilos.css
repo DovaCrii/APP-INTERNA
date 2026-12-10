@@ -138,6 +138,12 @@ button:focus-visible, canvas:focus-visible, input:focus-visible, select:focus-vi
 
 #carga { position: absolute; left: var(--esp-4); right: var(--esp-4); top: var(--esp-4); background: var(--header); color: var(--on-header); padding: 6px 10px; border-radius: var(--radio-2); z-index: 5; }
 #carga-barra { height: 4px; width: 0; background: var(--carga-barra); margin-bottom: var(--esp-2); transition: width var(--dur-hover); }
+/* estado de error de carga (D-6): tarjeta centrada en el lienzo; el contenedor no intercepta el puntero salvo la tarjeta */
+#carga-error { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: var(--esp-4); pointer-events: none; }
+#carga-error .carga-tarjeta { pointer-events: auto; max-width: 28rem; display: flex; flex-direction: column; gap: var(--esp-3); padding: var(--esp-4); background: var(--surface); color: var(--text); border: 1px solid var(--error-fg); border-radius: var(--radio-3); box-shadow: var(--elev-pop); }
+#carga-error .carga-titulo { margin: 0; font-size: var(--fs-13); font-weight: 600; }
+#carga-error .carga-detalle { margin: 0; font-size: var(--fs-12); color: var(--text-muted); overflow-wrap: anywhere; }
+#carga-error .estado { align-self: flex-start; }
 #viewcube { position: absolute; right: 10px; top: 10px; width: 110px; height: 110px; z-index: 4; }
 #ayuda { position: absolute; inset: 40px; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); padding: var(--esp-4); overflow: auto; z-index: 6; }
 table.props { width: 100%; border-collapse: collapse; font-size: var(--fs-12); }

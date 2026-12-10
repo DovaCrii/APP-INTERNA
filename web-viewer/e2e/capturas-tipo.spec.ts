@@ -47,7 +47,7 @@ const ESTADOS: Estado[] = [
       await p.evaluate((e) => (window as any).__jej.mostrarPropiedades(e), ESTRES);
     },
   },
-  { id: "error-carga", preparar: async () => {} }, // se abre con una línea inexistente (ver abajo)
+  { id: "error-carga", preparar: async (p) => void (await p.locator("#carga-error .carga-tarjeta").waitFor()) }, // se abre con 404 en scene-config (ver abajo)
   { id: "georref-no-validada", preparar: async (p) => void (await p.locator("#barra-estado").scrollIntoViewIfNeeded()) },
   {
     id: "tooltip-id-truncado",
@@ -79,11 +79,13 @@ for (const esquema of ["light", "dark"] as const) {
       test.use({ colorScheme: esquema, viewport: cfg.viewport, deviceScaleFactor: cfg.dsf });
       for (const est of ESTADOS) {
         test(`${est.id} (${esquema}, ${cfg.id})`, async ({ page }) => {
-          await abrir(page, est.id === "error-carga" ? "linea=FX-NO-EXISTE&v=1" : "linea=FX-L1&v=1").catch(async () => {
-            if (est.id !== "error-carga") throw new Error("no abrió");
-            await page.goto("/?linea=FX-NO-EXISTE&v=1");
-            await page.waitForTimeout(1500);
-          });
+          if (est.id === "error-carga") {
+            // D-6: el error se provoca con un 404 real sobre scene-config (la línea no cambia las rutas de datos)
+            await page.route("**/datos/scene-config-v1.json", (r) => r.fulfill({ status: 404, body: "no" }));
+            await page.goto("/?linea=FX-L1&v=1");
+          } else {
+            await abrir(page, "linea=FX-L1&v=1");
+          }
           await est.preparar(page);
           await page.screenshot({ path: join(DIR, `${est.id}-${esquema}-${cfg.id}.png`) });
         });
