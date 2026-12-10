@@ -59,6 +59,8 @@ export class Cinta {
       if (this.menu && !this.menu.contains(e.target as Node) && e.target !== this.mas && !this.mas?.contains(e.target as Node)) this.cerrarMenu(false);
     });
     new ResizeObserver(() => this.programarReflujo()).observe(banda);
+    window.addEventListener("resize", () => this.programarReflujo()); // también al cambiar la raíz o hojas de estilo del usuario
+    void document.fonts?.ready.then(() => this.programarReflujo());
     this.seleccionar("vista");
   }
 

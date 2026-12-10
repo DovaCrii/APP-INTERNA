@@ -1452,6 +1452,7 @@ export class App {
   private segmentos: Record<string, HTMLElement> = {};
   private georefValidada: boolean | null = null;
   private claveModelo = "";
+  private textoModelo = "";
   private coordCopia: Vec3 | null = null;
 
   private iniciarBarraEstado(): void {
@@ -1475,6 +1476,10 @@ export class App {
       crear("sel"),
       crear("modelo"),
     );
+    this.segmentos.sel.classList.add("seg-flex");
+    this.segmentos.modelo.classList.add("seg-flex", "seg-flex-2");
+    adjuntarTooltip(this.segmentos.modelo, () => this.textoModelo, false);
+    adjuntarTooltip(this.segmentos.sel, () => this.segmentos.sel.textContent ?? "", false);
   }
 
   pintarBarraEstado(): void {
@@ -1506,11 +1511,16 @@ export class App {
       if (previo) previo.replaceWith(nueva);
       else sg["georef-lugar"].replaceChildren(nueva);
     }
-    poner(sg.sel, this.seleccion.length ? `Selección: ${this.seleccion.length} · ${truncarMedio(this.seleccion[0])}` : "Selección: ninguna");
+    const textoSel = this.seleccion.length ? `Selección: ${this.seleccion.length} · ${truncarMedio(this.seleccion[0])}` : "Selección: ninguna";
+    const nodoSel = sg.sel.firstElementChild ?? sg.sel.appendChild(el("span", { class: "trunc" }));
+    poner(nodoSel as HTMLElement, textoSel);
     const clave = `${g?.es_fixture ? 1 : 0}|${this.cfg?.linea ?? ""}|${this.params.version}|${this.modelo?.elementos.length ?? 0}`;
     if (clave !== this.claveModelo) {
       this.claveModelo = clave;
-      sg.modelo.replaceChildren(...(g?.es_fixture || this.cfg ? [`${this.cfg?.linea ?? ""} v${this.params.version} · ${this.modelo?.elementos.length ?? 0} elementos`, ...(g?.es_fixture ? [" ", insignia("fixture")] : [])] : []));
+      // la insignia FIXTURE va primero y no se recorta; el texto cede ancho con puntos suspensivos y su valor completo sale en el tooltip
+      const texto = g?.es_fixture || this.cfg ? `${this.cfg?.linea ?? ""} v${this.params.version} · ${this.modelo?.elementos.length ?? 0} elementos` : "";
+      this.textoModelo = texto;
+      sg.modelo.replaceChildren(...(g?.es_fixture ? [insignia("fixture")] : []), ...(texto ? [el("span", { class: "trunc" }, texto)] : []));
     }
   }
 

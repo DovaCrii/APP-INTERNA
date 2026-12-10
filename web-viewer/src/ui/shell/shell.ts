@@ -140,7 +140,10 @@ export class Shell {
     s.setProperty("--w-hoja-der", px(Math.min(l.der.ancho, win.w * 0.9)));
     s.setProperty("--w-div-izq", v.izq && !hojas ? "var(--divisor-w)" : "0px");
     s.setProperty("--w-div-der", v.der && !hojas ? "var(--divisor-w)" : "0px");
-    s.setProperty("--h-dock-inf", this.presentacion ? "0px" : px(alto));
+    // plegado: sin variable (manda --h-dock-inf-plegado, en rem: crece con la raíz); abierto: píxeles del usuario
+    if (this.presentacion) s.setProperty("--h-dock-inf", "0px");
+    else if (v.inf) s.setProperty("--h-dock-inf", px(alto));
+    else s.removeProperty("--h-dock-inf");
     this.app.dataset.modoAncho = v.modo;
     this.app.dataset.dockInf = v.inf ? "abierto" : "plegado";
     $("panel-izq").hidden = !v.izq;

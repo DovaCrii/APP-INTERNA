@@ -10,10 +10,12 @@ em, i, cite, dfn, var, address { font-style: normal; }
 #app {
   display: grid; height: 100vh; position: relative;
   grid-template-columns: var(--w-izq, 260px) minmax(0, 1fr) var(--w-der, 320px);
-  grid-template-rows: var(--h-titulo) var(--h-cinta) minmax(0, 1fr) var(--h-dock-inf, var(--h-dock-inf-plegado)) var(--h-estado);
+  grid-template-rows: minmax(var(--h-titulo), auto) var(--h-cinta) minmax(0, 1fr) var(--h-dock-inf, var(--h-dock-inf-plegado)) minmax(var(--h-estado), auto);
   grid-template-areas: "tit tit tit" "cin cin cin" "izq lienzo der" "inf inf inf" "est est est";
 }
-#cabecera { grid-area: tit; background: var(--header); color: var(--on-header); display: flex; align-items: center; gap: var(--esp-4); padding: 0 var(--esp-4); min-width: 0; overflow: hidden; }
+#cabecera { grid-area: tit; background: var(--header); color: var(--on-header); display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--esp-4); padding: 0 var(--esp-4); min-width: 0; min-height: var(--h-titulo); overflow: hidden; }
+/* el título del modelo cede ancho antes de que la barra salte de línea; el texto completo sigue en el DOM */
+#titulo { flex: 1 1 6rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #cinta { grid-area: cin; display: flex; flex-direction: column; min-width: 0; background: var(--surface-2); border-bottom: 1px solid var(--border); position: relative; z-index: 8; }
 #cinta-tabs { flex: none; height: var(--h-tabs-cinta); display: flex; align-items: stretch; gap: var(--esp-1); padding: 0 var(--esp-3); border-bottom: 1px solid var(--border); }
 #cinta-banda { flex: none; height: var(--h-banda); display: flex; align-items: center; padding: 0 var(--esp-3); min-width: 0; position: relative; }
@@ -41,14 +43,18 @@ button.btn-cinta[hidden] { display: none; }
 #cinta-menu { position: absolute; top: calc(100% - var(--esp-1)); z-index: 20; min-width: 14rem; display: flex; flex-direction: column; padding: var(--esp-1); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radio-2); box-shadow: var(--elev-pop); }
 #cinta-menu button.item-menu { justify-content: flex-start; width: 100%; }
 #barra-estado .seg { display: inline-flex; align-items: center; gap: var(--esp-2); }
-#barra-estado .seg + .seg { padding-left: var(--esp-4); border-left: 1px solid var(--on-header-muted); }
+#barra-estado .seg-flex { flex: 1 1 0; min-width: 5rem; }
+#barra-estado .seg-flex-2 { flex-grow: 2; }
+#barra-estado .seg-flex .trunc { flex: 0 1 auto; min-width: 0; }
+#barra-estado .seg + .seg { margin-left: var(--esp-3); padding-left: var(--esp-3); border-left: 1px solid var(--on-header-muted); }
 #barra-estado button.btn-icono { color: var(--on-header); background: transparent; border-color: transparent; height: var(--objetivo-min); min-height: 0; }
 #barra-estado button[aria-disabled="true"] { opacity: 1; color: var(--on-header-muted); cursor: not-allowed; }
-#barra-estado { grid-area: est; background: var(--header); color: var(--on-header); display: flex; gap: var(--esp-5); align-items: center; padding: 0 var(--esp-4); font-variant-numeric: tabular-nums slashed-zero; white-space: nowrap; overflow: hidden; }
+#barra-estado { grid-area: est; background: var(--header); color: var(--on-header); display: flex; flex-wrap: wrap; gap: 0; align-items: center; padding: 0 var(--esp-4); min-height: var(--h-estado); font-variant-numeric: tabular-nums slashed-zero; white-space: nowrap; overflow: hidden; }
 #titulo-docks { display: flex; gap: var(--esp-1); margin-left: auto; }
 /* botones sobre la barra de título (--header): contorno claro; activo = invertido (fondo --on-header) con barra inferior, no solo color */
 #cabecera button { background: transparent; color: var(--on-header); border-color: var(--on-header-muted); }
 #cabecera button[aria-pressed="true"] { background: var(--on-header); color: var(--header); border-color: var(--on-header); border-bottom: 3px solid var(--header); }
+button, input, select, textarea { font: inherit; } /* los controles heredan la escala en rem (con la raíz al 150 % también crecen) */
 .icono { width: var(--icono-s); height: var(--icono-s); flex: none; vertical-align: middle; }
 button.btn-icono { display: inline-flex; align-items: center; justify-content: center; padding: 0 var(--esp-2); }
 button.btn-icono .icono { width: var(--icono); height: var(--icono); }
@@ -177,6 +183,7 @@ button.pestana::after { content: attr(data-etiqueta); font-weight: 600; height: 
 .arbol-meta { font-size: var(--fs-12); }
 .arbol-fila:hover { background: var(--surface-2); }
 .arbol-fila { border-left: 3px solid transparent; }
+table.tabla-datos tr[aria-current="true"] button.enlace-fila { color: var(--text); } /* --primary sobre --sel-bg da 4,09: el enlace pasa a texto */
 [role="treeitem"][aria-selected="true"] { background: var(--sel-bg); color: var(--text); font-weight: 600; border-left-color: var(--sel-borde); }
 [role="treeitem"]:focus-visible { outline-offset: -2px; box-shadow: none; }
 
