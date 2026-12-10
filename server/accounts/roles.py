@@ -85,6 +85,13 @@ ACCIONES: dict[str, frozenset[str]] = {
     "registro.crear_entregable": frozenset({ADMIN, COORDINADOR}),
     "registro.subir_revision": frozenset({ADMIN, COORDINADOR} | _PROYECTISTAS),
     "administracion.membresias": frozenset({ADMIN}),
+    # Seguimiento 4D / avance C3 (ficha C4D): importa y emite el Coordinador BIM; declara Coordinador o
+    # Proyectista; verifica el Revisor. Las acciones sobre incidencias viven en `jej_kernel.seguimiento`.
+    "seguimiento.importar_cronograma": frozenset({COORDINADOR, DIRECCION}),
+    "seguimiento.emitir_corte": frozenset({COORDINADOR, DIRECCION}),
+    "seguimiento.declarar_avance": frozenset({COORDINADOR, DIRECCION} | _PROYECTISTAS),
+    "seguimiento.verificar_avance": frozenset({REVISOR}),
+    "seguimiento.ver_avance": frozenset({COORDINADOR, DIRECCION, REVISOR} | _PROYECTISTAS),
 }
 
 
