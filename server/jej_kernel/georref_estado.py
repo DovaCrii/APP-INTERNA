@@ -172,6 +172,23 @@ def comparables(a: dict, b: dict, vinculos: list[dict] | None = None) -> dict:
     return {"comparable": False, "via": None, "preliminar": False, "motivo": "marcos distintos"}
 
 
+def punto_proyectado_permitido(punto: dict | None) -> bool:
+    """¿Se puede guardar este `ancla.punto` de una incidencia? Un punto PROYECTADO (marco explícito, o implícito
+    cuando trae `estado_georreferencia`) exige un estado con coordenadas absolutas. Un punto sin marco ni estado
+    es el formato anterior a G1 y se acepta tal cual (sin afirmar nada sobre su georreferencia)."""
+    if not punto:
+        return True
+    estado = punto.get("estado_georreferencia")
+    marco = punto.get("marco") or ("PROYECTADO_ENEL_M" if estado is not None else None)
+    if marco != "PROYECTADO_ENEL_M":
+        return True
+    return estado in ABSOLUTOS
+
+
+def coordenadas_visibles_para_mandante(estado: str | None) -> bool:
+    return estado is not None and estado in ESTADOS and permisos(estado)["coordenadas_mandante"]
+
+
 def comparable_por_estados(ea: str, eb: str) -> str:
     """Para dos marcos DISTINTOS, sin vínculo y con el mismo CRS: NO o PRELIMINAR (matriz 6×6 de la fixture)."""
     return (

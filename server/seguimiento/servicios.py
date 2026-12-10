@@ -18,7 +18,7 @@ from design.models import DesignVersion
 from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.utils import timezone
-from jej_kernel import comparar
+from jej_kernel import comparar, georref_estado
 from jej_kernel import seguimiento as kernel
 from projects.models import ProjectParameters
 
@@ -61,6 +61,12 @@ class TransicionNoPermitida(ErrorDeSeguimiento):
     def __init__(self, motivo: str, causa: str):
         super().__init__(motivo)
         self.causa = causa
+
+
+MSJ_PUNTO_NO_ABSOLUTO = (
+    "Un punto proyectado (E · N · EL) exige una georreferencia absoluta: vinculada o con EPSG declarado. "
+    "Use coordenadas locales (marco LOCAL_M) mientras el sistema no esté declarado."
+)
 
 
 class DatoInvalido(ErrorDeSeguimiento):
@@ -171,6 +177,8 @@ def crear_incidencia(
     responsable = _resolver_responsable(
         project, responsable
     )  # tras el permiso: no filtra existencia
+    if not georref_estado.punto_proyectado_permitido(punto):
+        raise DatoInvalido(MSJ_PUNTO_NO_ABSOLUTO)
     dv, clase = _ancla(line, jej_id)
     ct = _tomar_contador(project)
     ContadorIncidencia.objects.filter(pk=ct.pk).update(ultimo=F("ultimo") + 1)

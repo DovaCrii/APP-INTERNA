@@ -250,10 +250,23 @@ def proyectar_para_mandante(incidencia: dict) -> dict:
         raise ProyeccionInvalida("sin eventos compartidos: la incidencia no se puede mostrar")
     vista = copy.deepcopy(incidencia)
     vista["historial"] = visibles
+    _sin_coordenadas_no_validadas(vista)
     errs = contratos.errores("issue-1", vista)
     if errs:
         raise ProyeccionInvalida("la vista del mandante no cumple issue/1: " + "; ".join(errs[:3]))
     return vista
+
+
+def _sin_coordenadas_no_validadas(vista: dict) -> None:
+    """Mandante: el punto y la cámara (coordenadas) solo con EPSG_VALIDADO (ADR 0032); si no, queda el jej_id."""
+    from jej_kernel import georref_estado
+
+    ancla = vista.get("ancla", {})
+    punto = ancla.get("punto")
+    estado = punto.get("estado_georreferencia") if punto else None
+    if not georref_estado.coordenadas_visibles_para_mandante(estado):
+        ancla.pop("punto", None)
+        ancla.pop("camara", None)
 
 
 class ProyeccionInvalida(ValueError):
