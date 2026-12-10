@@ -31,7 +31,9 @@ ACCIONES = (
     "REABRIR",
     "REASIGNAR",
     "COMPARTIR",
+    "DEJAR_DE_COMPARTIR",
 )
+VISIBILIDADES = ("INTERNA", "COMPARTIDA_MANDANTE")
 
 
 @dataclass(frozen=True)
@@ -44,6 +46,7 @@ class Regla:
     texto: str | None = None  # campo de texto obligatorio: "resolucion" | "motivo"
     etiqueta: str = ""
     quien: str = ""  # texto para el motivo de denegación
+    visibilidad_origen: str | None = None  # visibilidad exigida (None = cualquiera); ver ADR 0030
     extra: dict = field(default_factory=dict)
 
 
@@ -60,7 +63,8 @@ TRANSICIONES: dict[str, Regla] = {
     "DESCARTAR": Regla(_f("ABIERTA", "EN_CURSO"), "DESCARTADA", _f("CO", "RV"), distinto_de="RESPONSABLE", texto="motivo", etiqueta="Descartar", quien="un Coordinador o un Revisor"),
     "REABRIR": Regla(_f("CERRADA", "DESCARTADA"), "ABIERTA", _f("CO", "RV"), texto="motivo", etiqueta="Reabrir", quien="un Coordinador o un Revisor"),
     "REASIGNAR": Regla(_f("ABIERTA", "EN_CURSO"), None, _f("CO"), _f("AUTOR"), etiqueta="Reasignar", quien="un Coordinador o el autor"),
-    "COMPARTIR": Regla(frozenset(ESTADOS), None, _f("CO"), etiqueta="Compartir con el mandante", quien="un Coordinador"),
+    "COMPARTIR": Regla(frozenset(ESTADOS), None, _f("CO"), etiqueta="Compartir con el mandante", quien="un Coordinador", visibilidad_origen="INTERNA"),
+    "DEJAR_DE_COMPARTIR": Regla(frozenset(ESTADOS), None, _f("CO"), texto="motivo", etiqueta="Dejar de compartir", quien="un Coordinador", visibilidad_origen="COMPARTIDA_MANDANTE"),
 }  # fmt: skip
 
 _ETIQUETA_ESTADO = {
@@ -82,8 +86,19 @@ class Decision:
     motivo: str = ""  # texto para mostrar la acción deshabilitada
 
 
-def evaluar(estado: str | None, accion: str, rol: str, relaciones=frozenset()) -> Decision:
-    """¿Puede un actor con `rol` y `relaciones` ejecutar `accion` en `estado`? Ante la duda, NO."""
+def evaluar(
+    estado: str | None,
+    accion: str,
+    rol: str,
+    relaciones=frozenset(),
+    visibilidad: str | None = None,
+) -> Decision:
+    """¿Puede un actor con `rol` y `relaciones` ejecutar `accion` en `estado`? Ante la duda, NO.
+
+    `visibilidad`: la de la incidencia. COMPARTIR solo desde INTERNA y DEJAR_DE_COMPARTIR solo desde
+    COMPARTIDA_MANDANTE. Si se omite (None) esa condición no se comprueba (compatibilidad); quien aplica la
+    acción (`aplicar`, los servicios) siempre la pasa.
+    """
     if accion not in TRANSICIONES:
         return Decision(False, f"Acción desconocida: {accion}")
     if rol not in ROLES:
@@ -102,6 +117,10 @@ def evaluar(estado: str | None, accion: str, rol: str, relaciones=frozenset()) -
             if rol == "AD"
             else "Modo lectura: tu rol no opera incidencias",
         )
+    if r.visibilidad_origen and visibilidad is not None and visibilidad != r.visibilidad_origen:
+        if r.visibilidad_origen == "INTERNA":
+            return Decision(False, "Ya está compartida con el mandante")
+        return Decision(False, "No está compartida con el mandante")
     rel = frozenset(relaciones)
     if rol not in r.roles and not (rel & r.relaciones):
         return Decision(False, f"Solo {r.quien} puede {r.etiqueta.lower()}")
@@ -111,14 +130,18 @@ def evaluar(estado: str | None, accion: str, rol: str, relaciones=frozenset()) -
     return Decision(True)
 
 
-def acciones_permitidas(estado: str | None, rol: str, relaciones=frozenset()) -> list[str]:
-    return [a for a in ACCIONES if evaluar(estado, a, rol, relaciones).permitido]
+def acciones_permitidas(
+    estado: str | None, rol: str, relaciones=frozenset(), visibilidad: str | None = None
+) -> list[str]:
+    return [a for a in ACCIONES if evaluar(estado, a, rol, relaciones, visibilidad).permitido]
 
 
-def destinos_permitidos(estado: str, rol: str, relaciones=frozenset()) -> list[str]:
+def destinos_permitidos(
+    estado: str, rol: str, relaciones=frozenset(), visibilidad: str | None = None
+) -> list[str]:
     """Estados a los que «Mover a…» ofrece pasar (solo cambios de estado permitidos)."""
     out = []
-    for a in acciones_permitidas(estado, rol, relaciones):
+    for a in acciones_permitidas(estado, rol, relaciones, visibilidad):
         d = TRANSICIONES[a].destino
         if d and d not in out:
             out.append(d)
@@ -160,7 +183,13 @@ def aplicar(
     Lanza TransicionInvalida con el motivo si no está permitido o falta el texto obligatorio.
     """
     datos = datos or {}
-    d = evaluar(incidencia["estado"], accion, rol, relaciones_de(incidencia, actor))
+    d = evaluar(
+        incidencia["estado"],
+        accion,
+        rol,
+        relaciones_de(incidencia, actor),
+        incidencia["visibilidad"],
+    )
     if not d.permitido:
         raise TransicionInvalida(d.motivo)
     r = TRANSICIONES[accion]
@@ -185,6 +214,8 @@ def aplicar(
         nota = _reasignar(nueva, datos)
     elif accion == "COMPARTIR":
         nueva["visibilidad"] = "COMPARTIDA_MANDANTE"
+    elif accion == "DEJAR_DE_COMPARTIR":
+        nueva["visibilidad"] = "INTERNA"
     if r.destino:
         nueva["estado"] = r.destino
     nueva["version"] += 1
@@ -192,6 +223,42 @@ def aplicar(
         {"ts": ts, "actor": actor, "accion": accion, "estado_nuevo": nueva["estado"], "nota": nota}
     )
     return nueva
+
+
+def proyectar_para_mandante(incidencia: dict) -> dict:
+    """Vista de una incidencia COMPARTIDA para el Mandante (ADR 0030). Función pura: devuelve una copia.
+
+    Conserva los campos vigentes y SOLO los eventos del historial ocurridos mientras estuvo compartida,
+    decididos por el ORDEN de los eventos (no por `ts`): desde cada COMPARTIR hasta el siguiente
+    DEJAR_DE_COMPARTIR. El evento DEJAR_DE_COMPARTIR no se incluye (su nota es interna). Nada anterior al
+    primer COMPARTIR. Lanza ProyeccionInvalida si la incidencia no está compartida o el resultado no cumple
+    `issue/1`.
+    """
+    from jej_kernel import contratos  # import local: el contrato vive en el mismo paquete
+
+    if incidencia["visibilidad"] != "COMPARTIDA_MANDANTE":
+        raise ProyeccionInvalida("la incidencia no está compartida con el mandante")
+    visibles, compartida = [], False
+    for ev in incidencia["historial"]:
+        if ev["accion"] == "COMPARTIR":
+            compartida = True
+        elif ev["accion"] == "DEJAR_DE_COMPARTIR":
+            compartida = False
+            continue
+        if compartida:
+            visibles.append(copy.deepcopy(ev))
+    if not visibles:
+        raise ProyeccionInvalida("sin eventos compartidos: la incidencia no se puede mostrar")
+    vista = copy.deepcopy(incidencia)
+    vista["historial"] = visibles
+    errs = contratos.errores("issue-1", vista)
+    if errs:
+        raise ProyeccionInvalida("la vista del mandante no cumple issue/1: " + "; ".join(errs[:3]))
+    return vista
+
+
+class ProyeccionInvalida(ValueError):
+    pass
 
 
 def _reasignar(nueva: dict, datos: dict) -> str:

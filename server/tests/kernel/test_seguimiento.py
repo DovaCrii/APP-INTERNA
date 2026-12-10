@@ -16,7 +16,7 @@ SUBCONJUNTOS = [frozenset(c) for n in range(4) for c in itertools.combinations(s
 TS = "2026-12-13T10:00:00Z"
 
 
-def esperado(estado, accion, rol, rel) -> bool:
+def esperado(estado, accion, rol, rel, vis="INTERNA") -> bool:
     """Oráculo literal de la ficha (no consulta TRANSICIONES)."""
     if rol not in ("CO", "PR", "RV"):
         return False  # AD no opera; MA solo lectura
@@ -36,19 +36,30 @@ def esperado(estado, accion, rol, rel) -> bool:
     if accion == "REASIGNAR":
         return estado in ("ABIERTA", "EN_CURSO") and (rol == "CO" or A)
     if accion == "COMPARTIR":
-        return rol == "CO"
+        return rol == "CO" and vis == "INTERNA"
+    if accion == "DEJAR_DE_COMPARTIR":
+        return rol == "CO" and vis == "COMPARTIDA_MANDANTE"
     raise AssertionError(accion)
 
 
-def test_la_matriz_cubre_5_estados_9_acciones_5_roles_y_relaciones():
-    assert len(sg.ESTADOS) == 5 and len(sg.ACCIONES) == 9 and len(sg.ROLES) == 5
+VIS = ("INTERNA", "COMPARTIDA_MANDANTE")
+
+
+def test_la_matriz_cubre_5_estados_10_acciones_5_roles_relaciones_y_visibilidad():
+    assert len(sg.ESTADOS) == 5 and len(sg.ACCIONES) == 10 and len(sg.ROLES) == 5
     assert set(sg.TRANSICIONES) == set(sg.ACCIONES)
-    casos = list(itertools.product(sg.ESTADOS, sg.ACCIONES, sg.ROLES, SUBCONJUNTOS))
-    assert len(casos) == 5 * 9 * 5 * 8
+    casos = list(itertools.product(sg.ESTADOS, sg.ACCIONES, sg.ROLES, SUBCONJUNTOS, VIS))
+    assert len(casos) == 5 * 10 * 5 * 8 * 2
     permitidos = 0
-    for estado, accion, rol, rel in casos:
-        got = sg.evaluar(estado, accion, rol, rel)
-        assert got.permitido == esperado(estado, accion, rol, rel), (estado, accion, rol, set(rel))
+    for estado, accion, rol, rel, vis in casos:
+        got = sg.evaluar(estado, accion, rol, rel, vis)
+        assert got.permitido == esperado(estado, accion, rol, rel, vis), (
+            estado,
+            accion,
+            rol,
+            set(rel),
+            vis,
+        )
         assert got.permitido or got.motivo  # toda negación explica el motivo
         permitidos += got.permitido
     assert permitidos > 0
@@ -241,4 +252,81 @@ def test_sin_imports_de_django_ni_de_otros_paquetes():
             mods |= {a.name.split(".")[0] for a in n.names}
         elif isinstance(n, ast.ImportFrom) and n.module:
             mods.add(n.module.split(".")[0])
-    assert mods <= {"__future__", "copy", "dataclasses"}
+    # `jej_kernel` solo para validar la vista del mandante contra issue/1 (mismo paquete, Python puro).
+    assert mods <= {"__future__", "copy", "dataclasses", "jej_kernel"}
+
+
+# --- ADR 0030: dejar de compartir y vista del mandante
+def _compartida(*pasos):
+    """Incidencia ABIERTA a la que se aplican (accion, actor, rol, datos) en orden."""
+    i = _inc("ABIERTA")
+    for n, (accion, actor, rol, datos) in enumerate(pasos):
+        i = sg.aplicar(i, accion, actor, rol, f"2026-12-{14 + n}T10:00:00Z", datos)
+    return i
+
+
+def test_compartir_repetido_se_deniega_y_dejar_de_compartir_exige_motivo_y_estar_compartida():
+    i = _inc("ABIERTA")
+    assert (
+        sg.evaluar("ABIERTA", "DEJAR_DE_COMPARTIR", "CO", visibilidad="INTERNA").permitido is False
+    )
+    k = sg.aplicar(i, "COMPARTIR", "U-0004", "CO", TS)
+    with pytest.raises(sg.TransicionInvalida, match="Ya está compartida"):
+        sg.aplicar(k, "COMPARTIR", "U-0004", "CO", TS)
+    with pytest.raises(sg.TransicionInvalida, match="motivo"):
+        sg.aplicar(k, "DEJAR_DE_COMPARTIR", "U-0004", "CO", TS, {})
+    with pytest.raises(sg.TransicionInvalida):
+        sg.aplicar(k, "DEJAR_DE_COMPARTIR", "U-0004", "CO", TS, {"motivo": "  "})
+    for rol in ("PR", "RV", "MA", "AD"):  # solo el Coordinador
+        with pytest.raises(sg.TransicionInvalida):
+            sg.aplicar(k, "DEJAR_DE_COMPARTIR", "U-0001", rol, TS, {"motivo": "x"})
+    j = sg.aplicar(k, "DEJAR_DE_COMPARTIR", "U-0004", "CO", TS, {"motivo": "por error"})
+    assert j["visibilidad"] == "INTERNA" and j["historial"][-1]["nota"] == "por error"
+    assert contratos.errores("issue-1", j) == []
+
+
+def test_proyeccion_sin_eventos_anteriores_al_primer_compartir_ni_internos():
+    i = _compartida(
+        ("INICIAR", "U-0002", "PR", {}),  # evento INTERNO
+        ("COMPARTIR", "U-0004", "CO", {}),
+        ("RESOLVER", "U-0002", "PR", {"resolucion": "visible-1"}),
+        ("RECHAZAR_RESOLUCION", "U-0004", "RV", {"motivo": "visible-2"}),
+        ("DEJAR_DE_COMPARTIR", "U-0004", "CO", {"motivo": "secreto-1"}),
+        ("REASIGNAR", "U-0004", "CO", {"responsable": "U-0005"}),  # interno
+        ("COMPARTIR", "U-0004", "CO", {}),
+    )
+    v = sg.proyectar_para_mandante(i)
+    acciones = [e["accion"] for e in v["historial"]]
+    assert acciones == ["COMPARTIR", "RESOLVER", "RECHAZAR_RESOLUCION", "COMPARTIR"]
+    texto = str(v)
+    assert "secreto-1" not in texto and "CREAR" not in acciones and "INICIAR" not in acciones
+    assert "REASIGNAR" not in acciones and "DEJAR_DE_COMPARTIR" not in acciones
+    assert i["historial"][0]["accion"] == "CREAR"  # el original no se modifica
+    assert contratos.errores("issue-1", v) == []
+
+
+def test_proyeccion_decide_por_orden_y_no_por_ts():
+    i = _compartida(("COMPARTIR", "U-0004", "CO", {}), ("INICIAR", "U-0002", "PR", {}))
+    i["historial"][1]["ts"] = "2000-01-01T00:00:00Z"  # un ts raro no cambia el orden
+    i["historial"][2]["ts"] = "1999-01-01T00:00:00Z"
+    assert [e["accion"] for e in sg.proyectar_para_mandante(i)["historial"]] == [
+        "COMPARTIR",
+        "INICIAR",
+    ]
+
+
+def test_proyeccion_de_incidencia_interna_o_sin_eventos_compartidos_falla():
+    with pytest.raises(sg.ProyeccionInvalida):
+        sg.proyectar_para_mandante(_inc("ABIERTA"))
+    rota = _compartida(("COMPARTIR", "U-0004", "CO", {}))
+    rota["historial"] = rota["historial"][:1]  # visibilidad compartida pero sin evento COMPARTIR
+    with pytest.raises(sg.ProyeccionInvalida):
+        sg.proyectar_para_mandante(rota)
+
+
+def test_fixture_compartida_se_proyecta():
+    c = contratos.cargar_json(contratos.DIR_FIXTURES / "seguimiento" / "issue_compartida_fx.json")
+    assert [e["accion"] for e in sg.proyectar_para_mandante(c)["historial"]] == [
+        "COMPARTIR",
+        "COMPARTIR",
+    ]  # un evento por periodo compartido; el interno intermedio no aparece
