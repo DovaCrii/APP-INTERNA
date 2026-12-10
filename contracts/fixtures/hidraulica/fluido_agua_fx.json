@@ -1,0 +1,49 @@
+{
+  "schema": "jej.fluid/1",
+  "id": "FX-AGUA",
+  "nombre": "Agua FIXTURE",
+  "es_fixture": true,
+  "modelo": "NEWTONIANO",
+  "propiedades": {
+    "densidad": {
+      "valor": 998.0,
+      "unidad": "kg/m3",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE sintético (no es dato real)"
+    },
+    "viscosidad_dinamica": {
+      "valor": 0.001,
+      "unidad": "Pa.s",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE sintético (no es dato real)"
+    },
+    "temperatura": {
+      "valor": 293.15,
+      "unidad": "K",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE sintético (no es dato real)"
+    }
+  },
+  "relojes": {
+    "diseno": {
+      "valor": "2026-12-10T00:00:00Z",
+      "procedencia": "FIXTURE",
+      "fuente": "fixture sintético"
+    },
+    "captura": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "planificacion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "ejecucion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    }
+  }
+}

@@ -1,6 +1,6 @@
 """Lint de contracts/schemas: regla de unidades por sufijo y validez de los esquemas.
 
-- Toda propiedad number/integer termina en _m, _mm, _pct, _deg, _s, _kg o _hh,
+- Toda propiedad number/integer termina en _m, _mm, _pct, _deg, _s, _kg, _hh o un sufijo SI hidráulico (_pa, _m3_s, ...),
   o está en la lista blanca.
 - Todo objeto con `valor` o `limite` numérico tiene `unidad` en sus properties.
 """
@@ -13,7 +13,27 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
-SUFIJOS = ("_m", "_mm", "_pct", "_deg", "_s", "_kg", "_hh")
+SUFIJOS = (
+    "_m",
+    "_mm",
+    "_pct",
+    "_deg",
+    "_s",
+    "_kg",
+    "_hh",
+    # Hidráulica (ADR 0025, encargo H1): unidades SI.
+    "_pa",
+    "_m3_s",
+    "_m_s",
+    "_kg_m3",
+    "_pa_s",
+    "_m2_s",
+    "_k",
+    "_w",
+    "_rad_s",
+    "_frac",
+    "_adim",
+)
 LISTA_BLANCA = {
     "sdr",
     "factor_escala",

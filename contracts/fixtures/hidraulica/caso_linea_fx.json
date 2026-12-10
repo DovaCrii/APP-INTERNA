@@ -1,0 +1,123 @@
+{
+  "schema": "jej.hydraulic-case/1",
+  "id": "FX-CASO-LINEA",
+  "es_fixture": true,
+  "catalogos": {
+    "fluido": "fluido_agua_fx.json",
+    "material": "material_fx.json",
+    "componentes": "componentes_fx.json"
+  },
+  "lineas": [
+    {
+      "id": "FX-L1",
+      "route_sha256": "d1d9ed77b4554fd5fa8224f7f1f2b01742f2b26d53c54df39ffb7590dbf3eaef",
+      "codo_catalog_item": "FX-CODO-A"
+    }
+  ],
+  "uniones": [],
+  "condiciones": [
+    {
+      "nodo": {
+        "linea": "FX-L1",
+        "nodo": "FX-L1-N01"
+      },
+      "tipo": "CARGA_FIJA",
+      "presion_manometrica": {
+        "valor": 300000.0,
+        "unidad": "Pa",
+        "procedencia": "FIXTURE",
+        "fuente": "FIXTURE sintético (no es dato real)"
+      }
+    },
+    {
+      "nodo": {
+        "linea": "FX-L1",
+        "nodo": "FX-L1-N12"
+      },
+      "tipo": "DEMANDA",
+      "caudal": {
+        "valor": 0.004,
+        "unidad": "m3/s",
+        "procedencia": "FIXTURE",
+        "fuente": "FIXTURE sintético (no es dato real)"
+      }
+    }
+  ],
+  "parametros": {
+    "gravedad": {
+      "valor": 9.81,
+      "unidad": "m/s2",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE sintético (no es dato real)"
+    },
+    "re_laminar_max": {
+      "valor": 2000.0,
+      "unidad": "adim",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE sintético (no es dato real)"
+    },
+    "re_turbulento_min": {
+      "valor": 4000.0,
+      "unidad": "adim",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE sintético (no es dato real)"
+    },
+    "tolerancia_caudal": {
+      "valor": 1e-12,
+      "unidad": "m3/s",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE sintético (no es dato real)"
+    },
+    "max_iteraciones": {
+      "valor": 100,
+      "unidad": "adim",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE sintético (no es dato real)"
+    },
+    "tolerancia_colebrook": {
+      "valor": 1e-14,
+      "unidad": "adim",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE sintético (no es dato real)"
+    },
+    "max_iteraciones_colebrook": {
+      "valor": 50,
+      "unidad": "adim",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE sintético (no es dato real)"
+    },
+    "tolerancia_union": {
+      "valor": 0.05,
+      "unidad": "m",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE sintético (no es dato real)"
+    },
+    "friccion_transicion": {
+      "metodo": "HERMITE_CUBICA_RE",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE sintético (no es dato real)"
+    }
+  },
+  "relojes": {
+    "diseno": {
+      "valor": "2026-12-10T00:00:00Z",
+      "procedencia": "FIXTURE",
+      "fuente": "fixture sintético"
+    },
+    "captura": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "planificacion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "ejecucion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    }
+  }
+}

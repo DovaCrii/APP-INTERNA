@@ -1,0 +1,117 @@
+{
+  "schema": "jej.material/1",
+  "id": "FX-CAT-MAT",
+  "es_fixture": true,
+  "tuberias": [
+    {
+      "spec_ref": "FX-SPEC@1",
+      "material": "FX-MAT-A",
+      "familia": "POLIMERO",
+      "od_mm": 100.0,
+      "diametro_interno": {
+        "valor": 80.0,
+        "unidad": "mm",
+        "procedencia": "FIXTURE",
+        "fuente": "FIXTURE sintético (no es dato real)"
+      },
+      "rugosidad_absoluta": {
+        "valor": 0.0015,
+        "unidad": "mm",
+        "procedencia": "FIXTURE",
+        "fuente": "FIXTURE sintético (no es dato real)"
+      }
+    },
+    {
+      "spec_ref": "FX-SPEC@1",
+      "material": "FX-MAT-A",
+      "familia": "POLIMERO",
+      "od_mm": 110.0,
+      "diametro_interno": {
+        "valor": 88.0,
+        "unidad": "mm",
+        "procedencia": "FIXTURE",
+        "fuente": "FIXTURE sintético (no es dato real)"
+      },
+      "rugosidad_absoluta": {
+        "valor": 0.0015,
+        "unidad": "mm",
+        "procedencia": "FIXTURE",
+        "fuente": "FIXTURE sintético (no es dato real)"
+      }
+    },
+    {
+      "spec_ref": "FX-SPEC@1",
+      "material": "FX-MAT-A",
+      "familia": "POLIMERO",
+      "od_mm": 160.0,
+      "diametro_interno": {
+        "valor": 128.0,
+        "unidad": "mm",
+        "procedencia": "FIXTURE",
+        "fuente": "FIXTURE sintético (no es dato real)"
+      },
+      "rugosidad_absoluta": {
+        "valor": 0.0015,
+        "unidad": "mm",
+        "procedencia": "FIXTURE",
+        "fuente": "FIXTURE sintético (no es dato real)"
+      }
+    },
+    {
+      "spec_ref": "FX-SPEC-ACERO@1",
+      "material": "FX-MAT-ACERO",
+      "familia": "ACERO",
+      "od_mm": 100.0,
+      "diametro_interno": {
+        "valor": 97.0,
+        "unidad": "mm",
+        "procedencia": "FIXTURE",
+        "fuente": "FIXTURE sintético (no es dato real)"
+      },
+      "rugosidad_absoluta": {
+        "valor": 0.045,
+        "unidad": "mm",
+        "procedencia": "FIXTURE",
+        "fuente": "FIXTURE sintético (no es dato real)"
+      }
+    },
+    {
+      "spec_ref": "FX-SPEC-SDR@1",
+      "material": "FX-MAT-A",
+      "familia": "POLIMERO",
+      "od_mm": 100.0,
+      "rugosidad_absoluta": {
+        "valor": 0.0015,
+        "unidad": "mm",
+        "procedencia": "FIXTURE",
+        "fuente": "FIXTURE sintético (no es dato real)"
+      },
+      "di_por_sdr": {
+        "norma": "FIXTURE: norma sintética FX-NORMA-SDR-1",
+        "ecuacion": "di = od - 2*od/sdr"
+      }
+    }
+  ],
+  "relojes": {
+    "diseno": {
+      "valor": "2026-12-10T00:00:00Z",
+      "procedencia": "FIXTURE",
+      "fuente": "fixture sintético"
+    },
+    "captura": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "planificacion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "ejecucion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    }
+  }
+}

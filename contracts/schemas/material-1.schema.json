@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:material:1",
+  "title": "Catálogo de tuberías por spec (diámetro interno y rugosidad con fuente; ADR 0025)",
+  "$comment": "El diámetro interno sale del catálogo. El método SDR solo se admite si la spec lo declara con norma citada y nunca para acero.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "es_fixture", "tuberias", "relojes"],
+  "properties": {
+    "schema": { "const": "jej.material/1" },
+    "id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+    "es_fixture": { "type": "boolean" },
+    "tuberias": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/tuberia" } },
+    "relojes": { "$ref": "urn:jej:schema:common:1#/$defs/relojes" }
+  },
+  "$defs": {
+    "di_por_sdr": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["norma", "ecuacion"],
+      "properties": {
+        "norma": { "type": "string", "minLength": 1 },
+        "ecuacion": { "const": "di = od - 2*od/sdr" }
+      }
+    },
+    "tuberia": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["spec_ref", "material", "familia", "od_mm"],
+      "properties": {
+        "spec_ref": { "type": "string", "pattern": "^[A-Z0-9._-]+@[0-9]+$" },
+        "material": { "type": "string", "minLength": 1 },
+        "familia": { "enum": ["ACERO", "POLIMERO", "OTRO"] },
+        "od_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "diametro_interno": { "$ref": "urn:jej:schema:hid-common:1#/$defs/dato_mm" },
+        "di_por_sdr": { "$ref": "#/$defs/di_por_sdr" },
+        "rugosidad_absoluta": { "$ref": "urn:jej:schema:hid-common:1#/$defs/dato_mm" }
+      },
+      "if": { "properties": { "familia": { "const": "ACERO" } } },
+      "then": { "not": { "required": ["di_por_sdr"] } }
+    }
+  }
+}

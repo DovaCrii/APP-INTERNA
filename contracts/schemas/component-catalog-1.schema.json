@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:component-catalog:1",
+  "title": "Catálogo de componentes con coeficiente de pérdida K (ADR 0025)",
+  "$comment": "K se refiere a la velocidad de la tubería del tramo que contiene al componente; para CODO, a la del tramo que llega al nodo.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "es_fixture", "componentes", "relojes"],
+  "properties": {
+    "schema": { "const": "jej.component-catalog/1" },
+    "id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+    "es_fixture": { "type": "boolean" },
+    "componentes": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/componente" } },
+    "relojes": { "$ref": "urn:jej:schema:common:1#/$defs/relojes" }
+  },
+  "$defs": {
+    "componente": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["catalog_item", "tipo"],
+      "properties": {
+        "catalog_item": { "type": "string", "minLength": 1 },
+        "tipo": { "enum": ["VALVULA", "REDUCCION", "BRIDA", "CODO", "OTRO"] },
+        "k_perdida": { "allOf": [{ "$ref": "urn:jej:schema:hid-common:1#/$defs/dato_adim" }, { "properties": { "valor": { "minimum": 0 } } }] }
+      }
+    }
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:hydraulic-result:1",
+  "title": "Resultado hidráulico 1D de agua: derivado del trazado (ADR 0012, ADR 0025)",
+  "$comment": "Lleva route_sha256 por línea y caso_sha256; queda OBSOLETO si cambia la DesignVersion. Sin calibración; que_no_demuestra nunca vacío.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "caso_id", "caso_sha256", "motor", "estado", "es_fixture", "calibracion", "lineas",
+               "catalogos_sha256", "tramos", "nodos", "balance", "advertencias", "no_evaluado", "que_no_demuestra",
+               "relojes", "resultado_sha256"],
+  "properties": {
+    "schema": { "const": "jej.hydraulic-result/1" },
+    "caso_id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+    "caso_sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" },
+    "motor": { "type": "string", "pattern": "^[a-z0-9_.]+@[0-9][0-9A-Za-z.+-]*$" },
+    "estado": { "enum": ["CALCULADO", "NO_EVALUADO", "NO_CONVERGIDO", "OBSOLETO"] },
+    "es_fixture": { "type": "boolean" },
+    "calibracion": { "const": "SIN_CALIBRAR" },
+    "lineas": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "route_sha256"],
+        "properties": {
+          "id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+          "route_sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" },
+          "route_sha256_actual": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" }
+        }
+      }
+    },
+    "catalogos_sha256": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fluido", "material", "componentes"],
+      "properties": {
+        "fluido": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" },
+        "material": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" },
+        "componentes": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" }
+      }
+    },
+    "tramos": { "type": "array", "items": { "$ref": "#/$defs/tramo" } },
+    "nodos": { "type": "array", "items": { "$ref": "#/$defs/nodo" } },
+    "balance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["iteraciones_adim", "residuo_continuidad_max_m3_s", "residuo_energia_max_m"],
+      "properties": {
+        "iteraciones_adim": { "type": ["integer", "null"], "minimum": 0 },
+        "residuo_continuidad_max_m3_s": { "type": ["number", "null"] },
+        "residuo_energia_max_m": { "type": ["number", "null"] }
+      }
+    },
+    "advertencias": { "type": "array", "items": { "$ref": "urn:jej:schema:hid-common:1#/$defs/motivo" } },
+    "no_evaluado": { "type": "array", "items": { "$ref": "urn:jej:schema:hid-common:1#/$defs/motivo" } },
+    "que_no_demuestra": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+    "relojes": { "$ref": "urn:jej:schema:common:1#/$defs/relojes" },
+    "resultado_sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" }
+  },
+  "$defs": {
+    "tramo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "linea", "desde", "hasta", "estado", "regimen"],
+      "properties": {
+        "id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+        "linea": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+        "desde": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+        "hasta": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+        "estado": { "enum": ["CALCULADO", "NO_EVALUADO", "NO_CONVERGIDO"] },
+        "regimen": { "enum": ["LAMINAR", "TRANSICION", "TURBULENTO", "NO_EVALUADO"] },
+        "longitud_m": { "type": ["number", "null"] },
+        "delta_z_m": { "type": ["number", "null"] },
+        "diametro_interno_mm": { "type": ["number", "null"] },
+        "caudal_m3_s": { "type": ["number", "null"] },
+        "velocidad_m_s": { "type": ["number", "null"] },
+        "reynolds_adim": { "type": ["number", "null"] },
+        "factor_friccion_adim": { "type": ["number", "null"] },
+        "perdida_friccion_m": { "type": ["number", "null"] },
+        "perdida_local_m": { "type": ["number", "null"] }
+      }
+    },
+    "nodo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["linea", "id", "estado"],
+      "properties": {
+        "linea": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+        "id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+        "estado": { "enum": ["CALCULADO", "NO_EVALUADO", "NO_CONVERGIDO"] },
+        "cota_m": { "type": ["number", "null"] },
+        "carga_m": { "type": ["number", "null"] },
+        "presion_pa": { "type": ["number", "null"] }
+      }
+    }
+  }
+}
