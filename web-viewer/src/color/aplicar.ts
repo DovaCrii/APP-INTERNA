@@ -39,7 +39,7 @@ export function aplicarColoreo(modelo: ModeloCargado, colorDe: (jej_id: string) 
       mat.vertexColors = true;
       mat.needsUpdate = true;
     }
-    mat.color.set(0xffffff); // el color de la capa se multiplica con el de vértice: se neutraliza mientras dura el coloreo
+    mat.color.setScalar(1); // el color de la capa se multiplica con el de vértice: se neutraliza mientras dura el coloreo
   }
 }
 

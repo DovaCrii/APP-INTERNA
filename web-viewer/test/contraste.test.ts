@@ -1,5 +1,5 @@
 // Contraste WCAG 2.2 sobre tokens.css (ESPEC UX/UI v01 §2 y §9): texto >= 4,5 y no texto >= 3, en tema claro y oscuro.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -62,9 +62,13 @@ const TEXTO: Array<[string, string]> = [
   ["accent-text", "surface"],
   ...["error", "aviso", "ok", "info"].map((e): [string, string] => [`${e}-fg`, `${e}-bg`]),
 ];
+// Encargo 9: colores de datos (coloreo, comparación C1) y de la caja de sección: no texto >= 3:1 contra el lienzo 3D
+// (--lienzo-escena fijo y --lienzo de cada tema) y contra las superficies donde aparecen como muestra de la leyenda.
+const DATOS = [...Array.from({ length: 8 }, (_, i) => `cat-${i + 1}`), "cat-sin-dato", "cmp-agregado", "cmp-quitado", "cmp-desplazado", "cmp-modificado", "cmp-sin-cambio", "escena-corte"];
 const NO_TEXTO: Array<[string, string]> = [
   ...SUPERFICIES.flatMap((s): Array<[string, string]> => [["border-strong", s], ["focus", s]]),
   ["carga-barra", "header"],
+  ...DATOS.flatMap((d): Array<[string, string]> => [[d, "lienzo-escena"], [d, "lienzo"], ...SUPERFICIES.map((s): [string, string] => [d, s])]),
 ];
 
 describe("fórmula WCAG 2.2: controles negativos", () => {
@@ -108,3 +112,42 @@ for (const [tema, t] of Object.entries(TEMAS)) {
     }
   });
 }
+
+describe("encargo 9: tokens de datos", () => {
+  it("las 8 categorías son distintas entre sí y de «sin dato»", () => {
+    const v = [...Array.from({ length: 8 }, (_, i) => bloqueClaro[`cat-${i + 1}`]), bloqueClaro["cat-sin-dato"]];
+    expect(new Set(v).size).toBe(9);
+  });
+  it("los colores de datos son iguales en ambos temas (el lienzo 3D no cambia con el tema)", () => {
+    for (const d of DATOS) expect(TEMAS.oscuro[d], d).toBe(TEMAS.claro[d]);
+  });
+  it("control negativo: un gris medio cualquiera (#808080) no pasa 3:1 contra el lienzo oscuro y el claro a la vez", () => {
+    const pasa = contraste("#808080", bloqueClaro["lienzo-escena"]) >= 3 && contraste("#808080", bloqueOscuroManual.lienzo) >= 3;
+    expect(pasa).toBe(false);
+  });
+  it("tokens de overlay de la escena existen (antes eran literales 0x… en app.ts)", () => {
+    for (const k of ["escena-resalte", "escena-medicion", "escena-boceto-activo", "escena-corte", "lienzo-escena"]) expect(bloqueClaro[k], k).toMatch(/^#[0-9a-f]{6}$/);
+  });
+});
+
+describe("encargo 9: tokens.css es el único archivo con literales de color", () => {
+  // Excepciones heredadas de antes del encargo 9 (no se tocan aquí): ViewCube dibujado en canvas 2D y luces de la escena.
+  const HEREDADOS = new Set(["nav/viewcube.ts", "scene/escena.ts"]);
+  const raiz = resolve(import.meta.dirname, "../src");
+  const archivos = (d: string): string[] =>
+    readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? archivos(resolve(d, e.name)) : e.name.endsWith(".ts") ? [resolve(d, e.name)] : []));
+  it("ningún .ts de src (salvo los heredados) tiene literales hex, rgb() o 0xRRGGBB", () => {
+    const malos: string[] = [];
+    for (const f of archivos(raiz)) {
+      const rel = f.slice(raiz.length + 1).replace(/\\/g, "/");
+      if (HEREDADOS.has(rel)) continue;
+      const t = readFileSync(f, "utf-8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+      if (/0x[0-9a-fA-F]{6}\b|["'`]#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/.test(t)) malos.push(rel);
+    }
+    expect(malos).toEqual([]);
+  });
+  it("control negativo: el detector sí ve un literal", () => {
+    expect(/0x[0-9a-fA-F]{6}\b|["'`]#[0-9a-fA-F]{3,8}\b/.test('new THREE.Color(0xff8a00)')).toBe(true);
+    expect(/0x[0-9a-fA-F]{6}\b|["'`]#[0-9a-fA-F]{3,8}\b/.test('color: "#888888"')).toBe(true);
+  });
+});

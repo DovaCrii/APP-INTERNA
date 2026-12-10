@@ -1404,6 +1404,7 @@ export class App {
       mostrarPropiedades: (e: ElementoModelo) => self.mostrarPropiedades(e),
       mostrarEstructura: (elementos: any[]) => self.estructura.mostrar(elementos, self.cfg?.capas ?? []),
       colorToken: (n: string) => colorToken(n).getHexString(),
+      colorearPor: (k: string | null) => self.colorearPor(k),
       tokenDeComparacion: (cat: string) => (TOKEN as Record<string, string>)[cat],
     };
   }
