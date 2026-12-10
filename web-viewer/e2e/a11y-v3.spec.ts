@@ -7,7 +7,7 @@ import { abrir, expect } from "./util";
 
 const ETIQUETAS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 const CINTA = ["vista", "modelo", "corte", "medir", "boceto", "comparar", "resultados"];
-const PANELES = ["estructura", "capas", "vistas", "propiedades", "medicion", "boceto", "tabla", "leyenda", "resultados"];
+const PANELES = ["estructura", "capas", "vistas", "propiedades", "medicion", "boceto", "tabla", "leyenda", "resultados", "mensajes"];
 
 async function axe(page: Page, donde: string) {
   const r = await new AxeBuilder({ page }).withTags(ETIQUETAS).exclude("#lienzo").exclude("#viewcube").analyze();

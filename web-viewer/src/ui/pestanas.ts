@@ -54,6 +54,16 @@ export class Pestanas {
     return d;
   }
 
+  /** Cambia el texto de una pestaña (p. ej. «Mensajes (2)»); conserva el ancho reservado para el peso 600. */
+  etiquetar(id: string, texto: string): void {
+    const b = this.botones.get(id);
+    const d = this.defs.find((x) => x.id === id);
+    if (!b || !d || d.etiqueta === texto) return;
+    d.etiqueta = texto;
+    b.textContent = texto;
+    b.dataset.etiqueta = texto;
+  }
+
   tiene(id: string): boolean {
     return this.botones.has(id);
   }

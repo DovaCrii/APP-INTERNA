@@ -27,6 +27,7 @@ Convenciones: español de Chile; sustantivo para paneles, infinitivo o sustantiv
 | Medición | Lista y detalle de mediciones | Medidas |
 | Tabla | Tabla de elementos con filtro y orden | Lista, Grilla |
 | Leyenda | Coloreo por atributo y comparación | Colores |
+| Mensajes | Registro de la sesión (errores, advertencias, información); la pestaña lleva «(n)» = errores y advertencias sin leer | Log, Consola, Notificaciones |
 
 ## Comandos
 

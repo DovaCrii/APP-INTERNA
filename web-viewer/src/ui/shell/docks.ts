@@ -71,6 +71,12 @@ export class Docks {
     return r;
   }
 
+  /** Cambia el texto de la pestaña de un panel (D-12: «Mensajes (n)»). */
+  etiquetar(id: string, texto: string): void {
+    const r = this.ubicacion(id);
+    if (r) this.tabs[r].etiquetar(id, texto);
+  }
+
   /** Mueve un panel a otro dock y lo deja seleccionado en él. */
   mover(id: string, destino: RegionDock, ordenado = false): void {
     const origen = this.ubicacion(id);

@@ -38,10 +38,13 @@ import { icono } from "../ui/iconos";
 import { insignia, mensajeEstado } from "../ui/estado";
 import { contenidoPropiedades } from "../ui/propiedades";
 import { copiarAlPortapapeles } from "../ui/portapapeles";
+import { CATALOGO, PanelMensajes, RegistroMensajes } from "../ui/mensajes";
 import { conUnidad, formatoEsCL, SIN_DATO, textoCopia } from "../ui/formato";
 import { agregarVista, borrarVista, leerVistas, MINIATURA_ALTO, MINIATURA_ANCHO, type Almacen, type VistaUsuario } from "../ui/vistas-usuario";
 
 const BASE = "/datos";
+/** Formato de la línea de comandos del Boceto (mismo texto en el placeholder y en el mensaje de error). */
+const AYUDA_ENTRADA = "3.5 · -1% · EL 99.9 · dE dN dZ";
 type Modo = "nav" | "medir" | "boceto";
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -139,6 +142,9 @@ export class App {
   /** Comandos del registro aún sin implementación: no se dibujan (D6). Vacío desde T10 (la Tabla ya existe). */
   private readonly noImplementados = new Set<string>();
   private panelVistas: PanelVistas;
+  /** Mensajes de la sesión (D-12): solo memoria. */
+  readonly mensajes = new RegistroMensajes();
+  private panelMensajes!: PanelMensajes;
   private contCorte = el("div", { id: "corte" });
 
   constructor(private params: Parametros) {
@@ -179,6 +185,7 @@ export class App {
         { id: "tabla", etiqueta: "Tabla", panel: "tabla", defecto: "inf" },
         { id: "leyenda", etiqueta: "Leyenda", panel: "leyenda", defecto: "inf" },
         { id: "resultados", etiqueta: "Resultados", panel: "resultados", defecto: "inf" },
+        { id: "mensajes", etiqueta: "Mensajes", panel: "mensajes", defecto: "inf" },
       ],
       iniciales: { izq: "capas", der: "propiedades", inf: "tabla" },
       anchoActual: (r) => this.shell.layout[r].ancho,
@@ -186,8 +193,13 @@ export class App {
         this.shell.fijarAncho(r, px);
         this.esc.redimensionar();
       },
-      alCambiar: () => this.pintarDocksTitulo(),
+      alCambiar: () => {
+        this.pintarDocksTitulo();
+        this.sincronizarLeidos();
+      },
     });
+    this.panelMensajes = new PanelMensajes($("mensajes"), this.mensajes, (t) => this.copiarTexto(t), (t) => this.docks.etiquetar("mensajes", t), $("mensajes-vivo"));
+    this.mensajes.alCambiar(() => this.sincronizarLeidos());
     // elegir una pestaña del dock inferior plegado lo abre (también la ya seleccionada)
     $("tabs-inf").addEventListener("click", () => {
       if (!this.shell.visibles().inf) this.alternarDock("inf");
@@ -224,6 +236,7 @@ export class App {
 
     this.cinta = new Cinta($("cinta-tabs"), $("cinta-banda"), $("barra-cad"), { estado: (id) => this.estadoComando(id), ejecutar: (id) => this.ejecutar(id) }, () => this.esc.canvas.focus());
     this.shell = new Shell($("app"), almacenLocal(), () => this.alCambiarShell());
+    if (this.shell.layoutInvalido) this.mensajes.registrar(CATALOGO.layoutInvalido());
     this.nav.aplicar();
     this.conectarEventos(canvas);
     this.iniciarLineaComandos();
@@ -321,6 +334,8 @@ export class App {
     this.pintarBarraEstado();
     this.aplicarColorActual();
     if (primera) this.nav.encuadrar(m.bbox);
+    this.mensajes.registrar(CATALOGO.cargaOk(cfg.linea, cfg.version, m.elementos.length));
+    if (this.georef?.validacion?.estado !== "VALIDADO") this.mensajes.registrar(CATALOGO.georef());
     this.actualizarUrl();
     this.esc.pedirRender();
   }
@@ -539,6 +554,19 @@ export class App {
     }
   }
 
+  /** Los errores y advertencias dejan de ser «sin leer» cuando la pestaña Mensajes está a la vista. */
+  private sincronizarLeidos(): void {
+    if (!this.shell || !this.docks) return;
+    if (this.panelActivoDe("mensajes") === "mensajes" && this.shell.visibles().inf) this.mensajes.marcarLeidos();
+  }
+
+  /** Copia texto y lo registra en Mensajes (éxito o fallo); devuelve si se copió. */
+  private async copiarTexto(t: string): Promise<boolean> {
+    const ok = await copiarAlPortapapeles(t);
+    this.mensajes.registrar(ok ? CATALOGO.copiado() : CATALOGO.copiaError());
+    return ok;
+  }
+
   /** Abre un dock lateral (saliendo del modo lienzo si hace falta) y elige su pestaña, dejando el foco en ella. */
   private abrirPanel(id: string): void {
     const region = this.docks.ubicacion(id);
@@ -621,6 +649,7 @@ export class App {
 
   /** Se invoca cada vez que el shell cambia la disposición: refresca los botones de dock del título. */
   private alCambiarShell(): void {
+    this.sincronizarLeidos();
     this.pintarDocksTitulo();
     this.pintarDockInfCab();
   }
@@ -790,7 +819,9 @@ export class App {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       this.aplicarComparacionJson(await r.json());
     } catch (e) {
-      this.cmp = { ...this.cmp, estado: "error", errores: [`no se pudo leer la comparación: ${e instanceof Error ? e.message : String(e)}`], c: null };
+      const detalle = e instanceof Error ? e.message : String(e);
+      this.cmp = { ...this.cmp, estado: "error", errores: [`no se pudo leer la comparación: ${detalle}`], c: null };
+      this.mensajes.registrar(CATALOGO.comparacionError(detalle));
       this.aplicarColorActual();
     }
   }
@@ -876,6 +907,7 @@ export class App {
     this.corteActivo = true;
     this.corteMensaje = "";
     this.corteTexto = this.textoDeCaja(caja);
+    this.mensajes.registrar(CATALOGO.corteAplicado(this.cortePlanos.length));
     this.asignarPlanos(this.modelo, this.cortePlanos);
     this.vaciarGrupo(this.ovCorte);
     const pts = aristasCaja(caja, this.modelo.marco);
@@ -1298,7 +1330,7 @@ export class App {
 
   /** Panel de propiedades: todo el texto entra por textContent (un valor con marcado se muestra como texto, no se interpreta). */
   mostrarPropiedades(e: ElementoModelo | null, seleccion: readonly string[] = e ? [e.jej_id] : []): void {
-    reemplazar($("propiedades"), ...contenidoPropiedades(e, seleccion, { copiar: (t) => copiarAlPortapapeles(t) }));
+    reemplazar($("propiedades"), ...contenidoPropiedades(e, seleccion, { copiar: (t) => this.copiarTexto(t) }));
   }
 
   private pintarMedicion(): void {
@@ -1460,7 +1492,7 @@ export class App {
     const copiar = el("button", { type: "button", id: "estado-copiar", class: "btn-icono", "aria-label": "Copiar E N EL", "aria-disabled": "true" }, icono("copiar"));
     copiar.addEventListener("click", async () => {
       if (!this.coordCopia) return;
-      const ok = await copiarAlPortapapeles(this.coordCopia.map((v) => textoCopia(v, 3)).join(" "));
+      const ok = await this.copiarTexto(this.coordCopia.map((v) => textoCopia(v, 3)).join(" "));
       mostrarTooltip(copiar, ok ? "Copiado: E N EL en metros, punto decimal, sin miles" : "No se pudo copiar");
     });
     adjuntarTooltip(copiar, () => (this.coordCopia ? "Copia E N EL (m) con punto decimal y sin miles" : "No disponible: mueve el cursor sobre el modelo"));
@@ -1476,6 +1508,10 @@ export class App {
       crear("sel"),
       crear("modelo"),
     );
+    // al pulsar la insignia «NO validada» se vuelve a registrar el aviso (una vez por pulsación; el acceso por teclado es la pestaña Mensajes)
+    this.segmentos["georef-lugar"].addEventListener("click", () => {
+      if (this.georefValidada === false) this.mensajes.registrar(CATALOGO.georef());
+    });
     this.segmentos.sel.classList.add("seg-flex");
     this.segmentos.modelo.classList.add("seg-flex", "seg-flex-2");
     adjuntarTooltip(this.segmentos.modelo, () => this.textoModelo, false);
@@ -1581,6 +1617,8 @@ export class App {
         else self.noImplementados.delete(id);
         self.cinta.refrescar();
       },
+      mensajes: () => ({ lista: this.mensajes.todos.map((m) => ({ ...m })), sinLeer: this.mensajes.sinLeer }),
+      registrarMensaje: (nivel: "error" | "aviso" | "ok" | "info", origen: string, texto: string) => this.mensajes.registrar({ nivel, origen, texto }),
       shell: () => ({ layout: JSON.parse(JSON.stringify(self.shell.layout)), visibles: self.shell.visibles(), lienzo: self.shell.lienzo, hoja: self.shell.hoja, invalido: self.shell.layoutInvalido }),
       /** Frustum de la cámara activa y tamaño del lienzo (prueba de redimensión, v3 T5). */
       frustum() {

@@ -50,6 +50,7 @@ button.btn-cinta[hidden] { display: none; }
 #barra-estado button.btn-icono { color: var(--on-header); background: transparent; border-color: transparent; height: var(--objetivo-min); min-height: 0; }
 #barra-estado button[aria-disabled="true"] { opacity: 1; color: var(--on-header-muted); cursor: not-allowed; }
 #barra-estado { grid-area: est; background: var(--header); color: var(--on-header); display: flex; flex-wrap: wrap; gap: 0; align-items: center; padding: 0 var(--esp-4); min-height: var(--h-estado); font-variant-numeric: tabular-nums slashed-zero; white-space: nowrap; overflow: hidden; }
+#estado-georef-lugar { cursor: pointer; }
 #titulo-docks { display: flex; gap: var(--esp-1); margin-left: auto; }
 /* botones sobre la barra de título (--header): contorno claro; activo = invertido (fondo --on-header) con barra inferior, no solo color */
 #cabecera button { background: transparent; color: var(--on-header); border-color: var(--on-header-muted); }
