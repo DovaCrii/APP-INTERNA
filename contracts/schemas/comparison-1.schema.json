@@ -54,7 +54,8 @@
       "type": "object", "additionalProperties": false, "required": ["etiqueta", "route_sha256"],
       "properties": {
         "etiqueta": { "type": "string", "minLength": 1 },
-        "route_sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" }
+        "route_sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" },
+        "georeference_id": { "$ref": "urn:jej:schema:common:1#/$defs/id", "description": "Aditivo (ADR 0032, R4): marco de la entrada; distinto en a y b sin vínculo, la comparación por coordenadas es NO_EVALUADO." }
       }
     }
   }

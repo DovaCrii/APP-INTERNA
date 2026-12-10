@@ -69,7 +69,14 @@
           "properties": {
             "e_m": { "type": "number" }, "n_m": { "type": "number" }, "el_m": { "type": "number" },
             "georeference_id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
-            "georef_validada": { "type": "boolean" }
+            "georef_validada": { "type": "boolean" },
+            "marco": { "enum": ["LOCAL_M", "PROYECTADO_ENEL_M"], "description": "Aditivo (ADR 0032): marco de e_m, n_m, el_m. PROYECTADO_ENEL_M exige estado_georreferencia absoluto." },
+            "estado_georreferencia": { "$ref": "urn:jej:schema:survey-frame:1#/$defs/estado_georreferencia", "description": "Aditivo (ADR 0032): estado del marco al crear la incidencia (se congela)." }
+          },
+          "if": { "properties": { "marco": { "const": "PROYECTADO_ENEL_M" } }, "required": ["marco"] },
+          "then": {
+            "required": ["estado_georreferencia"],
+            "properties": { "estado_georreferencia": { "enum": ["VINCULADO", "EPSG_DECLARADO", "EPSG_VALIDADO"] } }
           }
         },
         "camara": {

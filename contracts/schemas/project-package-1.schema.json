@@ -41,6 +41,14 @@
         "validada": { "oneOf": [{ "$ref": "#/$defs/ruta" }, { "type": "null" }] }
       }
     },
+    "marcos": {
+      "type": "array", "description": "Aditivo (ADR 0032): rutas de survey-frame/1 (rol MARCO_LEVANTAMIENTO).",
+      "items": { "$ref": "#/$defs/ruta" }
+    },
+    "vinculos": {
+      "type": "array", "description": "Aditivo (ADR 0032): rutas de frame-link/1 (rol VINCULO_MARCOS).",
+      "items": { "$ref": "#/$defs/ruta" }
+    },
     "comparaciones": {
       "type": "array",
       "items": {
@@ -83,7 +91,8 @@
         "properties": {
           "ruta": { "$ref": "#/$defs/ruta" },
           "rol": { "enum": ["VERSIONES", "ESCENA", "MODELO_GLB", "MODELO_META", "MANIFIESTO", "BOM",
-                            "GEORREFERENCIA", "COMPARACION", "RESULTADO_HIDRAULICO"] },
+                            "GEORREFERENCIA", "COMPARACION", "RESULTADO_HIDRAULICO",
+                            "MARCO_LEVANTAMIENTO", "VINCULO_MARCOS"] },
           "sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" },
           "tamano_bytes": { "type": "integer", "minimum": 0 }
         }

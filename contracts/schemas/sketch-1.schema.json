@@ -15,7 +15,8 @@
       "type": "object", "additionalProperties": false, "required": ["pos", "mira"],
       "properties": {
         "pos": { "$ref": "urn:jej:schema:common:1#/$defs/vec3" },
-        "mira": { "$ref": "urn:jej:schema:common:1#/$defs/vec3" }
+        "mira": { "$ref": "urn:jej:schema:common:1#/$defs/vec3" },
+        "marco": { "enum": ["LOCAL_M", "PROYECTADO_ENEL_M"], "description": "Aditivo (ADR 0032): marco de pos y mira." }
       }
     },
     "elementos": {
@@ -49,7 +50,7 @@
       "required": ["georeference_id", "estado_georreferencia", "modelo_version", "piezas_jej_id"],
       "properties": {
         "georeference_id": { "type": ["string", "null"] },
-        "estado_georreferencia": { "enum": ["PENDIENTE", "POR_VERIFICAR", "VALIDADO"] },
+        "estado_georreferencia": { "enum": ["PENDIENTE", "POR_VERIFICAR", "VALIDADO", "PENDIENTE_DECLARAR", "SIN_GEOREFERENCIA", "LOCAL_DECLARADO", "VINCULADO", "EPSG_DECLARADO", "EPSG_VALIDADO"] },
         "modelo_version": { "type": "integer", "minimum": 1 },
         "piezas_jej_id": { "type": "array", "items": { "type": "string" } }
       }

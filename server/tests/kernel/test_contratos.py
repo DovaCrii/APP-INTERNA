@@ -22,7 +22,7 @@ CASOS = [
 ]
 
 
-def test_hay_veintitres_esquemas():
+def test_hay_veinticinco_esquemas():
     assert len(contratos.nombres()) == 25
 
 

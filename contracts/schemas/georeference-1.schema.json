@@ -77,6 +77,8 @@
         "fecha": { "type": ["string", "null"], "format": "date-time" }
       }
     },
-    "relojes": { "$ref": "urn:jej:schema:common:1#/$defs/relojes" }
+    "relojes": { "$ref": "urn:jej:schema:common:1#/$defs/relojes" },
+    "estado_georreferencia": { "$ref": "urn:jej:schema:survey-frame:1#/$defs/estado_georreferencia", "description": "Aditivo (ADR 0032): copia DERIVADA del estado del marco de levantamiento; si difiere del derivado, el documento se rechaza (R2, jej_kernel.georref_estado)." },
+    "marco_levantamiento_id": { "$ref": "urn:jej:schema:common:1#/$defs/id", "description": "Aditivo (ADR 0032): survey-frame/1 del que procede este georeference." }
   }
 }
