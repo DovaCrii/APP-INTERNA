@@ -1,0 +1,110 @@
+// Contraste WCAG 2.2 sobre tokens.css (ESPEC UX/UI v01 §2 y §9): texto >= 4,5 y no texto >= 3, en tema claro y oscuro.
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const DIR = resolve(import.meta.dirname, "../src/ui");
+const quitarComentarios = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "");
+const tokensCss = quitarComentarios(readFileSync(resolve(DIR, "tokens.css"), "utf-8"));
+const estilosCss = quitarComentarios(readFileSync(resolve(DIR, "estilos.css"), "utf-8"));
+
+type Tokens = Record<string, string>;
+
+/** Cuerpo del bloque `{ … }` que sigue a un selector exacto (sin llaves anidadas). */
+function cuerpo(css: string, selector: string): string {
+  const i = css.indexOf(selector + " {");
+  if (i < 0) throw new Error(`no existe el bloque ${selector}`);
+  const ini = css.indexOf("{", i) + 1;
+  return css.slice(ini, css.indexOf("}", ini));
+}
+
+function declaraciones(body: string): Tokens {
+  const out: Tokens = {};
+  for (const m of body.matchAll(/--([\w-]+)\s*:\s*([^;]+);/g)) out[m[1]] = m[2].trim();
+  return out;
+}
+
+const bloqueClaro = declaraciones(cuerpo(tokensCss, ":root"));
+const bloqueOscuroMedia = declaraciones(cuerpo(tokensCss, ':root:not([data-tema="claro"])'));
+const bloqueOscuroManual = declaraciones(cuerpo(tokensCss, ':root[data-tema="oscuro"]'));
+const TEMAS: Record<string, Tokens> = {
+  claro: bloqueClaro,
+  oscuro: { ...bloqueClaro, ...bloqueOscuroManual },
+};
+
+function rgb(hex: string): [number, number, number] {
+  let h = hex.trim().replace("#", "");
+  if (!/^[0-9a-fA-F]{3}$|^[0-9a-fA-F]{6}$/.test(h)) throw new Error(`no es un color hex: ${hex}`);
+  if (h.length === 3) h = [...h].map((c) => c + c).join("");
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
+}
+
+function luminancia(hex: string): number {
+  const [r, g, b] = rgb(hex).map((v) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function contraste(a: string, b: string): number {
+  const [la, lb] = [luminancia(a), luminancia(b)];
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+const SUPERFICIES = ["bg", "surface", "surface-2"];
+const TEXTO: Array<[string, string]> = [
+  ...SUPERFICIES.flatMap((s): Array<[string, string]> => [["text", s], ["text-muted", s], ["text-subtle", s]]),
+  ["on-header", "header"],
+  ["on-primary", "primary"],
+  ["primary", "surface"],
+  ["primary", "surface-2"],
+  ["accent-text", "surface"],
+  ...["error", "aviso", "ok", "info"].map((e): [string, string] => [`${e}-fg`, `${e}-bg`]),
+];
+const NO_TEXTO: Array<[string, string]> = [
+  ...SUPERFICIES.flatMap((s): Array<[string, string]> => [["border-strong", s], ["focus", s]]),
+  ["carga-barra", "header"],
+];
+
+describe("fórmula WCAG 2.2: controles negativos", () => {
+  it("negro sobre blanco = 21 ± 0,01", () => expect(Math.abs(contraste("#000000", "#ffffff") - 21)).toBeLessThan(0.01));
+  it("color contra sí mismo = 1", () => expect(contraste("#1f6fa8", "#1f6fa8")).toBeCloseTo(1, 10));
+  it("#58B7E6 sobre #FFF no llega a 4,5 (ESPEC: 2,25)", () => expect(contraste("#58b7e6", "#ffffff")).toBeLessThan(4.5));
+  it("#2A9D8F sobre #FFF no llega a 4,5 (ESPEC: 3,32)", () => expect(contraste("#2a9d8f", "#ffffff")).toBeLessThan(4.5));
+  it("#FFF sobre #58B7E6 no llega a 4,5 (defecto del botón activo en oscuro)", () => expect(contraste("#ffffff", "#58b7e6")).toBeLessThan(4.5));
+  it("valores de la ESPEC: #FFF sobre header claro = 11,01 y texto claro = 14,44", () => {
+    expect(contraste("#ffffff", "#0b3d6e")).toBeCloseTo(11.01, 1);
+    expect(contraste("#1a2b3c", "#ffffff")).toBeCloseTo(14.44, 1);
+  });
+});
+
+describe("tokens.css: estructura", () => {
+  it("los dos bloques oscuros son idénticos y no están vacíos", () => {
+    expect(Object.keys(bloqueOscuroMedia).length).toBeGreaterThan(10);
+    expect(bloqueOscuroMedia).toEqual(bloqueOscuroManual);
+  });
+  it("todo token usado en los pares existe en ambos temas", () => {
+    for (const [nombre, t] of Object.entries(TEMAS)) {
+      for (const k of [...TEXTO, ...NO_TEXTO].flat()) expect(t[k], `${nombre}: --${k}`).toBeDefined();
+    }
+  });
+  it("estilos.css no contiene literales de color (solo var(--…))", () => {
+    expect(estilosCss.match(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/g)).toBeNull();
+  });
+  it("valores de la ESPEC no se tocan: header, primary, border-strong, text", () => {
+    expect([bloqueClaro.header, bloqueClaro.primary, bloqueClaro["border-strong"], bloqueClaro.text]).toEqual(["#0b3d6e", "#1f6fa8", "#6b7c8f", "#1a2b3c"]);
+    expect([bloqueOscuroManual.header, bloqueOscuroManual.primary, bloqueOscuroManual["border-strong"], bloqueOscuroManual.text]).toEqual(["#0b2f57", "#58b7e6", "#6f89a3", "#e6edf3"]);
+  });
+});
+
+for (const [tema, t] of Object.entries(TEMAS)) {
+  describe(`contraste, tema ${tema}`, () => {
+    for (const [fg, bg] of TEXTO) {
+      it(`texto --${fg} sobre --${bg} >= 4,5`, () => expect(contraste(t[fg], t[bg])).toBeGreaterThanOrEqual(4.5));
+    }
+    for (const [fg, bg] of NO_TEXTO) {
+      it(`no texto --${fg} sobre --${bg} >= 3`, () => expect(contraste(t[fg], t[bg])).toBeGreaterThanOrEqual(3));
+    }
+  });
+}
