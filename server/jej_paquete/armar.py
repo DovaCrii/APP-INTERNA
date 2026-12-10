@@ -151,7 +151,7 @@ def armar_fx(salida: Path, *, hidraulica: bool = True, ruta_hidraulica: Path | N
     )
     contratos.validar("project-package-1", paquete)
     texto = json.dumps(paquete, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
-    (salida / NOMBRE_PAQUETE).write_text(texto, encoding="utf-8")
+    (salida / NOMBRE_PAQUETE).write_bytes(texto.encode("utf-8"))
     problemas = validar(salida)
     if problemas:
         raise ErrorPaquete("el paquete armado no valida: " + "; ".join(problemas[:5]))
