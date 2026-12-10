@@ -300,3 +300,31 @@ def test_el_metodo_declarado_cambia_el_resultado_y_la_advertencia(tmp_path):
     assert all("HERMITE_CUBICA_RE" in m["mensaje"] for m in ah)
     assert all("COLEBROOK_SIN_INTERPOLAR" in m["mensaje"] for m in ac)
     assert rh["resultado_sha256"] != rc["resultado_sha256"]
+
+
+def test_no_convergido_cerca_del_limite_de_regimen_cuenta_los_tubos(tmp_path):
+    """Diagnóstico H1b: con demanda baja el último iterado deja tubos con Re cerca de la banda."""
+    caso = aplicar(
+        cargar("caso_rama_fx.json"),
+        [
+            {"set": "parametros/max_iteraciones/valor", "valor": 1},
+            {"set": "condiciones/1/caudal/valor", "valor": 2.0e-4},
+            {"set": "parametros/friccion_transicion/metodo", "valor": "COLEBROOK_SIN_INTERPOLAR"},
+        ],
+    )
+    cod, res = correr(tmp_path, caso)
+    assert cod == 1 and res["estado"] == "NO_CONVERGIDO"
+    d = [m for m in res["advertencias"] if m["codigo"] == "NO_CONVERGIDO_CERCA_LIMITE_REGIMEN"]
+    assert d and "tubos tienen Re a menos de un ancho de banda" in d[0]["mensaje"]
+    assert "COLEBROOK_SIN_INTERPOLAR" in d[0]["mensaje"]
+    n = int(d[0]["mensaje"].split(" de ")[0])
+    assert 1 <= n <= len(res["tramos"])
+
+
+def test_no_convergido_lejos_de_los_limites_no_emite_el_diagnostico(tmp_path):
+    caso = aplicar(
+        cargar("caso_rama_fx.json"), [{"set": "parametros/max_iteraciones/valor", "valor": 1}]
+    )
+    cod, res = correr(tmp_path, caso)
+    assert cod == 1 and res["estado"] == "NO_CONVERGIDO"
+    assert not [m for m in res["advertencias"] if m["codigo"].startswith("NO_CONVERGIDO_CERCA")]

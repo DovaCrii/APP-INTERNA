@@ -148,7 +148,30 @@ def _calcular_subred(red: Red, sub: Subred):
                     f"diámetro interno por método SDR ({t.di_origen[4:]}), no por catálogo directo",
                 )
             )
-    return sol, convergido, valores, adv, sub.grupos, local
+    diag = [] if convergido else _diagnostico_limite(red, sub, tubos, p.re)
+    return sol, convergido, valores, adv, diag, sub.grupos, local
+
+
+def _diagnostico_limite(red: Red, sub: Subred, tubos, re) -> list[Motivo]:
+    """NO_CONVERGIDO: cuántos tubos tienen Re a menos de un ancho de banda de los límites de régimen.
+
+    Ancho de banda = re_turbulento_min - re_laminar_max (ambos declarados). Cuenta con el último
+    iterado; es diagnóstico (no prueba la causa). Sin tubos cerca, no emite nada.
+    """
+    lam, turb = red.parametros.re_laminar_max, red.parametros.re_turbulento_min
+    ancho = turb - lam
+    cerca = int(np.sum((re >= lam - ancho) & (re <= turb + ancho)))
+    if cerca == 0:
+        return []
+    return [
+        Motivo(
+            "NO_CONVERGIDO_CERCA_LIMITE_REGIMEN",
+            ",".join(sorted(sub.lineas)),
+            f"{cerca} de {len(tubos)} tubos tienen Re a menos de un ancho de banda "
+            f"({ancho:g}) de los límites de régimen [{lam:g}, {turb:g}] en el último iterado; "
+            f"método de transición: {red.parametros.friccion_transicion}",
+        )
+    ]
 
 
 def calcular(red: Red) -> Calculo:
@@ -175,7 +198,7 @@ def calcular(red: Red) -> Calculo:
             if peor == CALCULADO:
                 peor = NO_EVALUADO
             continue
-        sol, ok, valores, a, grupos, local = _calcular_subred(red, sub)
+        sol, ok, valores, a, diag, grupos, local = _calcular_subred(red, sub)
         its.append(sol.iteraciones)
         r_c.append(sol.residuo_continuidad_m3_s)
         r_e.append(sol.residuo_energia_m)
@@ -192,6 +215,8 @@ def calcular(red: Red) -> Calculo:
                 carga_g[g] = sol.h_nodos_m[local[g]]
         if ok:
             adv += a
+        else:
+            adv += diag
     rho = red.catalogos.fluido.densidad
     gr = red.parametros.gravedad
     nodos = []
