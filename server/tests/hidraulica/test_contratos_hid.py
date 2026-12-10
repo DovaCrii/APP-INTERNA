@@ -118,3 +118,24 @@ def test_resultado_exige_que_no_demuestra_no_vacio_y_route_sha_por_linea():
         {**ok, "calibracion": "CALIBRADO"},
     ):
         assert contratos.errores("hydraulic-result-1", malo)
+
+
+@pytest.mark.parametrize("caso", ["caso_linea_fx.json", "caso_rama_fx.json", "caso_malla_fx.json"])
+def test_friccion_transicion_fixture_declarada_con_procedencia_y_fuente(caso):
+    ft = cargar(caso)["parametros"]["friccion_transicion"]
+    assert ft["metodo"] == "HERMITE_CUBICA_RE"
+    assert ft["procedencia"] == "FIXTURE" and ft["fuente"].strip()
+
+
+def test_friccion_transicion_es_aditivo_sin_el_parametro_el_caso_sigue_valido():
+    caso = aplicar(cargar("caso_linea_fx.json"), [{"remove": "parametros/friccion_transicion"}])
+    assert contratos.errores("hydraulic-case-1", caso) == []
+
+
+def test_dato_metodo_acepta_los_dos_metodos_y_rechaza_otro():
+    for m in ("COLEBROOK_SIN_INTERPOLAR", "HERMITE_CUBICA_RE"):
+        caso = aplicar(
+            cargar("caso_linea_fx.json"),
+            [{"set": "parametros/friccion_transicion/metodo", "valor": m}],
+        )
+        assert contratos.errores("hydraulic-case-1", caso) == []

@@ -25,6 +25,17 @@
     "dato_m": { "allOf": [{ "$ref": "#/$defs/dato" }, { "properties": { "unidad": { "const": "m" }, "valor": { "minimum": 0 } } }] },
     "dato_mm": { "allOf": [{ "$ref": "#/$defs/dato" }, { "properties": { "unidad": { "const": "mm" }, "valor": { "minimum": 0 } } }] },
     "dato_adim": { "allOf": [{ "$ref": "#/$defs/dato" }, { "properties": { "unidad": { "const": "adim" } } }] },
+    "dato_metodo": {
+      "$comment": "Método declarado (no numérico) con procedencia y fuente. H1b, ADR 0026.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metodo", "procedencia", "fuente"],
+      "properties": {
+        "metodo": { "enum": ["COLEBROOK_SIN_INTERPOLAR", "HERMITE_CUBICA_RE"] },
+        "procedencia": { "$ref": "#/$defs/procedencia_hid" },
+        "fuente": { "type": "string", "minLength": 1 }
+      }
+    },
     "ref_nodo": {
       "type": "object",
       "additionalProperties": false,

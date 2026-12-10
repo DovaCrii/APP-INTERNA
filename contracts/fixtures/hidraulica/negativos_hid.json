@@ -101,5 +101,45 @@
         "FX-RB"
       ]
     }
+  },
+  "METODO_TRANSICION_DESCONOCIDO": {
+    "base": "caso_linea_fx.json",
+    "capa": "esquema",
+    "esquema": "hydraulic-case-1",
+    "mods": [
+      {
+        "set": "parametros/friccion_transicion/metodo",
+        "valor": "SALTO_UNICO"
+      }
+    ],
+    "esperado": {
+      "contiene": "SALTO_UNICO"
+    }
+  },
+  "METODO_TRANSICION_SIN_FUENTE": {
+    "base": "caso_linea_fx.json",
+    "capa": "esquema",
+    "esquema": "hydraulic-case-1",
+    "mods": [
+      {
+        "remove": "parametros/friccion_transicion/fuente"
+      }
+    ],
+    "esperado": {
+      "contiene": "fuente"
+    }
+  },
+  "METODO_TRANSICION_SIN_PROCEDENCIA": {
+    "base": "caso_linea_fx.json",
+    "capa": "esquema",
+    "esquema": "hydraulic-case-1",
+    "mods": [
+      {
+        "remove": "parametros/friccion_transicion/procedencia"
+      }
+    ],
+    "esperado": {
+      "contiene": "procedencia"
+    }
   }
 }

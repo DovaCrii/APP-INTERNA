@@ -79,7 +79,8 @@
         "max_iteraciones": { "$ref": "urn:jej:schema:hid-common:1#/$defs/dato_adim" },
         "tolerancia_colebrook": { "$ref": "urn:jej:schema:hid-common:1#/$defs/dato_adim" },
         "max_iteraciones_colebrook": { "$ref": "urn:jej:schema:hid-common:1#/$defs/dato_adim" },
-        "tolerancia_union": { "$ref": "urn:jej:schema:hid-common:1#/$defs/dato_m" }
+        "tolerancia_union": { "$ref": "urn:jej:schema:hid-common:1#/$defs/dato_m" },
+        "friccion_transicion": { "$ref": "urn:jej:schema:hid-common:1#/$defs/dato_metodo" }
       }
     }
   }

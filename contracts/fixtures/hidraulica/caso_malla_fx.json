@@ -135,6 +135,11 @@
       "unidad": "m",
       "procedencia": "FIXTURE",
       "fuente": "FIXTURE sintético (no es dato real)"
+    },
+    "friccion_transicion": {
+      "metodo": "HERMITE_CUBICA_RE",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE sintético (no es dato real)"
     }
   },
   "relojes": {
