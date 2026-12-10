@@ -611,7 +611,7 @@ export class App {
 
   private pintarBarraCad(): void {
     const b = (k: string, texto: string, titulo: string, activo = false) =>
-      `<button data-cad="${k}" title="${titulo}" aria-label="${titulo}" aria-pressed="${activo}">${texto}</button>`;
+      `<button data-cad="${k}" title="${titulo}" aria-label="${texto}: ${titulo}" aria-pressed="${activo}">${texto}</button>`;
     $("barra-cad").innerHTML =
       b("Z", "⤢ Z", "Zoom extensión (Z)") +
       b("F", "◎ F", "Enfocar selección (F)") +
