@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     "projects",
     "design",
     "registro",
+    "seguimiento",
     "jej_worker",
 ]
 AUTH_USER_MODEL = "accounts.User"
