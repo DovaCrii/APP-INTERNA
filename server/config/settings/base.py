@@ -3,26 +3,17 @@
 import os
 from pathlib import Path
 
+from django.utils.csp import CSP
+
 from .db import construir_databases
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 LOCAL_DIR = BASE_DIR / ".local"
 
 
-def _secret_key() -> str:
-    if os.environ.get("JEJ_SECRET_KEY"):
-        return os.environ["JEJ_SECRET_KEY"]
-    LOCAL_DIR.mkdir(exist_ok=True)
-    ruta = LOCAL_DIR / "secret_key"
-    if not ruta.exists():
-        import secrets
-
-        ruta.write_text(secrets.token_urlsafe(64), encoding="utf-8")
-    return ruta.read_text(encoding="utf-8").strip()
-
-
 DEBUG = False
-ALLOWED_HOSTS = ["127.0.0.1", "localhost", "testserver"]
+# Solo bucle local; en producción los declara quien despliega (prod.py). "testserver" vive en test.py.
+ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -49,7 +40,29 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
 ]
+# Anti-clickjacking: la API y el admin no se incrustan en marcos (cabecera X-Frame-Options y CSP).
+X_FRAME_OPTIONS = "DENY"
+SECURE_CSP = {"frame-ancestors": [CSP.NONE]}
+# Contraseñas: validadores estándar de Django (longitud mínima 8 por defecto de Django, comunes, numéricas, similitud).
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+# Cuerpos: Django limita en memoria el cuerpo NO-archivo (JSON de la API, campos de formulario) con
+# DATA_UPLOAD_MAX_MEMORY_SIZE; superarlo da 400. Los archivos subidos (multipart) NO cuentan en ese límite: se
+# copian por tramos a disco y su tope es REGISTRO_TAMANO_MAX_BYTES (se comprueba al leer, no antes). El tope
+# del cuerpo completo de la petición debe fijarse también en el proxy del despliegue (client_max_body_size o
+# equivalente) para no llenar disco temporal con un cuerpo enorme. 4 MiB: política de tamaño, no valor de
+# ingeniería; cabe un CSV de cronograma (va dentro de JSON) y se ajusta por entorno si la fuente lo exige.
+DATA_UPLOAD_MAX_MEMORY_SIZE = int(
+    os.environ.get("JEJ_DATA_UPLOAD_MAX_MEMORY_SIZE", str(4 * 1024 * 1024))
+)
+
 ROOT_URLCONF = "config.urls"
 ASGI_APPLICATION = "config.asgi.application"
 TEMPLATES = [

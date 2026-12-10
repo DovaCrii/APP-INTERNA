@@ -19,6 +19,8 @@ PG = {
     "JEJ_DB_NAME": "fx",
     "JEJ_DB_USER": "fx",
     "JEJ_DB_HOST": "localhost",
+    "JEJ_DB_PASSWORD": "x-de-prueba",  # FIXTURE
+    "JEJ_DB_SSLMODE": "verify-full",
     "JEJ_DB_POOL_MIN": "2",
     "JEJ_DB_POOL_MAX": "7",
 }
@@ -98,7 +100,7 @@ def test_sqlite_por_defecto():
 def test_postgresql_con_pool_desde_el_entorno():
     d = construir_databases({**PG, "JEJ_DB_PASSWORD": "x-de-prueba"}, LOCAL)["default"]
     assert d["ENGINE"].endswith("postgresql")
-    assert d["OPTIONS"] == {"pool": {"min_size": 2, "max_size": 7}}
+    assert d["OPTIONS"] == {"pool": {"min_size": 2, "max_size": 7}, "sslmode": "verify-full"}
     assert d["PASSWORD"] == "x-de-prueba"
 
 
@@ -112,6 +114,10 @@ def test_postgresql_con_pool_desde_el_entorno():
         {"JEJ_DB_POOL_MAX": "1", "JEJ_DB_POOL_MIN": "2"},
         {"JEJ_DB_NAME": None},
         {"JEJ_DB_ENGINE": "mysql"},
+        {"JEJ_DB_PASSWORD": None},
+        {"JEJ_DB_SSLMODE": None},
+        {"JEJ_DB_SSLMODE": "prefer"},
+        {"JEJ_DB_SSLMODE": "disable"},
     ],
 )
 def test_postgresql_sin_pool_o_mal_configurado_falla_en_voz_alta(quitar_o_cambiar):
