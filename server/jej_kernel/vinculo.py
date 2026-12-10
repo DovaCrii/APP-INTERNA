@@ -39,6 +39,20 @@ def aplicar(par: dict, p) -> tuple[float, float, float]:
     )
 
 
+def invertir(par: dict) -> dict:
+    """Parámetros de la transformación inversa (destino -> origen), exacta salvo redondeo de float."""
+    t = math.radians(par["rotacion_deg"])
+    k = par["factor_escala"]
+    a, b = math.cos(t) / k, -math.sin(t) / k  # k^-1 · R(-θ)
+    return {
+        "traslacion_e_m": -(a * par["traslacion_e_m"] - b * par["traslacion_n_m"]),
+        "traslacion_n_m": -(b * par["traslacion_e_m"] + a * par["traslacion_n_m"]),
+        "delta_h_m": -par["delta_h_m"],
+        "rotacion_deg": -par["rotacion_deg"],
+        "factor_escala": 1.0 / k,
+    }
+
+
 def residuos(par: dict, puntos: list[dict]) -> list[dict]:
     """Residuo de cada punto (destino observado - H(origen)), en mm."""
     out = []
