@@ -232,3 +232,86 @@ def test_cronograma_avance_y_corte_por_api(P, g, proyecto, linea, dv1, monkeypat
         ma.get(f"{P}/cortes").status_code == 403
         and _post(ma, f"{P}/cortes", body).status_code == 403
     )
+
+
+# --- ADR 0030: qué ve el Mandante
+def test_el_mandante_no_ve_historial_ni_comentarios_internos(crear, P, g):
+    crear()
+    url = f"{P}/incidencias/INC-000001"
+    pr2, co, rv, ma = _c(g["pr2"]), g["co"], g["rv"], _c(g["ma"])
+    _post(pr2, f"{url}/acciones/INICIAR", {"version": 1})
+    _post(pr2, f"{url}/acciones/RESOLVER", {"version": 2, "resolucion": "ok (FIXTURE)"})
+    # nota interna anterior a compartir (rechazo) y comentario interno
+    _post(rv, f"{url}/acciones/RECHAZAR_RESOLUCION", {"version": 3, "motivo": "secreto-1"})
+    assert (
+        _post(rv, f"{url}/comentarios", {"texto": "secreto-2"}).json()["visibilidad"] == "INTERNO"
+    )
+    assert ma.get(url).status_code == 404 and ma.get(f"{P}/incidencias").json() == []
+    # compartir exige confirmar
+    assert _post(co, f"{url}/acciones/COMPARTIR", {"version": 4}).status_code == 422
+    assert (
+        _post(co, f"{url}/acciones/COMPARTIR", {"version": 4, "confirmar": True}).status_code == 200
+    )
+    assert (
+        _post(
+            rv, f"{url}/comentarios", {"texto": "visible-3", "visible_mandante": True}
+        ).status_code
+        == 201
+    )
+    r = ma.get(url)
+    detalle, lista = r.json(), ma.get(f"{P}/incidencias").json()
+    for cuerpo in (r.content.decode(), json.dumps(lista, ensure_ascii=False)):
+        assert "secreto-1" not in cuerpo and "secreto-2" not in cuerpo
+    assert [e["accion"] for e in detalle["incidencia"]["historial"]] == ["COMPARTIR"]
+    assert [e["accion"] for e in lista[0]["historial"]] == ["COMPARTIR"]
+    assert [c["texto"] for c in detalle["comentarios"]] == ["visible-3"]
+    assert contratos.errores("issue-1", detalle["incidencia"]) == []
+    # el Mandante comenta y queda COMPARTIDO aunque pida lo contrario
+    c = _post(ma, f"{url}/comentarios", {"texto": "del mandante", "visible_mandante": False})
+    assert c.status_code == 201 and c.json()["visibilidad"] == "COMPARTIDO"
+    assert "secreto-2" not in json.dumps(ma.get(url).json())
+    # el equipo sí ve todo
+    assert {x["texto"] for x in g["co"].get(url).json()["comentarios"]} >= {
+        "secreto-2",
+        "visible-3",
+    }
+
+
+def test_dejar_de_compartir_da_404_al_mandante_y_solo_el_coordinador(crear, P, g):
+    crear()
+    url = f"{P}/incidencias/INC-000001"
+    ma = _c(g["ma"])
+    _post(g["co"], f"{url}/acciones/COMPARTIR", {"version": 1, "confirmar": True})
+    assert ma.get(url).status_code == 200
+    for quien in (g["rv"], g["pr"], _c(g["pr2"])):
+        assert (
+            _post(
+                quien, f"{url}/acciones/DEJAR_DE_COMPARTIR", {"version": 2, "motivo": "x"}
+            ).status_code
+            == 403
+        )
+    assert _post(g["co"], f"{url}/acciones/DEJAR_DE_COMPARTIR", {"version": 2}).status_code == 422
+    r = _post(
+        g["co"],
+        f"{url}/acciones/DEJAR_DE_COMPARTIR",
+        {"version": 2, "motivo": "por error (FIXTURE)"},
+    )
+    assert r.status_code == 200 and r.json()["incidencia"]["visibilidad"] == "INTERNA"
+    assert ma.get(url).status_code == 404 and ma.get(f"{P}/incidencias").json() == []
+    assert _post(ma, f"{url}/comentarios", {"texto": "x"}).status_code == 404
+    # volver a compartir: ve cada periodo compartido, no el interno ni la nota del motivo
+    _post(g["co"], f"{url}/acciones/COMPARTIR", {"version": 3, "confirmar": True})
+    cuerpo = ma.get(url).content.decode()
+    assert "por error" not in cuerpo
+    assert [e["accion"] for e in json.loads(cuerpo)["incidencia"]["historial"]] == [
+        "COMPARTIR",
+        "COMPARTIR",
+    ]
+
+
+def test_comentario_compartido_en_incidencia_interna_da_422(crear, P, g):
+    crear()
+    r = _post(
+        g["rv"], f"{P}/incidencias/INC-000001/comentarios", {"texto": "x", "visible_mandante": True}
+    )
+    assert r.status_code == 422 and "solo puede ser interno" in r.json()["detalle"]

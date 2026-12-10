@@ -117,26 +117,52 @@ def _incidencia_de_proyecto(user, codigo_proyecto: str, codigo: str) -> Incidenc
     return inc
 
 
+def _para_mandante(datos: dict) -> dict:
+    """Vista del Mandante (ADR 0030). Si no se puede proyectar con seguridad, se responde 404 (falla cerrado)."""
+    try:
+        return kernel.proyectar_para_mandante(datos)
+    except kernel.ProyeccionInvalida:
+        raise NoEncontrada from None
+
+
 def _detalle(inc: Incidencia, user) -> dict:
     datos = contrato.validar(inc)
     p = _perfil(user, inc.project)
+    if p == "MA":
+        return {
+            "incidencia": _para_mandante(datos),
+            "acciones": [],
+            "modo_lectura": True,
+            "ancla_obsoleta": None,
+            "comentarios": [
+                _comentario_out(c) for c in inc.comentarios.all() if c.visibilidad == "COMPARTIDO"
+            ],
+        }
     rel = kernel.relaciones_de(datos, f"U-{user.pk:04d}")
     acciones = []
     for a in kernel.ACCIONES:
-        if a == "CREAR":
+        r = kernel.TRANSICIONES[a]
+        if a == "CREAR" or inc.estado not in r.origenes:
             continue
-        d = kernel.evaluar(inc.estado, a, p, rel)
-        if inc.estado in kernel.TRANSICIONES[a].origenes:  # solo las que existen en este estado
-            acciones.append({"accion": a, "permitida": d.permitido, "motivo": d.motivo})
+        if r.visibilidad_origen and r.visibilidad_origen != inc.visibilidad:
+            continue  # COMPARTIR solo se ofrece si es interna; DEJAR_DE_COMPARTIR solo si está compartida
+        d = kernel.evaluar(inc.estado, a, p, rel, inc.visibilidad)
+        acciones.append({"accion": a, "permitida": d.permitido, "motivo": d.motivo})
     return {
         "incidencia": datos,
-        "acciones": acciones if p != "MA" else [],
-        "modo_lectura": p == "MA",
+        "acciones": acciones,
+        "modo_lectura": False,
         "ancla_obsoleta": servicios.ancla_obsoleta(inc),
-        "comentarios": [
-            {"autor": f"U-{c.autor_id:04d}", "texto": c.texto, "creado_en": c.creado_en.isoformat()}
-            for c in inc.comentarios.all()
-        ],
+        "comentarios": [_comentario_out(c) for c in inc.comentarios.all()],
+    }
+
+
+def _comentario_out(c) -> dict:
+    return {
+        "autor": f"U-{c.autor_id:04d}",
+        "texto": c.texto,
+        "visibilidad": c.visibilidad,
+        "creado_en": c.creado_en.isoformat(),
     }
 
 
@@ -173,7 +199,16 @@ def listar_incidencias(request, codigo: str, f: Query[FiltrosIn]):
         qs = qs.filter(responsable_id=_a_id(f.responsable))
     if f.q:
         qs = qs.filter(titulo__icontains=f.q)
-    return [contrato.a_contrato(i) for i in qs.order_by("numero")]
+    salida = [contrato.a_contrato(i) for i in qs.order_by("numero")]
+    if p != "MA":
+        return salida
+    vistas = []
+    for d in salida:
+        try:
+            vistas.append(kernel.proyectar_para_mandante(d))
+        except kernel.ProyeccionInvalida:
+            continue  # no se puede mostrar con seguridad: se omite
+    return vistas
 
 
 def _a_id(persona: str) -> int:
@@ -250,20 +285,16 @@ def accion_incidencia(request, codigo: str, inc: str, accion: str, datos: Accion
 
 class ComentarioIn(Schema):
     texto: str
+    visible_mandante: bool = (
+        False  # solo vale en incidencias compartidas; el Mandante siempre comparte
+    )
 
 
 @api.post("/proyectos/{codigo}/incidencias/{inc}/comentarios", response={201: dict})
 def comentar(request, codigo: str, inc: str, datos: ComentarioIn):
     i = _incidencia_de_proyecto(request.user, codigo, inc)
-    c = servicios.comentar(i, request.user, datos.texto)
-    return Status(
-        201,
-        {
-            "autor": f"U-{c.autor_id:04d}",
-            "texto": c.texto,
-            "creado_en": c.creado_en.isoformat(),
-        },
-    )
+    c = servicios.comentar(i, request.user, datos.texto, datos.visible_mandante)
+    return Status(201, _comentario_out(c))
 
 
 # --- bandeja y notificaciones --------------------------------------------------------------------
