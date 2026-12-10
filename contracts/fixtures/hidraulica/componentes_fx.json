@@ -1,0 +1,73 @@
+{
+  "schema": "jej.component-catalog/1",
+  "id": "FX-CAT-COMP",
+  "es_fixture": true,
+  "componentes": [
+    {
+      "catalog_item": "FX-VALV-A",
+      "tipo": "VALVULA",
+      "k_perdida": {
+        "valor": 0.2,
+        "unidad": "adim",
+        "procedencia": "FIXTURE",
+        "fuente": "FIXTURE sintético (no es dato real)"
+      }
+    },
+    {
+      "catalog_item": "FX-CODO-A",
+      "tipo": "CODO",
+      "k_perdida": {
+        "valor": 0.9,
+        "unidad": "adim",
+        "procedencia": "FIXTURE",
+        "fuente": "FIXTURE sintético (no es dato real)"
+      }
+    },
+    {
+      "catalog_item": "FX-RED-A",
+      "tipo": "REDUCCION",
+      "k_perdida": {
+        "valor": 0.3,
+        "unidad": "adim",
+        "procedencia": "FIXTURE",
+        "fuente": "FIXTURE sintético (no es dato real)"
+      }
+    },
+    {
+      "catalog_item": "FX-BRIDA-A",
+      "tipo": "BRIDA",
+      "k_perdida": {
+        "valor": 0.0,
+        "unidad": "adim",
+        "procedencia": "FIXTURE",
+        "fuente": "FIXTURE sintético (no es dato real)"
+      }
+    },
+    {
+      "catalog_item": "FX-CODO-SIN-K",
+      "tipo": "CODO"
+    }
+  ],
+  "relojes": {
+    "diseno": {
+      "valor": "2026-12-10T00:00:00Z",
+      "procedencia": "FIXTURE",
+      "fuente": "fixture sintético"
+    },
+    "captura": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "planificacion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "ejecucion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    }
+  }
+}

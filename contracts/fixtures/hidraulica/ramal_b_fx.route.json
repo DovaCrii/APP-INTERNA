@@ -1,0 +1,93 @@
+{
+  "schema": "jej.route-model/1",
+  "es_fixture": true,
+  "linea": {
+    "id": "FX-RB",
+    "codigo": "FX-RB",
+    "dueno": "PLATAFORMA"
+  },
+  "georeference_id": "FX-GEO-1",
+  "nodos": [
+    {
+      "id": "FX-RB-N01",
+      "tipo": "TIE_IN",
+      "e_m": 300060.02,
+      "n_m": 6000040.0,
+      "el_m": 99.7
+    },
+    {
+      "id": "FX-RB-N02",
+      "tipo": "CODO",
+      "e_m": 300060.02,
+      "n_m": 6000080.0,
+      "el_m": 99.65
+    },
+    {
+      "id": "FX-RB-N03",
+      "tipo": "CODO",
+      "e_m": 300090.0,
+      "n_m": 6000080.0,
+      "el_m": 99.6
+    },
+    {
+      "id": "FX-RB-N04",
+      "tipo": "TIE_OUT",
+      "e_m": 300090.0,
+      "n_m": 6000061.5,
+      "el_m": 99.5
+    }
+  ],
+  "tramos": [
+    {
+      "id": "FX-RB-S01",
+      "desde": "FX-RB-N01",
+      "hasta": "FX-RB-N02",
+      "od_mm": 110.0,
+      "sdr": 10.0,
+      "material": "FX-MAT-A",
+      "spec_ref": "FX-SPEC@1"
+    },
+    {
+      "id": "FX-RB-S02",
+      "desde": "FX-RB-N02",
+      "hasta": "FX-RB-N03",
+      "od_mm": 110.0,
+      "sdr": 10.0,
+      "material": "FX-MAT-A",
+      "spec_ref": "FX-SPEC@1"
+    },
+    {
+      "id": "FX-RB-S03",
+      "desde": "FX-RB-N03",
+      "hasta": "FX-RB-N04",
+      "od_mm": 110.0,
+      "sdr": 10.0,
+      "material": "FX-MAT-A",
+      "spec_ref": "FX-SPEC@1"
+    }
+  ],
+  "componentes": [],
+  "soportes": [],
+  "relojes": {
+    "diseno": {
+      "valor": "2026-12-10T00:00:00Z",
+      "procedencia": "FIXTURE",
+      "fuente": "fixture sintético"
+    },
+    "captura": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "planificacion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "ejecucion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    }
+  }
+}

@@ -1,0 +1,103 @@
+{
+  "schema": "jej.route-model/1",
+  "es_fixture": true,
+  "linea": {
+    "id": "FX-TR",
+    "codigo": "FX-TR",
+    "dueno": "PLATAFORMA"
+  },
+  "georeference_id": "FX-GEO-1",
+  "nodos": [
+    {
+      "id": "FX-TR-N01",
+      "tipo": "TIE_IN",
+      "e_m": 300000.0,
+      "n_m": 6000000.0,
+      "el_m": 100.0
+    },
+    {
+      "id": "FX-TR-N02",
+      "tipo": "LIBRE",
+      "e_m": 300030.0,
+      "n_m": 6000000.0,
+      "el_m": 99.9
+    },
+    {
+      "id": "FX-TR-N03",
+      "tipo": "CODO",
+      "e_m": 300060.0,
+      "n_m": 6000000.0,
+      "el_m": 99.8
+    },
+    {
+      "id": "FX-TR-N04",
+      "tipo": "TIE_OUT",
+      "e_m": 300060.0,
+      "n_m": 6000040.0,
+      "el_m": 99.7
+    }
+  ],
+  "tramos": [
+    {
+      "id": "FX-TR-S01",
+      "desde": "FX-TR-N01",
+      "hasta": "FX-TR-N02",
+      "od_mm": 160.0,
+      "sdr": 10.0,
+      "material": "FX-MAT-A",
+      "spec_ref": "FX-SPEC@1"
+    },
+    {
+      "id": "FX-TR-S02",
+      "desde": "FX-TR-N02",
+      "hasta": "FX-TR-N03",
+      "od_mm": 160.0,
+      "sdr": 10.0,
+      "material": "FX-MAT-A",
+      "spec_ref": "FX-SPEC@1"
+    },
+    {
+      "id": "FX-TR-S03",
+      "desde": "FX-TR-N03",
+      "hasta": "FX-TR-N04",
+      "od_mm": 160.0,
+      "sdr": 10.0,
+      "material": "FX-MAT-A",
+      "spec_ref": "FX-SPEC@1"
+    }
+  ],
+  "componentes": [
+    {
+      "id": "FX-TR-V1",
+      "tipo": "VALVULA",
+      "tramo": "FX-TR-S02",
+      "offset_m": 10.0,
+      "catalog_item": "FX-VALV-A",
+      "od_mm": 160.0,
+      "tag": "FX-TR-V1"
+    }
+  ],
+  "soportes": [],
+  "relojes": {
+    "diseno": {
+      "valor": "2026-12-10T00:00:00Z",
+      "procedencia": "FIXTURE",
+      "fuente": "fixture sintético"
+    },
+    "captura": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "planificacion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "ejecucion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    }
+  }
+}

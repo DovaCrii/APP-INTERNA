@@ -1,0 +1,105 @@
+{
+  "SIN_FUENTE": {
+    "base": "fluido_agua_fx.json",
+    "capa": "esquema",
+    "esquema": "fluid-1",
+    "mods": [
+      {
+        "set": "propiedades/densidad/fuente",
+        "valor": ""
+      }
+    ],
+    "esperado": {
+      "contiene": "fuente"
+    }
+  },
+  "UNIDAD_INCORRECTA": {
+    "base": "fluido_agua_fx.json",
+    "capa": "esquema",
+    "esquema": "fluid-1",
+    "mods": [
+      {
+        "set": "propiedades/densidad/unidad",
+        "valor": "g/cm3"
+      }
+    ],
+    "esperado": {
+      "contiene": "kg/m3"
+    }
+  },
+  "PROCEDENCIA_INVALIDA": {
+    "base": "fluido_agua_fx.json",
+    "capa": "esquema",
+    "esquema": "fluid-1",
+    "mods": [
+      {
+        "set": "propiedades/densidad/procedencia",
+        "valor": "SUPUESTA"
+      }
+    ],
+    "esperado": {
+      "contiene": "SUPUESTA"
+    }
+  },
+  "ACERO_CON_SDR": {
+    "base": "material_fx.json",
+    "capa": "esquema",
+    "esquema": "material-1",
+    "mods": [
+      {
+        "set": "tuberias/3/di_por_sdr",
+        "valor": {
+          "norma": "FIXTURE",
+          "ecuacion": "di = od - 2*od/sdr"
+        }
+      }
+    ],
+    "esperado": {
+      "contiene": "di_por_sdr"
+    }
+  },
+  "ROUTE_SHA_DISTINTO": {
+    "base": "caso_linea_fx.json",
+    "capa": "red",
+    "esquema": "hydraulic-case-1",
+    "mods": [
+      {
+        "set": "lineas/0/route_sha256",
+        "valor": "0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    ],
+    "esperado": {
+      "error": "CasoObsoleto"
+    }
+  },
+  "UNION_LEJANA": {
+    "base": "caso_malla_fx.json",
+    "capa": "red",
+    "esquema": "hydraulic-case-1",
+    "mods": [
+      {
+        "set": "parametros/tolerancia_union/valor",
+        "valor": 1.0
+      }
+    ],
+    "esperado": {
+      "error": "UnionLejana"
+    }
+  },
+  "NODO_AISLADO": {
+    "base": "caso_rama_fx.json",
+    "capa": "red",
+    "esquema": "hydraulic-case-1",
+    "mods": [
+      {
+        "remove": "uniones/1"
+      }
+    ],
+    "esperado": {
+      "no_evaluado": "NODO_SIN_CARGA_FIJA",
+      "nodos": [
+        "FX-RB"
+      ]
+    }
+  }
+}

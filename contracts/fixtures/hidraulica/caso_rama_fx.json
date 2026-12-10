@@ -1,0 +1,164 @@
+{
+  "schema": "jej.hydraulic-case/1",
+  "id": "FX-CASO-RAMA",
+  "es_fixture": true,
+  "catalogos": {
+    "fluido": "fluido_agua_fx.json",
+    "material": "material_fx.json",
+    "componentes": "componentes_fx.json"
+  },
+  "lineas": [
+    {
+      "id": "FX-TR",
+      "route_sha256": "46b0647a31d9dd82503ac300f6bcb5fbc9fccaf50c192192e56d9e59d1cf4f6c",
+      "codo_catalog_item": "FX-CODO-A"
+    },
+    {
+      "id": "FX-RA",
+      "route_sha256": "1c373a7db0d6b015fa54a5176281dfd85db1b56c532cf37669692b81530df0f0",
+      "codo_catalog_item": "FX-CODO-A"
+    },
+    {
+      "id": "FX-RB",
+      "route_sha256": "0845b9093c5c49ff12ad08fdcb94f7ec1bfc5983a3242d374970da7232291d02",
+      "codo_catalog_item": "FX-CODO-A"
+    }
+  ],
+  "uniones": [
+    {
+      "id": "FX-U-A",
+      "a": {
+        "linea": "FX-TR",
+        "nodo": "FX-TR-N04"
+      },
+      "b": {
+        "linea": "FX-RA",
+        "nodo": "FX-RA-N01"
+      }
+    },
+    {
+      "id": "FX-U-B",
+      "a": {
+        "linea": "FX-TR",
+        "nodo": "FX-TR-N04"
+      },
+      "b": {
+        "linea": "FX-RB",
+        "nodo": "FX-RB-N01"
+      }
+    }
+  ],
+  "condiciones": [
+    {
+      "nodo": {
+        "linea": "FX-TR",
+        "nodo": "FX-TR-N01"
+      },
+      "tipo": "CARGA_FIJA",
+      "presion_manometrica": {
+        "valor": 300000.0,
+        "unidad": "Pa",
+        "procedencia": "FIXTURE",
+        "fuente": "FIXTURE sintético (no es dato real)"
+      }
+    },
+    {
+      "nodo": {
+        "linea": "FX-RA",
+        "nodo": "FX-RA-N03"
+      },
+      "tipo": "DEMANDA",
+      "caudal": {
+        "valor": 0.004,
+        "unidad": "m3/s",
+        "procedencia": "FIXTURE",
+        "fuente": "FIXTURE sintético (no es dato real)"
+      }
+    },
+    {
+      "nodo": {
+        "linea": "FX-RB",
+        "nodo": "FX-RB-N04"
+      },
+      "tipo": "DEMANDA",
+      "caudal": {
+        "valor": 0.003,
+        "unidad": "m3/s",
+        "procedencia": "FIXTURE",
+        "fuente": "FIXTURE sintético (no es dato real)"
+      }
+    }
+  ],
+  "parametros": {
+    "gravedad": {
+      "valor": 9.81,
+      "unidad": "m/s2",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE sintético (no es dato real)"
+    },
+    "re_laminar_max": {
+      "valor": 2000.0,
+      "unidad": "adim",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE sintético (no es dato real)"
+    },
+    "re_turbulento_min": {
+      "valor": 4000.0,
+      "unidad": "adim",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE sintético (no es dato real)"
+    },
+    "tolerancia_caudal": {
+      "valor": 1e-12,
+      "unidad": "m3/s",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE sintético (no es dato real)"
+    },
+    "max_iteraciones": {
+      "valor": 100,
+      "unidad": "adim",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE sintético (no es dato real)"
+    },
+    "tolerancia_colebrook": {
+      "valor": 1e-14,
+      "unidad": "adim",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE sintético (no es dato real)"
+    },
+    "max_iteraciones_colebrook": {
+      "valor": 50,
+      "unidad": "adim",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE sintético (no es dato real)"
+    },
+    "tolerancia_union": {
+      "valor": 0.05,
+      "unidad": "m",
+      "procedencia": "FIXTURE",
+      "fuente": "FIXTURE sintético (no es dato real)"
+    }
+  },
+  "relojes": {
+    "diseno": {
+      "valor": "2026-12-10T00:00:00Z",
+      "procedencia": "FIXTURE",
+      "fuente": "fixture sintético"
+    },
+    "captura": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "planificacion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "ejecucion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    }
+  }
+}
