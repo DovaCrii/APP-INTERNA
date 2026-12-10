@@ -8,12 +8,12 @@ const ETIQUETAS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best
 
 async function auditar(page: Page) {
   const r = await new AxeBuilder({ page }).withTags(ETIQUETAS).exclude("#lienzo").exclude("#viewcube").analyze();
-  const graves = r.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+  const graves = r.violations;
   return { graves: graves.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`), total: r.violations.map((v) => `${v.id}:${v.impact}`), pasadas: r.passes.length };
 }
 
 for (const esquema of ["light", "dark"] as const) {
-  test(`A11Y (${esquema}): 0 violaciones serious/critical en reposo, con ayuda y con el boceto abierto`, async ({ page }) => {
+  test(`A11Y (${esquema}): 0 violaciones de cualquier impacto en reposo, con ayuda y con el boceto abierto`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: esquema });
     await abrir(page);
     const reposo = await auditar(page);
