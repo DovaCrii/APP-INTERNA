@@ -153,16 +153,14 @@ describe("encargo 9: tokens de datos", () => {
 });
 
 describe("encargo 9: tokens.css es el único archivo con literales de color", () => {
-  // Excepciones heredadas de antes del encargo 9 (no se tocan aquí): ViewCube dibujado en canvas 2D y luces de la escena.
-  const HEREDADOS = new Set(["nav/viewcube.ts", "scene/escena.ts"]);
+  // v3: sin excepciones (el ViewCube y las luces de la escena leen sus colores de tokens.css).
   const raiz = resolve(import.meta.dirname, "../src");
   const archivos = (d: string): string[] =>
     readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? archivos(resolve(d, e.name)) : e.name.endsWith(".ts") ? [resolve(d, e.name)] : []));
-  it("ningún .ts de src (salvo los heredados) tiene literales hex, rgb() o 0xRRGGBB", () => {
+  it("ningún .ts de src tiene literales hex, rgb() o 0xRRGGBB", () => {
     const malos: string[] = [];
     for (const f of archivos(raiz)) {
       const rel = f.slice(raiz.length + 1).replace(/\\/g, "/");
-      if (HEREDADOS.has(rel)) continue;
       const t = readFileSync(f, "utf-8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
       if (/0x[0-9a-fA-F]{6}\b|["'`]#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/.test(t)) malos.push(rel);
     }

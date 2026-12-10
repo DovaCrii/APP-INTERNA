@@ -27,8 +27,8 @@ export class Escena {
     this.renderer.localClippingEnabled = true; // caja de sección (encargo 9); sin planos asignados no cambia nada
     this.scene.background = colorToken("lienzo-escena"); // lienzo neutro (UX §2.1), independiente del tema de la UI
     this.scene.add(this.raiz, this.overlay);
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x667788, 1.6));
-    const sol = new THREE.DirectionalLight(0xffffff, 1.4);
+    this.scene.add(new THREE.HemisphereLight(colorToken("escena-luz-cielo"), colorToken("escena-luz-suelo"), 1.6));
+    const sol = new THREE.DirectionalLight(colorToken("escena-luz-sol"), 1.4);
     sol.position.set(30000, -50000, 100000);
     this.scene.add(sol);
     this.persp.position.set(1e5, -1e5, 1e5);
