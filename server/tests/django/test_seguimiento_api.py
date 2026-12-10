@@ -1,0 +1,230 @@
+"""T-d10: API /api/v1/ de seguimiento (códigos 200/201/403/404/409/422 y validez contra issue/1)."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+from accounts.models import Membership, User
+from django.test import Client
+from jej_kernel import contratos
+from projects.models import ProjectParameters
+
+pytestmark = pytest.mark.django_db
+B = "/api/v1"
+
+
+def _u(nombre, proyecto, rol):
+    u = User.objects.create_user(nombre, password="x")
+    if rol:
+        Membership.objects.create(user=u, project=proyecto, rol=rol)
+    return u
+
+
+def _c(u):
+    c = Client()
+    c.force_login(u)
+    return c
+
+
+def _post(c, url, datos):
+    return c.post(url, data=json.dumps(datos), content_type="application/json")
+
+
+@pytest.fixture
+def g(proyecto, autor, revisor, coordinador):
+    return {
+        "co": _c(coordinador), "pr": _c(autor), "rv": _c(revisor),
+        "pr2": _u("pr2", proyecto, "ESPECIALISTA"), "ma": _u("mand", proyecto, "CLIENTE_OBSERVADOR"),
+        "ext": _u("ext", proyecto, None), "ad": _u("adm", proyecto, "ADMIN"),
+    }  # fmt: skip
+
+
+@pytest.fixture
+def P(proyecto):
+    return f"{B}/proyectos/{proyecto.codigo}"
+
+
+@pytest.fixture
+def crear(P, g, linea, dv1):
+    def _crear(**kw):
+        d = {"linea": linea.codigo, "jej_id": "FX-L1-S04", "tipo": "DEFECTO", "titulo": "t (FIXTURE)",
+             "prioridad": "ALTA", "responsable": f"U-{g['pr2'].pk:04d}"}  # fmt: skip
+        d.update(kw)
+        return _post(g["pr"], f"{P}/incidencias", d)
+
+    return _crear
+
+
+def test_sin_sesion_401(P):
+    assert Client().get(f"{P}/incidencias").status_code == 401
+
+
+def test_crear_devuelve_201_y_valida_issue_1(crear):
+    r = crear()
+    assert r.status_code == 201
+    inc = r.json()["incidencia"]
+    assert contratos.errores("issue-1", inc) == [] and inc["id"] == "INC-000001"
+    assert r.json()["modo_lectura"] is False
+
+
+def test_crear_422_y_403(crear, P, g, linea):
+    assert crear(jej_id="FX-NO").status_code == 422
+    assert crear(tipo="OTRO").status_code == 422
+    assert (
+        _post(
+            g["pr"],
+            f"{P}/incidencias",
+            {
+                "linea": "NO",
+                "jej_id": "x",
+                "tipo": "DEFECTO",
+                "titulo": "t",
+                "prioridad": "ALTA",
+                "responsable": "U-0001",
+            },
+        ).status_code
+        == 422
+    )
+    r = _post(
+        _c(g["ma"]),
+        f"{P}/incidencias",
+        {
+            "linea": linea.codigo,
+            "jej_id": "FX-L1-S04",
+            "tipo": "DEFECTO",
+            "titulo": "t",
+            "prioridad": "ALTA",
+            "responsable": f"U-{g['pr2'].pk:04d}",
+        },
+    )
+    assert r.status_code == 403
+    assert _c(g["ext"]).get(f"{P}/incidencias").status_code == 403
+
+
+def test_flujo_por_api_con_409_y_403(crear, P, g):
+    crear()
+    pr2, rv = _c(g["pr2"]), g["rv"]
+    url = f"{P}/incidencias/INC-000001"
+    assert _post(pr2, f"{url}/acciones/INICIAR", {"version": 1}).status_code == 200
+    assert (
+        _post(rv, f"{url}/acciones/DESCARTAR", {"version": 1, "motivo": "dup"}).status_code == 409
+    )  # versión vieja
+    r = _post(pr2, f"{url}/acciones/RESOLVER", {"version": 2, "resolucion": "ok (FIXTURE)"})
+    assert r.status_code == 200 and r.json()["incidencia"]["estado"] == "RESUELTA"
+    assert (
+        _post(pr2, f"{url}/acciones/VERIFICAR_CERRAR", {"version": 3}).status_code == 403
+    )  # resolvió él
+    assert (
+        _post(rv, f"{url}/acciones/RESOLVER", {"version": 3, "resolucion": "x"}).status_code == 409
+    )  # estado
+    assert (
+        _post(rv, f"{url}/acciones/RECHAZAR_RESOLUCION", {"version": 3, "motivo": " "}).status_code
+        == 422
+    )
+    r = _post(rv, f"{url}/acciones/VERIFICAR_CERRAR", {"version": 3})
+    assert r.status_code == 200 and contratos.errores("issue-1", r.json()["incidencia"]) == []
+    assert _post(rv, f"{url}/acciones/NO_EXISTE", {"version": 4}).status_code == 404
+
+
+def test_detalle_lista_acciones_y_filtros(crear, P, g):
+    crear()
+    d = g["co"].get(f"{P}/incidencias/INC-000001").json()
+    assert {a["accion"] for a in d["acciones"]} >= {"INICIAR", "DESCARTAR"} and d[
+        "ancla_obsoleta"
+    ] is None
+    assert len(g["co"].get(f"{P}/incidencias?estado=ABIERTA").json()) == 1
+    assert g["co"].get(f"{P}/incidencias?estado=CERRADA").json() == []
+    assert len(g["co"].get(f"{P}/incidencias?q=FIXTURE").json()) == 1
+
+
+def test_mandante_solo_ve_compartidas_y_el_resto_404(crear, P, g):
+    crear()
+    ma = _c(g["ma"])
+    assert ma.get(f"{P}/incidencias").json() == []
+    assert ma.get(f"{P}/incidencias/INC-000001").status_code == 404
+    assert _post(ma, f"{P}/incidencias/INC-000001/comentarios", {"texto": "x"}).status_code == 404
+    assert (
+        _post(g["co"], f"{P}/incidencias/INC-000001/acciones/COMPARTIR", {"version": 1}).status_code
+        == 200
+    )
+    d = ma.get(f"{P}/incidencias/INC-000001").json()
+    assert d["modo_lectura"] is True and d["acciones"] == []
+    assert len(ma.get(f"{P}/incidencias").json()) == 1
+    assert (
+        _post(ma, f"{P}/incidencias/INC-000001/comentarios", {"texto": "Gracias"}).status_code
+        == 201
+    )
+    assert (
+        _post(
+            ma, f"{P}/incidencias/INC-000001/acciones/DESCARTAR", {"version": 2, "motivo": "x"}
+        ).status_code
+        == 403
+    )
+    assert ma.get(f"{P}/bandeja").status_code == 403
+
+
+def test_bandeja_notificaciones(crear, P, g):
+    crear()
+    b = _c(g["pr2"]).get(f"{P}/bandeja").json()
+    assert b["total"] == 1 and b["tramos"]["SIN_FECHA"]["filas"][0]["id"] == "INC-000001"
+    n = _c(g["pr2"]).get(f"{B}/notificaciones").json()
+    assert n["sin_leer"] == 1 and n["items"][0]["incidencia"] == "INC-000001"
+    c = _c(g["pr2"])
+    assert _post(c, f"{B}/notificaciones/{n['items'][0]['id']}/leer", {}).status_code == 200
+    assert c.get(f"{B}/notificaciones").json()["sin_leer"] == 0
+    assert _post(c, f"{B}/notificaciones/99999/leer", {}).status_code == 404
+    assert (
+        _post(g["co"], f"{B}/notificaciones/{n['items'][0]['id']}/leer", {}).status_code == 404
+    )  # ajena
+
+
+def test_cronograma_avance_y_corte_por_api(P, g, proyecto, linea, dv1, monkeypatch):
+    import datetime as dt
+
+    monkeypatch.setattr("seguimiento.cronograma.hoy_santiago", lambda: dt.date(2026, 12, 31))
+    csv = (contratos.DIR_FIXTURES / "cronograma" / "fx_cronograma.csv").read_text(encoding="utf-8")
+    ora = contratos.cargar_json(contratos.DIR_FIXTURES / "cronograma" / "avance_esperado_fx.json")
+    par = ProjectParameters.objects.get(project=proyecto, estado="VIGENTE")
+    par.datos["parametros"].update(ora["entradas"]["parametros"])
+    par.save()
+    co = g["co"]
+    assert (
+        _post(
+            g["pr"], f"{P}/cronogramas", {"nombre_original": "x.csv", "contenido": csv}
+        ).status_code
+        == 403
+    )
+    assert (
+        _post(co, f"{P}/cronogramas", {"nombre_original": "x.csv", "contenido": "mal"}).status_code
+        == 422
+    )
+    ok = _post(co, f"{P}/cronogramas", {"nombre_original": "x.csv", "contenido": csv})
+    assert ok.status_code == 201, ok.content
+    dup = _post(co, f"{P}/cronogramas", {"nombre_original": "x.csv", "contenido": csv})
+    assert dup.status_code == 409
+    r = _post(
+        g["pr"],
+        f"{P}/avance",
+        {"linea": linea.codigo, "jej_id": "FX-L1-S01", "completado": True, "fecha": "2026-12-15"},
+    )
+    assert r.status_code == 201
+    v = _post(g["rv"], f"{P}/avance/{r.json()['id']}/verificar", {"fecha": "2026-12-16"})
+    assert v.status_code == 200
+    body = {"linea": linea.codigo, "cronograma_version": 1, "fecha_corte": "2026-12-17"}
+    assert _post(co, f"{P}/cortes", body).status_code == 409  # día no coincide con c3_dia_corte
+    prev = co.get(
+        f"{P}/cortes/vista-previa?linea={linea.codigo}&cronograma_version=1&fecha_corte=2026-12-18"
+    )
+    assert prev.status_code == 200 and prev.json()["schema"] == "jej.progress-cut/1"
+    body["fecha_corte"] = "2026-12-18"
+    e = _post(co, f"{P}/cortes", body)
+    assert e.status_code == 201 and contratos.errores("progress-cut-1", e.json()) == []
+    assert _post(co, f"{P}/cortes", body).status_code == 409  # duplicado
+    assert co.get(f"{P}/cortes/{linea.codigo}/2026-12-18").json() == e.json()
+    assert co.get(f"{P}/cortes/{linea.codigo}/2026-01-01").status_code == 404
+    ma = _c(g["ma"])
+    assert (
+        ma.get(f"{P}/cortes").status_code == 403
+        and _post(ma, f"{P}/cortes", body).status_code == 403
+    )
