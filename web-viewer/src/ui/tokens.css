@@ -62,16 +62,21 @@
   --deshabilitado-fg: #6e7c8c; /* control deshabilitado (exento de 1.4.3; siempre con motivo en texto) */
   --on-header-muted: #b8cde0; /* texto secundario sobre --header */
 
+  /* Paleta categórica derivada de Okabe-Ito (naranja, celeste, verde, amarillo, azul, bermellón, púrpura rojizo; el negro cede a pizarra):
+     se conserva el matiz de cada color y se ajusta la luminancia a la ventana que exige el 3:1 contra los lienzos y superficies de ambos temas.
+     Distancia mínima entre pares ΔE76 >= 10 (FIXTURE) en visión normal y simulada protan/deutan (Machado 2009): test/daltonismo.test.ts.
+     Nunca es la única señal: la leyenda lleva patrón, etiqueta y conteo. */
+  --patron-trazo: #ffffff; /* trazo de los patrones de las muestras de leyenda */
   /* categorías (coloreo por atributo): cada una >= 3:1 contra --lienzo-escena, --lienzo oscuro y las superficies de ambos temas
      (test/contraste.test.ts). Misma luminancia aproximada: la distinción es de matiz; el significado va siempre en la leyenda de texto. */
-  --cat-1: #2f76da;
-  --cat-2: #b66116;
-  --cat-3: #288a41;
-  --cat-4: #c84197;
-  --cat-5: #8a790f;
-  --cat-6: #1c827f;
-  --cat-7: #905ec9;
-  --cat-8: #d1473d;
+  --cat-1: #9c7318;
+  --cat-2: #2e80b6;
+  --cat-3: #1b8450;
+  --cat-4: #817d32;
+  --cat-5: #007fca;
+  --cat-6: #ea2b0d;
+  --cat-7: #a26598;
+  --cat-8: #797b6e;
   --cat-sin-dato: #72787e;
 
   /* comparación C1: +, −, ↔ (desplazado), Δ (modificado) y = (sin cambio); el símbolo y el texto acompañan siempre al color */

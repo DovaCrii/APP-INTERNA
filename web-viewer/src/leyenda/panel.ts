@@ -43,14 +43,19 @@ export interface CallbacksLeyenda {
 
 const COLOR_CAT = (i: number) => `var(--cat-${i + 1})`;
 
-function muestra(color: string): HTMLElement {
-  const m = el("span", { class: "muestra", "aria-hidden": "true" });
-  m.style.setProperty("background", color);
+/** Clase CSS del patrón de una categoría (0..7 → patron-1..8; el resto, «sin dato»): el color nunca es la única señal. */
+export function claseDePatron(indice: number | "sin-dato"): string {
+  return indice === "sin-dato" ? "patron-sin-dato" : `patron-${(indice % 8) + 1}`;
+}
+
+function muestra(color: string, patron?: string): HTMLElement {
+  const m = el("span", { class: `muestra${patron ? " " + patron : ""}`, "aria-hidden": "true" });
+  m.style.setProperty("background-color", color);
   return m;
 }
 
-function fila(color: string, texto: string, n: number | string, extra = ""): HTMLElement {
-  return el("li", { class: "leyenda-fila" }, muestra(color), el("span", { class: "leyenda-texto" }, texto), el("span", { class: "leyenda-n mono" }, `n = ${n}${extra}`));
+function fila(color: string, texto: string, n: number | string, extra = "", patron?: string): HTMLElement {
+  return el("li", { class: "leyenda-fila" }, muestra(color, patron), el("span", { class: "leyenda-texto" }, texto), el("span", { class: "leyenda-n mono" }, `n = ${n}${extra}`));
 }
 
 export class PanelLeyenda {
@@ -84,8 +89,8 @@ export class PanelLeyenda {
     const titulo = k.tipo === "numerica" ? `Atributo numérico${unidad}: clases por cuantiles de los datos visibles.` : k.tipo === "categorica" ? "Atributo categórico: un color por valor." : "El atributo no existe en este modelo: todo queda «sin dato».";
     bloque.appendChild(el("p", { id: "leyenda-estado", role: "status" }, `Coloreo: ${k.clave}. ${titulo}`));
     const lista = el("ul", { class: "leyenda-lista", id: "leyenda-clases", "aria-label": `Leyenda de ${k.clave}` });
-    for (const c of k.clases) lista.appendChild(fila(COLOR_CAT(c.indice), c.etiqueta, c.n));
-    lista.appendChild(fila("var(--cat-sin-dato)", "sin dato", k.sinDato));
+    for (const c of k.clases) lista.appendChild(fila(COLOR_CAT(c.indice), c.etiqueta, c.n, "", claseDePatron(c.indice)));
+    lista.appendChild(fila("var(--cat-sin-dato)", "sin dato", k.sinDato, "", claseDePatron("sin-dato")));
     bloque.appendChild(lista);
     bloque.appendChild(el("p", { class: "nota" }, `${k.total} elementos visibles considerados.`));
     return bloque;
