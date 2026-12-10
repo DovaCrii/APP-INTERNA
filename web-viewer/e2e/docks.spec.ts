@@ -7,7 +7,7 @@ const nombres = (page: Page, lista: string) => page.locator(`${lista} [role=tab]
 test("T8/D-12: pestañas de cada dock según la ficha (Mensajes (n): 1 = la advertencia de georreferencia sin leer)", async ({ page }) => {
   await abrir(page);
   expect(await nombres(page, "#tabs-izq")).toEqual(["Árbol", "Capas", "Vistas"]);
-  expect(await nombres(page, "#tabs-der")).toEqual(["Propiedades", "Medición", "Boceto"]);
+  expect(await nombres(page, "#tabs-der")).toEqual(["Propiedades", "Medición", "Corte", "Boceto"]);
   expect(await nombres(page, "#tabs-inf")).toEqual(["Tabla", "Leyenda", "Resultados", "Mensajes (1)"]);
   for (const id of ["#tabs-izq", "#tabs-der", "#tabs-inf"]) await expect(page.locator(id)).toHaveAttribute("role", "tablist");
 });
@@ -29,15 +29,16 @@ test("T8: menú «⋯» mover el panel activo a otro dock y volver; Restablecer 
   await menu.getByRole("menuitemradio", { name: "Normal" }).waitFor();
   await menu.getByRole("menuitem", { name: "Derecha" }).click();
   expect(await nombres(page, "#tabs-izq")).toEqual(["Árbol", "Vistas"]);
-  expect(await nombres(page, "#tabs-der")).toEqual(["Propiedades", "Medición", "Boceto", "Capas"]);
+  expect(await nombres(page, "#tabs-der")).toEqual(["Propiedades", "Medición", "Corte", "Boceto", "Capas"]);
   await expect(page.locator("#tab-capas")).toBeFocused();
   await expect(page.locator("#capas")).toBeVisible();
   await expect(page.locator("#panel-der #capas")).toHaveCount(1);
-  // el corte (dentro de Capas) sigue operativo en su nuevo dock
-  await expect(page.locator("#corte-activo")).toBeVisible();
+  // Capas ya no contiene el corte (D-4): solo capas e «Ignorar fondo en snap»
+  await expect(page.locator("#capas #corte-activo")).toHaveCount(0);
+  await expect(page.locator("#capas #ignorar-fondo")).toHaveCount(1);
   await page.evaluate(() => (window as any).__jej.ejecutar("restablecer-diseno"));
   expect(await nombres(page, "#tabs-izq")).toEqual(["Árbol", "Capas", "Vistas"]);
-  expect(await nombres(page, "#tabs-der")).toEqual(["Propiedades", "Medición", "Boceto"]);
+  expect(await nombres(page, "#tabs-der")).toEqual(["Propiedades", "Medición", "Corte", "Boceto"]);
 });
 
 test("T8: menú «⋯» por teclado: flechas, Esc devuelve el foco al botón; ítems con aria-checked en Ancho", async ({ page }) => {

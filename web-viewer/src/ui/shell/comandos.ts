@@ -66,7 +66,7 @@ export const COMANDOS: readonly Comando[] = [
   C({ id: "corte-alternar", etiqueta: "Caja de sección", icono: "caja-seccion", ayuda: "Activa o apaga el corte por caja (E/N/EL)", pestana: "corte", grupo: "Caja", primario: true, alternable: true }),
   C({ id: "corte-ajustar", etiqueta: "Ajustar a selección", icono: "ajustar", ayuda: "Ajusta la caja a la pieza seleccionada", pestana: "corte", grupo: "Caja", primario: true }),
   C({ id: "corte-restablecer", etiqueta: "Restablecer", icono: "restablecer", ayuda: "Apaga el corte y vuelve a la caja del modelo", pestana: "corte", grupo: "Caja", primario: false }),
-  C({ id: "corte-editar", etiqueta: "Editar caja", icono: "propiedades", ayuda: "Lleva a los seis valores de la caja (Capas)", pestana: "corte", grupo: "Caja", primario: false }),
+  C({ id: "corte-editar", etiqueta: "Editar caja", icono: "propiedades", ayuda: "Lleva a los seis valores de la caja (pestaña Corte)", pestana: "corte", grupo: "Caja", primario: false }),
   // ---- Medir
   C({ id: "medir", etiqueta: "Medir", icono: "medir", ayuda: "Mide entre dos puntos con snap (dos clics)", tecla: "M", presentacion: false, pestana: "medir", grupo: "Medición", primario: true, alternable: true }),
   C({ id: "med-copiar", etiqueta: "Copiar mediciones", icono: "copiar", ayuda: "Copia las mediciones en formato técnico", pestana: "medir", grupo: "Medición", primario: true }),

@@ -12,7 +12,7 @@ const auditar = async (page: Page) => {
 };
 
 const IZQ = ["Capas", "Vistas", "Árbol"];
-const DER = ["Propiedades", "Medición", "Boceto", "Leyenda"];
+const DER = ["Propiedades", "Medición", "Corte", "Boceto", "Leyenda"];
 
 for (const esquema of ["light", "dark"] as const) {
   test(`T11 axe (${esquema}): 0 violaciones con cada pestaña abierta y con las funciones v2 activas`, async ({ page }) => {
@@ -23,8 +23,8 @@ for (const esquema of ["light", "dark"] as const) {
     await page.locator("#vista-nombre").fill("Vista de prueba");
     await page.locator("#vista-guardar").click();
     await hook(page, "enfocar", "FX-L1-S01");
-    await tab(page, "Capas").click();
-    await page.locator("#corte-ajustar").click(); // la caja de sección vive en la pestaña Capas
+    await tab(page, "Corte").click();
+    await page.locator("#corte-ajustar").click(); // la caja de sección vive en la pestaña Corte (inspector, D-4)
     await tab(page, "Leyenda").click();
     await page.locator("#sel-atributo").selectOption("cota_eje_m");
     await tab(page, "Árbol").click();
@@ -111,7 +111,7 @@ test("D6: 20 ciclos de coloreo (numérico, categórico, apagar) + caja de secci�
   const ciclo = `
     ${EN_PAGINA.pestana("Leyenda")}
     for (const v of ["cota_eje_m", "tipo", ""]) { const s = document.getElementById("sel-atributo"); s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); }
-    ${EN_PAGINA.pestana("Capas")}
+    ${EN_PAGINA.pestana("Corte")}
     document.getElementById("corte-ajustar").click();
     document.getElementById("corte-reset").click();`;
   // Calentamiento: el heap crece durante las primeras ~200 conmutaciones (cachés de three y de V8) y luego se estabiliza.
@@ -171,9 +171,9 @@ test("D6: el render con coloreo activo no agrega llamadas, triángulos ni geomet
     await page.locator("#sel-atributo").selectOption(v);
     expect(await infoRender(page), v).toEqual(BASE_RENDER);
   }
-  await tab(page, "Capas").click();
+  await tab(page, "Corte").click();
   await hook(page, "enfocar", "FX-L1-S01");
-  await page.locator("#corte-ajustar").click();
+  await page.locator("#corte-ajustar").click({ force: true }); // sin selección el botón es aria-disabled; el clic solo deja el mensaje
   const conCorte = await infoRender(page);
   expect(conCorte.geometries).toBeLessThanOrEqual(BASE_RENDER.geometries + 1); // la caja es 1 línea de overlay (solo si hay selección)
 });

@@ -21,10 +21,11 @@ Convenciones: español de Chile; sustantivo para paneles, infinitivo o sustantiv
 | Término | Qué es | No usar |
 |---|---|---|
 | Árbol | Jerarquía de elementos del modelo | Estructura, Jerarquía |
-| Capas | Capas, visibilidad y caja de sección | Niveles, Layers |
+| Capas | Capas, visibilidad e «Ignorar fondo en snap» | Niveles, Layers |
 | Vistas | Vistas guardadas y versiones | Escenas |
 | Propiedades | Atributos del elemento seleccionado | Atributos, Info |
 | Medición | Lista y detalle de mediciones | Medidas |
+| Corte | Caja de sección: seis valores E/N/EL (m), aplicar, ajustar a selección y restablecer | Sección |
 | Tabla | Tabla de elementos con filtro y orden | Lista, Grilla |
 | Leyenda | Coloreo por atributo y comparación | Colores |
 | Mensajes | Registro de la sesión (errores, advertencias, información); la pestaña lleva «(n)» = errores y advertencias sin leer | Log, Consola, Notificaciones |

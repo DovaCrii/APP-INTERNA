@@ -232,7 +232,12 @@ table.tabla-datos tr[aria-current="true"] button.enlace-fila { color: var(--text
 #cmp-tabla td:first-child, #cmp-tabla button { white-space: nowrap; }
 #cmp-tabla tr[aria-current="true"] { background: var(--sel-bg); font-weight: 600; }
 #cmp-tabla tr[aria-current="true"] td:first-child { border-left: 3px solid var(--sel-borde); }
-.campo-corte input { width: 7em; }
+/* caja de sección (D-4): rejilla etiqueta / campo / unidad; el campo cabe 13 caracteres tabulares (p. ej. −6289573,214) sin recortar */
+.corte-rejilla { display: grid; grid-template-columns: auto auto 1fr; gap: var(--esp-2) var(--esp-3); align-items: center; margin: var(--esp-2) 0; }
+.corte-rejilla label { color: var(--text-muted); font-size: var(--fs-12); }
+.corte-rejilla input { width: calc(13ch + 2*var(--esp-3) + 2px); text-align: right; font-variant-numeric: tabular-nums slashed-zero; }
+.corte-rejilla .corte-unidad { font-size: var(--fs-12); color: var(--text-muted); }
+button[aria-disabled="true"]:not(.btn-cinta):not(.btn-icono) { color: var(--deshabilitado-fg); cursor: not-allowed; }
 
 /* vistas del usuario y versiones */
 .lista-vistas, .lista-versiones { list-style: none; margin: var(--esp-2) 0; padding: 0; }

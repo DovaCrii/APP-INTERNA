@@ -46,6 +46,7 @@ test("T4: corte apagado por defecto = 0 planos en todas las capas", async ({ pag
 
 test("T4: «Ajustar a selección» activa 6 planos en cada capa, rellena E/N/EL en m y dibuja la caja", async ({ page }) => {
   await abrir(page, "linea=FX-L1&v=1&pieza=FX-L1-S01");
+  await tab(page, "Corte").click();
   await tab(page, "Leyenda").click().catch(() => {});
   await page.locator("#corte-ajustar").click();
   const c = await hook<any>(page, "corte");
@@ -62,6 +63,7 @@ test("T4: «Ajustar a selección» activa 6 planos en cada capa, rellena E/N/EL 
 
 test("T4 D7: con el corte activo el picking y el snap ignoran lo que queda fuera; con el corte apagado todo vuelve", async ({ page }) => {
   await abrir(page, "linea=FX-L1&v=1&pieza=FX-L1-S01");
+  await tab(page, "Corte").click();
   await page.locator("#corte-ajustar").click();
   // dentro: S01 sigue pickeable
   await page.keyboard.press("Escape");
@@ -80,7 +82,8 @@ test("T4 D7: con el corte activo el picking y el snap ignoran lo que queda fuera
   await page.mouse.click(fuera.x + 20, fuera.y);
   expect((await hook<any>(page, "mediciones")).lista).toHaveLength(0);
   await tecla(page, "M");
-  // apagar: vuelve a pickearse S05
+  // apagar: vuelve a pickearse S05 (medir llevó el inspector a Medición: se vuelve a la pestaña Corte)
+  await tab(page, "Corte").click();
   await page.locator("#corte-activo").uncheck();
   expect((await hook<any>(page, "corte")).planos).toBe(0);
   await hook(page, "enfocar", "FX-L1-S05");
@@ -91,7 +94,8 @@ test("T4 D7: con el corte activo el picking y el snap ignoran lo que queda fuera
 
 test("T4 negativo: mínimo > máximo se rechaza con mensaje, 0 planos activos y el modelo completo", async ({ page }) => {
   await abrir(page);
-  await page.locator("#corte-ajustar").click().catch(() => {}); // sin selección: solo mensaje
+  await tab(page, "Corte").click();
+  await page.locator("#corte-ajustar").click({ force: true }); // sin selección el botón es aria-disabled (como en la cinta): el clic solo explica el motivo
   const vals: Record<string, string> = { e_min_m: "10", e_max_m: "5", n_min_m: "0", n_max_m: "1", el_min_m: "0", el_max_m: "1" };
   for (const k of CLAVES) await campo(page, k).fill(vals[k]);
   await page.locator("#corte-aplicar").click();
@@ -111,6 +115,7 @@ test("T4 negativo: mínimo > máximo se rechaza con mensaje, 0 planos activos y 
 
 test("T4: Restablecer apaga el corte; con el corte apagado picking 6/6 y medición S01 dentro de ±0,05 mm como en la línea base", async ({ page }) => {
   await abrir(page, "linea=FX-L1&v=1&pieza=FX-L1-S01");
+  await tab(page, "Corte").click();
   await page.locator("#corte-ajustar").click();
   expect((await hook<any>(page, "corte")).planos).toBe(6);
   await page.locator("#corte-reset").click();
@@ -127,6 +132,7 @@ test("T4: Restablecer apaga el corte; con el corte apagado picking 6/6 y medici�
 
 test("T4: cambiar de versión y volver (modelo en caché) no deja planos huérfanos en los materiales", async ({ page }) => {
   await abrir(page, "linea=FX-L1&v=1&pieza=FX-L1-S01");
+  await tab(page, "Corte").click();
   await page.locator("#corte-ajustar").click();
   await hook(page, "cargarVersion", 2);
   await page.waitForFunction(() => (window as any).__jej.estado().version === 2);

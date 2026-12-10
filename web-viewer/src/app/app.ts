@@ -171,7 +171,7 @@ export class App {
   /** Mensajes de la sesión (D-12): solo memoria. */
   readonly mensajes = new RegistroMensajes();
   private panelMensajes!: PanelMensajes;
-  private contCorte = el("div", { id: "corte" });
+  private contCorte = document.getElementById("corte") as HTMLElement;
 
   constructor(private params: Parametros) {
     const canvas = $<HTMLCanvasElement>("lienzo");
@@ -207,6 +207,7 @@ export class App {
         { id: "vistas", etiqueta: "Vistas", panel: "vistas", defecto: "izq" },
         { id: "propiedades", etiqueta: "Propiedades", panel: "propiedades", defecto: "der" },
         { id: "medicion", etiqueta: "Medición", panel: "medicion", defecto: "der" },
+        { id: "corte", etiqueta: "Corte", panel: "corte", defecto: "der" },
         { id: "boceto", etiqueta: "Boceto", panel: "boceto", defecto: "der" },
         { id: "tabla", etiqueta: "Tabla", panel: "tabla", defecto: "inf" },
         { id: "leyenda", etiqueta: "Leyenda", panel: "leyenda", defecto: "inf" },
@@ -414,6 +415,7 @@ export class App {
     $("titulo").textContent = cfg.titulo ?? `${cfg.linea} v${cfg.version}`;
     this.pintarVersiones();
     this.pintarCapas();
+    this.pintarCorte();
     this.pintarVistas();
     this.pintarBoceto();
     this.pintarMedicion();
@@ -630,7 +632,7 @@ export class App {
         break;
       case "corte-ajustar": this.ajustarCorteASeleccion(); break;
       case "corte-restablecer": this.restablecerCorte(); break;
-      case "corte-editar": this.abrirPanel("capas"); document.getElementById("corte-e_min_m")?.focus(); break;
+      case "corte-editar": this.abrirPanel("corte"); document.getElementById("corte-e_min_m")?.focus(); break;
       case "med-copiar": void this.copiarMediciones(); break;
       case "med-borrar": this.limpiarMedicion(); break;
       case "comparar": void this.alternarComparacion(); break;
@@ -857,6 +859,8 @@ export class App {
     this.seleccion = ids;
     this.reconstruirResalte();
     this.pintarPropiedades();
+    this.panelCorte.fijarAjuste(this.estadoComando("corte-ajustar").motivo);
+    this.pintarBarraCad(); // la cinta lee el estado de los comandos (p. ej. «Ajustar a selección» según haya selección)
     this.estructura.sincronizar(ids);
     this.tabla.sincronizar(ids);
     this.pintarBarraEstado();
@@ -1075,7 +1079,7 @@ export class App {
   }
 
   private pintarCorte(): void {
-    this.panelCorte.render({ activo: this.corteActivo, caja: this.corteTexto, mensaje: this.corteMensaje, planos: this.cortePlanos.length });
+    this.panelCorte.render({ activo: this.corteActivo, caja: this.corteTexto, mensaje: this.corteMensaje, planos: this.cortePlanos.length, ajustarMotivo: this.estadoComando("corte-ajustar").motivo });
   }
 
   // ------------------------------------------------------------------ medición múltiple
@@ -1420,8 +1424,7 @@ export class App {
     const ign = el("input", { type: "checkbox", id: "ignorar-fondo" });
     ign.checked = this.ignorarFondo;
     ign.addEventListener("change", () => (this.ignorarFondo = ign.checked));
-    reemplazar($("capas"), el("h2", {}, "Capas"), ...filas, el("label", { class: "fila" }, ign, " Ignorar fondo en snap"), this.contCorte);
-    this.pintarCorte();
+    reemplazar($("capas"), el("h2", {}, "Capas"), ...filas, el("label", { class: "fila" }, ign, " Ignorar fondo en snap"));
   }
 
   private pintarVistas(): void {

@@ -88,7 +88,7 @@ test("T-t3: advertencia de georreferencia, FIXTURE y «sin dato» con ícono + p
 test("T-t3: los errores (caja de corte, estructura duplicada, comparación rechazada) llevan ícono y la palabra «Error»", async ({ page }) => {
   await abrir(page);
   // corte con caja inválida (E mín > E máx)
-  await page.getByRole("tab", { name: "Capas" }).click();
+  await page.locator("#tab-corte").click();
   await page.locator("#corte-e_min_m").fill("99999999");
   await page.locator("#corte-aplicar").click();
   expect(await tieneIconoYPalabra(page, "#corte-mensaje", /Error/)).toEqual({ icono: true, palabra: true, ariaHidden: "true" });
@@ -102,7 +102,7 @@ test("T-t3: los errores (caja de corte, estructura duplicada, comparación recha
   await page.getByRole("tab", { name: "Leyenda" }).click();
   expect(await tieneIconoYPalabra(page, "#cmp-error", /Error/)).toEqual({ icono: true, palabra: true, ariaHidden: "true" });
   // control negativo: un mensaje vacío no deja ícono suelto (se oculta)
-  await page.getByRole("tab", { name: "Capas" }).click();
+  await page.locator("#tab-corte").click();
   await page.locator("#corte-reset").click();
   await expect(page.locator("#corte-mensaje")).toBeHidden();
   expect(await page.locator("#corte-mensaje svg").count()).toBe(0);
