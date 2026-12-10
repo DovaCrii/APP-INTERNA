@@ -21,8 +21,8 @@
         <div id="cinta-tabs"></div>
         <div id="cinta-banda"><div id="barra-cad"></div></div>
       </div>
-      <aside id="panel-izq" aria-label="Capas, vistas y estructura">
-        <div id="tabs-izq" class="pestanas" role="tablist" aria-label="Paneles de la izquierda"></div>
+      <aside id="panel-izq" aria-label="Árbol, capas y vistas">
+        <div class="dock-cab"><div id="tabs-izq" class="pestanas" role="tablist" aria-label="Paneles de la izquierda"></div><button type="button" id="menu-izq" class="btn-icono dock-menu" aria-label="Opciones del panel izquierdo"></button></div>
         <section id="capas"></section>
         <section id="vistas"></section>
         <section id="estructura"></section>
@@ -39,17 +39,23 @@
         <div id="viewcube" aria-label="ViewCube"></div>
         <div id="ayuda" hidden></div>
       </main>
-      <aside id="panel-der" aria-label="Propiedades, medición, boceto y leyenda">
-        <div id="tabs-der" class="pestanas" role="tablist" aria-label="Paneles de la derecha"></div>
+      <aside id="panel-der" aria-label="Propiedades, medición y boceto">
+        <div class="dock-cab"><div id="tabs-der" class="pestanas" role="tablist" aria-label="Paneles de la derecha"></div><button type="button" id="menu-der" class="btn-icono dock-menu" aria-label="Opciones del panel derecho"></button></div>
         <section id="propiedades"></section>
         <section id="medicion"></section>
         <section id="boceto"></section>
-        <section id="leyenda"></section>
       </aside>
       <section id="dock-inf" aria-label="Datos, leyenda y mensajes">
         <div id="div-inf"></div>
-        <div id="dock-inf-cab"></div>
-        <div id="dock-inf-cuerpo"></div>
+        <div id="dock-inf-cab">
+          <div id="tabs-inf" class="pestanas" role="tablist" aria-label="Paneles inferiores"></div>
+          <button type="button" id="menu-inf" class="btn-icono dock-menu" aria-label="Opciones del panel inferior"></button>
+          <button type="button" id="dock-inf-alternar" aria-controls="dock-inf-cuerpo"></button>
+        </div>
+        <div id="dock-inf-cuerpo">
+          <section id="leyenda"></section>
+          <section id="resultados"></section>
+        </div>
       </section>
       <footer id="barra-estado"></footer>
     </div>

@@ -63,7 +63,10 @@ button.btn-icono .icono { width: var(--icono); height: var(--icono); }
 
 /* dock inferior: 28 px plegado, 220 abierto (variable --h-dock-inf); la cabecera con las pestañas llega en T8 */
 #dock-inf { grid-area: inf; position: relative; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; background: var(--surface); border-top: 1px solid var(--border); }
-#dock-inf-cab { flex: none; height: var(--h-dock-inf-plegado); display: flex; align-items: center; gap: var(--esp-2); padding: var(--esp-1) var(--esp-3) 0; background: var(--surface-3); }
+#dock-inf-cab { flex: none; height: var(--h-dock-inf-plegado); display: flex; align-items: stretch; gap: var(--esp-2); padding: 0 var(--esp-3); background: var(--surface-3); }
+#dock-inf-cab .pestanas { margin: 0; flex-wrap: nowrap; align-items: stretch; }
+#dock-inf-cab button { align-self: center; }
+#dock-inf-cab #dock-inf-alternar { margin-left: auto; }
 #dock-inf-cuerpo { flex: 1; min-height: 0; overflow: auto; padding: var(--esp-3); }
 #app[data-dock-inf="plegado"] #dock-inf-cuerpo { display: none; }
 
@@ -147,6 +150,15 @@ input[type="text"], select { max-width: 100%; }
 
 /* pestañas ARIA de los paneles */
 .pestanas { display: flex; flex-wrap: wrap; gap: var(--esp-1); margin-bottom: var(--esp-3); }
+/* cabecera de dock lateral: pestañas + «⋯» (mover / ancho) */
+.dock-cab { display: flex; align-items: flex-start; gap: var(--esp-2); }
+.dock-cab .pestanas { flex: 1 1 auto; min-width: 0; }
+button.dock-menu { flex: none; }
+#dock-inf-cab button.dock-menu { margin-left: var(--esp-2); }
+.menu-emergente { position: fixed; z-index: 30; min-width: 12rem; display: flex; flex-direction: column; padding: var(--esp-1); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radio-2); box-shadow: var(--elev-pop); }
+.menu-emergente button.item-menu { justify-content: flex-start; width: 100%; }
+.menu-emergente button[aria-checked="true"]::before { content: "\2713"; }
+.menu-grupo { padding: var(--esp-2) var(--esp-3) var(--esp-1); font-size: var(--fs-12); font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 /* pestaña: 600 al activarse sin cambiar el ancho (la etiqueta en negrita reserva su ancho con ::after oculto) */
 button.pestana { font-size: var(--fs-12); padding: 3px var(--esp-3); display: inline-flex; flex-direction: column; align-items: center; }
 button.pestana::after { content: attr(data-etiqueta); font-weight: 600; height: 0; overflow: hidden; visibility: hidden; user-select: none; }

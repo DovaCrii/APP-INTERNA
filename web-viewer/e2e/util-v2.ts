@@ -10,7 +10,7 @@ export const infoRender = (page: Page): Promise<{ calls: number; triangles: numb
   page.evaluate(() => (window as any).__jej.rendererInfo());
 
 /** Pestaña de los docks (izquierdo o derecho); la cinta tiene las suyas (#cinta-tab-*) y comparte nombres como «Boceto». */
-export const tab = (page: Page, nombre: string) => page.locator("#tabs-izq, #tabs-der").getByRole("tab", { name: nombre });
+export const tab = (page: Page, nombre: string) => page.locator("#tabs-izq, #tabs-der, #tabs-inf").getByRole("tab", { name: nombre });
 
 /** Color de vértice esperado (Uint8) de un token sRGB «rrggbb»: three guarda los colores de vértice en espacio lineal. */
 export function vertice8(hexSrgb: string): number[] {

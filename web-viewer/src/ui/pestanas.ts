@@ -13,26 +13,53 @@ export interface DefPestana {
 export class Pestanas {
   private botones = new Map<string, HTMLButtonElement>();
   private actualId: string;
+  private defs: DefPestana[] = [];
 
   constructor(
     private lista: HTMLElement,
-    private defs: DefPestana[],
+    defs: DefPestana[],
     inicial: string,
     private alCambiar: (id: string) => void = () => {},
   ) {
     this.actualId = inicial;
-    for (const d of defs) {
-      const panel = document.getElementById(d.panel);
-      if (!panel) throw new Error(`pestañas: no existe el panel #${d.panel}`);
-      const b = el("button", { type: "button", role: "tab", id: `tab-${d.id}`, "aria-controls": d.panel, "data-tab": d.id, "data-etiqueta": d.etiqueta, class: "pestana" }, d.etiqueta);
-      b.addEventListener("click", () => this.seleccionar(d.id));
-      b.addEventListener("keydown", (e) => this.alTecla(e, d.id));
-      panel.setAttribute("role", "tabpanel");
-      panel.setAttribute("aria-labelledby", `tab-${d.id}`);
-      this.botones.set(d.id, b);
-      lista.appendChild(b);
-    }
+    for (const d of defs) this.agregar(d, undefined, false);
     this.pintar();
+  }
+
+  /** Añade una pestaña (al final o en `indice`); su panel pasa a ser tabpanel de esta lista. */
+  agregar(d: DefPestana, indice?: number, pintar = true): void {
+    const panel = document.getElementById(d.panel);
+    if (!panel) throw new Error(`pestañas: no existe el panel #${d.panel}`);
+    const b = el("button", { type: "button", role: "tab", id: `tab-${d.id}`, "aria-controls": d.panel, "data-tab": d.id, "data-etiqueta": d.etiqueta, class: "pestana" }, d.etiqueta);
+    b.addEventListener("click", () => this.seleccionar(d.id));
+    b.addEventListener("keydown", (e) => this.alTecla(e, d.id));
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", `tab-${d.id}`);
+    this.botones.set(d.id, b);
+    const i = indice === undefined ? this.defs.length : Math.min(indice, this.defs.length);
+    this.defs.splice(i, 0, d);
+    this.lista.insertBefore(b, this.lista.children[i] ?? null);
+    if (pintar) this.pintar();
+  }
+
+  /** Quita una pestaña (no toca el panel); si era la activa pasa a la primera que quede. */
+  quitar(id: string): DefPestana | null {
+    const i = this.defs.findIndex((d) => d.id === id);
+    if (i < 0) return null;
+    const [d] = this.defs.splice(i, 1);
+    this.botones.get(id)?.remove();
+    this.botones.delete(id);
+    if (this.actualId === id) this.actualId = this.defs[0]?.id ?? "";
+    this.pintar();
+    return d;
+  }
+
+  tiene(id: string): boolean {
+    return this.botones.has(id);
+  }
+
+  ids(): string[] {
+    return this.defs.map((d) => d.id);
   }
 
   get actual(): string {

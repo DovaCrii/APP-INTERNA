@@ -11,7 +11,7 @@ const auditar = async (page: Page) => {
   return { graves: r.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`), pasadas: r.passes.length };
 };
 
-const IZQ = ["Capas", "Vistas", "Estructura"];
+const IZQ = ["Capas", "Vistas", "Árbol"];
 const DER = ["Propiedades", "Medición", "Boceto", "Leyenda"];
 
 for (const esquema of ["light", "dark"] as const) {
@@ -27,7 +27,7 @@ for (const esquema of ["light", "dark"] as const) {
     await page.locator("#corte-ajustar").click(); // la caja de sección vive en la pestaña Capas
     await tab(page, "Leyenda").click();
     await page.locator("#sel-atributo").selectOption("cota_eje_m");
-    await tab(page, "Estructura").click();
+    await tab(page, "Árbol").click();
 
     for (const nombre of IZQ) {
       await tab(page, nombre).click();
@@ -68,7 +68,7 @@ for (const esquema of ["light", "dark"] as const) {
 
 test("T11 negativo: axe sí detecta un problema dentro de un panel nuevo (la auditoría no es vacía)", async ({ page }) => {
   await abrir(page);
-  await tab(page, "Estructura").click();
+  await tab(page, "Árbol").click();
   await page.evaluate(() => {
     const b = document.createElement("button");
     b.setAttribute("style", "width:30px;height:30px");

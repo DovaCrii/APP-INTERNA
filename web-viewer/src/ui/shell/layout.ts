@@ -28,6 +28,12 @@ export const LIM = {
   lienzoMin: { w: 320, h: 240 },
 } as const;
 
+/** Presets del menú «⋯ › Ancho» (alternativa sin arrastre, WCAG 2.5.7): estrecho = mínimo, normal = defecto, ancho = valor de interfaz [S] (no de ingeniería). */
+export const PRESETS_ANCHO = {
+  izq: { Estrecho: LIM.izq.min, Normal: DEFECTO.izq.ancho, Ancho: 400 },
+  der: { Estrecho: LIM.der.min, Normal: DEFECTO.der.ancho, Ancho: 440 },
+} as const;
+
 /** Anchos fijos de la ficha (px a 16 px de raíz): se usan para calcular el espacio que queda al lienzo. */
 export const FIJOS = { titulo: 32, tabsCinta: 28, banda: 40, bandaComoda: 56, estado: 28, infPlegado: 28, divisor: 4 } as const;
 

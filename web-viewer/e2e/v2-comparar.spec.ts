@@ -73,6 +73,8 @@ test("T6: «Ver B» carga v2 y ahí el agregado SP3 se colorea con su token; apa
 
 test("T6: apagar la comparación devuelve los mismos píxeles que antes de encenderla", async ({ page }) => {
   await abrir(page);
+  await tab(page, "Leyenda").click(); // v3 T8: Leyenda en el dock inferior; se abre antes de la línea base (el lienzo cambia de tamaño al abrirlo)
+  await page.waitForTimeout(200);
   const antes = await capturaCanvas(page);
   await comparar(page);
   await page.waitForTimeout(200);
@@ -100,6 +102,8 @@ const NEGATIVOS: Array<[string, (c: any) => void, string]> = [
 for (const [nombre, mutar, patron] of NEGATIVOS) {
   test(`T6 negativo: ${nombre} → se rechaza entera, error visible y ninguna pieza coloreada`, async ({ page }) => {
     await abrir(page);
+    await tab(page, "Leyenda").click(); // v3 T8: dock inferior abierto antes de la línea base
+    await page.waitForTimeout(200);
     const antes = await capturaCanvas(page);
     await conMutacion(page, mutar);
     await comparar(page);

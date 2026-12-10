@@ -16,7 +16,7 @@ import { buscarSnap, type ModoSnap } from "../sketch/snap";
 import { Boceto } from "../sketch/boceto";
 import type { Marco, Vec3 } from "../geo-core/geo";
 import { colorToken } from "../ui/tokens";
-import { el, escaparHtml, reemplazar, tablaClaveValor } from "../ui/dom";
+import { el, reemplazar, tablaClaveValor } from "../ui/dom";
 import { Pestanas } from "../ui/pestanas";
 import { PanelEstructura } from "../estructura/panel";
 import { atributosDisponibles, clasificar, type Clasificacion, type DefAtributo } from "../color/coloreo";
@@ -28,11 +28,12 @@ import { PanelCorte } from "../corte/panel";
 import { itemVersion, type ItemVersion } from "../ui/versiones";
 import { PanelVistas } from "../ui/panel-vistas";
 import { Shell } from "../ui/shell/shell";
-import { Cinta, type EstadoBoton } from "../ui/shell/cinta";
+import { Cinta, TEXTO_RESULTADOS_VACIO, type EstadoBoton } from "../ui/shell/cinta";
+import { Docks, type RegionDock } from "../ui/shell/docks";
 import { adjuntarTooltip } from "../ui/tooltip";
 import { comando, comandoDeTecla, lineasAyuda, normalizarTecla, textoTooltip } from "../ui/shell/comandos";
 import { icono } from "../ui/iconos";
-import { insignia } from "../ui/estado";
+import { insignia, mensajeEstado } from "../ui/estado";
 import { conUnidad, formatoEsCL, SIN_DATO } from "../ui/formato";
 import { agregarVista, borrarVista, leerVistas, MINIATURA_ALTO, MINIATURA_ANCHO, type Almacen, type VistaUsuario } from "../ui/vistas-usuario";
 
@@ -124,8 +125,7 @@ export class App {
   private cursorEstado: Vec3 | null = null;
   private cargaId = 0;
   private cols: Record<string, THREE.Color>;
-  private tabsIzq: Pestanas;
-  private tabsDer: Pestanas;
+  private docks!: Docks;
   private estructura: PanelEstructura;
   private leyenda: PanelLeyenda;
   private panelCorte: PanelCorte;
@@ -158,25 +158,34 @@ export class App {
     this.cube = new ViewCube($("viewcube"), this.nav, this.esc);
     this.esc.alRedimensionar = () => this.nav.aplicar();
 
-    this.tabsIzq = new Pestanas(
-      $("tabs-izq"),
-      [
-        { id: "capas", etiqueta: "Capas", panel: "capas" },
-        { id: "vistas", etiqueta: "Vistas", panel: "vistas" },
-        { id: "estructura", etiqueta: "Estructura", panel: "estructura" },
+    reemplazar($("resultados"), mensajeEstado("info", TEXTO_RESULTADOS_VACIO, { id: "resultados-vacio" }));
+    this.docks = new Docks({
+      listas: { izq: $("tabs-izq"), der: $("tabs-der"), inf: $("tabs-inf") },
+      cuerpos: { izq: $("panel-izq"), der: $("panel-der"), inf: $("dock-inf-cuerpo") },
+      menus: { izq: $("menu-izq"), der: $("menu-der"), inf: $("menu-inf") },
+      // Árbol · Capas · Vistas | Propiedades · Medición · Boceto | Leyenda · Resultados. «Tabla» (T10) y «Mensajes» (sin contenido definido) se ocultan (D6).
+      paneles: [
+        { id: "estructura", etiqueta: "Árbol", panel: "estructura", defecto: "izq" },
+        { id: "capas", etiqueta: "Capas", panel: "capas", defecto: "izq" },
+        { id: "vistas", etiqueta: "Vistas", panel: "vistas", defecto: "izq" },
+        { id: "propiedades", etiqueta: "Propiedades", panel: "propiedades", defecto: "der" },
+        { id: "medicion", etiqueta: "Medición", panel: "medicion", defecto: "der" },
+        { id: "boceto", etiqueta: "Boceto", panel: "boceto", defecto: "der" },
+        { id: "leyenda", etiqueta: "Leyenda", panel: "leyenda", defecto: "inf" },
+        { id: "resultados", etiqueta: "Resultados", panel: "resultados", defecto: "inf" },
       ],
-      "capas",
-    );
-    this.tabsDer = new Pestanas(
-      $("tabs-der"),
-      [
-        { id: "propiedades", etiqueta: "Propiedades", panel: "propiedades" },
-        { id: "medicion", etiqueta: "Medición", panel: "medicion" },
-        { id: "boceto", etiqueta: "Boceto", panel: "boceto" },
-        { id: "leyenda", etiqueta: "Leyenda", panel: "leyenda" },
-      ],
-      "propiedades",
-    );
+      iniciales: { izq: "capas", der: "propiedades", inf: "leyenda" },
+      anchoActual: (r) => this.shell.layout[r].ancho,
+      fijarAncho: (r, px) => {
+        this.shell.fijarAncho(r, px);
+        this.esc.redimensionar();
+      },
+      alCambiar: () => this.pintarDocksTitulo(),
+    });
+    // elegir una pestaña del dock inferior plegado lo abre (también la ya seleccionada)
+    $("tabs-inf").addEventListener("click", () => {
+      if (!this.shell.visibles().inf) this.alternarDock("inf");
+    });
     this.estructura = new PanelEstructura($("estructura"), (id) => this.seleccionar(this.expandirGrupo(id)));
     this.leyenda = new PanelLeyenda($("leyenda"), {
       alElegirAtributo: (k) => this.colorearPor(k),
@@ -468,7 +477,7 @@ export class App {
       case "dock-izq": this.alternarDock("izq"); break;
       case "dock-der": this.alternarDock("der"); break;
       case "dock-inf": this.alternarDock("inf"); break;
-      case "restablecer-diseno": this.shell.restablecer(); this.panelesOcultos = false; delete $("app").dataset.paneles; this.esc.redimensionar(); this.pintarBarraEstado(); this.pintarBarraCad(); break;
+      case "restablecer-diseno": this.shell.restablecer(); this.docks.restablecer(); this.panelesOcultos = false; delete $("app").dataset.paneles; this.esc.redimensionar(); this.pintarBarraEstado(); this.pintarBarraCad(); break;
       case "esc":
         if (this.modo === "boceto") {
           boceto(() => b!.cancelar());
@@ -494,12 +503,12 @@ export class App {
       case "bo-limpiar": boceto(() => b!.limpiar()); break;
       case "herr-ruta": case "herr-nota": boceto(() => (this.herramienta = id === "herr-ruta" ? "Ruta" : "Nota")); break;
       case "snap-ciclo": boceto(() => (this.snapModo = ({ Auto: "Eje", Eje: "Superficie", Superficie: "Auto" } as Record<string, ModoSnap>)[this.snapModo] ?? "Auto")); break;
-      case "abrir-arbol": this.abrirPanel("izq", "estructura"); break;
-      case "abrir-capas": this.abrirPanel("izq", "capas"); break;
-      case "abrir-vistas": this.abrirPanel("izq", "vistas"); break;
-      case "abrir-propiedades": this.abrirPanel("der", "propiedades"); break;
-      case "abrir-leyenda": this.abrirPanel("der", "leyenda"); break;
-      case "guardar-vista": this.abrirPanel("izq", "vistas"); document.getElementById("vista-nombre")?.focus(); break;
+      case "abrir-arbol": this.abrirPanel("estructura"); break;
+      case "abrir-capas": this.abrirPanel("capas"); break;
+      case "abrir-vistas": this.abrirPanel("vistas"); break;
+      case "abrir-propiedades": this.abrirPanel("propiedades"); break;
+      case "abrir-leyenda": this.abrirPanel("leyenda"); break;
+      case "guardar-vista": this.abrirPanel("vistas"); document.getElementById("vista-nombre")?.focus(); break;
       case "corte-alternar":
         if (this.corteActivo) this.apagarCorte();
         else if (this.modelo) this.activarCorte(cajaDeBBox(this.modelo.bbox, this.modelo.marco));
@@ -507,7 +516,7 @@ export class App {
         break;
       case "corte-ajustar": this.ajustarCorteASeleccion(); break;
       case "corte-restablecer": this.restablecerCorte(); break;
-      case "corte-editar": this.abrirPanel("izq", "capas"); document.getElementById("corte-e_min_m")?.focus(); break;
+      case "corte-editar": this.abrirPanel("capas"); document.getElementById("corte-e_min_m")?.focus(); break;
       case "med-copiar": void this.copiarMediciones(); break;
       case "med-borrar": this.limpiarMedicion(); break;
       case "comparar": void this.alternarComparacion(); break;
@@ -518,11 +527,23 @@ export class App {
   }
 
   /** Abre un dock lateral (saliendo del modo lienzo si hace falta) y elige su pestaña, dejando el foco en ella. */
-  private abrirPanel(region: "izq" | "der", pestana: string): void {
-    if (this.panelesOcultos) this.alternarPaneles();
+  private abrirPanel(id: string): void {
+    const region = this.docks.ubicacion(id);
+    if (!region) return;
+    if (this.panelesOcultos && region !== "inf") this.alternarPaneles();
     this.shell.alternarDock(region, true);
     this.esc.redimensionar();
-    (region === "izq" ? this.tabsIzq : this.tabsDer).seleccionar(pestana, true);
+    this.docks.seleccionar(id, true);
+  }
+
+  /** Selecciona un panel en su dock sin abrir el dock ni mover el foco (p. ej. al cambiar de modo). */
+  private mostrarPanel(id: string): void {
+    this.docks.seleccionar(id);
+  }
+
+  private panelActivoDe(id: string): string {
+    const r = this.docks.ubicacion(id);
+    return r ? this.docks.tabs[r].actual : "";
   }
 
   // ------------------------------------------------------------------ acciones
@@ -544,9 +565,9 @@ export class App {
       this.cursorBoceto = null;
     }
     // el panel derecho sigue al modo: medir → Medición, boceto → Boceto; al salir vuelve a Propiedades
-    if (m === "medir") this.tabsDer.seleccionar("medicion");
-    else if (m === "boceto") this.tabsDer.seleccionar("boceto");
-    else if (antes !== "nav" && this.tabsDer.actual === (antes === "medir" ? "medicion" : "boceto")) this.tabsDer.seleccionar("propiedades");
+    if (m === "medir") this.mostrarPanel("medicion");
+    else if (m === "boceto") this.mostrarPanel("boceto");
+    else if (antes !== "nav" && this.panelActivoDe("propiedades") === (antes === "medir" ? "medicion" : "boceto")) this.mostrarPanel("propiedades");
     if (m === "boceto") this.cinta.seleccionar("boceto"); // D activa su pestaña de la cinta
     this.redibujarBoceto();
     this.pintarBarraCad();
@@ -597,15 +618,14 @@ export class App {
     this.esc.redimensionar();
   }
 
-  /** Cabecera provisional del dock inferior (T6): un botón que lo abre o pliega; las pestañas llegan en T8. Se crea una vez y solo se actualiza. */
+  /** Botón del dock inferior que lo abre o pliega (junto a las pestañas y al «⋯»); el listener se añade una vez y después solo se actualiza su estado. */
   private pintarDockInfCab(): void {
     if (!this.shell) return;
     const abierto = this.shell.visibles().inf;
-    let b = document.getElementById("dock-inf-alternar") as HTMLButtonElement | null;
-    if (!b) {
-      b = el("button", { type: "button", "aria-controls": "dock-inf-cuerpo", id: "dock-inf-alternar" });
+    const b = $("dock-inf-alternar");
+    if (!b.dataset.listo) {
+      b.dataset.listo = "1";
       b.addEventListener("click", () => this.ejecutar("dock-inf"));
-      reemplazar($("dock-inf-cab"), b);
     }
     b.setAttribute("aria-expanded", String(abierto));
     reemplazar(b, icono(abierto ? "abajo" : "arriba"), " Panel inferior");
@@ -1338,40 +1358,32 @@ export class App {
   private pintarBoceto(): void {
     const cont = $("boceto");
     if (this.modo !== "boceto") {
-      cont.innerHTML = `<h2>Boceto (D)</h2><p>${this.boceto?.elementos.length ?? 0} elemento(s) guardado(s) en este navegador.</p>`;
+      reemplazar(cont, el("h2", {}, "Boceto (D)"), el("p", {}, `${this.boceto?.elementos.length ?? 0} elemento(s) guardado(s) en este navegador.`));
       return;
     }
     const b = this.boceto!;
-    const bt = (id: string, txt: string, on: boolean) => `<button data-bt="${id}" aria-pressed="${on}">${txt}</button>`;
-    cont.innerHTML = `<h2>Boceto 3D</h2>
-      <div class="fila">${bt("Ruta", "Ruta", this.herramienta === "Ruta")}${bt("Nota", "Nota", this.herramienta === "Nota")}
-        <select id="sel-snap" aria-label="Modo de snap">${["Auto", "Eje", "Superficie"].map((s) => `<option ${s === this.snapModo ? "selected" : ""}>${s}</option>`).join("")}</select></div>
-      <div class="fila">Plano: ${(["A", "H", "V"] as const).map((p) => bt("plano-" + p, p, this.plano === p)).join("")}</div>
-      <div class="fila">Restricción: ${[["E", "E"], ["N", "N"], ["Z", "Z"], ["perp", "⟂"], ["orto", "Orto"]].map(([r, t]) => bt("rest-" + r, t, this.restriccion === r)).join("")}</div>
-      <div class="fila"><label>Pendiente <select id="sel-pend" aria-label="Pendiente predefinida">${[["", "—"], ["0", "0 %"], ["-0.5", "−0,5 %"], ["-1", "−1 %"], ["-2", "−2 %"], ["1", "+1 %"]].map(([v, t]) => `<option value="${v}" ${(this.pendientePct === null ? "" : String(this.pendientePct)) === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-        <label>Ø <select id="sel-diam" aria-label="Diámetro (mm)">${[63, 90, 110, 160, 200].map((d) => `<option ${d === this.diametro ? "selected" : ""}>${d}</option>`).join("")}</select> mm</label></div>
-      <div class="fila"><label>⌨ <input type="text" id="entrada-num" placeholder="3.5 · -1% · EL 99.9 · dE dN dZ" aria-label="Entrada numérica"/></label></div>
-      <div class="fila"><input type="text" id="nota-texto" placeholder="Texto de la nota" aria-label="Texto de la nota"/></div>
-      <p id="msg-boceto" role="status">${escaparHtml(this.mensajeBoceto || b.mensaje)}</p>
-      <p class="mono">Ruta activa: ${b.activo ? b.activo.puntos.length + " punto(s)" : "—"}${this.cursorBoceto ? ` · cursor ${this.cursorBoceto.map((v) => formatoEsCL(v, 3)).join(" ; ")} (${escaparHtml(this.cursorSnap)})` : ""}</p>
-      <ul class="lista" id="lista-boceto">${b.elementos.map((e) => `<li>#${e.id} ${e.tipo}${e.texto ? ": " + escaparHtml(e.texto) : ""} · ${e.puntos.length} pt <button data-del="${e.id}" aria-label="Borrar elemento ${e.id}">✕</button></li>`).join("")}</ul>
-      <div class="fila"><button id="exportar-boceto">Exportar JSON</button><button id="limpiar-boceto">Limpiar</button></div>`;
-    for (const el of cont.querySelectorAll<HTMLButtonElement>("button[data-bt]")) {
-      el.addEventListener("click", () => {
-        const id = el.dataset.bt!;
+    const bt = (id: string, txt: string, on: boolean) => {
+      const x = el("button", { type: "button", "data-bt": id, "aria-pressed": String(on) }, txt);
+      x.addEventListener("click", () => {
         if (id === "Ruta" || id === "Nota") this.herramienta = id;
         else if (id.startsWith("plano-")) this.plano = id.slice(6) as PlanoTrabajo;
         else if (id.startsWith("rest-")) this.restriccion = (this.restriccion === id.slice(5) ? "ninguna" : id.slice(5)) as Restriccion;
         this.pintarBoceto();
+        this.pintarBarraCad();
       });
-    }
-    $("sel-snap").addEventListener("change", (ev) => (this.snapModo = (ev.target as HTMLSelectElement).value as ModoSnap));
-    $("sel-pend").addEventListener("change", (ev) => {
-      const v = (ev.target as HTMLSelectElement).value;
-      this.pendientePct = v === "" ? null : Number(v);
+      return x;
+    };
+    const opciones = (valores: Array<[string, string]>, actual: string) => valores.map(([v, t]) => el("option", { value: v, selected: v === actual }, t));
+    const selSnap = el("select", { id: "sel-snap", "aria-label": "Modo de snap" }, ...["Auto", "Eje", "Superficie"].map((x) => el("option", { selected: x === this.snapModo }, x)));
+    selSnap.addEventListener("change", () => {
+      this.snapModo = selSnap.value as ModoSnap;
+      this.pintarBarraCad();
     });
-    $("sel-diam").addEventListener("change", (ev) => (this.diametro = Number((ev.target as HTMLSelectElement).value)));
-    const campo = $("entrada-num") as HTMLInputElement;
+    const selPend = el("select", { id: "sel-pend", "aria-label": "Pendiente predefinida" }, ...opciones([["", "—"], ["0", "0 %"], ["-0.5", "\u22120,5 %"], ["-1", "\u22121 %"], ["-2", "\u22122 %"], ["1", "+1 %"]], this.pendientePct === null ? "" : String(this.pendientePct)));
+    selPend.addEventListener("change", () => (this.pendientePct = selPend.value === "" ? null : Number(selPend.value)));
+    const selDiam = el("select", { id: "sel-diam", "aria-label": "Diámetro (mm)" }, ...[63, 90, 110, 160, 200].map((d) => el("option", { selected: d === this.diametro }, String(d))));
+    selDiam.addEventListener("change", () => (this.diametro = Number(selDiam.value)));
+    const campo = el("input", { type: "text", id: "entrada-num", placeholder: "3.5 · -1% · EL 99.9 · dE dN dZ", "aria-label": "Entrada numérica" });
     campo.addEventListener("keydown", (ev) => {
       if (ev.key === "Enter") {
         this.mensajeBoceto = this.aplicarEntradaNumerica(campo.value);
@@ -1380,19 +1392,41 @@ export class App {
         ($("entrada-num") as HTMLInputElement).focus();
       }
     });
-    for (const el of cont.querySelectorAll<HTMLButtonElement>("button[data-del]")) {
-      el.addEventListener("click", () => {
-        this.boceto!.borrar(Number(el.dataset.del));
-        this.redibujarBoceto();
-        this.pintarBoceto();
-      });
-    }
-    $("exportar-boceto").addEventListener("click", () => this.descargarBoceto());
-    $("limpiar-boceto").addEventListener("click", () => {
+    const lista = el(
+      "ul",
+      { class: "lista", id: "lista-boceto" },
+      ...b.elementos.map((e) => {
+        const del = el("button", { type: "button", "data-del": e.id, "aria-label": `Borrar elemento ${e.id}` }, "✕");
+        del.addEventListener("click", () => {
+          this.boceto!.borrar(e.id);
+          this.redibujarBoceto();
+          this.pintarBoceto();
+        });
+        return el("li", {}, `#${e.id} ${e.tipo}${e.texto ? ": " + e.texto : ""} · ${e.puntos.length} pt `, del);
+      }),
+    );
+    const exportar = el("button", { type: "button", id: "exportar-boceto" }, "Exportar JSON");
+    exportar.addEventListener("click", () => this.descargarBoceto());
+    const limpiar = el("button", { type: "button", id: "limpiar-boceto" }, "Limpiar");
+    limpiar.addEventListener("click", () => {
       this.boceto!.limpiar();
       this.redibujarBoceto();
       this.pintarBoceto();
     });
+    reemplazar(
+      cont,
+      el("h2", {}, "Boceto 3D"),
+      el("div", { class: "fila" }, bt("Ruta", "Ruta", this.herramienta === "Ruta"), bt("Nota", "Nota", this.herramienta === "Nota"), selSnap),
+      el("div", { class: "fila" }, "Plano: ", ...(["A", "H", "V"] as const).map((p) => bt("plano-" + p, p, this.plano === p))),
+      el("div", { class: "fila" }, "Restricción: ", ...[["E", "E"], ["N", "N"], ["Z", "Z"], ["perp", "\u27c2"], ["orto", "Orto"]].map(([r, t]) => bt("rest-" + r, t, this.restriccion === r))),
+      el("div", { class: "fila" }, el("label", {}, "Pendiente ", selPend), el("label", {}, "Ø ", selDiam, " mm")),
+      el("div", { class: "fila" }, el("label", {}, "⌨ ", campo)),
+      el("div", { class: "fila" }, el("input", { type: "text", id: "nota-texto", placeholder: "Texto de la nota", "aria-label": "Texto de la nota" })),
+      el("p", { id: "msg-boceto", role: "status" }, this.mensajeBoceto || b.mensaje),
+      el("p", { class: "mono" }, `Ruta activa: ${b.activo ? b.activo.puntos.length + " punto(s)" : "—"}${this.cursorBoceto ? ` · cursor ${this.cursorBoceto.map((v) => formatoEsCL(v, 3)).join(" ; ")} (${this.cursorSnap})` : ""}`),
+      lista,
+      el("div", { class: "fila" }, exportar, limpiar),
+    );
   }
 
   private descargarBoceto(): void {
