@@ -116,13 +116,18 @@ button.cerrar-hoja { display: none; flex: none; align-items: center; gap: var(--
 h2 { font-size: var(--fs-13); margin: var(--esp-3) 0 var(--esp-2); }
 
 /* controles: borde fuerte (1.4.11), objetivo mínimo (2.5.8), 44 px con pointer:coarse */
-button, select, input[type="text"], textarea {
+button, select, input[type="text"], input[type="search"], textarea {
   font: inherit; color: var(--text); background: var(--surface);
   border: 1px solid var(--border-strong); border-radius: var(--radio-2); padding: 3px var(--esp-3);
   min-height: var(--control-h);
 }
 button { cursor: pointer; min-width: var(--objetivo-min); }
-input[type="checkbox"] { width: var(--objetivo-min); height: var(--objetivo-min); margin: 0; flex: none; }
+/* casilla propia (D-15): 1 rem, borde 1 px --border-strong (≥3:1 sobre --surface en ambos temas), marcada en --primary con el visto en --on-primary; la fila mide ≥ --objetivo-min (24 px) */
+input[type="checkbox"] { appearance: none; -webkit-appearance: none; position: relative; width: 1rem; height: 1rem; margin: 0; flex: none; border: 1px solid var(--border-strong); border-radius: var(--radio-1); background: var(--surface); cursor: pointer; }
+input[type="checkbox"]:checked { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+input[type="checkbox"]:checked::after { content: ""; position: absolute; inset: 0; background: var(--on-primary); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+label.fila, label:has(> input[type="checkbox"]) { min-height: var(--objetivo-min); }
+label:has(> input[type="checkbox"]):not(.fila-capa) { display: inline-flex; align-items: center; gap: var(--esp-2); }
 /* activo: borde inferior de 3 px (NO box-shadow: forced-colors lo anula) + fondo de selección; el significado no depende del color (ficha, anexo) */
 button[aria-pressed="true"], button.activo { background: var(--sel-bg); color: var(--text); border-color: var(--sel-borde); border-bottom: 3px solid var(--tab-activa); }
 button[role="tab"][aria-selected="true"] { background: var(--surface); color: var(--text); border-color: var(--border-strong); border-bottom: 3px solid var(--tab-activa); font-weight: 600; }
@@ -194,7 +199,7 @@ h3, .sec-titulo { font-size: var(--fs-12); font-weight: 600; text-transform: upp
 .bloque { margin-bottom: var(--esp-4); }
 .nota { font-size: var(--fs-12); color: var(--text-muted); margin: var(--esp-2) 0; }
 textarea { width: 100%; font-size: var(--fs-12); resize: vertical; }
-input[type="text"], select { max-width: 100%; }
+input[type="text"], input[type="search"], select { max-width: 100%; }
 
 /* pestañas ARIA de los paneles */
 .pestanas { display: flex; flex-wrap: wrap; gap: var(--esp-1); margin-bottom: var(--esp-3); }
@@ -296,7 +301,9 @@ button.vista-tarjeta img { display: block; width: 160px; height: 90px; max-width
   .muestra, .swatch { forced-color-adjust: none; }
   .estado, .estado-msg { border: 1px solid CanvasText; }
   .estado-fixture { border-style: dashed; }
-  button, select, input[type="text"], textarea { border: 1px solid ButtonText; }
+  button, select, input[type="text"], input[type="search"], textarea { border: 1px solid ButtonText; }
+  input[type="checkbox"] { appearance: auto; -webkit-appearance: auto; }
+  input[type="checkbox"]:checked::after { display: none; }
   button[aria-pressed="true"], button[role="tab"][aria-selected="true"] { border-bottom: 3px solid HighlightText; }
 }
 /* rejilla de propiedades (T9): 3 columnas nombre / valor / unidad; cifras tabulares a la derecha; categorías plegables */
