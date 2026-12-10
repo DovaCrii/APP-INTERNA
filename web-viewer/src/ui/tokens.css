@@ -47,11 +47,11 @@
   --lienzo-escena: #d5dbe1;
 
   /* ---- visor v3 (encargo 10): fuera de ESPEC v01 salvo donde se indica; pares verificados en test/contraste.test.ts ---- */
-  --surface-3: #dde9f3; /* tercera elevación de superficie (cabeceras de tabla y de dock) */
-  --hover-bg: #e1eef8; /* fondo de hover */
-  --sel-bg: #cfe3f5; /* fila o elemento seleccionado (siempre con borde y aria-selected, no solo color) */
+  --surface-3: #e3eef7; /* tercera elevación de superficie (cabeceras de tabla y de dock) */
+  --hover-bg: #eef5fb; /* fondo de hover */
+  --sel-bg: #e0ecf6; /* fila o elemento seleccionado (siempre con borde y aria-selected, no solo color); lo bastante claro para que text-subtle llegue a 4,5 */
   --sel-borde: #1f6fa8;
-  --pulsado-bg: #c4d9ec; /* botón en :active */
+  --pulsado-bg: #d3e3f1; /* botón en :active */
   --tab-activa: #1f6fa8; /* borde inferior de 3 px de la pestaña activa */
   --divisor: #c8d3de;
   --divisor-activo: #1f6fa8;
@@ -193,7 +193,7 @@ html[data-densidad="comoda"] {
     --info-bg: #0b2a4d; /* fuera de ESPEC v01: ídem */
     --surface-3: #1c3856; /* v3, fuera de ESPEC v01: tercera elevación de superficie oscura (cabeceras de tabla y de dock) */
     --hover-bg: #1a3350; /* v3, fuera de ESPEC v01: fondo de hover sobre superficies oscuras */
-    --sel-bg: #1f4a73; /* v3, fuera de ESPEC v01: fila o elemento seleccionado (se acompaña de borde y de aria-selected) */
+    --sel-bg: #1b3f63; /* v3, fuera de ESPEC v01: fila o elemento seleccionado (se acompaña de borde y de aria-selected) */
     --sel-borde: #84caff;
     --pulsado-bg: #26527e; /* v3, fuera de ESPEC v01: botón en :active */
     --tab-activa: #58b7e6; /* v3: borde inferior de 3 px de la pestaña activa */
@@ -236,7 +236,7 @@ html[data-densidad="comoda"] {
   --info-bg: #0b2a4d; /* fuera de ESPEC v01: ídem */
   --surface-3: #1c3856; /* v3, fuera de ESPEC v01: tercera elevación de superficie oscura (cabeceras de tabla y de dock) */
   --hover-bg: #1a3350; /* v3, fuera de ESPEC v01: fondo de hover sobre superficies oscuras */
-  --sel-bg: #1f4a73; /* v3, fuera de ESPEC v01: fila o elemento seleccionado (se acompaña de borde y de aria-selected) */
+  --sel-bg: #1b3f63; /* v3, fuera de ESPEC v01: fila o elemento seleccionado (se acompaña de borde y de aria-selected) */
   --sel-borde: #84caff;
   --pulsado-bg: #26527e; /* v3, fuera de ESPEC v01: botón en :active */
   --tab-activa: #58b7e6; /* v3: borde inferior de 3 px de la pestaña activa */
