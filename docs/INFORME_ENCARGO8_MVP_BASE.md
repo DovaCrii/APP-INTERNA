@@ -147,3 +147,37 @@ La plataforma no valida EPSG ni datum; el vínculo no es una transformación geo
 
 ## Conteos
 pytest sin e2e 742 a 849 (2 omitidas); Vitest 409 a 409; e2e Django 2 pasan (1 omitida); esquemas 23 a 25; fixtures previos válidos con el mismo conteo (4 de los 5 contratos tocados con fixtures, comprobados en `test_contratos_aditivos_g1`). No se afirma «sin regresiones»: pasan las pruebas existentes.
+
+---
+
+# Quinta parte: ficha de rescate de Aero* (T1 a T7; Sonnet 5.5, `claude-sonnet-5-5`)
+
+Commits `R-T1` a `R-T6` más este informe (T7), en `encargo-11-mvp-base`, sin push. No se implementó ODA, IA, enlaces públicos, auditoría encadenada ni respaldo de p340: solo dirección aprobada en el ADR 0033.
+
+## Qué se hizo
+- ADR 0033 (PROPUESTO): enmienda ADR 0028 (L14-15) y ADR 0010 (L17); cita ADR 0004 y 0032. Numeral libre en todas las ramas (`git log --all`).
+- `server/jej_topo/ifc_georef.py` (Python puro): `normalizar_map_conversion`, `grados_compuestos`, `situa`, `epsg_de_nombre` y `parametros_desde_map_conversion`. Un subproceso comprueba que importarlo no carga `ifcopenshell`.
+- `worker/jej_worker/ifc_cabecera.py`: lector con ifcopenshell; IFC2X3 da vía vacía sin excepción.
+- `jej_topo.ingreso.sugerir_declaracion_ifc`: siempre PENDIENTE_DECLARAR; caso C con vínculo informativo y aviso de puntos de comprobación; ninguna salida contiene VINCULADO ni EPSG_VALIDADO.
+- `docs/PROCEDENCIA.md`: dos filas nuevas. AeroBim re-verificado: HEAD `b7ded835434255c1bff86dbffa71ec873d92495e`, `ifc.py` sin cambios locales (`git status --porcelain` vacío) e idéntico entre `b7ded83` y su último commit propio `82a9b37`.
+
+## Efecto sobre coordenadas, unidades y precisión
+Ninguno sobre geo-core. Desde el commit previo a este encargo, `git diff` es vacío en `geo.py`, `web-viewer/`, `reglas.py`, `contracts/` y `CLAUDE.md`. `parametros_desde_map_conversion` produce parámetros para `vinculo.aplicar` (metros): golden contra la fórmula IFC ±0,01 mm en 1000 puntos por cada combinación de unidades; +50 mm inyectados se delatan con `vinculo.residuos`.
+
+## Control negativo del signo
+`(0, -30, 0)` da −0,5 (el original daba +0,5); signos mezclados dan None.
+
+## Desviaciones
+1. T2 y T5 van en un solo commit (`R-T2+T5`): las funciones de T5 viven en el mismo archivo.
+2. `ifcopenshell` solo está en el entorno pixi `geo` (no instalado aquí). Las pruebas del worker usan `importorskip` y se omiten en el entorno por defecto; las corrí con el `ifcopenshell` 0.8.5 del venv de AeroBim (solo lectura, vía `PYTHONPATH`): 4 pasan. En CI por defecto quedan omitidas.
+3. La verificación «`git diff --stat main` vacío» no puede cumplirse a la letra: la rama ya lleva el trabajo aprobado de G1 y 11b (contratos nuevos). Se verificó contra el commit previo a este encargo: vacío.
+4. `grados_compuestos` rechaza signos mezclados (p. ej. `(-33, 26, 15)` da None): IFC exige el mismo signo en todos los componentes; el original lo aceptaba. Decisión conservadora, revisable.
+5. La IFC2X3 de prueba se escribe como texto STEP porque la API de ifcopenshell exige usuario y aplicación en ese esquema.
+6. `Scale` se toma como factor aplicado a coordenadas en unidades locales que da unidades del mapa (k = s·Um/Ul); su semántica en IFC4.3 es NV. Con mm locales, m del mapa y Scale = 1 sale k = 1000 y el vínculo lo rechaza («revise unidades»).
+
+## Límites (no afirmar lo contrario)
+El IFC no valida un vínculo (R1/R5 de G1); no hay exactitud absoluta; semántica de `Scale` NV; C-17 (pedir DXF) y C-14 (IA apagada) siguen vigentes; no se afirma «sin regresiones».
+
+## Conteos
+pytest sin e2e 849 a 880 (3 omitidas; antes 2); Vitest 409 a 409; e2e Django 2 pasan; esquemas 25 a 25 (sin cambios en `contracts/`).
+
