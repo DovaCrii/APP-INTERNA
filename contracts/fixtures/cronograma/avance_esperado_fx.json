@@ -1,0 +1,272 @@
+{
+  "es_fixture": true,
+  "nota": "Oráculo calculado aparte con math.dist sobre linea_fx_v1.route.json (sin usar jej_kernel.avance). Pesos = peso_valor del CSV fx_cronograma.csv; longitud derivada = suma de |eje 3D| de los tramos vinculados; completado/verificado a la fecha de corte.",
+  "entradas": {
+    "route": "linea_fx/linea_fx_v1.route.json",
+    "cronograma": "cronograma/fx_cronograma.csv",
+    "linea": "FX-L1",
+    "design_version_numero": 1,
+    "parametros": {
+      "c3_dia_corte": {
+        "valor": 5,
+        "unidad": "dia_iso",
+        "procedencia": "FIXTURE",
+        "fuente": "fixture sintético",
+        "motivo": "viernes"
+      },
+      "c3_distribucion_plan": {
+        "valor": "LINEAL_DIAS",
+        "procedencia": "FIXTURE",
+        "fuente": "fixture sintético",
+        "motivo": ""
+      }
+    },
+    "declaraciones": [
+      {
+        "tramo_id": "FX-L1-S01",
+        "completado": true,
+        "fecha_declaracion": "2026-12-15",
+        "declarado_por": "U-0002",
+        "verificado_por": "U-0003",
+        "fecha_verificacion": "2026-12-16"
+      },
+      {
+        "tramo_id": "FX-L1-S02",
+        "completado": true,
+        "fecha_declaracion": "2026-12-16",
+        "declarado_por": "U-0002",
+        "verificado_por": "U-0002",
+        "fecha_verificacion": "2026-12-17"
+      },
+      {
+        "tramo_id": "FX-L1-S03",
+        "completado": true,
+        "fecha_declaracion": "2026-12-17",
+        "declarado_por": "U-0004",
+        "verificado_por": null,
+        "fecha_verificacion": null
+      },
+      {
+        "tramo_id": "FX-L1-S04",
+        "completado": true,
+        "fecha_declaracion": "2026-12-19",
+        "declarado_por": "U-0004",
+        "verificado_por": "U-0003",
+        "fecha_verificacion": "2026-12-22"
+      },
+      {
+        "tramo_id": "FX-L1-S05",
+        "completado": true,
+        "fecha_declaracion": "2026-12-22",
+        "declarado_por": "U-0004",
+        "verificado_por": null,
+        "fecha_verificacion": null
+      },
+      {
+        "tramo_id": "FX-L1-S06",
+        "completado": true,
+        "fecha_declaracion": "2026-12-22",
+        "declarado_por": "U-0004",
+        "verificado_por": "U-0003",
+        "fecha_verificacion": "2026-12-24"
+      },
+      {
+        "tramo_id": "FX-L1-S07",
+        "completado": true,
+        "fecha_declaracion": "2026-12-23",
+        "declarado_por": "U-0002",
+        "verificado_por": null,
+        "fecha_verificacion": null
+      },
+      {
+        "tramo_id": "FX-L1-S08",
+        "completado": true,
+        "fecha_declaracion": "2026-12-26",
+        "declarado_por": "U-0002",
+        "verificado_por": null,
+        "fecha_verificacion": null
+      }
+    ]
+  },
+  "longitudes_m": {
+    "FX-L1-S01": 10.000499988,
+    "FX-L1-S02": 10.000499988,
+    "FX-L1-S03": 10.000499988,
+    "FX-L1-S04": 10.000124999,
+    "FX-L1-S05": 10.000124999,
+    "FX-L1-S06": 10.000499988,
+    "FX-L1-S07": 10.000499988,
+    "FX-L1-S08": 10.000499988,
+    "FX-L1-S09": 10.000499988,
+    "FX-L1-S10": 10.000499988,
+    "FX-L1-S11": 10.000499988
+  },
+  "casos": [
+    {
+      "fecha_corte": "2026-12-18",
+      "estado": "COMPLETO",
+      "global": {
+        "peso_total_m": 110.0,
+        "programado_pct": 36.3636,
+        "real_declarado_pct": 27.273,
+        "real_verificado_pct": 9.091,
+        "desviacion_pct": -9.0906
+      },
+      "tareas": [
+        {
+          "id_externo": "FX-T1",
+          "longitud_derivada_m": 40.001625,
+          "programado_pct": 100.0,
+          "real_declarado_pct": 75.0007,
+          "real_verificado_pct": 25.0002,
+          "desviacion_pct": -24.9993
+        },
+        {
+          "id_externo": "FX-T2",
+          "longitud_derivada_m": 70.003125,
+          "programado_pct": 0.0,
+          "real_declarado_pct": 0.0,
+          "real_verificado_pct": 0.0,
+          "desviacion_pct": 0.0
+        }
+      ]
+    },
+    {
+      "fecha_corte": "2026-12-25",
+      "estado": "COMPLETO",
+      "global": {
+        "peso_total_m": 110.0,
+        "programado_pct": 100.0,
+        "real_declarado_pct": 63.6362,
+        "real_verificado_pct": 27.2726,
+        "desviacion_pct": -36.3638
+      },
+      "tareas": [
+        {
+          "id_externo": "FX-T1",
+          "longitud_derivada_m": 40.001625,
+          "programado_pct": 100.0,
+          "real_declarado_pct": 100.0,
+          "real_verificado_pct": 49.9995,
+          "desviacion_pct": 0.0
+        },
+        {
+          "id_externo": "FX-T2",
+          "longitud_derivada_m": 70.003125,
+          "programado_pct": 100.0,
+          "real_declarado_pct": 42.8568,
+          "real_verificado_pct": 14.2858,
+          "desviacion_pct": -57.1432
+        }
+      ]
+    },
+    {
+      "fecha_corte": "2026-12-11",
+      "estado": "COMPLETO",
+      "global": {
+        "peso_total_m": 110.0,
+        "programado_pct": 0.0,
+        "real_declarado_pct": 0.0,
+        "real_verificado_pct": 0.0,
+        "desviacion_pct": 0.0
+      },
+      "tareas": [
+        {
+          "id_externo": "FX-T1",
+          "longitud_derivada_m": 40.001625,
+          "programado_pct": 0.0,
+          "real_declarado_pct": 0.0,
+          "real_verificado_pct": 0.0,
+          "desviacion_pct": 0.0
+        },
+        {
+          "id_externo": "FX-T2",
+          "longitud_derivada_m": 70.003125,
+          "programado_pct": 0.0,
+          "real_declarado_pct": 0.0,
+          "real_verificado_pct": 0.0,
+          "desviacion_pct": 0.0
+        }
+      ]
+    },
+    {
+      "fecha_corte": "2026-12-23",
+      "estado": "COMPLETO",
+      "global": {
+        "peso_total_m": 110.0,
+        "programado_pct": 84.0909,
+        "real_declarado_pct": 63.6362,
+        "real_verificado_pct": 18.1816,
+        "desviacion_pct": -20.4547
+      },
+      "tareas": [
+        {
+          "id_externo": "FX-T1",
+          "longitud_derivada_m": 40.001625,
+          "programado_pct": 100.0,
+          "real_declarado_pct": 100.0,
+          "real_verificado_pct": 49.9995,
+          "desviacion_pct": 0.0
+        },
+        {
+          "id_externo": "FX-T2",
+          "longitud_derivada_m": 70.003125,
+          "programado_pct": 75.0,
+          "real_declarado_pct": 42.8568,
+          "real_verificado_pct": 0.0,
+          "desviacion_pct": -32.1432
+        }
+      ]
+    },
+    {
+      "fecha_corte": "2026-12-18",
+      "estado": "COMPLETO",
+      "global": {
+        "peso_total_m": 110.0,
+        "programado_pct": null,
+        "real_declarado_pct": 27.273,
+        "real_verificado_pct": 9.091,
+        "desviacion_pct": null
+      },
+      "tareas": [
+        {
+          "id_externo": "FX-T1",
+          "longitud_derivada_m": 40.001625,
+          "programado_pct": null,
+          "real_declarado_pct": 75.0007,
+          "real_verificado_pct": 25.0002,
+          "desviacion_pct": null
+        },
+        {
+          "id_externo": "FX-T2",
+          "longitud_derivada_m": 70.003125,
+          "programado_pct": null,
+          "real_declarado_pct": 0.0,
+          "real_verificado_pct": 0.0,
+          "desviacion_pct": null
+        }
+      ],
+      "sin_metodo_de_distribucion": true
+    }
+  ],
+  "curva_esperada": [
+    {
+      "fecha": "2026-12-11",
+      "programado_pct": 0.0,
+      "real_declarado_pct": 0.0,
+      "real_verificado_pct": 0.0
+    },
+    {
+      "fecha": "2026-12-18",
+      "programado_pct": 36.3636,
+      "real_declarado_pct": 27.273,
+      "real_verificado_pct": 9.091
+    },
+    {
+      "fecha": "2026-12-25",
+      "programado_pct": 100.0,
+      "real_declarado_pct": 63.6362,
+      "real_verificado_pct": 27.2726
+    }
+  ]
+}

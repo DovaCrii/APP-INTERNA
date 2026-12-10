@@ -25,7 +25,9 @@
         "cont_largo_min_m": { "$ref": "#/$defs/p_m" },
         "imp_tol_extremo_mm": { "$ref": "#/$defs/p_mm" },
         "imp_tol_insercion_mm": { "$ref": "#/$defs/p_mm" },
-        "c1_tol_pos_mm": { "$ref": "#/$defs/p_mm" }
+        "c1_tol_pos_mm": { "$ref": "#/$defs/p_mm" },
+        "c3_dia_corte": { "$ref": "#/$defs/c3_dia_corte" },
+        "c3_distribucion_plan": { "$ref": "#/$defs/c3_distribucion_plan" }
       }
     },
     "relojes": { "$ref": "urn:jej:schema:common:1#/$defs/relojes" }
@@ -35,6 +37,29 @@
     "properties": { "parametros": { "patternProperties": { "^.*$": { "properties": { "procedencia": { "const": "INFORMADO_PERSONA" } } } } } }
   },
   "$defs": {
+    "c3_dia_corte": {
+      "type": "object", "additionalProperties": false,
+      "description": "OPCIONAL. Día de la semana (ISO 1=lunes..7=domingo) del corte semanal de avance C3, declarado por el usuario con fuente.",
+      "required": ["valor", "unidad", "procedencia", "fuente", "motivo"],
+      "properties": {
+        "valor": { "type": "integer", "minimum": 1, "maximum": 7 },
+        "unidad": { "const": "dia_iso" },
+        "procedencia": { "enum": ["INFORMADO_PERSONA", "FIXTURE"] },
+        "fuente": { "type": "string", "minLength": 1 },
+        "motivo": { "type": "string" }
+      }
+    },
+    "c3_distribucion_plan": {
+      "type": "object", "additionalProperties": false,
+      "description": "OPCIONAL. Método de distribución del avance programado dentro de cada tarea. LINEAL_DIAS = lineal en días calendario, inicio y fin inclusive.",
+      "required": ["valor", "procedencia", "fuente", "motivo"],
+      "properties": {
+        "valor": { "enum": ["LINEAL_DIAS"] },
+        "procedencia": { "enum": ["INFORMADO_PERSONA", "FIXTURE"] },
+        "fuente": { "type": "string", "minLength": 1 },
+        "motivo": { "type": "string" }
+      }
+    },
     "base": {
       "type": "object", "additionalProperties": false,
       "required": ["valor", "unidad", "procedencia", "fuente", "motivo"],
