@@ -7,6 +7,16 @@
     "ANTHROPIC_DEFAULT_SONNET_MODEL": "claude-sonnet-5-5"
   },
   "permissions": {
+    "allow": [
+      "Bash(pixi run *)",
+      "PowerShell(pixi run *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "PowerShell(git status *)",
+      "PowerShell(git diff *)",
+      "PowerShell(git log *)"
+    ],
     "deny": [
       "Read(/.pixi/**)",
       "Read(/web-viewer/node_modules/**)",
