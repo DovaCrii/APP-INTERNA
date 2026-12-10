@@ -20,12 +20,13 @@ import hashlib
 import io
 import json
 import math
-from datetime import date
+from datetime import date, datetime
 
 from jej_kernel import canonico, consulta_elementos, contratos, ruta
 
 DISTRIBUCIONES = ("LINEAL_DIAS",)
 DECIMALES_PCT = 4
+_CAMPOS_CURVA = ("programado_pct", "real_declarado_pct", "real_verificado_pct")
 QUE_NO_DEMUESTRA = [
     "El avance físico es una razón de longitudes de eje de tramos declarados; no mide calidad, costo ni "
     "cumplimiento contractual.",
@@ -96,6 +97,22 @@ def _fecha(s) -> date | None:
         return None
 
 
+def _instante(s) -> datetime | None:
+    """ISO-8601 con zona (`Z` o desfase) -> datetime con zona; None si falta o no es válido."""
+    if not isinstance(s, str):
+        return None
+    try:
+        d = datetime.fromisoformat(s.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return d if d.tzinfo is not None else None
+
+
+def _dmy(iso: str) -> str:
+    """AAAA-MM-DD... -> dd-mm-aaaa (la fecha tal como viene escrita, sin convertir zona)."""
+    return f"{iso[8:10]}-{iso[5:7]}-{iso[0:4]}"
+
+
 def _pct(x: float) -> float:
     return round(100.0 * x, DECIMALES_PCT)
 
@@ -132,8 +149,13 @@ def _frac_programada(t: dict, d: date) -> float:
     return ((d - ini).days + 1) / ((fin - ini).days + 1)
 
 
-def _estado_tramo(eventos: list[dict], d: date) -> tuple[bool, bool]:
-    """(completado, verificado) a la fecha d, según el último evento con fecha <= d."""
+def _estado_tramo(
+    eventos: list[dict], d: date, conocido_a: datetime | None = None
+) -> tuple[bool, bool]:
+    """(completado, verificado) a la fecha d, según el último evento con fecha <= d.
+
+    Con `conocido_a`, una verificación registrada después de ese instante no cuenta como verificada.
+    """
     ultimo = None
     for ev in eventos:  # ordenados por (fecha, orden de entrada)
         if ev["_f"] <= d:
@@ -142,7 +164,56 @@ def _estado_tramo(eventos: list[dict], d: date) -> tuple[bool, bool]:
         return False, False
     v, fv = ultimo.get("verificado_por"), ultimo["_fv"]
     ok = bool(v) and v != ultimo["declarado_por"] and fv is not None
+    if ok and conocido_a is not None and ultimo["_ve"] is not None and ultimo["_ve"] > conocido_a:
+        ok = False  # se verificó (en el registro) después de lo que este corte podía saber
     return True, bool(ok and ultimo["_f"] <= fv <= d)
+
+
+def _avisos_tardios(alertas, ref, lista, previo) -> None:
+    """Registros y verificaciones hechos DESPUÉS de emitir el corte previo sobre hechos con fecha <= ese corte."""
+    if previo is None:
+        return
+    k_fecha, k_en = previo["fecha_corte"], _instante(previo["emitido_en"])
+    for e in lista:
+        if e["_f"].isoformat() > k_fecha:
+            continue  # es avance nuevo, no tardío
+        if e["_re"] is not None and e["_re"] > k_en:
+            que = "completado" if e["completado"] else "declarado no completado"
+            alertas.append(
+                _alerta(
+                    "AVANCE_REGISTRADO_TRAS_CORTE", "AVISO", ref,
+                    f"{que} el {_dmy(e['fecha_declaracion'])}, registrado {_dmy(e['registrado_en'])} "
+                    f"después del corte {_dmy(k_fecha)}; ese corte no cambió y este lo incluye. "
+                    f"Motivo: {e.get('motivo_registro', '')}",
+                )
+            )  # fmt: skip
+        if (
+            e["_ve"] is not None
+            and e["_ve"] > k_en
+            and e["_fv"] is not None
+            and e["_fv"].isoformat() <= k_fecha
+        ):
+            alertas.append(
+                _alerta(
+                    "VERIFICACION_TRAS_CORTE", "AVISO", ref,
+                    f"verificado el {_dmy(e['fecha_verificacion'])}, registrado {_dmy(e['verificado_en'])} "
+                    f"después del corte {_dmy(k_fecha)}; ese corte no cambió. "
+                    f"Motivo: {e.get('motivo_verificacion', '')}",
+                )
+            )  # fmt: skip
+
+
+def _aviso_anulacion(alertas, dec, f, a_en, previo) -> None:
+    k_fecha, k_en = previo["fecha_corte"], _instante(previo["emitido_en"])
+    if f.isoformat() > k_fecha or a_en <= k_en:
+        return
+    alertas.append(
+        _alerta(
+            "AVANCE_ANULADO_TRAS_CORTE", "AVISO", str(dec["tramo_id"]),
+            f"declaración del {_dmy(dec['fecha_declaracion'])} anulada {_dmy(dec['anulada_en'])}; "
+            f"el corte {_dmy(k_fecha)} la contó y no cambió. Motivo: {dec.get('motivo_anulacion', '')}",
+        )
+    )  # fmt: skip
 
 
 # --------------------------------------------------------------------------- cálculo
@@ -159,8 +230,19 @@ def calcular_avance(
     fecha_corte: str,
     fechas_curva: list[str],
     es_fixture: bool,
+    conocido_a: str | None = None,
+    cortes_emitidos: list[dict] | None = None,
 ) -> dict:
     """Calcula el corte C3 (salida validable contra `progress-cut/1`).
+
+    Opcionales (ADR 0031; sin ellos el cálculo es el de siempre):
+    - `conocido_a`: instante ISO con zona. Una declaración cuenta solo si `registrado_en` <= conocido_a y no
+      estaba anulada (`anulada_en` <= conocido_a); una verificación registrada después no cuenta como verificada.
+      Sin `conocido_a` cuenta todo lo registrado salvo lo anulado.
+    - `cortes_emitidos`: [{"fecha_corte", "emitido_en", "global"}] ya emitidos de la línea. Sus puntos de la
+      curva se toman congelados (no se recalculan) y los registros tardíos se informan como alertas AVISO.
+    - Claves opcionales de cada declaración: `registrado_en`, `verificado_en`, `anulada_en`,
+      `motivo_registro`, `motivo_verificacion`, `motivo_anulacion`.
 
     - `tareas`: filas de `leer_cronograma_csv`.
     - `parametros`: {"c3_dia_corte": {...}|None, "c3_distribucion_plan": {...}|None} (de project-parameters).
@@ -170,6 +252,13 @@ def calcular_avance(
     corte = _fecha(fecha_corte)
     if corte is None:
         raise ValueError("fecha_corte inválida")
+    conocido = _instante(conocido_a) if conocido_a is not None else None
+    if conocido_a is not None and conocido is None:
+        raise ValueError("conocido_a inválido (ISO-8601 con zona)")
+    previos = sorted(cortes_emitidos or [], key=lambda k: k["fecha_corte"])
+    if conocido is not None:  # solo los cortes que ya existían en ese instante
+        previos = [k for k in previos if _instante(k["emitido_en"]) <= conocido]
+    previo = previos[-1] if previos else None
     curva_f = sorted({date.fromisoformat(f) for f in fechas_curva})
     metodo = _metodo(parametros)
     alertas: list[dict] = []
@@ -184,11 +273,18 @@ def calcular_avance(
 
     # eventos de avance válidos por tramo
     eventos: dict[str, list[dict]] = {}
+    anulaciones: list[tuple] = []
     for n, dec in enumerate(declaraciones):
         ref = str(dec.get("tramo_id"))
         f, fv = _fecha(dec.get("fecha_declaracion")), _fecha(dec.get("fecha_verificacion"))
+        r_en, v_en, a_en = (
+            _instante(dec.get(k)) for k in ("registrado_en", "verificado_en", "anulada_en")
+        )
         if (
-            not isinstance(dec.get("completado"), bool)
+            (dec.get("registrado_en") is not None and r_en is None)
+            or (dec.get("verificado_en") is not None and v_en is None)
+            or (dec.get("anulada_en") is not None and a_en is None)
+            or not isinstance(dec.get("completado"), bool)
             or f is None
             or not str(dec.get("declarado_por") or "").strip()
             or (dec.get("fecha_verificacion") is not None and fv is None)
@@ -215,9 +311,21 @@ def calcular_avance(
                     "quien verifica es quien declaró: no cuenta como verificado",
                 )
             )
-        eventos.setdefault(ref, []).append({**dec, "_f": f, "_fv": fv, "_n": n})
+        # Lo que este corte NO podía saber se deja fuera (ADR 0031): registro posterior o anulación ya hecha.
+        if conocido is not None and r_en is not None and r_en > conocido:
+            continue
+        if a_en is not None and (conocido is None or a_en <= conocido):
+            if previo is not None and r_en is not None and r_en <= _instante(previo["emitido_en"]):
+                anulaciones.append((dec, f, a_en))
+            continue
+        ev = {**dec, "_f": f, "_fv": fv, "_n": n, "_re": r_en, "_ve": v_en}
+        eventos.setdefault(ref, []).append(ev)
     for lista in eventos.values():
-        lista.sort(key=lambda e: (e["_f"], e["_n"]))
+        lista.sort(key=lambda e: (e["_f"], e["_re"].isoformat() if e["_re"] else "", e["_n"]))
+    for ref, lista in sorted(eventos.items()):
+        _avisos_tardios(alertas, ref, lista, previo)
+    for dec, f, a_en in anulaciones:
+        _aviso_anulacion(alertas, dec, f, a_en, previo)
 
     # resolución de cada tarea
     res: dict[str, dict] = {}
@@ -310,7 +418,7 @@ def calcular_avance(
         dec = ver = 0.0
         detalle = []
         for i in r["ids"]:
-            c, v = _estado_tramo(eventos.get(i, []), d)
+            c, v = _estado_tramo(eventos.get(i, []), d, conocido)
             dec += longitud[i] if c else 0.0
             ver += longitud[i] if v else 0.0
             detalle.append(
@@ -395,13 +503,19 @@ def calcular_avance(
             "tareas_no_evaluadas": sorted(no_eval),
         }
     curva = []
+    congelados = {k["fecha_corte"]: k for k in previos}
     if evaluadas:
         for d in curva_f:
+            k = congelados.get(d.isoformat())
+            if k is not None:  # punto de un corte ya emitido: se toma tal cual, sin recalcular
+                if k.get("global"):
+                    curva.append(
+                        {"fecha": d.isoformat()}
+                        | {x: k["global"][x] for x in _CAMPOS_CURVA}
+                    )  # fmt: skip
+                continue
             a = agregado(d)
-            curva.append(
-                {"fecha": d.isoformat()}
-                | {k: a[k] for k in ("programado_pct", "real_declarado_pct", "real_verificado_pct")}
-            )
+            curva.append({"fecha": d.isoformat()} | {x: a[x] for x in _CAMPOS_CURVA})
 
     fechas_ev = [e["_f"] for ls in eventos.values() for e in ls if e["_f"] <= corte]
     ult = max(fechas_ev) if fechas_ev else None

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import copy
+import hashlib
 from pathlib import Path
 
 import pytest
@@ -307,3 +308,155 @@ def test_aislamiento_solo_importa_kernel_y_stdlib():
         elif isinstance(n, ast.ImportFrom) and n.module:
             mods.add(n.module.split(".")[0])
     assert mods <= {"__future__", "csv", "hashlib", "io", "json", "math", "datetime", "jej_kernel"}
+
+
+# --- ADR 0031: fecha del hecho y fecha de registro
+def _con_registro(decls, **extra_por_tramo):
+    """Copia de las declaraciones del oráculo con `registrado_en` (a las 08:00 locales del día del hecho)."""
+    out = copy.deepcopy(decls)
+    for d in out:
+        d["registrado_en"] = f"{d['fecha_declaracion']}T08:00:00-03:00"
+        if d["verificado_por"]:
+            d["verificado_en"] = f"{d['fecha_verificacion']}T08:00:00-03:00"
+        d.update(extra_por_tramo.get(d["tramo_id"], {}))
+    return out
+
+
+BASE = ORACULO["entradas"]["declaraciones"]
+
+
+def test_el_oraculo_no_cambia_con_los_parametros_nuevos_ausentes():
+    crudo = (CRON / "avance_esperado_fx.json").read_bytes()
+    blob = hashlib.sha1(b"blob %d\0" % len(crudo) + crudo).hexdigest()  # = git hash-object
+    assert blob == "e537e7119dae7691169b34c9832adb58f5e622d9"  # el oráculo de T-d2, byte a byte
+    sin = _calc("2026-12-18")
+    con = _calc(
+        "2026-12-18", decls=_con_registro(BASE)
+    )  # con registro pero sin conocido_a ni cortes
+    assert sin["global"] == con["global"] and sin["tareas"] == con["tareas"]
+
+
+def test_conocido_a_deja_fuera_lo_registrado_despues():
+    decls = _con_registro(BASE, **{"FX-L1-S03": {"registrado_en": "2026-12-20T09:00:00-03:00"}})
+    r_antes = _calc("2026-12-25", decls=decls)  # sin conocido_a: cuenta todo
+    r_conocido = avance.calcular_avance(
+        **_kw("2026-12-25", decls, conocido_a="2026-12-19T00:00:00-03:00")
+    )
+    s03 = lambda r: next(e for e in _tarea(r, "FX-T1")["elementos"] if e["id"] == "FX-L1-S03")  # noqa: E731
+    assert s03(r_antes)["completado"] is True and s03(r_conocido)["completado"] is False
+
+
+def _kw(corte, decls, **extra):
+    return dict(
+        proyecto="FX-PROY", linea="FX-L1", design_version_numero=1, route=route_v1(),
+        cronograma_sha256=avance.sha256_texto(CSV), tareas=_tareas(),
+        parametros=copy.deepcopy(ORACULO["entradas"]["parametros"]), declaraciones=decls,
+        fecha_corte=corte, fechas_curva=[corte], es_fixture=True, **extra,
+    )  # fmt: skip
+
+
+def test_anulada_no_cuenta_salvo_que_la_anulacion_sea_posterior_a_conocido_a():
+    decls = _con_registro(
+        BASE,
+        **{"FX-L1-S01": {"anulada_en": "2026-12-20T10:00:00-03:00", "motivo_anulacion": "error"}},
+    )
+    s01 = lambda r: next(e for e in _tarea(r, "FX-T1")["elementos"] if e["id"] == "FX-L1-S01")  # noqa: E731
+    assert s01(avance.calcular_avance(**_kw("2026-12-25", decls)))["completado"] is False
+    ok = avance.calcular_avance(**_kw("2026-12-18", decls, conocido_a="2026-12-19T00:00:00-03:00"))
+    assert s01(ok)["completado"] is True  # al 19 aún no estaba anulada
+    despues = avance.calcular_avance(
+        **_kw("2026-12-25", decls, conocido_a="2026-12-21T00:00:00-03:00")
+    )
+    assert s01(despues)["completado"] is False
+
+
+def test_verificacion_registrada_despues_de_conocido_a_no_cuenta_como_verificada():
+    decls = _con_registro(BASE, **{"FX-L1-S01": {"verificado_en": "2026-12-30T08:00:00-03:00"}})
+    s01 = lambda r: next(e for e in _tarea(r, "FX-T1")["elementos"] if e["id"] == "FX-L1-S01")  # noqa: E731
+    r = avance.calcular_avance(**_kw("2026-12-18", decls, conocido_a="2026-12-18T20:00:00-03:00"))
+    assert s01(r)["completado"] is True and s01(r)["verificado"] is False
+    r2 = avance.calcular_avance(**_kw("2026-12-18", decls))
+    assert s01(r2)["verificado"] is True
+
+
+K1 = {
+    "fecha_corte": "2026-12-18", "emitido_en": "2026-12-18T18:00:00-03:00",
+    "global": {"programado_pct": 36.3636, "real_declarado_pct": 27.273, "real_verificado_pct": 9.091},
+}  # fmt: skip
+
+
+def test_registro_tardio_se_informa_en_el_corte_siguiente_con_texto_fijo():
+    decls = _con_registro(
+        BASE,
+        **{"FX-L1-S01": {  # el hecho es del 15, pero se registró el 21: después del corte del 18
+            "registrado_en": "2026-12-21T09:00:00-03:00",
+            "motivo_registro": "faltó cargarla",
+            "verificado_en": "2026-12-22T09:00:00-03:00",
+            "motivo_verificacion": "se verificó tarde",
+        }},
+    )  # fmt: skip
+    r = avance.calcular_avance(
+        **_kw("2026-12-25", decls, conocido_a="2026-12-25T12:00:00-03:00", cortes_emitidos=[K1])
+    )
+    al = {a["codigo"]: a for a in r["alertas"] if a["codigo"].endswith("TRAS_CORTE")}
+    assert al["AVANCE_REGISTRADO_TRAS_CORTE"]["severidad"] == "AVISO"
+    assert al["AVANCE_REGISTRADO_TRAS_CORTE"]["detalle"] == (
+        "completado el 15-12-2026, registrado 21-12-2026 después del corte 18-12-2026; "
+        "ese corte no cambió y este lo incluye. Motivo: faltó cargarla"
+    )
+    assert al["VERIFICACION_TRAS_CORTE"]["detalle"] == (
+        "verificado el 16-12-2026, registrado 22-12-2026 después del corte 18-12-2026; "
+        "ese corte no cambió. Motivo: se verificó tarde"
+    )
+    assert contratos.errores("progress-cut-1", r) == []
+    # un registro hecho ANTES de emitir K1 no genera aviso; tampoco el avance nuevo posterior al corte
+    r0 = avance.calcular_avance(**_kw("2026-12-25", _con_registro(BASE), cortes_emitidos=[K1]))
+    assert not [a for a in r0["alertas"] if a["codigo"].endswith("TRAS_CORTE")]
+
+
+def test_anulacion_tras_corte_se_informa():
+    decls = _con_registro(
+        BASE,
+        **{
+            "FX-L1-S01": {
+                "anulada_en": "2026-12-21T10:00:00-03:00",
+                "motivo_anulacion": "duplicada",
+            }
+        },
+    )
+    r = avance.calcular_avance(**_kw("2026-12-25", decls, cortes_emitidos=[K1]))
+    a = next(x for x in r["alertas"] if x["codigo"] == "AVANCE_ANULADO_TRAS_CORTE")
+    assert a["detalle"] == (
+        "declaración del 15-12-2026 anulada 21-12-2026; el corte 18-12-2026 la contó y no cambió. "
+        "Motivo: duplicada"
+    )
+
+
+def test_la_curva_toma_el_punto_congelado_del_corte_anterior():
+    decls = _con_registro(
+        BASE,
+        **{"FX-L1-S01": {"registrado_en": "2026-12-21T09:00:00-03:00", "motivo_registro": "m"}},
+    )
+    kw = _kw("2026-12-25", decls, cortes_emitidos=[K1])
+    kw["fechas_curva"] = ["2026-12-18", "2026-12-25"]
+    r = avance.calcular_avance(**kw)
+    assert r["curva"][0] == {"fecha": "2026-12-18", **K1["global"]}  # tal cual, sin recalcular
+    assert r["curva"][1]["fecha"] == "2026-12-25"
+    sin = avance.calcular_avance(**{**kw, "cortes_emitidos": None})
+    assert sin["curva"][0]["fecha"] == "2026-12-18"  # sin cortes emitidos se calcula como siempre
+
+
+def test_desempate_por_registro_y_entradas_invalidas():
+    d1 = {"tramo_id": "FX-L1-S01", "completado": True, "fecha_declaracion": "2026-12-15",
+          "declarado_por": "U-0002", "verificado_por": None, "fecha_verificacion": None,
+          "registrado_en": "2026-12-15T09:00:00-03:00"}  # fmt: skip
+    d2 = {**d1, "completado": False, "registrado_en": "2026-12-15T10:00:00-03:00"}
+    s01 = lambda r: next(e for e in _tarea(r, "FX-T1")["elementos"] if e["id"] == "FX-L1-S01")  # noqa: E731
+    assert (
+        s01(avance.calcular_avance(**_kw("2026-12-18", [d2, d1])))["completado"] is False
+    )  # gana el registro posterior
+    mala = {**d1, "registrado_en": "ayer"}
+    r = avance.calcular_avance(**_kw("2026-12-18", [mala]))
+    assert "DECLARACION_INVALIDA" in _codigos(r)
+    with pytest.raises(ValueError):
+        avance.calcular_avance(**_kw("2026-12-18", [d1], conocido_a="2026-12-18"))  # sin zona
