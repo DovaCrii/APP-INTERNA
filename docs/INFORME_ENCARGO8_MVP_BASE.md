@@ -113,3 +113,37 @@ ADR 0030 y 0031 (PROPUESTOS). Contrato `issue-1` con `DEJAR_DE_COMPARTIR` (aditi
 Desviaciones: texto del aviso «declarado no completado el…» cuando `completado=False` (la ficha fija solo «completado»); la vista del Mandante conserva `version` (cuenta eventos internos; decisión pendiente); la banda «Hay n registros tardíos…» de la vista previa es de UI y no se implementó; `evaluar` sin visibilidad deniega (más estricto que «compatibilidad»).
 Límites (no afirmar lo contrario): cortes emitidos antes del cambio tienen curvas recalculadas; verificaciones previas sin `verificado_en` hacen no confiable `auditar_corte` en cortes anteriores a la migración; los comentarios del equipo hechos antes en incidencias ya compartidas pasan a INTERNO, y «Mandante» en la migración se decide por el rol actual; `registrado_en` no prueba cuándo ocurrió algo en terreno; sin inmutabilidad legal ni bitemporalidad completa; concurrencia no probada en PostgreSQL (la emisión de cortes serializa por línea con `select_for_update`, efectivo solo en PostgreSQL); no se afirma «sin regresiones».
 Conteos: pytest sin e2e 661 -> 742 (2 omitidas), Vitest 409 -> 409, e2e Django 2 pasan (1 omitida). Revisión del subagente `reviewer`: sin hallazgos críticos; se corrigieron el desempate por instante, `evaluar` fallando cerrado, `auditar_corte` sin parámetros y el bloqueo por línea.
+
+---
+
+# Cuarta parte: ficha G1, georreferencia por levantamiento (Sonnet 5.5, `claude-sonnet-5-5`)
+
+Alcance: T0 a T9 y T12 (sin T10 visor ni T11 asistente web). Un commit por tarea en `encargo-11-mvp-base` (`G1-T0` a `G1-T9`), sin push.
+
+## Qué se hizo
+- T0: ADR 0032 (PROPUESTO), amplía ADR 0004 sin contradecirlo; libre en todas las ramas y worktrees (0029 a 0031 ya usados).
+- T1 y T2: contratos `survey-frame-1` (6 positivos, 10 negativos) y `frame-link-1` (positivo generado con similitud FIXTURE conocida, 7 negativos). 
+- T3: cambios aditivos en `georeference-1`, `issue-1` (`marco` y `estado_georreferencia`, con if/then), `comparison-1`, `project-package-1` (`marcos[]`, `vinculos[]`, dos roles) y `sketch-1`.
+- T4: `jej_kernel/georref_estado.py` (estado derivado, R1/R2, permisos desde `contracts/fixtures/georref/matriz_permisos.json`, comparables, matriz 6x6 exhaustiva).
+- T5: `jej_kernel/vinculo.py` (ajuste, residuos, `invertir`, `componer`, verificación). Golden de composición contra `geo.escena_a_proyectado` en 1000 puntos por marco, tolerancia 0,01 mm.
+- T6: `jej_topo/ingreso.py` (la cabecera sugiere; nunca devuelve VINCULADO ni EPSG_VALIDADO).
+- T7: `comparar.guardia_marcos` y `comparar_c1_con_marcos` (mismo marco: resultado idéntico a `comparar_c1`).
+- T8: `jej_paquete armar --fx --con-marcos` y `validar` (estado copiado = derivado, frase obligatoria, roles). El paquete por defecto no cambia.
+- T9: seguimiento rechaza con 422 un punto PROYECTADO sin estado absoluto; la vista del Mandante quita `punto` y `camara` salvo EPSG_VALIDADO.
+
+## Efecto sobre coordenadas, unidades y precisión
+`geo.py` y `web-viewer/` sin cambios (`git diff` vacío). La composición produce un `Marco` nuevo con las mismas fórmulas de ADR 0004; golden 0,01 mm.
+
+## Desviaciones
+1. Orden: T5 (vínculo) se hizo antes que T4 porque `georref_estado` verifica el vínculo con `vinculo.verificar_vinculo`.
+2. T7: en el kernel solo existe C1; no hay C2 que proteger. `guardia_marcos` es genérica y queda lista para C2. Con vínculo, B se lleva al marco de A (se agregó `vinculo.invertir`); los ids que se comparan son los de `georeference_id`.
+3. T7: con el mismo `georeference_id` el resultado NO lleva el campo `georeference_id` en `entradas` (para que sea idéntico al actual); solo lo lleva con vínculo.
+4. T8: `georef-validada.json` del paquete es `georef_fx_validada.json`, que por R2 es incoherente (VALIDADO con epsg null). `armar.validar` NO aplica R2 a ese archivo (rompería el paquete por defecto); la prueba de R2 está en `test_georref_estado`. Se corrige al cambiar el fixture por defecto a EPSG_DECLARADO en T10 (visor).
+5. T9: no hay modelo de marco en la base: el estado del punto lo envía el cliente y el contrato lo valida; el servidor no lo deriva de un marco persistido. Un punto sin `marco` ni `estado_georreferencia` (formato anterior) se acepta, y el mandante deja de ver sus coordenadas.
+6. Los EPSG de los fixtures son sintéticos (987654 en contratos; 65432 y 65433 en pruebas de cabecera LAS, que solo admite 16 bits). No son códigos reales; grep sin hallazgos.
+
+## Límites (no afirmar lo contrario)
+La plataforma no valida EPSG ni datum; el vínculo no es una transformación geodésica rigurosa; C-15 queda resuelta en el modelo y abierta en datos; no se prueba exactitud absoluta; el visor y el asistente web (T10, T11) no existen todavía.
+
+## Conteos
+pytest sin e2e 742 a 849 (2 omitidas); Vitest 409 a 409; e2e Django 2 pasan (1 omitida); esquemas 23 a 25; fixtures previos válidos con el mismo conteo (4 de los 5 contratos tocados con fixtures, comprobados en `test_contratos_aditivos_g1`). No se afirma «sin regresiones»: pasan las pruebas existentes.
