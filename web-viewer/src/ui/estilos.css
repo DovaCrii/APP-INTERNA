@@ -86,12 +86,18 @@ button.btn-icono .icono { width: var(--icono); height: var(--icono); }
 /* regiones enfocables con F6: anillo visible por dentro (no queda tapado por los vecinos) */
 [data-region]:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
-/* bajo 1024 px los docks laterales son hojas superpuestas al lienzo */
+/* bajo 1024 px los docks laterales son hojas superpuestas al lienzo; --hoja-top y --hoja-bottom las MIDE shell.ts (bordes reales de #cinta y #dock-inf:
+   la cabecera puede ocupar 2 líneas); el valor de respaldo con tokens solo rige antes de la primera medición */
 #app[data-modo-ancho="hojas"] #panel-izq, #app[data-modo-ancho="hojas"] #panel-der {
-  position: absolute; z-index: 7; top: calc(var(--h-titulo) + var(--h-cinta)); bottom: calc(var(--h-estado) + var(--h-dock-inf-plegado)); box-shadow: var(--elev-pop);
+  position: absolute; z-index: 7; box-shadow: var(--elev-pop);
+  grid-area: auto; /* con grid-area la hoja se posicionaría contra el área de la rejilla y no contra #app */
+  top: var(--hoja-top, calc(var(--h-titulo) + var(--h-cinta))); bottom: var(--hoja-bottom, calc(var(--h-estado) + var(--h-dock-inf-plegado)));
+  max-width: 90vw;
 }
 #app[data-modo-ancho="hojas"] #panel-izq { left: 0; width: var(--w-hoja-izq); }
 #app[data-modo-ancho="hojas"] #panel-der { right: 0; width: var(--w-hoja-der); }
+button.cerrar-hoja { display: none; flex: none; align-items: center; gap: var(--esp-2); }
+#app[data-modo-ancho="hojas"] button.cerrar-hoja { display: inline-flex; }
 .marca { font-family: var(--font-marca); font-weight: 700; font-size: inherit; line-height: inherit; margin: 0; }
 .logo { display: block; flex: none; }
 h2 { font-size: var(--fs-13); margin: var(--esp-3) 0 var(--esp-2); }

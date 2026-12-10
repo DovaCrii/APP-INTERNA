@@ -1,5 +1,6 @@
 // Shell del visor v3 (T6): aplica la disposición (docks, divisores, modo lienzo, presentación, hojas bajo 1024 px) al DOM y recorre las 7 regiones con F6.
 // El lienzo es la única fila/columna «1fr»: el shell solo escribe variables CSS en #app.
+import { icono } from "../iconos";
 import { Divisor } from "./divisor";
 import {
   ajustar,
@@ -36,6 +37,8 @@ export class Shell {
   /** Bajo 1024 px los docks son hojas superpuestas: aquí, la que está abierta. */
   hoja: "izq" | "der" | null = null;
   private divisores: Record<Region, Divisor>;
+  /** Elemento que abrió la hoja: recibe el foco al cerrarla (D-1). */
+  private disparador: HTMLElement | null = null;
 
   constructor(
     private app: HTMLElement,
@@ -89,7 +92,52 @@ export class Shell {
       if (!r.hasAttribute("tabindex")) r.tabIndex = -1;
     }
     $("lienzo").dataset.region = "lienzo";
+    this.iniciarHojas();
     this.aplicar();
+  }
+
+  /** D-1: botón «Cerrar panel» en la cabecera de cada hoja, Esc que la cierra y medición de sus bordes reales. */
+  private iniciarHojas(): void {
+    for (const b of document.querySelectorAll<HTMLButtonElement>("button[data-cerrar-hoja]")) {
+      b.replaceChildren(icono("cerrar"), document.createTextNode("Cerrar panel"));
+      b.addEventListener("click", () => this.cerrarHoja());
+    }
+    for (const id of ["panel-izq", "panel-der"] as const) {
+      $(id).addEventListener("keydown", (e) => {
+        if (e.key !== "Escape" || this.hoja === null || e.defaultPrevented) return;
+        const t = e.target as HTMLElement;
+        if (t && ["INPUT", "SELECT", "TEXTAREA"].includes(t.tagName)) return; // Esc primero suelta el campo
+        e.stopPropagation();
+        e.preventDefault();
+        this.cerrarHoja();
+      });
+    }
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(() => this.medirHoja());
+      for (const id of ["cabecera", "cinta", "dock-inf", "barra-estado"]) ro.observe($(id));
+    }
+  }
+
+  /** Cierra la hoja abierta y devuelve el foco al elemento que la abrió. */
+  cerrarHoja(): void {
+    if (this.hoja === null) return;
+    const volver = this.disparador;
+    this.hoja = null;
+    this.aplicar();
+    const destino = volver && volver.isConnected && volver.getClientRects().length ? volver : $("lienzo");
+    destino.focus();
+    this.disparador = null;
+  }
+
+  /** Mide los bordes reales de #cinta (abajo) y #dock-inf (arriba): la hoja ocupa exactamente lo que queda entre ambos (±1 px). */
+  medirHoja(): void {
+    const app = this.app.getBoundingClientRect();
+    const cinta = $("cinta").getBoundingClientRect();
+    const inf = $("dock-inf");
+    const infTop = inf.hidden ? $("barra-estado").getBoundingClientRect().top : inf.getBoundingClientRect().top;
+    const s = this.app.style;
+    s.setProperty("--hoja-top", `${Math.round(cinta.bottom - app.top)}px`);
+    s.setProperty("--hoja-bottom", `${Math.round(app.bottom - infTop)}px`);
   }
 
   ventana() {
@@ -152,6 +200,7 @@ export class Shell {
     $("div-der").hidden = !v.der || hojas;
     $("dock-inf").hidden = this.presentacion;
     for (const d of Object.values(this.divisores)) d.actualizar();
+    this.medirHoja();
     this.alCambiar();
   }
 
@@ -184,7 +233,17 @@ export class Shell {
     if (region === "inf") {
       this.layout.inf.abierto = abrir ?? !this.layout.inf.abierto;
     } else if (modo === "hojas") {
-      this.hoja = (abrir ?? this.hoja !== region) ? region : null;
+      const abre = abrir ?? this.hoja !== region;
+      if (abre && this.hoja !== region) {
+        const a = document.activeElement;
+        this.disparador = a instanceof HTMLElement && a !== document.body ? a : null;
+      }
+      this.hoja = abre ? region : null;
+      this.guardar();
+      this.aplicar();
+      if (abre) this.enfocarPrimeraPestana(region);
+      else this.devolverFoco();
+      return;
     } else {
       const nuevo = abrir ?? !this.visibles()[region]; // en el modo «uno» un dock guardado como abierto puede no verse
       this.layout[region].abierto = nuevo;
@@ -192,6 +251,16 @@ export class Shell {
     }
     this.guardar();
     this.aplicar();
+  }
+
+  private enfocarPrimeraPestana(region: "izq" | "der"): void {
+    document.querySelector<HTMLElement>(`#tabs-${region} [role="tab"]`)?.focus();
+  }
+
+  private devolverFoco(): void {
+    const volver = this.disparador;
+    this.disparador = null;
+    if (volver && volver.isConnected && volver.getClientRects().length) volver.focus();
   }
 
   fijarLienzo(on: boolean): void {
