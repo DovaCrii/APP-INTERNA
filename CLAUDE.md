@@ -9,6 +9,7 @@ Español de Chile, conciso. Este archivo manda sobre `D:\I+D\CLAUDE.md` para est
 - Prohibido: implementar con Opus, escalar implementación a Opus, aceptar fallback o sustitución silenciosa de versión. Si no se puede cumplir, detenerse y avisar.
 - Bloqueo arquitectónico durante la implementación: pausar, volver a Plan Mode (Opus), aprobar el plan nuevo y reanudar con Sonnet.
 - Sonnet sigue la ficha aprobada y reporta desviaciones. Si hay que guardar la ficha en el repo, la escribe Sonnet.
+- **Diseño y flujo pasan por Opus:** el diseño de la página (layout, componentes, estados, accesibilidad), el flujo de usuario y toda decisión de arquitectura o de modelo de cálculo las define Opus en una ficha antes de implementar. Sonnet no decide diseño: si falta una definición, se detiene y pregunta. Tras implementar, Opus revisa el resultado (capturas y código) y emite las correcciones de diseño; Sonnet las aplica.
 - Este archivo no impone restricciones técnicas; las garantías reales están en settings, agentes y permisos.
 
 ## 1. Proyecto y estado
