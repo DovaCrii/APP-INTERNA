@@ -27,7 +27,7 @@ PG = {
 def test_roles_coinciden_con_el_modelo_y_con_aerobim():
     assert set(roles.ROLES) == {r for r, _ in Membership.ROLES}
     cubiertos = set().union(*roles.PERFIL_AEROBIM.values())
-    assert cubiertos | {roles.DIRECCION} == set(roles.ROLES)
+    assert cubiertos == set(roles.ROLES)  # todo rol del modelo tiene un alias; ninguno queda fuera
     assert set(roles.PERFIL_AEROBIM) == {
         "Administrador",
         "Coordinador BIM",
@@ -126,3 +126,25 @@ def test_no_hay_credenciales_ni_pool_por_defecto_en_el_codigo():
         encoding="utf-8"
     )
     assert "JEJ_DB_POOL_MIN" in fuente and 'env.get("JEJ_DB_POOL' not in fuente
+
+
+def test_alias_de_perfil_sin_migracion_y_con_kernel():
+    from jej_kernel import seguimiento
+
+    assert roles.PERFIL_AEROBIM["Coordinador BIM"] == {"COORDINADOR", "DIRECCION"}
+    assert {r: roles.perfil_kernel(r) for r in roles.ROLES} == {
+        "ADMIN": "AD",
+        "DIRECCION": "CO",
+        "COORDINADOR": "CO",
+        "ESPECIALISTA": "PR",
+        "MODELADOR": "PR",
+        "TOPOGRAFO": "PR",
+        "REVISOR": "RV",
+        "CLIENTE_OBSERVADOR": "MA",
+    }
+    assert set(roles.PERFIL_KERNEL.values()) == set(seguimiento.ROLES)
+    assert roles.perfil_kernel(None) is None and roles.perfil_kernel("X") is None
+    assert (
+        roles.nombre_perfil("DIRECCION") == "Coordinador BIM" and roles.nombre_perfil(None) is None
+    )
+    assert {r for r, _ in Membership.ROLES} == set(roles.ROLES)  # el modelo no cambió

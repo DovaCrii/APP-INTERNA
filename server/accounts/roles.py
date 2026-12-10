@@ -35,15 +35,41 @@ ROLES = (
     CLIENTE_OBSERVADOR,
 )
 
-#: Rol de AeroBim -> códigos de `Membership.rol` equivalentes. DIRECCION no es un rol de AeroBim
-#: (allí es solo un grupo de notificación); aquí ya existía con permisos de diseño y se conserva.
+#: Rol de AeroBim -> códigos de `Membership.rol` equivalentes (alias, sin migración; ficha C4D, D-2).
+#: DIRECCION no es un rol de AeroBim (allí es un grupo de notificación); aquí se trata como Coordinador BIM.
 PERFIL_AEROBIM = {
     "Administrador": frozenset({ADMIN}),
-    "Coordinador BIM": frozenset({COORDINADOR}),
+    "Coordinador BIM": frozenset({COORDINADOR, DIRECCION}),
     "Proyectista": frozenset({ESPECIALISTA, MODELADOR, TOPOGRAFO}),
     "Revisor": frozenset({REVISOR}),
     "Mandante": frozenset({CLIENTE_OBSERVADOR}),
 }
+
+#: Perfil del kernel de seguimiento (`jej_kernel.seguimiento.ROLES`) de cada nombre de AeroBim.
+_CODIGO_KERNEL = {
+    "Administrador": "AD",
+    "Coordinador BIM": "CO",
+    "Proyectista": "PR",
+    "Revisor": "RV",
+    "Mandante": "MA",
+}
+PERFIL_KERNEL = {
+    rol: _CODIGO_KERNEL[nombre] for nombre, roles_ in PERFIL_AEROBIM.items() for rol in roles_
+}
+
+
+def nombre_perfil(rol: str | None) -> str | None:
+    """Nombre de AeroBim (Administrador, Coordinador BIM, …) de un `Membership.rol`."""
+    for nombre, roles_ in PERFIL_AEROBIM.items():
+        if rol in roles_:
+            return nombre
+    return None
+
+
+def perfil_kernel(rol: str | None) -> str | None:
+    """AD/CO/PR/RV/MA para el kernel de seguimiento; None si no hay membresía (no opera)."""
+    return PERFIL_KERNEL.get(rol)
+
 
 _PROYECTISTAS = {ESPECIALISTA, MODELADOR, TOPOGRAFO}
 
