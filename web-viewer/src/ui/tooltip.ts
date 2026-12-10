@@ -74,8 +74,8 @@ export function visible(): boolean {
   return !!nodo && !nodo.hidden;
 }
 
-/** Asocia un tooltip a un nodo. `texto` puede ser función (se evalúa al mostrar). Devuelve la función que lo desasocia. */
-export function adjuntarTooltip(a: HTMLElement, texto: string | (() => string)): () => void {
+/** Asocia un tooltip a un nodo. `texto` puede ser función (se evalúa al mostrar). `conFoco=false` solo para elementos que ya muestran su texto (ítems de menú). Devuelve la función que lo desasocia. */
+export function adjuntarTooltip(a: HTMLElement, texto: string | (() => string), conFoco = true): () => void {
   const leer = () => (typeof texto === "function" ? texto() : texto);
   const alEntrar = () => {
     clearTimeout(tSalida);
@@ -90,13 +90,17 @@ export function adjuntarTooltip(a: HTMLElement, texto: string | (() => string)):
   const alDesenfocar = () => ancla === a && ocultar();
   a.addEventListener("pointerenter", alEntrar);
   a.addEventListener("pointerleave", alSalir);
-  a.addEventListener("focus", alFoco);
-  a.addEventListener("blur", alDesenfocar);
+  if (conFoco) {
+    a.addEventListener("focus", alFoco);
+    a.addEventListener("blur", alDesenfocar);
+  }
   return () => {
     a.removeEventListener("pointerenter", alEntrar);
     a.removeEventListener("pointerleave", alSalir);
-    a.removeEventListener("focus", alFoco);
-    a.removeEventListener("blur", alDesenfocar);
+    if (conFoco) {
+      a.removeEventListener("focus", alFoco);
+      a.removeEventListener("blur", alDesenfocar);
+    }
     if (ancla === a) ocultar();
   };
 }

@@ -28,7 +28,8 @@ import { PanelCorte } from "../corte/panel";
 import { itemVersion, type ItemVersion } from "../ui/versiones";
 import { PanelVistas } from "../ui/panel-vistas";
 import { Shell } from "../ui/shell/shell";
-import { Toolbar } from "../ui/shell/toolbar";
+import { Cinta, type EstadoBoton } from "../ui/shell/cinta";
+import { adjuntarTooltip } from "../ui/tooltip";
 import { comando, comandoDeTecla, lineasAyuda, normalizarTecla, textoTooltip } from "../ui/shell/comandos";
 import { icono } from "../ui/iconos";
 import { insignia } from "../ui/estado";
@@ -129,7 +130,9 @@ export class App {
   private leyenda: PanelLeyenda;
   private panelCorte: PanelCorte;
   shell!: Shell;
-  private barraCad!: Toolbar;
+  private cinta!: Cinta;
+  /** Comandos del registro aún sin implementación: no se dibujan (D6). T10 quita «abrir-tabla». */
+  private readonly noImplementados = new Set(["abrir-tabla"]);
   private panelVistas: PanelVistas;
   private contCorte = el("div", { id: "corte" });
 
@@ -203,11 +206,10 @@ export class App {
     });
     $("lienzo-contenedor").appendChild(el("div", { id: "aviso-presentacion", role: "status", hidden: true }, "Modo presentación · Esc para salir"));
 
-    this.barraCad = new Toolbar($("barra-cad"), "Herramientas CAD");
+    this.cinta = new Cinta($("cinta-tabs"), $("cinta-banda"), $("barra-cad"), { estado: (id) => this.estadoComando(id), ejecutar: (id) => this.ejecutar(id) }, () => this.esc.canvas.focus());
     this.shell = new Shell($("app"), almacenLocal(), () => this.alCambiarShell());
     this.nav.aplicar();
     this.conectarEventos(canvas);
-    this.construirBarraCad();
     this.pintarDocksTitulo();
     this.pintarDockInfCab();
     this.pintarBarraEstado();
@@ -488,8 +490,39 @@ export class App {
       case "bo-entrada": ($("entrada-num") as HTMLInputElement | null)?.focus(); break;
       case "bo-deshacer": boceto(() => b!.retroceder()); break;
       case "bo-cerrar": boceto(() => b!.cerrar()); break;
+      case "bo-exportar": if (this.modo === "boceto") this.descargarBoceto(); break;
+      case "bo-limpiar": boceto(() => b!.limpiar()); break;
+      case "herr-ruta": case "herr-nota": boceto(() => (this.herramienta = id === "herr-ruta" ? "Ruta" : "Nota")); break;
+      case "snap-ciclo": boceto(() => (this.snapModo = ({ Auto: "Eje", Eje: "Superficie", Superficie: "Auto" } as Record<string, ModoSnap>)[this.snapModo] ?? "Auto")); break;
+      case "abrir-arbol": this.abrirPanel("izq", "estructura"); break;
+      case "abrir-capas": this.abrirPanel("izq", "capas"); break;
+      case "abrir-vistas": this.abrirPanel("izq", "vistas"); break;
+      case "abrir-propiedades": this.abrirPanel("der", "propiedades"); break;
+      case "abrir-leyenda": this.abrirPanel("der", "leyenda"); break;
+      case "guardar-vista": this.abrirPanel("izq", "vistas"); document.getElementById("vista-nombre")?.focus(); break;
+      case "corte-alternar":
+        if (this.corteActivo) this.apagarCorte();
+        else if (this.modelo) this.activarCorte(cajaDeBBox(this.modelo.bbox, this.modelo.marco));
+        this.pintarCorte();
+        break;
+      case "corte-ajustar": this.ajustarCorteASeleccion(); break;
+      case "corte-restablecer": this.restablecerCorte(); break;
+      case "corte-editar": this.abrirPanel("izq", "capas"); document.getElementById("corte-e_min_m")?.focus(); break;
+      case "med-copiar": void this.copiarMediciones(); break;
+      case "med-borrar": this.limpiarMedicion(); break;
+      case "comparar": void this.alternarComparacion(); break;
+      case "cmp-ver-a": this.verLado("A"); break;
+      case "cmp-ver-b": this.verLado("B"); break;
       default: break;
     }
+  }
+
+  /** Abre un dock lateral (saliendo del modo lienzo si hace falta) y elige su pestaña, dejando el foco en ella. */
+  private abrirPanel(region: "izq" | "der", pestana: string): void {
+    if (this.panelesOcultos) this.alternarPaneles();
+    this.shell.alternarDock(region, true);
+    this.esc.redimensionar();
+    (region === "izq" ? this.tabsIzq : this.tabsDer).seleccionar(pestana, true);
   }
 
   // ------------------------------------------------------------------ acciones
@@ -514,6 +547,7 @@ export class App {
     if (m === "medir") this.tabsDer.seleccionar("medicion");
     else if (m === "boceto") this.tabsDer.seleccionar("boceto");
     else if (antes !== "nav" && this.tabsDer.actual === (antes === "medir" ? "medicion" : "boceto")) this.tabsDer.seleccionar("propiedades");
+    if (m === "boceto") this.cinta.seleccionar("boceto"); // D activa su pestaña de la cinta
     this.redibujarBoceto();
     this.pintarBarraCad();
     this.pintarMedicion();
@@ -1141,12 +1175,11 @@ export class App {
   }
 
   // ------------------------------------------------------------------ interfaz
-  private construirBarraCad(): void {
-    this.pintarBarraCad();
-  }
-
   /** Estado de cada comando alternable (aria-pressed); la cinta y la barra provisional lo leen de aquí. */
-  estadoComando(id: string): { pulsado?: boolean; etiqueta?: string } {
+  estadoComando(id: string): EstadoBoton {
+    if (this.noImplementados.has(id)) return { oculto: true };
+    const enBoceto = this.modo === "boceto";
+    const soloBoceto = enBoceto ? undefined : "activa el modo Boceto (D)";
     switch (id) {
       case "proyeccion": return { pulsado: this.nav.esOrtografica, etiqueta: this.nav.esOrtografica ? "Paralela" : "Perspectiva" };
       case "medir": return { pulsado: this.modo === "medir" };
@@ -1154,38 +1187,31 @@ export class App {
       case "xray": return { pulsado: this.xray };
       case "modo-lienzo": return { pulsado: this.panelesOcultos };
       case "presentacion": return { pulsado: this.presentacion };
+      case "corte-alternar": return { pulsado: this.corteActivo, motivo: this.modelo ? undefined : "no hay modelo cargado" };
+      case "corte-ajustar": return { motivo: this.seleccion.length ? undefined : "selecciona una pieza" };
+      case "med-copiar": case "med-borrar": return { motivo: this.mediciones.length ? undefined : "no hay mediciones" };
+      case "herr-ruta": return { pulsado: this.herramienta === "Ruta", motivo: soloBoceto };
+      case "herr-nota": return { pulsado: this.herramienta === "Nota", motivo: soloBoceto };
+      case "plano-a": case "plano-h": case "plano-v": return { pulsado: this.plano === id.slice(-1).toUpperCase(), motivo: soloBoceto };
+      case "snap-ciclo": return { etiqueta: `Snap: ${this.snapModo}`, motivo: soloBoceto };
+      case "bo-exportar": case "bo-limpiar": return { motivo: soloBoceto };
+      case "comparar": return { pulsado: this.cmp.estado === "activa" };
+      case "cmp-ver-a": case "cmp-ver-b": return { motivo: this.cmp.c ? undefined : "activa la comparación" };
       default: return {};
     }
   }
 
   private pintarBarraCad(): void {
-    const ids = ["zoom-ext", "enfocar", "vista-planta", "vista-frontal", "vista-lateral", "vista-iso", "proyeccion", "medir", "xray", "modo-lienzo", "presentacion", "boceto", "ayuda"];
-    reemplazar(
-      $("barra-cad"),
-      ...ids.map((id) => {
-        const c = comando(id);
-        const est = this.estadoComando(id);
-        const tt = textoTooltip(c);
-        const etiqueta = est.etiqueta ?? c.etiqueta;
-        const b = el(
-          "button",
-          { type: "button", "data-cad": c.tecla, "data-cmd": id, title: `${tt.titulo} (${tt.atajo})`, "aria-pressed": c.alternable || est.pulsado !== undefined ? String(!!est.pulsado) : "false" },
-          `${tt.atajo} ${etiqueta}`,
-        );
-        b.addEventListener("click", () => {
-          this.esc.canvas.focus();
-          this.ejecutar(id);
-        });
-        return b;
-      }),
-    );
+    this.cinta?.refrescar();
   }
+
   private pintarVersiones(): void {
     reemplazar(
       $("versiones"),
       ...this.versiones.map((v) => {
         const it = this.itemsVersion.find((x) => x.version === v);
-        const b = el("button", { type: "button", "data-v": v, "aria-pressed": String(v === this.params.version), "aria-current": v === this.params.version ? "true" : null, title: it?.texto ?? `Versión ${v}` }, `v${v}`);
+        const b = el("button", { type: "button", "data-v": v, "aria-pressed": String(v === this.params.version), "aria-current": v === this.params.version ? "true" : null }, `v${v}`);
+        adjuntarTooltip(b, it?.texto ?? `Versión ${v}`);
         b.addEventListener("click", () => void this.cargarVersion(v));
         return b;
       }),

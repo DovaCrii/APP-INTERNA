@@ -122,12 +122,12 @@ test("UX-4: todos los controles visibles miden al menos 24×24 px (WCAG 2.5.8), 
 
 test.describe("UX-4b: pointer:coarse", () => {
   test.use({ hasTouch: true, isMobile: true });
-  test("con puntero grueso los botones miden >= 44 px (solo si la emulación activa pointer:coarse)", async ({ page }) => {
+  test("con puntero grueso los botones VISIBLES miden >= 44 px (v3: los que pasan a «Más ▾» van ocultos; solo si la emulación activa pointer:coarse)", async ({ page }) => {
     await page.goto("/?linea=FX-L1&v=1");
     const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
     test.skip(!coarse, "la emulación no activa pointer:coarse en este Chrome: queda sin verificar (límite documentado)");
     await page.waitForFunction(() => (window as any).__jej?.listo === true, undefined, { timeout: 30_000 });
-    const chicos = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("#barra-cad button")].filter((b) => b.getBoundingClientRect().height < 44).length);
+    const chicos = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("#barra-cad button")].filter((b) => b.getClientRects().length > 0 && b.getBoundingClientRect().height < 44).length);
     expect(chicos).toBe(0);
   });
 });

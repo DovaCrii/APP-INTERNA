@@ -18,7 +18,7 @@ test("T1: dos tablist con las pestañas pedidas, roles ARIA y paneles ocultos co
   await expect(der).toHaveAttribute("role", "tablist");
   expect(await izq.getByRole("tab").allInnerTexts()).toEqual(["Capas", "Vistas", "Estructura"]);
   expect(await der.getByRole("tab").allInnerTexts()).toEqual(["Propiedades", "Medición", "Boceto", "Leyenda"]);
-  for (const t of await page.getByRole("tab").all()) {
+  for (const t of await page.locator("#tabs-izq, #tabs-der").getByRole("tab").all()) { // solo los docks; la cinta se prueba en cinta.spec.ts
     const ctrl = await t.getAttribute("aria-controls");
     const panel = page.locator(`#${ctrl}`);
     await expect(panel).toHaveAttribute("role", "tabpanel");
@@ -64,7 +64,7 @@ test("T1: medir y boceto abren su pestaña; al salir del modo se vuelve a Propie
   await tecla(page, "m");
   await expect(page.getByRole("tab", { name: "Propiedades" })).toHaveAttribute("aria-selected", "true");
   await tecla(page, "d");
-  await expect(page.getByRole("tab", { name: "Boceto" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#tabs-der").getByRole("tab", { name: "Boceto" })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("#sel-snap")).toBeVisible();
 });
 

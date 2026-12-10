@@ -14,16 +14,32 @@ em, i, cite, dfn, var, address { font-style: normal; }
   grid-template-areas: "tit tit tit" "cin cin cin" "izq lienzo der" "inf inf inf" "est est est";
 }
 #cabecera { grid-area: tit; background: var(--header); color: var(--on-header); display: flex; align-items: center; gap: var(--esp-4); padding: 0 var(--esp-4); min-width: 0; overflow: hidden; }
-#cinta { grid-area: cin; display: flex; flex-direction: column; min-width: 0; background: var(--surface-2); border-bottom: 1px solid var(--border); overflow: hidden; }
+#cinta { grid-area: cin; display: flex; flex-direction: column; min-width: 0; background: var(--surface-2); border-bottom: 1px solid var(--border); position: relative; z-index: 8; }
 #cinta-tabs { flex: none; height: var(--h-tabs-cinta); display: flex; align-items: stretch; gap: var(--esp-1); padding: 0 var(--esp-3); border-bottom: 1px solid var(--border); }
-#cinta-banda { flex: none; height: var(--h-banda); display: flex; align-items: center; padding: 0 var(--esp-3); min-width: 0; }
+#cinta-banda { flex: none; height: var(--h-banda); display: flex; align-items: center; padding: 0 var(--esp-3); min-width: 0; position: relative; }
 #panel-izq { grid-area: izq; overflow: auto; background: var(--surface); border-right: 1px solid var(--border); padding: var(--esp-3); min-width: 0; }
 #panel-der { grid-area: der; overflow: auto; background: var(--surface); border-left: 1px solid var(--border); padding: var(--esp-3); min-width: 0; }
 #lienzo-contenedor { grid-area: lienzo; position: relative; background: var(--lienzo); min-width: 0; min-height: 0; overflow: hidden; }
 /* el lienzo llena el contenedor sin aportar tamaño intrínseco: evita el bucle contenedor↔canvas al redimensionar (v3 T5) */
 /* los divisores laterales viven dentro de <main> (landmark) y ocupan 4 px a cada borde: el lienzo mide el ancho menos ellos */
 #lienzo { position: absolute; top: 0; left: var(--w-div-izq, 0px); width: calc(100% - var(--w-div-izq, 0px) - var(--w-div-der, 0px)); height: 100%; display: block; outline: none; }
-#barra-cad { display: flex; gap: var(--esp-2); align-items: center; min-width: 0; overflow: hidden; flex-wrap: nowrap; }
+#barra-cad { flex: 1 1 0; display: flex; gap: var(--esp-6); align-items: center; min-width: 0; overflow: hidden; flex-wrap: nowrap; }
+#barra-cad[hidden] { display: none; }
+/* cinta v3 (T7): pestañas 13 px (600 activa, ancho reservado), grupos separados ≥3× el espacio interno, botones con ícono + etiqueta 12/400 */
+button.tab-cinta { font-size: var(--fs-13); border-radius: 0; border-color: transparent; background: transparent; padding: 0 var(--esp-4); }
+button.tab-cinta:hover:not([aria-selected="true"]) { background: var(--hover-bg); }
+.cinta-grupo { display: flex; gap: var(--esp-1); align-items: center; padding-left: var(--esp-6); border-left: 1px solid var(--border); }
+.cinta-grupo:first-child { padding-left: 0; border-left: 0; }
+.cinta-grupo[hidden] { display: none; }
+button.btn-cinta { display: inline-flex; align-items: center; gap: var(--esp-2); height: var(--control-h); padding: 0 var(--esp-3); font-size: var(--fs-12); font-weight: 400; background: transparent; border-color: transparent; white-space: nowrap; }
+button.btn-cinta:hover:not([aria-disabled="true"]) { background: var(--hover-bg); border-color: var(--border); }
+button.btn-cinta[aria-disabled="true"] { color: var(--deshabilitado-fg); cursor: not-allowed; }
+button.btn-cinta[hidden] { display: none; }
+.cinta-etiqueta { white-space: nowrap; }
+.cinta-atajo { margin-left: auto; padding-left: var(--esp-4); color: var(--text-muted); }
+.cinta-vacia { margin: 0; }
+#cinta-menu { position: absolute; top: calc(100% - var(--esp-1)); z-index: 20; min-width: 14rem; display: flex; flex-direction: column; padding: var(--esp-1); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radio-2); box-shadow: var(--elev-pop); }
+#cinta-menu button.item-menu { justify-content: flex-start; width: 100%; }
 #barra-estado { grid-area: est; background: var(--header); color: var(--on-header); display: flex; gap: var(--esp-5); align-items: center; padding: 0 var(--esp-4); font-variant-numeric: tabular-nums slashed-zero; white-space: nowrap; overflow: hidden; }
 #titulo-docks { display: flex; gap: var(--esp-1); margin-left: auto; }
 /* botones sobre la barra de título (--header): contorno claro; activo = invertido (fondo --on-header) con barra inferior, no solo color */

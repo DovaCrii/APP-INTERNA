@@ -1,4 +1,5 @@
 // ViewCube (README §2.2): caras, aristas y esquinas (26 zonas) y botón home. Cubo con ejes del mundo; la cámara del cubo copia la orientación.
+import { adjuntarTooltip } from "../ui/tooltip";
 import * as THREE from "three";
 import type { Escena } from "../scene/escena";
 import type { CadNav } from "./cadnav";
@@ -49,7 +50,7 @@ export class ViewCube {
     this.scene.add(this.cubo);
     const home = document.createElement("button");
     home.textContent = "⌂";
-    home.title = "Vista isométrica SO (0)";
+    adjuntarTooltip(home, "Isométrica SO (0): Vista isométrica suroeste"); // tooltip propio; sin title nativo (v3 T7)
     home.setAttribute("aria-label", "Home: vista isométrica");
     home.style.cssText = "position:absolute;left:0;top:0;width:24px;height:24px;padding:0;min-height:0";
     home.addEventListener("click", () => this.nav.preset("0"));
