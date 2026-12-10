@@ -6,6 +6,7 @@ Uso: pixi run gen-visor-fx. Determinista: 3 corridas dan el mismo SHA de las 4 s
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -13,11 +14,13 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "server"))
 
-from jej_kernel import contratos, reglas  # noqa: E402
+from jej_kernel import comparar, contratos, reglas  # noqa: E402
 from jej_kernel.modelo import generar  # noqa: E402
 
 FX = contratos.DIR_FIXTURES
 SALIDA = RAIZ / "datos_locales" / "visor_fx"
+# Tolerancia C1 del visor: dato FIXTURE con fuente, no una constante del código (decisión D3 del encargo 9).
+TOLERANCIA_C1 = RAIZ / "scripts" / "datos_fx" / "c1_tolerancia_fx.json"
 
 
 def aplicar_mods(route: dict, mods: list[dict]) -> dict:
@@ -64,6 +67,15 @@ def main() -> int:
         (SALIDA / f"scene-config-v{numero}.json").write_text(
             json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
         )
+    # Comparación C1 v1 ↔ v2 emitida por el kernel (comparison/1); determinista: mismo route-model y misma tolerancia, mismo JSON.
+    tol = contratos.cargar_json(TOLERANCIA_C1)["c1_tol_pos_mm"]
+    if tol["unidad"] != "mm" or not tol["fuente"]:
+        raise SystemExit("c1_tolerancia_fx.json: la tolerancia necesita unidad mm y fuente")
+    c1 = comparar.comparar_c1(v1, v2, tol["valor"], tol["fuente"], "v1", "v2")
+    contratos.validar("comparison-1", c1)
+    texto_c1 = json.dumps(c1, indent=2, ensure_ascii=False) + "\n"
+    (SALIDA / "comparacion-v1-v2.json").write_text(texto_c1, encoding="utf-8")
+    resumen["comparacion-v1-v2.json"] = hashlib.sha256(texto_c1.encode("utf-8")).hexdigest()
     (SALIDA / "versiones.json").write_text(
         json.dumps({"versiones": [1, 2, 3, 4]}) + "\n", encoding="utf-8"
     )
