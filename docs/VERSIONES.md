@@ -10,6 +10,7 @@
 | numpy | 2.4.6 | conda-forge |
 | jsonschema | 4.26.0 | conda-forge |
 | pytest | 9.2.0 | conda-forge |
+| pytest-cov | 7.1.0 | conda-forge (E7; tarea `cov-py`, solo medición, sin umbrales) |
 | ruff | 0.17.6 | conda-forge |
 | uvicorn | 0.55.0 | conda-forge |
 | Node.js | 26.14.0 | conda-forge |
@@ -22,6 +23,8 @@
 | @fontsource/inter | 5.3.1 | npm (devDependency, OFL-1.1; solo `latin-400` y `latin-600`; autoalojada en el build, sin CDN) |
 | @fontsource/space-grotesk | 5.3.1 | npm (devDependency, OFL-1.1; solo `latin-700`; marca y títulos) |
 | @axe-core/playwright | 4.14.1 | npm (devDependency; arrastra axe-core 4.14.1, MPL-2.0; solo pruebas) |
+| vitest | 5.1.2 | npm (devDependency; E5: sube desde 2.1.9, compatible con vite 8.4.2, 0 vulnerabilidades en npm audit) |
+| @vitest/coverage-v8 | 5.1.2 | npm (devDependency; E7; tarea `cov-ts`, misma versión que vitest) |
 | pixi | 0.86.0 | scoop |
 | Caddy | 2.11.9 | scoop (no usado en el encargo 1) |
 

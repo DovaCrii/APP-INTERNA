@@ -71,7 +71,7 @@ for (const esquema of ["light", "dark"] as const) {
     await tecla(page, "?"); // ayuda abierta
     await expect(page.locator("#ayuda")).toBeVisible();
     const sels = [
-      "#cabecera", "#cabecera strong", "#barra-estado span", "#estado-georef",
+      "#cabecera", "#cabecera h1", "#barra-estado span", "#estado-georef",
       '#barra-cad button[data-cad="X"][aria-pressed="true"]', '#barra-cad button[aria-pressed="false"]',
       "#panel-izq h2", "#panel-der h2", "#panel-der p", "#ayuda", "#ayuda p", "#tema",
     ];
@@ -197,7 +197,7 @@ test("UX-7: la marca y el favicon cargan y no hay peticiones fuera del origen", 
   expect(r.headers()["content-type"]).toContain("svg");
   expect(marca.length).toBeGreaterThan(0);
   expect(marca.every((s) => s === 200)).toBe(true);
-  await expect(page.locator("#cabecera strong")).toHaveText("Levantamiento Digital · LAB");
+  await expect(page.locator("#cabecera h1")).toHaveText("Levantamiento Digital · LAB");
   expect(fuera).toEqual([]);
 });
 
