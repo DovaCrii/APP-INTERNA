@@ -145,6 +145,7 @@ export class App {
       cambio: () => this.alCambiarCamara(),
     };
     this.cube = new ViewCube($("viewcube"), this.nav, this.esc);
+    this.esc.alRedimensionar = () => this.nav.aplicar();
 
     this.tabsIzq = new Pestanas(
       $("tabs-izq"),
@@ -1387,6 +1388,14 @@ export class App {
       capasVisibles: () => (self.modelo ? [...self.modelo.capas].filter(([, c]) => c.mesh.visible).map(([k]) => k) : []),
       opacidades: () => (self.modelo ? Object.fromEntries([...self.modelo.capas].map(([k, c]) => [k, (c.mesh.material as THREE.MeshStandardMaterial).opacity])) : {}),
       cargarVersion: (n: number) => self.cargarVersion(n),
+      /** Frustum de la cámara activa y tamaño del lienzo (prueba de redimensión, v3 T5). */
+      frustum() {
+        const c = self.esc.camara;
+        const f = c instanceof THREE.OrthographicCamera ? { left: c.left, right: c.right, top: c.top, bottom: c.bottom } : null;
+        return { ortografica: !!f, frustum: f, aspectoPersp: self.esc.persp.aspect, ancho: self.esc.canvas.clientWidth, alto: self.esc.canvas.clientHeight };
+      },
+      /** Solo para el control negativo de T5: apaga la reaplicación del frustum al redimensionar (comportamiento de v2). */
+      reaplicarAlRedimensionar(on: boolean) { self.esc.alRedimensionar = on ? () => self.nav.aplicar() : null; },
       /** Render síncrono y contadores de three (llamadas, triángulos, geometrías): base de las pruebas de rendimiento deterministas. */
       rendererInfo() {
         self.esc.renderAhora();

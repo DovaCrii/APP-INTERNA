@@ -17,6 +17,8 @@ export class Escena {
   renders = 0;
   /** Se invoca tras cada render real (p. ej. para reubicar rótulos DOM sobre el lienzo). */
   alRender: (() => void) | null = null;
+  /** Se invoca al cambiar el tamaño del lienzo: la cámara ortográfica debe recalcular su frustum con el aspecto nuevo (v3 T5). */
+  alRedimensionar: (() => void) | null = null;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     // iPad: se limita el pixelRatio a 1,5 (README §2.8).
@@ -79,6 +81,7 @@ export class Escena {
     this.renderer.setSize(w, h, false);
     this.persp.aspect = w / Math.max(1, h);
     this.persp.updateProjectionMatrix();
+    this.alRedimensionar?.();
     this.pedirRender();
   }
 }

@@ -13,8 +13,9 @@ body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font:
 #cabecera { grid-area: cab; background: var(--header); color: var(--on-header); display: flex; align-items: center; gap: var(--esp-4); padding: 0 var(--esp-4); }
 #panel-izq { grid-area: izq; overflow: auto; background: var(--surface); border-right: 1px solid var(--border); padding: var(--esp-3); }
 #panel-der { grid-area: der; overflow: auto; background: var(--surface); border-left: 1px solid var(--border); padding: var(--esp-3); }
-#lienzo-contenedor { grid-area: lienzo; position: relative; background: var(--lienzo); min-width: 0; }
-#lienzo { width: 100%; height: 100%; display: block; outline: none; }
+#lienzo-contenedor { grid-area: lienzo; position: relative; background: var(--lienzo); min-width: 0; min-height: 0; overflow: hidden; }
+/* el lienzo llena el contenedor sin aportar tamaño intrínseco: evita el bucle contenedor↔canvas al redimensionar (v3 T5) */
+#lienzo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
 #barra-cad { grid-area: cad; background: var(--surface-2); display: flex; gap: var(--esp-2); align-items: center; padding: 0 var(--esp-3); border-top: 1px solid var(--border); flex-wrap: wrap; }
 #barra-estado { grid-area: est; background: var(--header); color: var(--on-header); display: flex; gap: var(--esp-5); align-items: center; padding: 0 var(--esp-4); font-variant-numeric: tabular-nums slashed-zero; white-space: nowrap; overflow: hidden; }
 .marca { font-family: var(--font-marca); font-weight: 700; font-size: inherit; line-height: inherit; margin: 0; }
