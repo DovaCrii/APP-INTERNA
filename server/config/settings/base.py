@@ -3,6 +3,8 @@
 import os
 from pathlib import Path
 
+from .db import construir_databases
+
 BASE_DIR = Path(__file__).resolve().parents[2]
 LOCAL_DIR = BASE_DIR / ".local"
 
@@ -34,6 +36,7 @@ INSTALLED_APPS = [
     "accounts",
     "projects",
     "design",
+    "registro",
     "jej_worker",
 ]
 AUTH_USER_MODEL = "accounts.User"
@@ -63,19 +66,8 @@ TEMPLATES = [
     }
 ]
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": LOCAL_DIR / "db.sqlite3",
-        "OPTIONS": {
-            "transaction_mode": "IMMEDIATE",
-            "timeout": 5,
-            "init_command": (
-                "PRAGMA journal_mode=WAL;PRAGMA synchronous=NORMAL;PRAGMA busy_timeout=5000;"
-            ),
-        },
-    }
-}
+# SQLite por defecto; PostgreSQL con pool por entorno (config/settings/db.py).
+DATABASES = construir_databases(os.environ, LOCAL_DIR)
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LANGUAGE_CODE = "es-cl"
 TIME_ZONE = "America/Santiago"
@@ -83,3 +75,17 @@ USE_TZ = True
 STATIC_URL = "static/"
 
 TASKS = {"default": {"BACKEND": "django_tasks_db.DatabaseBackend"}}
+
+# --- Autenticación y bloqueo (portado en concepto de AeroBim: AXES_FAILURE_LIMIT=5, COOLOFF 15 min).
+AUTHENTICATION_BACKENDS = ["accounts.backends.BackendConBloqueo"]
+LOGIN_MAX_FALLOS = int(
+    os.environ.get("JEJ_LOGIN_MAX_FALLOS", "5")
+)  # decisión del usuario 2026-12-10
+LOGIN_BLOQUEO_SEGUNDOS = int(os.environ.get("JEJ_LOGIN_BLOQUEO_SEGUNDOS", "900"))  # AeroBim: 15 min
+
+# --- Registro de documentos (Entregable -> Revision). Archivos fuera del repositorio.
+ALMACEN_DIR = Path(os.environ.get("JEJ_ALMACEN_DIR") or (LOCAL_DIR / "almacen"))
+# Tope por archivo: el de AeroBim (storage.TAMANO_MAXIMO_BYTES, 200 MiB). Política de tamaño, no valor de ingeniería.
+REGISTRO_TAMANO_MAX_BYTES = int(
+    os.environ.get("JEJ_REGISTRO_TAMANO_MAX_BYTES", str(200 * 1024 * 1024))
+)

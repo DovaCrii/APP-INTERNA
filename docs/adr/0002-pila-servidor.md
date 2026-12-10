@@ -1,6 +1,6 @@
-# ADR 0002 — Pila del servidor: Django ASGI + htmx + ninja + django-tasks-db (PROPUESTO, condicionado a S1b)
+# ADR 0002 — Pila del servidor: Django ASGI + htmx + ninja + django-tasks-db (ACEPTADO con PostgreSQL + pool)
 
-- Estado: **propuesto**; no aceptado. Condición: spike S1b (ver `docs/INFORME_GATE_S0_S2.md`).
+- Estado: **aceptado** el 2026-12-10 por el usuario, con PostgreSQL y pool de conexiones. Condición cumplida: spike S1b (`docs/INFORME_SPIKE_S1B.md`; antecedente `docs/INFORME_GATE_S0_S2.md`).
 - Fecha: 2026-12-09
 - Origen: plan v2 §3 (bake-off) y gate de spikes
 
@@ -14,9 +14,9 @@ El plan fijó que S0, S1 y S2 en verde firmaban este ADR.
 - S1: 0 «database is locked», SSE p95 17,6 ms y rangos HTTP a ~389 MB/s **sí cumplen**; el p95 de lectura bajo concurrencia
   **no cumple** (570–700 ms) con una BD de 456 MB / 17 M filas, y **sí cumple** con BD limpia (p95 57 ms). Causa no demostrada.
 
-## Decisión pendiente
-Mantener la pila y la regla «SQLite → PostgreSQL por umbral», o adelantar PostgreSQL, según S1b. Hasta entonces el encargo 1
-usa SQLite solo en memoria para pruebas y SQLite en archivo solo en local.
+## Decisión
+Se mantiene la pila (Django ASGI + ninja + django-tasks-db) y PostgreSQL con pool de psycopg desde el piloto, según la recomendación de S1b (`docs/INFORME_SPIKE_S1B.md`: sin pool no pasa en ninguna celda; con pool pasa las 24 corridas). SQLite (WAL, IMMEDIATE) queda para pruebas y desarrollo local. El tamaño del pool no tiene valor por defecto: lo declara quien despliega (`JEJ_DB_POOL_MIN` / `JEJ_DB_POOL_MAX`, `server/config/settings/db.py`).
+Nota: S1b midió en un solo equipo y con un solo proceso uvicorn; el piloto debe repetir la verificación en el servidor destino.
 
 ## Consecuencias
 No se escribe ninguna vista htmx ni API ninja en el encargo 1 (fuera de alcance). La capa Django entregada (modelos y servicios)
