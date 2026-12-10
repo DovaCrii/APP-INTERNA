@@ -1,4 +1,5 @@
 .pixi/
+.claude/settings.local.json
 web-viewer/node_modules/
 **/__pycache__/
 *.sqlite3
