@@ -87,6 +87,7 @@ def _calcular_subred(red: Red, sub: Subred):
             re_turb_min=par.re_turbulento_min,
             tol_colebrook=par.tolerancia_colebrook,
             max_iter_colebrook=par.max_iteraciones_colebrook,
+            metodo_transicion=par.friccion_transicion,
         )
         estado_cb["ok"] = estado_cb["ok"] and p.colebrook_convergido
         return p.h_m, p.dh
@@ -119,6 +120,7 @@ def _calcular_subred(red: Red, sub: Subred):
         re_turb_min=par.re_turbulento_min,
         tol_colebrook=par.tolerancia_colebrook,
         max_iter_colebrook=par.max_iteraciones_colebrook,
+        metodo_transicion=par.friccion_transicion,
     )
     area = math.pi * D**2 / 4.0
     valores = []
@@ -134,7 +136,9 @@ def _calcular_subred(red: Red, sub: Subred):
                 "perdida_local_m": p.h_local_m[k],
             }
         )
-    adv = F.advertencias_transicion([t.tramo for t in tubos], p.re, p.regimen)
+    adv = F.advertencias_transicion(
+        [t.tramo for t in tubos], p.re, p.regimen, par.friccion_transicion
+    )
     for t in tubos:
         if t.di_origen and t.di_origen.startswith("SDR:"):
             adv.append(

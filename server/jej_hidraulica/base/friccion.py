@@ -14,8 +14,15 @@ Ecuaciones:
   Swamee, P.K., Jain, A.K. (1976), J. Hydraulics Div. ASCE 102(HY5):657-664.
 - Pérdida local: h_m = K v^2/(2 g) = K 8 Q^2/(pi^2 g D^4).
 
-En la zona de transición (Re_laminar_max < Re < Re_turbulento_min) se usa Colebrook-White y se
-emite una ADVERTENCIA explícita: la fórmula nunca cambia en silencio.
+Zona de transición (Re_laminar_max < Re < Re_turbulento_min): el método lo declara el caso
+(`friccion_transicion`, ADR 0026) y es argumento obligatorio, sin valor por defecto:
+- COLEBROOK_SIN_INTERPOLAR: Colebrook-White sobre Re_laminar_max (f discontinua en ese Re; método de H1).
+- HERMITE_CUBICA_RE: cúbica de Hermite en Re entre 64/Re (en Re_laminar_max: valor y pendiente) y
+  Colebrook-White (en Re_turbulento_min: valor y pendiente). Solo usa los límites declarados en el caso;
+  ningún coeficiente fijo. Es una interpolación numérica que da f y df/dRe continuas: NO modela la
+  física de la transición. Con límites 2000/4000 y extremo Swamee-Jain coincide con el polinomio
+  del manual de EPANET (comprobado en las pruebas; EPANET usa Swamee-Jain, aquí el extremo es Colebrook).
+Cada tubo en transición emite una ADVERTENCIA con el método usado: la fórmula nunca cambia en silencio.
 """
 
 from __future__ import annotations
@@ -34,6 +41,10 @@ LAMINAR = "LAMINAR"
 TRANSICION = "TRANSICION"
 TURBULENTO = "TURBULENTO"
 NO_EVALUADO = "NO_EVALUADO"
+
+COLEBROOK_SIN_INTERPOLAR = "COLEBROOK_SIN_INTERPOLAR"
+HERMITE_CUBICA_RE = "HERMITE_CUBICA_RE"
+METODOS_TRANSICION = (COLEBROOK_SIN_INTERPOLAR, HERMITE_CUBICA_RE)
 
 
 def reynolds_caudal(rho, q_abs, d, mu):
@@ -76,6 +87,56 @@ def f_colebrook(re, er, tol: float, max_iter: int):
     return 1.0 / (x * x), convergido, iteraciones
 
 
+def f_colebrook_re_dfdre(re, er, tol: float, max_iter: int):
+    """Colebrook-White con Re*df/dRe (derivada implícita). Devuelve (f, re_dfdre, convergido)."""
+    re, er = np.broadcast_arrays(np.asarray(re, dtype=float), np.asarray(er, dtype=float))
+    f, convergido, _ = f_colebrook(re, er, tol, max_iter)
+    x = 1.0 / np.sqrt(f)
+    u = er / 3.7 + 2.51 * x / re
+    f_x = 1.0 + (2.0 / _LN10) * (2.51 / re) / u
+    f_re = (2.0 / _LN10) * (-2.51 * x / re**2) / u
+    re_dfdre = 2.0 * x**-3 * (f_re / f_x) * re  # Re * df/dRe
+    return f, re_dfdre, convergido
+
+
+def _hermite(re, r1, r2, f1, d1, f2, d2):
+    """Cúbica de Hermite en Re sobre [r1, r2]: f(r1)=f1, f'(r1)=d1, f(r2)=f2, f'(r2)=d2.
+
+    Devuelve (f, df/dRe). Función pura; los extremos llegan declarados (sin coeficientes fijos).
+    """
+    re = np.asarray(re, dtype=float)
+    w = r2 - r1
+    t = (re - r1) / w
+    t2, t3 = t * t, t * t * t
+    f = (
+        (2 * t3 - 3 * t2 + 1) * f1
+        + w * (t3 - 2 * t2 + t) * d1
+        + (-2 * t3 + 3 * t2) * f2
+        + w * (t3 - t2) * d2
+    )
+    df = (
+        (6 * t2 - 6 * t) * f1
+        + w * (3 * t2 - 4 * t + 1) * d1
+        + (-6 * t2 + 6 * t) * f2
+        + w * (3 * t2 - 2 * t) * d2
+    ) / w
+    return f, df
+
+
+def f_transicion_hermite(re, er, re_lam_max, re_turb_min, tol_colebrook, max_iter_colebrook):
+    """f y df/dRe en la banda con la cúbica de Hermite (extremo turbulento: Colebrook-White)."""
+    if not re_lam_max < re_turb_min:
+        raise CasoInvalido("HERMITE_CUBICA_RE requiere re_laminar_max < re_turbulento_min")
+    re, er = np.broadcast_arrays(np.asarray(re, dtype=float), np.asarray(er, dtype=float))
+    f2, re_d2, ok = f_colebrook_re_dfdre(
+        np.full(re.shape, float(re_turb_min)), er, tol_colebrook, max_iter_colebrook
+    )
+    f1 = 64.0 / re_lam_max
+    d1 = -64.0 / re_lam_max**2
+    f, df = _hermite(re, re_lam_max, re_turb_min, f1, d1, f2, re_d2 / re_turb_min)
+    return f, df, ok
+
+
 def clasificar(re, re_lam_max: float | None, re_turb_min: float | None):
     """Régimen por Re con límites declarados. Sin límites -> NO_EVALUADO (no se asume 2000/4000)."""
     re = np.asarray(re, dtype=float)
@@ -99,8 +160,27 @@ def motivo_limites(re_lam_max, re_turb_min, ref: str = "parametros") -> Motivo |
     return None
 
 
-def advertencias_transicion(refs, re, regimen) -> list[Motivo]:
-    """Una ADVERTENCIA por tramo en transición, indicando la fórmula usada."""
+def _validar_metodo(metodo_transicion) -> None:
+    if metodo_transicion not in METODOS_TRANSICION:
+        raise CasoInvalido(
+            f"metodo_transicion {metodo_transicion!r} desconocido; válidos: {METODOS_TRANSICION}"
+        )
+
+
+def advertencias_transicion(refs, re, regimen, metodo_transicion) -> list[Motivo]:
+    """Una ADVERTENCIA por tramo en transición, indicando el método usado."""
+    _validar_metodo(metodo_transicion)
+    if metodo_transicion == HERMITE_CUBICA_RE:
+        detalle = (
+            "se usa la cúbica de Hermite en Re (continuidad de f y df/dRe) entre 64/Re y "
+            "Colebrook-White: interpolación numérica, no modela la física de la transición; "
+            "resultado de menor confianza"
+        )
+    else:
+        detalle = (
+            "se usa Colebrook-White (fórmula turbulenta) sin interpolación: f es discontinua "
+            "en re_laminar_max; resultado de menor confianza"
+        )
     out = []
     for ref, r, g in zip(refs, np.atleast_1d(re), np.atleast_1d(regimen), strict=True):
         if g == TRANSICION:
@@ -108,8 +188,7 @@ def advertencias_transicion(refs, re, regimen) -> list[Motivo]:
                 Motivo(
                     "REGIMEN_TRANSICION",
                     str(ref),
-                    f"Re={float(r):.6g} en zona de transición; se usa Colebrook-White (fórmula turbulenta)"
-                    " sin interpolación: resultado de menor confianza",
+                    f"Re={float(r):.6g} en zona de transición; metodo={metodo_transicion}: {detalle}",
                 )
             )
     return out
@@ -143,8 +222,13 @@ def perdida_tuberia(
     re_turb_min,
     tol_colebrook,
     max_iter_colebrook,
+    metodo_transicion,
 ) -> Perdida:
-    """Pérdida de carga Darcy-Weisbach + local para cada tubo; todas las entradas son datos declarados."""
+    """Pérdida de carga Darcy-Weisbach + local para cada tubo; todas las entradas son datos declarados.
+
+    `metodo_transicion` es obligatorio (sin valor por defecto): ver el docstring del módulo.
+    """
+    _validar_metodo(metodo_transicion)
     q, L, D, eps, K = np.broadcast_arrays(
         *(np.atleast_1d(np.asarray(v, dtype=float)) for v in (q, longitud_m, d_m, eps_m, k_total))
     )
@@ -153,6 +237,9 @@ def perdida_tuberia(
     regimen = clasificar(re, re_lam_max, re_turb_min)
     if np.any(regimen == NO_EVALUADO):
         raise CasoInvalido("perdida_tuberia requiere límites de régimen declarados")
+    hermite = metodo_transicion == HERMITE_CUBICA_RE
+    if hermite and not re_lam_max < re_turb_min:
+        raise CasoInvalido("HERMITE_CUBICA_RE requiere re_laminar_max < re_turbulento_min")
     lam = re <= re_lam_max
     # Laminar (Hagen-Poiseuille): lineal en Q, pendiente constante (también en Q = 0).
     a_lam = 128.0 * mu * L / (math.pi * rho * g * D**4)
@@ -164,20 +251,25 @@ def perdida_tuberia(
     ):  # Re denormal: f -> inf solo en el informe (h usa la forma lineal)
         f[lam & (re > 0)] = 64.0 / re[lam & (re > 0)]
     convergido = True
-    turb = ~lam
+    banda = (~lam) & (re < re_turb_min) if hermite else np.zeros(q.shape, dtype=bool)
+    turb = (~lam) & ~banda
+    c_f = 8.0 * L / (math.pi**2 * g * D**5)
     if np.any(turb):
-        re_t = re[turb]
-        f_t, convergido, _ = f_colebrook(re_t, (eps / D)[turb], tol_colebrook, max_iter_colebrook)
-        c_f = 8.0 * L[turb] / (math.pi**2 * g * D[turb] ** 5)
-        er_t = (eps / D)[turb]
-        x = 1.0 / np.sqrt(f_t)
-        u = er_t / 3.7 + 2.51 * x / re_t
-        f_x = 1.0 + (2.0 / _LN10) * (2.51 / re_t) / u
-        f_re = (2.0 / _LN10) * (-2.51 * x / re_t**2) / u
-        re_dfdre = 2.0 * x**-3 * (f_re / f_x) * re_t  # Re * df/dRe (derivada implícita)
+        f_t, re_dfdre, ok = f_colebrook_re_dfdre(
+            re[turb], (eps / D)[turb], tol_colebrook, max_iter_colebrook
+        )
+        convergido = convergido and ok
         f[turb] = f_t
-        h_f[turb] = c_f * f_t * q[turb] * qa[turb]
-        dh_f[turb] = c_f * qa[turb] * (2.0 * f_t + re_dfdre)
+        h_f[turb] = c_f[turb] * f_t * q[turb] * qa[turb]
+        dh_f[turb] = c_f[turb] * qa[turb] * (2.0 * f_t + re_dfdre)
+    if np.any(banda):
+        f_b, df_b, ok = f_transicion_hermite(
+            re[banda], (eps / D)[banda], re_lam_max, re_turb_min, tol_colebrook, max_iter_colebrook
+        )
+        convergido = convergido and ok
+        f[banda] = f_b
+        h_f[banda] = c_f[banda] * f_b * q[banda] * qa[banda]
+        dh_f[banda] = c_f[banda] * qa[banda] * (2.0 * f_b + re[banda] * df_b)
     c_m = 8.0 / (math.pi**2 * g * D**4)
     h_m = K * c_m * q * qa
     dh_m = 2.0 * K * c_m * qa

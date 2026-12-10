@@ -16,7 +16,13 @@ from jej_kernel import canonico, contratos, ruta
 from jej_hidraulica.base.friccion import motivo_limites
 from jej_hidraulica.base.valores import Motivo, a_dato, verificar_datos
 from jej_hidraulica.catalogo import Catalogos, sha256_json
-from jej_hidraulica.errores import CasoInvalido, CasoObsoleto, UnionLejana
+from jej_hidraulica.errores import (
+    CasoInvalido,
+    CasoObsoleto,
+    DatoSinFuente,
+    ProcedenciaIncoherente,
+    UnionLejana,
+)
 
 
 @dataclass(frozen=True)
@@ -37,6 +43,7 @@ class Parametros:
     tolerancia_colebrook: float | None
     max_iteraciones_colebrook: int | None
     tolerancia_union: float | None
+    friccion_transicion: str | None  # método declarado (ADR 0026); None = no declarado
     es_fixture: bool
 
 
@@ -123,6 +130,16 @@ def _parametros(caso: dict) -> tuple[Parametros, list[Faltante]]:
         d = a_dato(p.get(clave), unidad, f"{ref}/{clave}")
         return None if d is None else d.valor
 
+    ft = p.get("friccion_transicion")
+    if ft is not None:
+        fx_caso = bool(caso.get("es_fixture"))
+        if not isinstance(ft.get("fuente"), str) or not ft["fuente"].strip():
+            raise DatoSinFuente(f"{ref}/friccion_transicion")
+        if fx_caso != (ft.get("procedencia") == "FIXTURE"):
+            raise ProcedenciaIncoherente(
+                f"{ref}/friccion_transicion",
+                "procedencia FIXTURE y es_fixture del caso deben coincidir",
+            )
     par = Parametros(
         gravedad=num("gravedad", "m/s2"),
         re_laminar_max=num("re_laminar_max", "adim"),
@@ -136,6 +153,7 @@ def _parametros(caso: dict) -> tuple[Parametros, list[Faltante]]:
             else int(p["max_iteraciones_colebrook"]["valor"])
         ),
         tolerancia_union=num("tolerancia_union", "m"),
+        friccion_transicion=None if ft is None else ft["metodo"],
         es_fixture=any(d.get("procedencia") == "FIXTURE" for d in p.values()),
     )
     falt: list[Faltante] = []
@@ -153,6 +171,16 @@ def _parametros(caso: dict) -> tuple[Parametros, list[Faltante]]:
     m = motivo_limites(par.re_laminar_max, par.re_turbulento_min)
     if m:
         falt.append(Faltante(m))
+    if par.friccion_transicion is None:
+        falt.append(
+            Faltante(
+                Motivo(
+                    "METODO_TRANSICION_NO_DECLARADO",
+                    f"{ref}/friccion_transicion",
+                    "falta parametros/friccion_transicion; no se asume método de fricción en la transición",
+                )
+            )
+        )
     return par, falt
 
 

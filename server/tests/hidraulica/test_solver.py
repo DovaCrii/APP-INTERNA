@@ -22,6 +22,7 @@ KW = dict(
     re_turb_min=4000.0,
     tol_colebrook=1e-14,
     max_iter_colebrook=100,
+    metodo_transicion=F.COLEBROOK_SIN_INTERPOLAR,  # método H1 (el oráculo usa Colebrook sobre 2000)
 )
 TOL_Q = 1e-13  # m3/s (declarada en la prueba)
 MAX_IT = 100

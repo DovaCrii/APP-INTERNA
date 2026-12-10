@@ -104,7 +104,7 @@ def test_malla_vs_hardy_cross_con_los_tubos_de_la_red(tmp_path):
     def h_fn(q):
         return F.perdida_tuberia(
             q, L, D, eps, K, rho=RHO, mu=MU, g=G, re_lam_max=2000.0, re_turb_min=4000.0,
-            tol_colebrook=1e-14, max_iter_colebrook=100,
+            tol_colebrook=1e-14, max_iter_colebrook=100, metodo_transicion="HERMITE_CUBICA_RE",
         ).h_m  # fmt: skip
 
     desde, hasta = [t.desde for t in red.tubos], [t.hasta for t in red.tubos]

@@ -50,7 +50,9 @@ def _fila(id_: str, ms: list[float]) -> dict:
     }
 
 
-def red_hidraulica_sintetica(n_tubos: int, semilla: int) -> dict:
+def red_hidraulica_sintetica(
+    n_tubos: int, semilla: int, demanda_rango: tuple[float, float] = (1e-3, 5e-3)
+) -> dict:
     """Red 1D de agua sintética: árbol + cuerdas, un nodo de carga fija. Todos los valores son FIXTURE."""
     rng = np.random.default_rng(semilla)
     n_nodos = int(n_tubos * 0.7)
@@ -66,7 +68,9 @@ def red_hidraulica_sintetica(n_tubos: int, semilla: int) -> dict:
             desde.append(int(a))
             hasta.append(int(b))
     n = len(desde)
-    demanda = np.where(rng.random(n_nodos) < 0.5, rng.uniform(1e-3, 5e-3, n_nodos), 0.0)
+    demanda = np.where(
+        rng.random(n_nodos) < 0.5, rng.uniform(demanda_rango[0], demanda_rango[1], n_nodos), 0.0
+    )
     demanda[0] = 0.0
     return {
         "desde": np.array(desde, dtype=int),
@@ -80,11 +84,16 @@ def red_hidraulica_sintetica(n_tubos: int, semilla: int) -> dict:
     }
 
 
-def _caso_hid_red_sint(n_tubos: int):
-    r = red_hidraulica_sintetica(n_tubos, 11)
+def _caso_hid_red_sint(
+    n_tubos: int,
+    metodo: str = "COLEBROOK_SIN_INTERPOLAR",
+    demanda_rango: tuple[float, float] = (1e-3, 5e-3),
+):
+    r = red_hidraulica_sintetica(n_tubos, 11, demanda_rango)
     # FIXTURE sintéticos: agua, g y límites de régimen de prueba (no son datos de ingeniería reales)
     kw = dict(rho=998.0, mu=1.0e-3, g=9.81, re_lam_max=2000.0, re_turb_min=4000.0,
-              tol_colebrook=1e-14, max_iter_colebrook=100)  # fmt: skip
+              tol_colebrook=1e-14, max_iter_colebrook=100,
+              metodo_transicion=metodo)  # fmt: skip
 
     def ley(q):
         p = friccion.perdida_tuberia(q, r["L"], r["D"], r["eps"], r["K"], **kw)
