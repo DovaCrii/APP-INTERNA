@@ -1,19 +1,16 @@
-"""Avance físico C3 (plan vs real). Python puro, sin Django ni I/O de red.
+"""Avance físico C3 (plan vs real) con corte emitido. Python puro, sin Django.
 
-Definición (plan v2 §4.5 C3, C-19): avance = Σ peso·completado / Σ peso, con peso = longitud en m
-declarada POR ELEMENTO con su fuente. Un elemento sin peso con fuente es NO_EVALUADO: no se
-estima ni se completa con un valor por defecto. Cada tarea del cronograma CSV (`schedule-csv/1`)
-se vincula a elementos por `jej_id` mediante `consulta_elementos`.
-
-Reglas explícitas (decisiones de implementación; ver el informe):
-- Tarea NO_EVALUADO si alguno de sus elementos no tiene peso con fuente, no existe en el route-model
-  (huérfano), pertenece a otra tarea más, o si la consulta es inválida o vacía. El global se calcula
-  solo con tareas evaluadas y se marca PARCIAL; no se rellena lo que falta.
-- Curva programada: distribución LINEAL_DIAS entre `inicio_plan` y `fin_plan` (ambos inclusive).
-  Es una suposición del cálculo, no un dato del proyecto: se exige declararla en cada llamada.
-- Real: última declaración con fecha <= fecha de la curva. «Con evidencia» exige evidencia con fecha
-  <= esa fecha y referencia no vacía; una declaración «completado» sin eso es
-  «declarado, sin evidencia» y se informa aparte (ADR 0018, cuatro relojes con procedencia).
+Diseño (ficha de seguimiento C4D, D-5, D-6, D-7, D-11; ADR 0018):
+- Peso de la tarea = `peso_valor` del CSV (en m, con fuente). Avance dentro de la tarea = longitud 3D de
+  eje de los tramos completados / longitud vinculada, derivada de la DesignVersion (route-model).
+  Se informan peso declarado y longitud derivada sin juicio entre ellos.
+- Global = Σ peso·avance de tarea / Σ peso, solo con tareas evaluadas; si falta alguna, estado PARCIAL.
+- Programado: distribución `c3_distribucion_plan` declarada en los parámetros (LINEAL_DIAS: lineal en días
+  calendario, inicio y fin inclusive). Sin método declarado -> programado y desviación NO_EVALUADO (null).
+- Real «declarado» cuenta lo declarado a la fecha; «verificado» solo lo verificado por alguien distinto del
+  declarante (revisor ≠ autor). El día de corte lo declara el usuario (`c3_dia_corte`); no se inventa.
+- Sin valores por defecto de ingeniería: unidad ≠ m, peso sin fuente, tarea sin elementos, vínculo huérfano o
+  elemento en varias tareas dejan la tarea en NO_EVALUADO y con alerta explícita.
 """
 
 from __future__ import annotations
@@ -23,117 +20,72 @@ import hashlib
 import io
 import json
 import math
-from datetime import date, timedelta
+from datetime import date
 
-from jej_kernel import contratos
+from jej_kernel import canonico, consulta_elementos, contratos, ruta
 
 DISTRIBUCIONES = ("LINEAL_DIAS",)
-COLECCIONES = {
-    "tramo": "tramos",
-    "nodo": "nodos",
-    "componente": "componentes",
-    "soporte": "soportes",
-}
-QUE_NO_DEMUESTRA = [
-    "El avance físico es una razón de longitudes declaradas; no mide calidad, costo ni "
-    "cumplimiento contractual.",
-    "«Declarado, sin evidencia» no está respaldado por una evidencia con fecha: no se debe "
-    "usar como prueba de ejecución.",
-    "La curva programada supone distribución lineal por días dentro de cada tarea; no es el "
-    "reparto real del cronograma.",
-]
 DECIMALES_PCT = 4
+QUE_NO_DEMUESTRA = [
+    "El avance físico es una razón de longitudes de eje de tramos declarados; no mide calidad, costo ni "
+    "cumplimiento contractual.",
+    "«Declarado» no equivale a verificado en terreno: solo «verificado» fue confirmado por una persona "
+    "distinta de quien declaró.",
+    "El programado supone la distribución declarada en los parámetros (LINEAL_DIAS) dentro de cada tarea; "
+    "no es la curva del cronograma original.",
+]
 
 
 # --------------------------------------------------------------------------- lectura del CSV
-def leer_cronograma_csv(texto: str) -> list[dict]:
-    """Lee `schedule-csv/1` (delimitador `;`, decimal `.`, predecesoras separadas por `|`).
+def sha256_texto(texto: str) -> str:
+    return hashlib.sha256(texto.encode("utf-8")).hexdigest()
 
-    Valida cada fila contra el esquema, fechas coherentes (fin >= inicio) e `id_externo` único.
+
+def leer_cronograma_csv(texto: str) -> list[dict]:
+    """Lee `schedule-csv/1`. TODO O NADA: si alguna fila falla, no carga ninguna y informa TODAS las filas
+    con error en `ContratoInvalido.errores`.
     """
     esq = contratos.esquema("schedule-csv-1")["x-jej-csv"]
     texto = texto.removeprefix("﻿")
-    lector = csv.reader(io.StringIO(texto), delimiter=esq["delimitador"])
-    filas = [f for f in lector if f]
+    filas = [f for f in csv.reader(io.StringIO(texto), delimiter=esq["delimitador"]) if f]
     if not filas or filas[0] != esq["encabezado"]:
         raise contratos.ContratoInvalido("schedule-csv-1", ["encabezado distinto del contrato"])
     out: list[dict] = []
+    errores: list[str] = []
     vistos: set[str] = set()
     for n, campos in enumerate(filas[1:], start=2):
-        errs: list[str] = []
         if len(campos) != len(esq["encabezado"]):
-            raise contratos.ContratoInvalido(
-                "schedule-csv-1", [f"fila {n}: {len(campos)} columnas"]
-            )
+            errores.append(f"fila {n}: {len(campos)} columnas en vez de {len(esq['encabezado'])}")
+            continue
         fila: dict = dict(zip(esq["encabezado"], campos, strict=True))
         fila["predecesoras"] = [p for p in fila["predecesoras"].split("|") if p]
+        errs: list[str] = []
         try:
             fila["peso_valor"] = float(fila["peso_valor"])
+            if not math.isfinite(fila["peso_valor"]):
+                errs.append("peso_valor no finito")
         except ValueError:
-            raise contratos.ContratoInvalido(
-                "schedule-csv-1", [f"fila {n}: peso_valor no numérico"]
-            ) from None
-        if not math.isfinite(fila["peso_valor"]):
-            errs.append("peso_valor no finito")
-        errs += contratos.errores("schedule-csv-1", fila)
+            errs.append("peso_valor no numérico")
+        if not errs:
+            errs += contratos.errores("schedule-csv-1", fila)
         try:
             ini, fin = date.fromisoformat(fila["inicio_plan"]), date.fromisoformat(fila["fin_plan"])
             if fin < ini:
                 errs.append("fin_plan anterior a inicio_plan")
         except ValueError:
             errs.append("fecha inválida")
+        try:
+            consulta_elementos.parsear(fila["consulta_elementos"])
+        except consulta_elementos.ConsultaInvalida as e:
+            errs.append(f"consulta_elementos: {e}")
         if fila["id_externo"] in vistos:
             errs.append("id_externo duplicado")
         vistos.add(fila["id_externo"])
-        if errs:
-            raise contratos.ContratoInvalido("schedule-csv-1", [f"fila {n}: {e}" for e in errs])
+        errores += [f"fila {n}: {e}" for e in errs]
         out.append(fila)
+    if errores:
+        raise contratos.ContratoInvalido("schedule-csv-1", errores)
     return out
-
-
-# --------------------------------------------------------------------------- consulta de elementos
-def _digitos_finales(s: str) -> tuple[str, str]:
-    i = len(s)
-    while i > 0 and s[i - 1].isdigit():
-        i -= 1
-    return s[:i], s[i:]
-
-
-def _expandir_rango(a: str, b: str) -> list[str] | None:
-    pa, na = _digitos_finales(a)
-    pb, nb = _digitos_finales(b)
-    if not na or not nb or not (pb == "" or pa.endswith(pb)):
-        return None
-    ia, ib = int(na), int(nb)
-    if ib < ia:
-        return None
-    return [f"{pa}{str(i).zfill(len(na))}" for i in range(ia, ib + 1)]
-
-
-def expandir_consulta(consulta: str) -> tuple[list[tuple[str, str]], list[str]]:
-    """«tramo:A01..A04,A07|soporte:X1» -> ([(tipo, id), ...], errores). Vacío -> ([], [])."""
-    elementos: list[tuple[str, str]] = []
-    errores: list[str] = []
-    for cl in (c.strip() for c in consulta.split("|")):
-        if not cl:
-            continue
-        tipo, sep, resto = cl.partition(":")
-        if not sep or tipo not in COLECCIONES:
-            errores.append(f"cláusula inválida «{cl}»")
-            continue
-        for item in (i.strip() for i in resto.split(",")):
-            if not item:
-                continue
-            if ".." in item:
-                a, _, b = item.partition("..")
-                ids = _expandir_rango(a, b)
-                if ids is None:
-                    errores.append(f"rango inválido «{item}»")
-                    continue
-                elementos += [(tipo, i) for i in ids]
-            else:
-                elementos.append((tipo, item))
-    return elementos, errores
 
 
 # --------------------------------------------------------------------------- utilidades
@@ -148,42 +100,27 @@ def _pct(x: float) -> float:
     return round(100.0 * x, DECIMALES_PCT)
 
 
-def _peso_valido(p) -> tuple[float | None, str]:
-    """(valor_m, motivo) — motivo vacío si el peso es válido y tiene fuente."""
-    if not isinstance(p, dict):
-        return None, "PESO_SIN_DECLARAR"
-    fuente = p.get("fuente")
-    if not isinstance(fuente, str) or not fuente.strip():
-        return None, "PESO_SIN_FUENTE"
-    if p.get("unidad") != "m":
-        return None, "PESO_UNIDAD_NO_M"
-    v = p.get("valor")
-    if isinstance(v, bool) or not isinstance(v, int | float) or not math.isfinite(v) or v <= 0:
-        return None, "PESO_NO_POSITIVO"
-    return float(v), ""
-
-
 def _alerta(codigo: str, severidad: str, ref: str, detalle: str) -> dict:
     return {"codigo": codigo, "severidad": severidad, "ref": ref, "detalle": detalle}
 
 
-def _estado_a_fecha(decls: list[dict], d: date) -> tuple[float, str]:
-    """(completado, estado_evidencia) con la última declaración válida de fecha <= d."""
-    ultima = None
-    for dec in decls:  # ya ordenadas por (fecha, orden de entrada)
-        if dec["_fecha"] <= d:
-            ultima = dec
-    if ultima is None:
-        return 0.0, "SIN_DECLARACION"
-    c = ultima["completado"]
-    if c <= 0:
-        return 0.0, "SIN_AVANCE"
-    ev = ultima.get("evidencia")
-    fe = _fecha(ev.get("fecha")) if isinstance(ev, dict) else None
-    ref = ev.get("ref") if isinstance(ev, dict) else None
-    if fe is not None and fe <= d and isinstance(ref, str) and ref.strip():
-        return c, "CON_EVIDENCIA"
-    return c, "DECLARADO_SIN_EVIDENCIA"
+def dia_corte_invalido(fecha_corte: str, c3_dia_corte: dict | None) -> str | None:
+    """Motivo por el que NO se puede emitir un corte en esa fecha, o None si es válida."""
+    if not c3_dia_corte or not str(c3_dia_corte.get("fuente", "")).strip():
+        return "Sin día de corte declarado en los parámetros del proyecto"
+    f = _fecha(fecha_corte)
+    if f is None:
+        return "Fecha de corte inválida"
+    if f.isoweekday() != c3_dia_corte["valor"]:
+        return f"La fecha {fecha_corte} no cae en el día de corte declarado (ISO {c3_dia_corte['valor']})"
+    return None
+
+
+def _metodo(parametros: dict) -> str | None:
+    p = parametros.get("c3_distribucion_plan")
+    if p and str(p.get("fuente", "")).strip() and p.get("valor") in DISTRIBUCIONES:
+        return p["valor"]
+    return None
 
 
 def _frac_programada(t: dict, d: date) -> float:
@@ -195,285 +132,312 @@ def _frac_programada(t: dict, d: date) -> float:
     return ((d - ini).days + 1) / ((fin - ini).days + 1)
 
 
-def fechas_semanales(inicio: str, fin: str, dia_semana: int) -> list[str]:
-    """Fechas de corte semanales entre inicio y fin (inclusive). `dia_semana`: 0=lunes..6=domingo.
-
-    El día de corte es parámetro del proyecto: no hay valor por defecto.
-    """
-    if not isinstance(dia_semana, int) or isinstance(dia_semana, bool) or not 0 <= dia_semana <= 6:
-        raise ValueError("dia_semana debe ser entero 0..6")
-    d, f = date.fromisoformat(inicio), date.fromisoformat(fin)
-    d += timedelta(days=(dia_semana - d.weekday()) % 7)
-    out = []
-    while d <= f:
-        out.append(d.isoformat())
-        d += timedelta(days=7)
-    return out
+def _estado_tramo(eventos: list[dict], d: date) -> tuple[bool, bool]:
+    """(completado, verificado) a la fecha d, según el último evento con fecha <= d."""
+    ultimo = None
+    for ev in eventos:  # ordenados por (fecha, orden de entrada)
+        if ev["_f"] <= d:
+            ultimo = ev
+    if ultimo is None or not ultimo["completado"]:
+        return False, False
+    v, fv = ultimo.get("verificado_por"), ultimo["_fv"]
+    ok = bool(v) and v != ultimo["declarado_por"] and fv is not None
+    return True, bool(ok and ultimo["_f"] <= fv <= d)
 
 
 # --------------------------------------------------------------------------- cálculo
 def calcular_avance(
     *,
-    tareas: list[dict],
+    proyecto: str,
+    linea: str,
+    design_version_numero: int,
     route: dict,
-    pesos: dict[str, dict],
+    cronograma_sha256: str,
+    tareas: list[dict],
+    parametros: dict,
     declaraciones: list[dict],
     fecha_corte: str,
     fechas_curva: list[str],
-    distribucion: str,
-    fuente_avance: str,
     es_fixture: bool,
 ) -> dict:
-    """Calcula el avance C3 a `fecha_corte` y la curva en `fechas_curva`.
+    """Calcula el corte C3 (salida validable contra `progress-cut/1`).
 
     - `tareas`: filas de `leer_cronograma_csv`.
-    - `pesos`: {jej_id: {"valor": m, "unidad": "m", "fuente": str}}.
-    - `declaraciones`: [{"id", "completado" (0..1), "fecha_declaracion" (YYYY-MM-DD),
-      "evidencia": {"fecha", "ref"} | None}].
+    - `parametros`: {"c3_dia_corte": {...}|None, "c3_distribucion_plan": {...}|None} (de project-parameters).
+    - `declaraciones`: [{"tramo_id", "completado": bool, "fecha_declaracion", "declarado_por",
+      "verificado_por"|None, "fecha_verificacion"|None}].
     """
-    if distribucion not in DISTRIBUCIONES:
-        raise ValueError(f"distribucion no soportada: {distribucion!r} (válidas: {DISTRIBUCIONES})")
     corte = _fecha(fecha_corte)
     if corte is None:
         raise ValueError("fecha_corte inválida")
     curva_f = sorted({date.fromisoformat(f) for f in fechas_curva})
-    if not isinstance(fuente_avance, str) or not fuente_avance.strip():
-        raise ValueError("fuente_avance obligatoria")
-
+    metodo = _metodo(parametros)
     alertas: list[dict] = []
-    ids_route = {e["id"]: tipo for tipo, col in COLECCIONES.items() for e in route.get(col, [])}
+    idx = ruta.indices(route)
+    tramos = idx["tramos"]
+    otros = {i for col in ("nodos", "componentes", "soportes") for i in idx[col]}
+    longitud: dict[str, float] = {}
+    for tid, tr in tramos.items():
+        g = ruta.geometria_tramo(route, tr, idx)
+        if g is not None:
+            longitud[tid] = g["l3d_m"]
 
-    # declaraciones válidas por elemento, ordenadas por (fecha, orden de entrada)
-    decls: dict[str, list[dict]] = {}
+    # eventos de avance válidos por tramo
+    eventos: dict[str, list[dict]] = {}
     for n, dec in enumerate(declaraciones):
-        c, f = dec.get("completado"), _fecha(dec.get("fecha_declaracion"))
-        ref = str(dec.get("id"))
+        ref = str(dec.get("tramo_id"))
+        f, fv = _fecha(dec.get("fecha_declaracion")), _fecha(dec.get("fecha_verificacion"))
         if (
-            isinstance(c, bool)
-            or not isinstance(c, int | float)
-            or not math.isfinite(c)
-            or not 0 <= c <= 1
+            not isinstance(dec.get("completado"), bool)
+            or f is None
+            or not str(dec.get("declarado_por") or "").strip()
+            or (dec.get("fecha_verificacion") is not None and fv is None)
+            or (dec.get("verificado_por") is None) != (dec.get("fecha_verificacion") is None)
+            or (fv is not None and fv < f)
         ):
             alertas.append(
-                _alerta("DECLARACION_INVALIDA", "ERROR", ref, "completado fuera de 0..1")
-            )
-            continue
-        if f is None:
-            alertas.append(
                 _alerta(
-                    "DECLARACION_SIN_FECHA", "ERROR", ref, "sin fecha_declaracion; no se cuenta"
+                    "DECLARACION_INVALIDA", "ERROR", ref, "declaración mal formada; no se cuenta"
                 )
             )
             continue
-        decls.setdefault(ref, []).append(
-            {"completado": float(c), "evidencia": dec.get("evidencia"), "_fecha": f, "_n": n}
-        )
-    for lista in decls.values():
-        lista.sort(key=lambda x: (x["_fecha"], x["_n"]))
-    for ref in sorted(set(decls) - set(ids_route)):
-        alertas.append(
-            _alerta("AVANCE_HUERFANO", "ERROR", ref, "declaración sobre un elemento que no existe")
-        )
+        if ref not in tramos:
+            alertas.append(
+                _alerta("AVANCE_HUERFANO", "ERROR", ref, "declaración sobre un tramo que no existe")
+            )
+            continue
+        if dec.get("verificado_por") and dec["verificado_por"] == dec["declarado_por"]:
+            alertas.append(
+                _alerta(
+                    "VERIFICADOR_IGUAL_DECLARANTE",
+                    "AVISO",
+                    ref,
+                    "quien verifica es quien declaró: no cuenta como verificado",
+                )
+            )
+        eventos.setdefault(ref, []).append({**dec, "_f": f, "_fv": fv, "_n": n})
+    for lista in eventos.values():
+        lista.sort(key=lambda e: (e["_f"], e["_n"]))
 
     # resolución de cada tarea
-    resueltas: dict[str, dict] = {}
-    por_elemento: dict[str, list[str]] = {}
+    res: dict[str, dict] = {}
+    por_tramo: dict[str, list[str]] = {}
     for t in sorted(tareas, key=lambda x: x["id_externo"]):
-        elems, errs = expandir_consulta(t["consulta_elementos"])
-        ids = sorted({i for _, i in elems})
+        tid = t["id_externo"]
         motivos: list[str] = []
-        if errs:
+        ids: list[str] = []
+        try:
+            ids = consulta_elementos.parsear(t["consulta_elementos"])
+        except consulta_elementos.ConsultaInvalida as e:
             motivos.append("CONSULTA_INVALIDA")
-            for e in errs:
-                alertas.append(_alerta("CONSULTA_INVALIDA", "ERROR", t["id_externo"], e))
-        if not ids and not errs:
-            motivos.append("TAREA_SIN_ELEMENTOS")
+            alertas.append(_alerta("CONSULTA_INVALIDA", "ERROR", tid, str(e)))
+        else:
+            if not ids:
+                motivos.append("TAREA_SIN_ELEMENTOS")
+                alertas.append(
+                    _alerta("TAREA_SIN_ELEMENTOS", "ERROR", tid, "la tarea no vincula elementos")
+                )
+        if t["peso_unidad"] != "m":
+            motivos.append("UNIDAD_NO_ADMITIDA")
             alertas.append(
                 _alerta(
-                    "TAREA_SIN_ELEMENTOS",
+                    "UNIDAD_NO_ADMITIDA",
                     "ERROR",
-                    t["id_externo"],
-                    "la consulta no resuelve elementos",
+                    tid,
+                    f"Unidad de peso {t['peso_unidad']} no admitida en MVP-1",
                 )
             )
-        for tipo, i in sorted(set(elems)):
-            if i not in ids_route:
+        if not str(t.get("fuente", "")).strip():
+            motivos.append("PESO_SIN_FUENTE")
+            alertas.append(
+                _alerta("PESO_SIN_FUENTE", "ERROR", tid, "el peso de la tarea no tiene fuente")
+            )
+        if not (
+            isinstance(t["peso_valor"], int | float)
+            and math.isfinite(t["peso_valor"])
+            and t["peso_valor"] > 0
+        ):
+            motivos.append("PESO_NO_POSITIVO")
+            alertas.append(
+                _alerta("PESO_NO_POSITIVO", "ERROR", tid, "el peso de la tarea no es positivo")
+            )
+        for i in ids:
+            if i in otros:
+                motivos.append("ELEMENTO_NO_TRAMO")
+                alertas.append(
+                    _alerta(
+                        "ELEMENTO_NO_TRAMO", "ERROR", i, f"tarea {tid}: solo se vinculan tramos"
+                    )
+                )
+            elif i not in tramos or i not in longitud:
                 motivos.append("ELEMENTO_HUERFANO")
                 alertas.append(
                     _alerta(
                         "ELEMENTO_HUERFANO",
                         "ERROR",
                         i,
-                        f"tarea {t['id_externo']}: no existe en el route-model",
+                        f"tarea {tid}: el tramo no existe en la versión de diseño",
                     )
                 )
-            elif ids_route[i] != tipo:
-                motivos.append("ELEMENTO_TIPO_DISTINTO")
-                alertas.append(
-                    _alerta(
-                        "ELEMENTO_TIPO_DISTINTO",
-                        "ERROR",
-                        i,
-                        f"tarea {t['id_externo']}: es {ids_route[i]}, no {tipo}",
-                    )
-                )
-        for i in ids:
-            por_elemento.setdefault(i, []).append(t["id_externo"])
-        resueltas[t["id_externo"]] = {"tarea": t, "ids": ids, "motivos": motivos}
-
-    for i, ts in sorted(por_elemento.items()):
+            por_tramo.setdefault(i, []).append(tid)
+        res[tid] = {"t": t, "ids": ids, "motivos": motivos}
+    for i, ts in sorted(por_tramo.items()):
         if len(ts) > 1:
             alertas.append(
                 _alerta("ELEMENTO_EN_VARIAS_TAREAS", "ERROR", i, "tareas: " + ", ".join(sorted(ts)))
             )
             for tid in ts:
-                resueltas[tid]["motivos"].append("ELEMENTO_EN_VARIAS_TAREAS")
-
-    for i in sorted(set(ids_route) - set(por_elemento)):
-        alertas.append(_alerta("ELEMENTO_SIN_TAREA", "AVISO", i, "no está en ninguna tarea"))
-
-    # pesos
-    pesos_ok: dict[str, tuple[float, str]] = {}
-    for tid, r in resueltas.items():
-        for i in r["ids"]:
-            if i not in ids_route:
-                continue
-            v, mot = _peso_valido(pesos.get(i))
-            if v is None:
-                r["motivos"].append(mot)
-                alertas.append(_alerta(mot, "ERROR", i, f"tarea {tid}: sin peso en m con fuente"))
-            else:
-                pesos_ok[i] = (v, pesos[i]["fuente"].strip())
-
-    # discrepancia con el peso agregado de la tarea (solo informativa, sin umbral)
-    for tid, r in resueltas.items():
-        t = r["tarea"]
-        if not r["motivos"] and t["peso_unidad"] == "m":
-            suma = sum(pesos_ok[i][0] for i in r["ids"])
-            if round(suma, 6) != round(t["peso_valor"], 6):
-                alertas.append(
-                    _alerta(
-                        "PESO_TAREA_DISCREPA",
-                        "AVISO",
-                        tid,
-                        f"suma de elementos {suma:g} m; CSV {t['peso_valor']:g} m",
-                    )
-                )
-        elif not r["motivos"]:
+                res[tid]["motivos"].append("ELEMENTO_EN_VARIAS_TAREAS")
+    for i in sorted(set(tramos) - set(por_tramo)):
+        alertas.append(
+            _alerta("ELEMENTO_SIN_TAREA", "AVISO", i, "el tramo no está en ninguna tarea")
+        )
+    for r in res.values():
+        if not r["motivos"] and sum(longitud[i] for i in r["ids"]) <= 0:
+            r["motivos"].append("LONGITUD_NULA")
             alertas.append(
                 _alerta(
-                    "PESO_TAREA_NO_EN_M",
-                    "AVISO",
-                    tid,
-                    f"el CSV declara el peso en {t['peso_unidad']}; se usa el de cada elemento",
+                    "LONGITUD_NULA", "ERROR", r["t"]["id_externo"], "la longitud derivada es cero"
                 )
             )
 
-    evaluadas = [tid for tid, r in resueltas.items() if not r["motivos"]]
+    evaluadas = [tid for tid, r in res.items() if not r["motivos"]]
+    no_eval = [tid for tid in res if tid not in evaluadas]
 
-    def agregado(d: date, tids: list[str]) -> dict:
-        w = prog = decl = evid = 0.0
-        for tid in tids:
-            r = resueltas[tid]
-            f = _frac_programada(r["tarea"], d)
-            for i in r["ids"]:
-                wi = pesos_ok[i][0]
-                c, est = _estado_a_fecha(decls.get(i, []), d)
-                w += wi
-                prog += wi * f
-                decl += wi * c
-                if est == "CON_EVIDENCIA":
-                    evid += wi * c
-        if w == 0:
-            return {
-                "peso_m": 0.0,
-                "programado_pct": None,
-                "real_declarado_pct": None,
-                "real_con_evidencia_pct": None,
-                "desviacion_pts": None,
-            }
+    def tarea_a(tid: str, d: date) -> dict:
+        r = res[tid]
+        total = sum(longitud[i] for i in r["ids"])
+        dec = ver = 0.0
+        detalle = []
+        for i in r["ids"]:
+            c, v = _estado_tramo(eventos.get(i, []), d)
+            dec += longitud[i] if c else 0.0
+            ver += longitud[i] if v else 0.0
+            detalle.append(
+                {"id": i, "longitud_m": round(longitud[i], 6), "completado": c, "verificado": v}
+            )
+        f = _frac_programada(r["t"], d) if metodo else None
+        prog = _pct(f) if f is not None else None
+        rd, rv = _pct(dec / total), _pct(ver / total)
         return {
-            "peso_m": round(w, 6),
-            "programado_pct": _pct(prog / w),
-            "real_declarado_pct": _pct(decl / w),
-            "real_con_evidencia_pct": _pct(evid / w),
-            "desviacion_pts": round(_pct(decl / w) - _pct(prog / w), DECIMALES_PCT),
+            "programado_pct": prog,
+            "real_declarado_pct": rd,
+            "real_verificado_pct": rv,
+            "desviacion_pct": round(rd - prog, DECIMALES_PCT) if prog is not None else None,
+            "_f": f, "_dec": dec / total, "_ver": ver / total, "_elementos": detalle, "_total": total,
+        }  # fmt: skip
+
+    def agregado(d: date) -> dict:
+        w = prog = dec = ver = 0.0
+        for tid in evaluadas:
+            a, p = tarea_a(tid, d), res[tid]["t"]["peso_valor"]
+            w += p
+            dec += p * a["_dec"]
+            ver += p * a["_ver"]
+            prog += p * a["_f"] if a["_f"] is not None else 0.0
+        rd, rv = _pct(dec / w), _pct(ver / w)
+        pg = _pct(prog / w) if metodo else None
+        return {
+            "programado_pct": pg,
+            "real_declarado_pct": rd,
+            "real_verificado_pct": rv,
+            "desviacion_pct": round(rd - pg, DECIMALES_PCT) if pg is not None else None,
+            "peso_total_m": round(w, 6),
         }
 
-    # detalle por tarea
     out_tareas = []
-    for tid, r in resueltas.items():
-        t = r["tarea"]
+    for tid, r in res.items():
+        t = r["t"]
         base = {
-            "id_externo": tid,
-            "wbs": t["wbs"],
-            "nombre": t["nombre"],
-            "inicio_plan": t["inicio_plan"],
-            "fin_plan": t["fin_plan"],
-            "estado": "EVALUADO" if tid in evaluadas else "NO_EVALUADO",
-            "motivos": sorted(set(r["motivos"])),
-        }
+            "id_externo": tid, "wbs": t["wbs"], "nombre": t["nombre"],
+            "inicio_plan": t["inicio_plan"], "fin_plan": t["fin_plan"],
+            "peso_valor": t["peso_valor"], "peso_unidad": t["peso_unidad"], "fuente": t["fuente"],
+        }  # fmt: skip
+        conocidas = [i for i in r["ids"] if i in longitud]
+        lon = (
+            round(sum(longitud[i] for i in conocidas), 6)
+            if conocidas and len(conocidas) == len(r["ids"])
+            else None
+        )
         if tid in evaluadas:
-            agg = agregado(corte, [tid])
-            elems = []
-            for i in r["ids"]:
-                c, est = _estado_a_fecha(decls.get(i, []), corte)
-                if est == "DECLARADO_SIN_EVIDENCIA":
-                    alertas.append(
-                        _alerta(
-                            "DECLARADO_SIN_EVIDENCIA",
-                            "AVISO",
-                            i,
-                            f"tarea {tid}: completado {c:g} sin evidencia con fecha",
-                        )
+            a = tarea_a(tid, corte)
+            out_tareas.append(
+                base
+                | {"longitud_derivada_m": lon, "estado": "EVALUADO", "motivos": []}
+                | {
+                    k: a[k]
+                    for k in (
+                        "programado_pct",
+                        "real_declarado_pct",
+                        "real_verificado_pct",
+                        "desviacion_pct",
                     )
-                elems.append(
-                    {
-                        "id": i,
-                        "peso_m": pesos_ok[i][0],
-                        "fuente_peso": pesos_ok[i][1],
-                        "completado": c,
-                        "estado_evidencia": est,
-                    }
-                )
-            retraso = 0
-            if agg["real_declarado_pct"] < 100.0 and date.fromisoformat(t["fin_plan"]) < corte:
-                retraso = (corte - date.fromisoformat(t["fin_plan"])).days
-            base |= agg | {"retraso_dias": retraso, "elementos": elems}
-        out_tareas.append(base)
+                }
+                | {"elementos": a["_elementos"]}
+            )
+        else:
+            out_tareas.append(
+                base
+                | {
+                    "longitud_derivada_m": lon,
+                    "estado": "NO_EVALUADO",
+                    "motivos": sorted(set(r["motivos"])),
+                }
+                | {"programado_pct": None, "real_declarado_pct": None, "real_verificado_pct": None}
+                | {"desviacion_pct": None, "elementos": []}
+            )
 
-    fechas_ev = sorted(
-        d["_fecha"] for ds in decls.values() for d in ds if d["_fecha"] <= corte and ds
-    )
-    ult = fechas_ev[-1] if fechas_ev else None
-    no_eval = [tid for tid in resueltas if tid not in evaluadas]
     estado = "NO_EVALUADO" if not evaluadas else ("PARCIAL" if no_eval else "COMPLETO")
-    global_corte = agregado(corte, evaluadas) if evaluadas else None
-    curva = (
-        [{"fecha": d.isoformat()} | agregado(d, evaluadas) for d in curva_f] if evaluadas else []
-    )
+    glob = None
+    if evaluadas:
+        glob = agregado(corte) | {
+            "tareas_evaluadas": sorted(evaluadas),
+            "tareas_no_evaluadas": sorted(no_eval),
+        }
+    curva = []
+    if evaluadas:
+        for d in curva_f:
+            a = agregado(d)
+            curva.append(
+                {"fecha": d.isoformat()}
+                | {k: a[k] for k in ("programado_pct", "real_declarado_pct", "real_verificado_pct")}
+            )
 
+    fechas_ev = [e["_f"] for ls in eventos.values() for e in ls if e["_f"] <= corte]
+    ult = max(fechas_ev) if fechas_ev else None
     alertas.sort(key=lambda a: (a["codigo"], a["ref"], a["detalle"]))
+    sin = {"valor": None, "procedencia": "NO_APLICA", "fuente": ""}
     return {
-        "schema": "jej.avance_c3/1",
+        "schema": "jej.progress-cut/1",
+        "proyecto": proyecto,
         "es_fixture": es_fixture,
         "fecha_corte": fecha_corte,
-        "distribucion_programada": distribucion,
+        "entradas": {
+            "cronograma_sha256": cronograma_sha256,
+            "linea": linea,
+            "design_version_numero": design_version_numero,
+            "route_sha256": canonico.sha256_route(route),
+        },
+        "parametros": {
+            "c3_dia_corte": parametros.get("c3_dia_corte"),
+            "c3_distribucion_plan": parametros.get("c3_distribucion_plan"),
+        },
         "estado": estado,
-        "global": global_corte,
-        "tareas_no_evaluadas": sorted(no_eval),
+        "global": glob,
         "tareas": out_tareas,
         "curva": curva,
         "alertas": alertas,
         "relojes": {
-            "diseno": {"valor": None, "procedencia": "NO_APLICA", "fuente": ""},
-            "captura": {"valor": None, "procedencia": "NO_APLICA", "fuente": ""},
-            "planificacion": {"valor": None, "procedencia": "NO_APLICA", "fuente": ""},
+            "diseno": route.get("relojes", {}).get("diseno", sin),
+            "captura": sin,
+            "planificacion": sin,
             "ejecucion": {
-                "valor": f"{ult.isoformat()}T00:00:00Z" if ult else None,
-                "procedencia": ("FIXTURE" if es_fixture else "DECLARADA") if ult else "NO_APLICA",
-                "fuente": fuente_avance if ult else "",
-            },
+                "valor": f"{ult.isoformat()}T00:00:00Z",
+                "procedencia": "FIXTURE" if es_fixture else "DECLARADA",
+                "fuente": "declaraciones de avance por tramo",
+            }
+            if ult
+            else sin,
         },
         "que_no_demuestra": QUE_NO_DEMUESTRA,
     }
