@@ -1,6 +1,6 @@
 // Disposición del visor v3 (T6): defecto de la ficha, límites, validación, persistencia y teclado de los divisores.
 import { describe, expect, it } from "vitest";
-import { ajustar, CLAVE_LAYOUT, DEFECTO, guardarLayout, leerLayout, limitesAlto, limitesAncho, modoAncho, teclaDivisor, validarLayout, type Layout } from "../src/ui/shell/layout";
+import { ajustar, borrarLayout, CLAVE_LAYOUT, DEFECTO, guardarLayout, leerLayout, limitesAlto, limitesAncho, modoAncho, teclaDivisor, tienePanelesDuplicados, validarLayout, type Layout } from "../src/ui/shell/layout";
 
 const memoria = (inicial?: string) => {
   let v: string | null = inicial ?? null;
@@ -10,8 +10,8 @@ const copia = (l: Layout = DEFECTO): Layout => JSON.parse(JSON.stringify(l));
 
 describe("layout: defecto y validación", () => {
   it("defecto de la ficha: 260 / 320 / inferior plegado con 220", () => {
-    expect(DEFECTO).toEqual({ v: 1, izq: { ancho: 260, abierto: true }, der: { ancho: 320, abierto: true }, inf: { alto: 220, abierto: false } });
-    expect(CLAVE_LAYOUT).toBe("jej.layout/1");
+    expect(DEFECTO).toEqual({ v: 2, paneles: {}, izq: { ancho: 260, abierto: true }, der: { ancho: 320, abierto: true }, inf: { alto: 220, abierto: false } });
+    expect(CLAVE_LAYOUT).toBe("jej.layout/2");
   });
   it("acepta el defecto y valores en los límites", () => {
     expect(validarLayout(DEFECTO)).toEqual(DEFECTO);
@@ -22,7 +22,7 @@ describe("layout: defecto y validación", () => {
     expect(validarLayout(l)).toEqual(l);
   });
   it("negativos: versión, tipos y rangos inválidos se rechazan", () => {
-    const malos: unknown[] = [null, "x", 3, {}, { ...DEFECTO, v: 2 }];
+    const malos: unknown[] = [null, "x", 3, {}, { ...DEFECTO, v: 1 }, { ...DEFECTO, v: 3 }, { ...DEFECTO, paneles: undefined }, { ...DEFECTO, paneles: [] }, { ...DEFECTO, paneles: { medicion: "arriba" } }];
     const a = copia();
     a.izq.ancho = 199;
     const b = copia();
@@ -52,10 +52,10 @@ describe("layout: persistencia", () => {
     l.inf = { alto: 180, abierto: true };
     guardarLayout(l, m);
     expect(leerLayout(m)).toEqual({ layout: l, invalido: false });
-    expect(JSON.parse(m.valor!).v).toBe(1);
+    expect(JSON.parse(m.valor!).v).toBe(2);
   });
   it("JSON dañado o inválido → defecto con aviso (invalido = true)", () => {
-    for (const txt of ["{", "[]", JSON.stringify({ v: 1 }), JSON.stringify({ ...DEFECTO, izq: { ancho: 9999, abierto: true } })]) {
+    for (const txt of ["{", "[]", JSON.stringify({ v: 2 }), JSON.stringify({ ...DEFECTO, izq: { ancho: 9999, abierto: true } })]) {
       expect(leerLayout(memoria(txt)), txt).toEqual({ layout: DEFECTO, invalido: true });
     }
   });
@@ -122,5 +122,50 @@ describe("layout: teclado del divisor (APG Window Splitter)", () => {
     expect(teclaDivisor("ArrowRight", 480, 200, 480, true, "positivo")).toBe(480);
     expect(teclaDivisor("ArrowUp", 260, 200, 480, true, "positivo")).toBeNull(); // eje equivocado
     expect(teclaDivisor("a", 260, 200, 480, true, "positivo")).toBeNull();
+  });
+});
+
+describe("layout/2: paneles y migración desde /1 (D-16)", () => {
+  const IDS = ["medicion", "capas", "boceto"];
+  const v1 = { v: 1, izq: { ancho: 300, abierto: true }, der: { ancho: 400, abierto: false }, inf: { alto: 180, abierto: true } };
+  const memV1 = (txt: string) => ({ getItem: (k: string) => (k === "jej.layout/1" ? txt : null) });
+  it("acepta paneles con IDs conocidos y regiones válidas", () => {
+    const l = { ...copia(), paneles: { medicion: "inf" as const, capas: "der" as const } };
+    expect(validarLayout(l, IDS)).toEqual(l);
+  });
+  it("un ID desconocido invalida todo (con lista de IDs); sin lista no se comprueba", () => {
+    const l = { ...copia(), paneles: { fantasma: "inf" as const } };
+    expect(validarLayout(l, IDS)).toBeNull();
+    expect(validarLayout(l)).not.toBeNull();
+  });
+  it("una región que no existe invalida", () => {
+    expect(validarLayout({ ...copia(), paneles: { medicion: "centro" } }, IDS)).toBeNull();
+  });
+  it("migra /1 a /2 conservando los tamaños y sin aviso", () => {
+    const r = leerLayout(memV1(JSON.stringify(v1)), IDS);
+    expect(r).toEqual({ layout: { v: 2, paneles: {}, izq: v1.izq, der: v1.der, inf: v1.inf }, invalido: false });
+  });
+  it("un /1 dañado o fuera de rango → defecto con aviso; /2 manda sobre /1", () => {
+    expect(leerLayout(memV1("{"), IDS)).toEqual({ layout: DEFECTO, invalido: true });
+    expect(leerLayout(memV1(JSON.stringify({ ...v1, izq: { ancho: 50, abierto: true } })), IDS)).toEqual({ layout: DEFECTO, invalido: true });
+    const ambos = { getItem: (k: string) => (k === "jej.layout/2" ? JSON.stringify({ ...DEFECTO, paneles: { boceto: "inf" } }) : JSON.stringify(v1)) };
+    expect(leerLayout(ambos, IDS).layout.paneles).toEqual({ boceto: "inf" });
+  });
+  it("ID duplicado en el texto guardado → defecto con aviso (JSON.parse lo ocultaría)", () => {
+    const txt = JSON.stringify({ ...DEFECTO, paneles: {} }).replace('"paneles":{}', '"paneles":{"medicion":"inf","medicion":"der"}');
+    expect(tienePanelesDuplicados(txt)).toBe(true);
+    expect(leerLayout({ getItem: (k: string) => (k === "jej.layout/2" ? txt : null) }, IDS)).toEqual({ layout: DEFECTO, invalido: true });
+  });
+  it("control negativo: sin repetidos no hay duplicados", () => {
+    expect(tienePanelesDuplicados(JSON.stringify({ ...DEFECTO, paneles: { medicion: "inf", capas: "der" } }))).toBe(false);
+    expect(tienePanelesDuplicados(JSON.stringify(DEFECTO))).toBe(false);
+  });
+  it("guardar y leer conserva los paneles movidos; borrar quita /2 y /1", () => {
+    const m = memoria();
+    const l = { ...copia(), paneles: { medicion: "inf" as const } };
+    guardarLayout(l, m);
+    expect(leerLayout(m, IDS).layout.paneles).toEqual({ medicion: "inf" });
+    borrarLayout(m);
+    expect(m.valor).toBeNull();
   });
 });

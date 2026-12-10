@@ -18,6 +18,7 @@ import {
   type ModoAncho,
   type Region,
 } from "./layout";
+import { IDS_PANELES } from "./paneles";
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 
@@ -45,7 +46,7 @@ export class Shell {
     private almacen: Almacen | null,
     private alCambiar: () => void = () => {},
   ) {
-    const l = leerLayout(almacen);
+    const l = leerLayout(almacen, IDS_PANELES);
     this.layout = l.layout;
     this.layoutInvalido = l.invalido;
     this.divisores = {
@@ -214,6 +215,12 @@ export class Shell {
     for (const d of Object.values(this.divisores)) d.actualizar();
     this.medirHoja();
     this.alCambiar();
+  }
+
+  /** Registra la ubicación de los paneles que no están en su dock por defecto y la guarda (D-16). */
+  fijarPaneles(movidos: Record<string, Region>): void {
+    this.layout.paneles = { ...movidos };
+    this.guardar();
   }
 
   private guardar(): void {

@@ -35,6 +35,7 @@ import { adjuntarTooltip, mostrar as mostrarTooltip } from "../ui/tooltip";
 import { truncarMedio } from "../ui/truncar";
 import { comando, comandoDeTecla, lineasAyuda, normalizarTecla, textoTooltip } from "../ui/shell/comandos";
 import { icono } from "../ui/iconos";
+import { PANELES } from "../ui/shell/paneles";
 import { insignia, mensajeEstado, sinDato } from "../ui/estado";
 import { contenidoPropiedades } from "../ui/propiedades";
 import { copiarAlPortapapeles } from "../ui/portapapeles";
@@ -200,20 +201,7 @@ export class App {
       listas: { izq: $("tabs-izq"), der: $("tabs-der"), inf: $("tabs-inf") },
       cuerpos: { izq: $("panel-izq"), der: $("panel-der"), inf: $("dock-inf-cuerpo") },
       menus: { izq: $("menu-izq"), der: $("menu-der"), inf: $("menu-inf") },
-      // Árbol · Capas · Vistas | Propiedades · Medición · Boceto | Tabla · Leyenda · Resultados. «Mensajes» (sin contenido definido) se oculta (D6).
-      paneles: [
-        { id: "estructura", etiqueta: "Árbol", panel: "estructura", defecto: "izq" },
-        { id: "capas", etiqueta: "Capas", panel: "capas", defecto: "izq" },
-        { id: "vistas", etiqueta: "Vistas", panel: "vistas", defecto: "izq" },
-        { id: "propiedades", etiqueta: "Propiedades", panel: "propiedades", defecto: "der" },
-        { id: "medicion", etiqueta: "Medición", panel: "medicion", defecto: "der" },
-        { id: "corte", etiqueta: "Corte", panel: "corte", defecto: "der" },
-        { id: "boceto", etiqueta: "Boceto", panel: "boceto", defecto: "der" },
-        { id: "tabla", etiqueta: "Tabla", panel: "tabla", defecto: "inf" },
-        { id: "leyenda", etiqueta: "Leyenda", panel: "leyenda", defecto: "inf" },
-        { id: "resultados", etiqueta: "Resultados", panel: "resultados", defecto: "inf" },
-        { id: "mensajes", etiqueta: "Mensajes", panel: "mensajes", defecto: "inf" },
-      ],
+      paneles: PANELES,
       iniciales: { izq: "capas", der: "propiedades", inf: "tabla" },
       anchoActual: (r) => this.shell.layout[r].ancho,
       fijarAncho: (r, px) => {
@@ -225,6 +213,7 @@ export class App {
         this.sincronizarLeidos();
         this.pintarRieles();
       },
+      alMover: (movidos) => this.shell.fijarPaneles(movidos),
     });
     this.panelMensajes = new PanelMensajes($("mensajes"), this.mensajes, (t) => this.copiarTexto(t), (t) => this.docks.etiquetar("mensajes", t), $("mensajes-vivo"));
     this.mensajes.alCambiar(() => this.sincronizarLeidos());
@@ -265,6 +254,7 @@ export class App {
     this.cinta = new Cinta($("cinta-tabs"), $("cinta-banda"), $("barra-cad"), { estado: (id) => this.estadoComando(id), ejecutar: (id) => this.ejecutar(id) }, () => this.esc.canvas.focus());
     this.shell = new Shell($("app"), almacenLocal(), () => this.alCambiarShell());
     if (this.shell.layoutInvalido) this.mensajes.registrar(CATALOGO.layoutInvalido());
+    this.docks.aplicar(this.shell.layout.paneles); // D-16: los paneles movidos en la sesión anterior vuelven a su sitio
     this.nav.aplicar();
     this.conectarEventos(canvas);
     this.iniciarLineaComandos();
@@ -593,7 +583,7 @@ export class App {
       case "dock-izq": this.alternarDock("izq"); break;
       case "dock-der": this.alternarDock("der"); break;
       case "dock-inf": this.alternarDock("inf"); break;
-      case "restablecer-diseno": this.shell.restablecer(); this.docks.restablecer(); this.panelesOcultos = false; delete $("app").dataset.paneles; this.esc.redimensionar(); this.pintarBarraEstado(); this.pintarBarraCad(); break;
+      case "restablecer-diseno": this.docks.restablecer(); this.shell.restablecer(); /* primero los docks (guardan al mover), luego el shell borra lo guardado */ this.panelesOcultos = false; delete $("app").dataset.paneles; this.esc.redimensionar(); this.pintarBarraEstado(); this.pintarBarraCad(); break;
       case "esc":
         if (this.modo === "boceto") {
           boceto(() => b!.cancelar());

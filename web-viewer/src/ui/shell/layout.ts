@@ -1,12 +1,15 @@
-// Disposición del visor v3 (T6): tamaños de los docks, límites, validación y persistencia en localStorage["jej.layout/1"].
+// Disposición del visor v3 (T6, D-16): tamaños de los docks, ubicación de los paneles movidos, límites, validación y persistencia en localStorage["jej.layout/2"] (migra desde /1).
 // Lógica pura (sin DOM) para poder probarla en Vitest; shell.ts la aplica al DOM.
 
-export const CLAVE_LAYOUT = "jej.layout/1";
+export const CLAVE_LAYOUT = "jej.layout/2";
+export const CLAVE_LAYOUT_V1 = "jej.layout/1";
 
 export type Region = "izq" | "der" | "inf";
 
 export interface Layout {
-  v: 1;
+  v: 2;
+  /** Paneles que NO están en su dock por defecto: {id: región}. Vacío = todos en su sitio. */
+  paneles: Record<string, Region>;
   izq: { ancho: number; abierto: boolean };
   der: { ancho: number; abierto: boolean };
   inf: { alto: number; abierto: boolean };
@@ -14,7 +17,8 @@ export interface Layout {
 
 /** Defecto de la ficha a 1280×800 compacta: izquierdo 260, derecho 320, inferior plegado (28) con 220 al abrir. */
 export const DEFECTO: Layout = {
-  v: 1,
+  v: 2,
+  paneles: {},
   izq: { ancho: 260, abierto: true },
   der: { ancho: 320, abierto: true },
   inf: { alto: 220, abierto: false },
@@ -28,7 +32,7 @@ export const LIM = {
   lienzoMin: { w: 320, h: 240 },
 } as const;
 
-/** Presets del menú «⋯ › Ancho» (alternativa sin arrastre, WCAG 2.5.7): estrecho = mínimo, normal = defecto, ancho = valor de interfaz [S] (no de ingeniería). */
+/** Presets del menú «⋯ › Ancho» (alternativa sin arrastre, WCAG 2.5.7): estrecho = mínimo, normal = defecto, ancho = valor de interfaz (no de ingeniería); el menú los rotula «Nombre · N px». */
 export const PRESETS_ANCHO = {
   izq: { Estrecho: LIM.izq.min, Normal: DEFECTO.izq.ancho, Ancho: 400 },
   der: { Estrecho: LIM.der.min, Normal: DEFECTO.der.ancho, Ancho: 440 },
@@ -51,17 +55,49 @@ export function modoAncho(w: number): ModoAncho {
 
 const esNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
-/** Devuelve el layout si es válido (versión, tipos y rangos); null si no. Los rangos de alto dependen de la ventana, por eso solo se exige ≥ mínimo. */
-export function validarLayout(raw: unknown): Layout | null {
-  if (!raw || typeof raw !== "object") return null;
-  const r = raw as Record<string, any>;
-  if (r.v !== 1) return null;
+const REGIONES: readonly string[] = ["izq", "der", "inf"];
+
+/** Valida los tamaños (comunes a /1 y /2); null si algo falla. Los rangos de alto dependen de la ventana, por eso solo se exige ≥ mínimo. */
+function tamanos(r: Record<string, any>): Pick<Layout, "izq" | "der" | "inf"> | null {
   const { izq, der, inf } = r;
   if (!izq || !der || !inf) return null;
   if (!esNum(izq.ancho) || typeof izq.abierto !== "boolean" || izq.ancho < LIM.izq.min || izq.ancho > LIM.izq.max) return null;
   if (!esNum(der.ancho) || typeof der.abierto !== "boolean" || der.ancho < LIM.der.min || der.ancho > LIM.der.max) return null;
   if (!esNum(inf.alto) || typeof inf.abierto !== "boolean" || inf.alto < LIM.infMin || inf.alto > 4000) return null;
-  return { v: 1, izq: { ancho: izq.ancho, abierto: izq.abierto }, der: { ancho: der.ancho, abierto: der.abierto }, inf: { alto: inf.alto, abierto: inf.abierto } };
+  return { izq: { ancho: izq.ancho, abierto: izq.abierto }, der: { ancho: der.ancho, abierto: der.abierto }, inf: { alto: inf.alto, abierto: inf.abierto } };
+}
+
+/** Devuelve el layout /2 si es válido (versión, tipos, rangos y paneles); null si no. `ids` = IDs de panel conocidos: uno desconocido invalida todo. */
+export function validarLayout(raw: unknown, ids: readonly string[] | null = null): Layout | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, any>;
+  if (r.v !== 2) return null;
+  const t = tamanos(r);
+  if (!t) return null;
+  const p = r.paneles;
+  if (!p || typeof p !== "object" || Array.isArray(p)) return null;
+  const paneles: Record<string, Region> = {};
+  for (const [id, region] of Object.entries(p)) {
+    if (typeof region !== "string" || !REGIONES.includes(region)) return null;
+    if (ids && !ids.includes(id)) return null;
+    paneles[id] = region as Region;
+  }
+  return { v: 2, paneles, ...t };
+}
+
+/** Migra un layout /1 (solo tamaños) a /2 conservando los tamaños; null si el /1 no era válido. */
+export function migrarV1(raw: unknown): Layout | null {
+  if (!raw || typeof raw !== "object" || (raw as Record<string, unknown>).v !== 1) return null;
+  const t = tamanos(raw as Record<string, any>);
+  return t ? { v: 2, paneles: {}, ...t } : null;
+}
+
+/** true si el objeto `paneles` del texto repite una clave (JSON.parse se queda con la última sin avisar). */
+export function tienePanelesDuplicados(txt: string): boolean {
+  const m = /"paneles"\s*:\s*\{([^}]*)\}/.exec(txt);
+  if (!m) return false;
+  const claves = [...m[1].matchAll(/"((?:[^"\\]|\\.)*)"\s*:/g)].map((x) => x[1]);
+  return new Set(claves).size !== claves.length;
 }
 
 export interface Almacen {
@@ -72,17 +108,30 @@ export interface Almacen {
 
 const copia = (l: Layout): Layout => JSON.parse(JSON.stringify(l));
 
-/** Lee el layout guardado; ausente o inválido → defecto (con `invalido` para avisarlo). */
-export function leerLayout(almacen: Pick<Almacen, "getItem"> | null): { layout: Layout; invalido: boolean } {
-  let txt: string | null = null;
+function leer(almacen: Pick<Almacen, "getItem"> | null, clave: string): string | null {
   try {
-    txt = almacen?.getItem(CLAVE_LAYOUT) ?? null;
+    return almacen?.getItem(clave) ?? null;
   } catch {
-    txt = null;
+    return null;
   }
-  if (txt === null) return { layout: copia(DEFECTO), invalido: false };
+}
+
+/** Lee el layout guardado: /2 si existe; si no, migra /1. Ausente → defecto; inválido (JSON dañado, ID desconocido o duplicado, rangos) → defecto con `invalido`. */
+export function leerLayout(almacen: Pick<Almacen, "getItem"> | null, ids: readonly string[] | null = null): { layout: Layout; invalido: boolean } {
+  const t2 = leer(almacen, CLAVE_LAYOUT);
+  if (t2 !== null) {
+    try {
+      const v = tienePanelesDuplicados(t2) ? null : validarLayout(JSON.parse(t2), ids);
+      if (v) return { layout: v, invalido: false };
+    } catch {
+      /* JSON dañado */
+    }
+    return { layout: copia(DEFECTO), invalido: true };
+  }
+  const t1 = leer(almacen, CLAVE_LAYOUT_V1);
+  if (t1 === null) return { layout: copia(DEFECTO), invalido: false };
   try {
-    const v = validarLayout(JSON.parse(txt));
+    const v = migrarV1(JSON.parse(t1));
     if (v) return { layout: v, invalido: false };
   } catch {
     /* JSON dañado */
@@ -98,9 +147,11 @@ export function guardarLayout(l: Layout, almacen: Pick<Almacen, "setItem"> | nul
   }
 }
 
+/** Borra lo guardado (/2 y el /1 de origen, para que la migración no lo resucite). */
 export function borrarLayout(almacen: Pick<Almacen, "removeItem"> | null): void {
   try {
     almacen?.removeItem?.(CLAVE_LAYOUT);
+    almacen?.removeItem?.(CLAVE_LAYOUT_V1);
   } catch {
     /* ídem */
   }

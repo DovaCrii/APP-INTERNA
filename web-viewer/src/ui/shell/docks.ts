@@ -31,6 +31,8 @@ export interface OpcionesDocks {
   fijarAncho(region: "izq" | "der", px: number): void;
   /** Se llama tras cambiar de pestaña o mover un panel. */
   alCambiar(region: RegionDock, id: string): void;
+  /** Tras mover un panel a mano: ubicaciones que difieren del defecto, para persistirlas (D-16). */
+  alMover?(movidos: Record<string, RegionDock>): void;
 }
 
 export class Docks {
@@ -93,6 +95,28 @@ export class Docks {
     this.tabs[destino].seleccionar(id, true);
     this.o.alCambiar(destino, id);
     this.o.alCambiar(origen, this.tabs[origen].actual);
+    this.o.alMover?.(this.movidos());
+  }
+
+  /** Paneles fuera de su dock por defecto. */
+  movidos(): Record<string, RegionDock> {
+    const m: Record<string, RegionDock> = {};
+    for (const p of this.o.paneles) {
+      const u = this.ubicacion(p.id);
+      if (u && u !== p.defecto) m[p.id] = u;
+    }
+    return m;
+  }
+
+  /** Aplica ubicaciones guardadas (al iniciar) sin volver a persistirlas. */
+  aplicar(mapa: Record<string, RegionDock>): void {
+    const alMover = this.o.alMover;
+    this.o.alMover = undefined;
+    try {
+      for (const [id, r] of Object.entries(mapa)) this.mover(id, r, true);
+    } finally {
+      this.o.alMover = alMover;
+    }
   }
 
   /** Devuelve todos los paneles a su dock por defecto. */
@@ -106,7 +130,7 @@ export class Docks {
     if (id) for (const d of ["izq", "der", "inf"] as const) if (d !== r) items.push({ grupo: "Mover a", etiqueta: NOMBRE_REGION[d], accion: () => this.mover(id, d) });
     if (r !== "inf") {
       const actual = this.o.anchoActual(r);
-      for (const [nombre, px] of Object.entries(PRESETS_ANCHO[r])) items.push({ grupo: "Ancho", etiqueta: nombre, marcado: actual === px, accion: () => this.o.fijarAncho(r, px) });
+      for (const [nombre, px] of Object.entries(PRESETS_ANCHO[r])) items.push({ grupo: "Ancho", etiqueta: `${nombre} · ${px} px`, marcado: actual === px, accion: () => this.o.fijarAncho(r, px) });
     }
     return items;
   }

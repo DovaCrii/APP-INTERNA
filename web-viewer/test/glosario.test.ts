@@ -32,7 +32,8 @@ function prohibidos(texto: string): string[] {
 
 const TERMINOS = new Set(terminos(md));
 const PROHIBIDOS = prohibidos(md);
-const appSrc = readFileSync(resolve(RAIZ, "src/app/app.ts"), "utf-8");
+// el registro de paneles vive en shell/paneles.ts (D-16); el panel Mensajes también declara su etiqueta en mensajes.ts
+const appSrc = readFileSync(resolve(RAIZ, "src/ui/shell/paneles.ts"), "utf-8");
 const PANELES = [...appSrc.matchAll(/etiqueta: "([^"]+)", panel:/g)].map((m) => m[1]);
 const ETIQUETAS = [...COMANDOS.map((c) => c.etiqueta), ...PESTANAS_CINTA.map((p) => p.etiqueta), ...PANELES, ...Object.values(PALABRA), "sin dato"];
 

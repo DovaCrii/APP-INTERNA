@@ -108,20 +108,20 @@ test("T6: el arrastre con el puntero mueve el divisor y respeta los límites", a
   expect((await caja(page, "#lienzo")).width).toBeGreaterThanOrEqual(320);
 });
 
-test("T6: la disposición persiste en localStorage jej.layout/1 y un valor inválido vuelve al defecto", async ({ page }) => {
+test("T6: la disposición persiste en localStorage jej.layout/2 y un valor inválido vuelve al defecto", async ({ page }) => {
   await abrir(page);
   await page.locator("#div-izq").focus();
   await page.keyboard.press("End");
   await page.locator("#div-inf").focus();
   await page.keyboard.press("Enter");
-  const guardado = JSON.parse((await page.evaluate(() => localStorage.getItem("jej.layout/1")))!);
-  expect(guardado).toEqual({ v: 1, izq: { ancho: 480, abierto: true }, der: { ancho: 320, abierto: true }, inf: { alto: 220, abierto: true } });
+  const guardado = JSON.parse((await page.evaluate(() => localStorage.getItem("jej.layout/2")))!);
+  expect(guardado).toEqual({ v: 2, paneles: {}, izq: { ancho: 480, abierto: true }, der: { ancho: 320, abierto: true }, inf: { alto: 220, abierto: true } });
   await page.reload();
   await page.waitForFunction(() => (window as any).__jej?.listo === true);
   expect((await caja(page, "#panel-izq")).width).toBe(480);
   expect((await caja(page, "#dock-inf")).height).toBe(220);
   // negativo: ancho fuera de rango → defecto + aviso
-  await page.evaluate(() => localStorage.setItem("jej.layout/1", JSON.stringify({ v: 1, izq: { ancho: 50, abierto: true }, der: { ancho: 320, abierto: true }, inf: { alto: 220, abierto: false } })));
+  await page.evaluate(() => localStorage.setItem("jej.layout/2", JSON.stringify({ v: 2, paneles: {}, izq: { ancho: 50, abierto: true }, der: { ancho: 320, abierto: true }, inf: { alto: 220, abierto: false } })));
   await page.reload();
   await page.waitForFunction(() => (window as any).__jej?.listo === true);
   expect((await caja(page, "#panel-izq")).width).toBe(260);
@@ -131,7 +131,7 @@ test("T6: la disposición persiste en localStorage jej.layout/1 y un valor invá
   await page.keyboard.press("End");
   await ejecutar(page, "restablecer-diseno");
   expect((await caja(page, "#panel-izq")).width).toBe(260);
-  expect(await page.evaluate(() => localStorage.getItem("jej.layout/1"))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem("jej.layout/2"))).toBeNull();
 });
 
 test("T6: F6 recorre las 7 regiones y Mayús+F6 las recorre al revés", async ({ page }) => {

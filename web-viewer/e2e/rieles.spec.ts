@@ -35,7 +35,7 @@ test.describe("D-3 modo «uno» (1024×768)", () => {
     await expect(page.locator("#estructura")).toBeVisible();
     await expect(page.locator("#panel-der")).toBeHidden();
     await expect(page.locator("#riel-der")).toBeVisible();
-    expect(await page.locator("#riel-der button").allInnerTexts()).toEqual(["Propiedades", "Medición", "Boceto"]);
+    expect(await page.locator("#riel-der button").allInnerTexts()).toEqual(["Propiedades", "Medición", "Corte", "Boceto"]);
     await page.locator('#riel-der button[data-riel-tab="propiedades"]').click();
     await expect(page.locator("#panel-der")).toBeVisible();
     await expect(page.locator("#panel-izq")).toBeHidden();
