@@ -23,6 +23,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     a.add_argument("--salida", required=True, type=Path)
     a.add_argument("--sin-hidraulica", action="store_true")
+    a.add_argument(
+        "--con-marcos",
+        action="store_true",
+        help="suma marcos de levantamiento y vínculo FIXTURE (ADR 0032)",
+    )
     v = sub.add_parser("validar", help="valida un paquete en disco")
     v.add_argument("--paquete", required=True, type=Path)
     args = ap.parse_args(argv)
@@ -31,7 +36,9 @@ def main(argv: list[str] | None = None) -> int:
             if not args.fx:
                 print("ERROR: solo está implementado --fx (datos sintéticos)", file=sys.stderr)
                 return 2
-            p = armar.armar_fx(args.salida, hidraulica=not args.sin_hidraulica)
+            p = armar.armar_fx(
+                args.salida, hidraulica=not args.sin_hidraulica, marcos=args.con_marcos
+            )
             print(f"OK indice_sha256={p['indice_sha256']} archivos={len(p['archivos'])}")
             return 0
         problemas = armar.validar(args.paquete)

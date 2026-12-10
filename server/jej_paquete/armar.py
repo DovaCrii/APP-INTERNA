@@ -17,7 +17,8 @@ import json
 from pathlib import Path
 
 from jej_hidraulica.__main__ import ejecutar as ejecutar_hidraulica
-from jej_kernel import canonico, contratos
+from jej_kernel import canonico, contratos, georref_estado
+from jej_kernel import vinculo as kvinculo
 
 from jej_paquete import GENERADOR, VERSION
 from jej_paquete.visor_fx import FX, TOLERANCIA_C1, generar_datos_visor
@@ -34,6 +35,15 @@ QUE_NO_DEMUESTRA = (
     "El índice demuestra integridad de archivos (SHA-256), no la corrección del modelo, de la comparación ni de los resultados hidráulicos.",
     "Los resultados hidráulicos son derivados del trazado (ADR 0012) y se marcan OBSOLETO si cambia route_sha256; no están calibrados.",
     "v3 y v4 son copias FIXTURE de v1 y v2 solo para probar el caché del visor.",
+)
+
+
+# Marcos de levantamiento FIXTURE que el paquete puede llevar (ADR 0032): (marco, destino del vínculo, vínculo).
+MARCOS_FX = ("marco_vinculado_fx.json", "marco_epsg_declarado_fx.json")
+VINCULOS_FX = ("vinculo_fx.json",)
+FRASE_MARCOS = (
+    f"{georref_estado.FRASE_NO_VALIDADA}: los marcos de levantamiento del paquete son FIXTURE y la plataforma "
+    "no valida EPSG ni datum."
 )
 
 
@@ -75,8 +85,17 @@ def _resultado_hidraulico(carpeta: Path, ruta_route: Path) -> tuple[dict, dict]:
     return entrada, _archivo(carpeta, destino, "RESULTADO_HIDRAULICO")
 
 
-def armar_fx(salida: Path, *, hidraulica: bool = True, ruta_hidraulica: Path | None = None) -> dict:
-    """Arma un paquete FIXTURE en `salida` (carpeta nueva o vacía) y devuelve el `paquete.json`."""
+def armar_fx(
+    salida: Path,
+    *,
+    hidraulica: bool = True,
+    ruta_hidraulica: Path | None = None,
+    marcos: bool = False,
+) -> dict:
+    """Arma un paquete FIXTURE en `salida` (carpeta nueva o vacía) y devuelve el `paquete.json`.
+
+    `marcos=True` suma los marcos de levantamiento y el vínculo FIXTURE (roles MARCO_LEVANTAMIENTO y VINCULO_MARCOS);
+    por defecto el paquete no cambia."""
     salida = Path(salida)
     if salida.exists() and any(salida.iterdir()):
         raise ErrorPaquete(f"{salida} no está vacía: no se sobrescribe un paquete")
@@ -114,6 +133,27 @@ def armar_fx(salida: Path, *, hidraulica: bool = True, ruta_hidraulica: Path | N
         _archivo(salida, "georef-validada.json", "GEORREFERENCIA"),
         _archivo(salida, "comparacion-v1-v2.json", "COMPARACION"),
     ]
+    rutas_marcos: list[str] = []
+    rutas_vinculos: list[str] = []
+    if marcos:
+        for nombre in MARCOS_FX:
+            doc = contratos.cargar_json(contratos.DIR_FIXTURES / "georref" / nombre)
+            destino = f"marcos/{doc['id']}.json"
+            (salida / "marcos").mkdir(exist_ok=True)
+            (salida / destino).write_bytes(
+                (contratos.DIR_FIXTURES / "georref" / nombre).read_bytes()
+            )
+            rutas_marcos.append(destino)
+            archivos.append(_archivo(salida, destino, "MARCO_LEVANTAMIENTO"))
+        for nombre in VINCULOS_FX:
+            doc = contratos.cargar_json(contratos.DIR_FIXTURES / "georref" / nombre)
+            destino = f"vinculos/{doc['id']}.json"
+            (salida / "vinculos").mkdir(exist_ok=True)
+            (salida / destino).write_bytes(
+                (contratos.DIR_FIXTURES / "georref" / nombre).read_bytes()
+            )
+            rutas_vinculos.append(destino)
+            archivos.append(_archivo(salida, destino, "VINCULO_MARCOS"))
     fuentes = {v["route_sha256"] for v in versiones}
     fuentes.add(sha_bytes(TOLERANCIA_C1.read_bytes()))
     paquete: dict = {
@@ -128,6 +168,8 @@ def armar_fx(salida: Path, *, hidraulica: bool = True, ruta_hidraulica: Path | N
             {"tipo": "C1", "a": "v1", "b": "v2", "archivo": "comparacion-v1-v2.json"}
         ],
     }
+    if marcos:
+        paquete["marcos"], paquete["vinculos"] = rutas_marcos, rutas_vinculos
     if hidraulica:
         entrada, archivo = _resultado_hidraulico(salida, ruta_hidraulica or RUTA_HID_FX)
         paquete["resultados_hidraulicos"] = [entrada]
@@ -143,7 +185,7 @@ def armar_fx(salida: Path, *, hidraulica: bool = True, ruta_hidraulica: Path | N
                 "generador_version": VERSION,
                 "fuentes_sha256": sorted(fuentes),
             },
-            "que_no_demuestra": list(QUE_NO_DEMUESTRA),
+            "que_no_demuestra": [*QUE_NO_DEMUESTRA, *([FRASE_MARCOS] if marcos else [])],
             "relojes": copy.deepcopy(
                 contratos.cargar_json(salida / f"scene-config-v{max(rutas)}.json")["relojes"]
             ),
@@ -177,6 +219,10 @@ def _referencias(p: dict) -> dict[str, str]:
         ref[c["archivo"]] = "COMPARACION"
     for h in p.get("resultados_hidraulicos", []):
         ref[h["archivo"]] = "RESULTADO_HIDRAULICO"
+    for m in p.get("marcos", []):
+        ref[m] = "MARCO_LEVANTAMIENTO"
+    for v in p.get("vinculos", []):
+        ref[v] = "VINCULO_MARCOS"
     return ref
 
 
@@ -226,8 +272,44 @@ def validar(carpeta: Path) -> list[str]:
     return _validar_contenido(carpeta, p)
 
 
-def _validar_contenido(carpeta: Path, p: dict) -> list[str]:
+def _validar_marcos(carpeta: Path, p: dict) -> list[str]:
+    """Marcos y vínculos del paquete: contrato, estado copiado = derivado (R2) y frase obligatoria del paquete."""
     out: list[str] = []
+    marcos = {}
+    for ruta in p.get("marcos", []):
+        doc = contratos.cargar_json(carpeta / ruta)
+        out += [f"{ruta}: {e}" for e in contratos.errores("survey-frame-1", doc)]
+        marcos[doc.get("id")] = doc
+    vinculos = {}
+    for ruta in p.get("vinculos", []):
+        doc = contratos.cargar_json(carpeta / ruta)
+        errs = contratos.errores("frame-link-1", doc)
+        out += [f"{ruta}: {e}" for e in errs]
+        if not errs:
+            out += [f"{ruta}: {e}" for e in kvinculo.verificar_vinculo(doc)]
+        vinculos[doc.get("id")] = doc
+    if out:
+        return out
+    hay_no_validado = False
+    for ruta in p.get("marcos", []):
+        doc = contratos.cargar_json(carpeta / ruta)
+        v = vinculos.get(doc.get("vinculo_id"))
+        destino = marcos.get(v["marco_destino_id"]) if v else None
+        try:
+            estado = georref_estado.verificar_marco(doc, v, destino)
+        except georref_estado.ErrorIncoherente as e:
+            out.append(f"{ruta}: {e}")
+            continue
+        hay_no_validado |= estado != "EPSG_VALIDADO"
+    if hay_no_validado and not any(
+        georref_estado.FRASE_NO_VALIDADA in t for t in p["que_no_demuestra"]
+    ):
+        out.append(f"que_no_demuestra del paquete no contiene «{georref_estado.FRASE_NO_VALIDADA}»")
+    return out
+
+
+def _validar_contenido(carpeta: Path, p: dict) -> list[str]:
+    out: list[str] = _validar_marcos(carpeta, p)
     numeros = [v["numero"] for v in p["versiones"]]
     if contratos.cargar_json(carpeta / p["versiones_json"]) != {"versiones": numeros}:
         out.append("versiones.json no coincide con `versiones`")
