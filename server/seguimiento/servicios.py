@@ -218,9 +218,13 @@ def transicionar(
         )
     actual = contrato.a_contrato(inc)
     yo = id_persona(usuario.pk)
-    dec = kernel.evaluar(inc.estado, accion, p, kernel.relaciones_de(actual, yo))
+    dec = kernel.evaluar(inc.estado, accion, p, kernel.relaciones_de(actual, yo), inc.visibilidad)
     if not dec.permitido:
         raise TransicionNoPermitida(dec.motivo, _causa(inc.estado, accion, dec.motivo))
+    if accion == "COMPARTIR" and datos.get("confirmar") is not True:
+        raise DatoInvalido("Confirma que leíste qué verá el mandante antes de compartir.")
+    if accion == "DEJAR_DE_COMPARTIR" and not str(datos.get("motivo", "")).strip():
+        raise TransicionNoPermitida("Indica por qué dejas de compartir.", "TEXTO")
     if accion == "REASIGNAR" and datos.get("responsable") is not None:
         # Recién ahora (permiso y estado ya aprobados) se resuelve a la persona.
         datos["responsable"] = id_persona(
@@ -289,7 +293,7 @@ def _avisar(inc: Incidencia, accion: str, usuario, resolvio_antes) -> None:
         )
     elif accion == "REASIGNAR":
         _notificar(pr, [inc.responsable], "ASIGNADA", f"{txt} · te la asignaron", inc, [usuario])
-    elif accion != "COMPARTIR":
+    elif accion not in ("COMPARTIR", "DEJAR_DE_COMPARTIR"):  # nunca se avisa al Mandante
         _notificar(
             pr,
             [inc.autor, inc.responsable],
@@ -301,14 +305,27 @@ def _avisar(inc: Incidencia, accion: str, usuario, resolvio_antes) -> None:
 
 
 @transaction.atomic
-def comentar(incidencia: Incidencia, usuario, texto: str) -> ComentarioIncidencia:
+def comentar(
+    incidencia: Incidencia, usuario, texto: str, visible_mandante: bool = False
+) -> ComentarioIncidencia:
+    """Comenta. La visibilidad nace INTERNO (falla cerrado); el Mandante siempre escribe COMPARTIDO
+    (ignora `visible_mandante`); en una incidencia interna no se acepta COMPARTIDO (ADR 0030)."""
     p = _exigir_perfil(usuario, incidencia.project)
-    if p == "AD" or (p == "MA" and incidencia.visibilidad != "COMPARTIDA_MANDANTE"):
+    compartida = incidencia.visibilidad == "COMPARTIDA_MANDANTE"
+    if p == "AD" or (p == "MA" and not compartida):
         raise SinPermiso("no puedes comentar esta incidencia")
     if not texto.strip():
         raise DatoInvalido("el comentario no puede estar vacío")
+    if p == "MA":
+        visibilidad = "COMPARTIDO"
+    elif visible_mandante and not compartida:
+        raise DatoInvalido(
+            "La incidencia no está compartida con el mandante: el comentario solo puede ser interno."
+        )
+    else:
+        visibilidad = "COMPARTIDO" if visible_mandante else "INTERNO"
     c = ComentarioIncidencia.objects.create(
-        incidencia=incidencia, autor=usuario, texto=texto.strip()
+        incidencia=incidencia, autor=usuario, texto=texto.strip(), visibilidad=visibilidad
     )
     audit.registrar(
         "INCIDENCIA_COMENTADA",
@@ -316,6 +333,7 @@ def comentar(incidencia: Incidencia, usuario, texto: str) -> ComentarioIncidenci
         incidencia.codigo,
         actor=usuario,
         proyecto=incidencia.project,
+        despues={"visibilidad": visibilidad},
     )
     _notificar(incidencia.project, [incidencia.autor, incidencia.responsable], "COMENTARIO",
                f"{incidencia.codigo}: comentario nuevo", incidencia, [usuario])  # fmt: skip

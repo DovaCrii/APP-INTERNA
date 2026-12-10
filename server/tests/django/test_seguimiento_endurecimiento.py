@@ -57,7 +57,7 @@ def test_reasignar_mandante_recibe_el_mismo_error_con_id_existente_e_inexistente
     ma = _c(g["ma"])
     url = f"/api/v1/proyectos/{proyecto.codigo}/incidencias/INC-000001"
     # El Mandante solo la alcanza si está compartida.
-    _post(_c(g["co"]), f"{url}/acciones/COMPARTIR", {"version": 1})
+    _post(_c(g["co"]), f"{url}/acciones/COMPARTIR", {"version": 1, "confirmar": True})
     ok = _post(
         ma, f"{url}/acciones/REASIGNAR", {"version": 2, "responsable": f"U-{g['rv'].pk:04d}"}
     )

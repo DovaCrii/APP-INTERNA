@@ -223,6 +223,7 @@ class AccionIn(Schema):
     responsable: str | None = None
     vence: dt.date | None = None
     cambiar_vence: bool = False
+    confirmar: bool = False  # COMPARTIR exige true (ADR 0030)
 
 
 @api.post("/proyectos/{codigo}/incidencias/{inc}/acciones/{accion}")
@@ -239,6 +240,8 @@ def accion_incidencia(request, codigo: str, inc: str, accion: str, datos: Accion
         payload["responsable"] = (
             datos.responsable
         )  # id sin resolver: lo resuelve el servicio tras el permiso
+    if accion == "COMPARTIR":
+        payload["confirmar"] = datos.confirmar
     if datos.cambiar_vence:
         payload["vence"] = datos.vence.isoformat() if datos.vence else None
     i = servicios.transicionar(i, request.user, accion, datos.version, payload)

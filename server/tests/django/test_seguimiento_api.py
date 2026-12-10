@@ -145,7 +145,11 @@ def test_mandante_solo_ve_compartidas_y_el_resto_404(crear, P, g):
     assert ma.get(f"{P}/incidencias/INC-000001").status_code == 404
     assert _post(ma, f"{P}/incidencias/INC-000001/comentarios", {"texto": "x"}).status_code == 404
     assert (
-        _post(g["co"], f"{P}/incidencias/INC-000001/acciones/COMPARTIR", {"version": 1}).status_code
+        _post(
+            g["co"],
+            f"{P}/incidencias/INC-000001/acciones/COMPARTIR",
+            {"version": 1, "confirmar": True},
+        ).status_code
         == 200
     )
     d = ma.get(f"{P}/incidencias/INC-000001").json()

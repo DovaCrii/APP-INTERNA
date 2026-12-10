@@ -183,7 +183,7 @@ def test_reasignar_notifica_y_exige_nuevo_responsable_operativo(inc, gente, proy
 
 
 def test_compartir_cambia_visibilidad(inc, gente):
-    inc = servicios.transicionar(inc, gente["co"], "COMPARTIR", 1)
+    inc = servicios.transicionar(inc, gente["co"], "COMPARTIR", 1, {"confirmar": True})
     assert inc.visibilidad == "COMPARTIDA_MANDANTE" and inc.estado == "ABIERTA"
     with pytest.raises(servicios.TransicionNoPermitida):
         servicios.transicionar(inc, gente["pr"], "COMPARTIR", 2)
@@ -230,7 +230,7 @@ def test_comentar_reglas_por_rol(inc, gente):
         servicios.comentar(inc, gente["ma"], "x")
     with pytest.raises(servicios.DatoInvalido):
         servicios.comentar(inc, gente["rv"], "   ")
-    inc = servicios.transicionar(inc, gente["co"], "COMPARTIR", 1)
+    inc = servicios.transicionar(inc, gente["co"], "COMPARTIR", 1, {"confirmar": True})
     assert servicios.comentar(inc, gente["ma"], "Gracias").autor == gente["ma"]
     assert Notificacion.objects.filter(tipo="COMENTARIO").exists()
 
@@ -266,3 +266,55 @@ def test_todo_el_ciclo_valida_issue_1_en_cada_paso(inc, gente):
         inc = servicios.transicionar(inc, gente[quien], accion, inc.version, datos)
         assert contratos.errores("issue-1", contrato.a_contrato(inc)) == []
     assert inc.estado == "DESCARTADA"
+
+
+# --- ADR 0030: visibilidad del mandante
+def test_compartir_exige_confirmar_y_repetir_se_deniega(inc, gente):
+    with pytest.raises(servicios.DatoInvalido, match="Confirma que leíste"):
+        servicios.transicionar(inc, gente["co"], "COMPARTIR", 1)
+    with pytest.raises(servicios.DatoInvalido):
+        servicios.transicionar(inc, gente["co"], "COMPARTIR", 1, {"confirmar": "si"})
+    inc.refresh_from_db()
+    assert inc.visibilidad == "INTERNA" and inc.version == 1
+    inc = servicios.transicionar(inc, gente["co"], "COMPARTIR", 1, {"confirmar": True})
+    with pytest.raises(servicios.TransicionNoPermitida, match="Ya está compartida"):
+        servicios.transicionar(inc, gente["co"], "COMPARTIR", 2, {"confirmar": True})
+
+
+def test_dejar_de_compartir_reglas_y_no_notifica_al_mandante(inc, gente):
+    inc = servicios.transicionar(inc, gente["co"], "COMPARTIR", 1, {"confirmar": True})
+    for quien in ("pr", "rv", "pr2", "ma", "ad"):  # solo el Coordinador
+        with pytest.raises((servicios.TransicionNoPermitida, SinPermiso)):
+            servicios.transicionar(inc, gente[quien], "DEJAR_DE_COMPARTIR", 2, {"motivo": "x"})
+    with pytest.raises(servicios.TransicionNoPermitida, match="Indica por qué dejas de compartir"):
+        servicios.transicionar(inc, gente["co"], "DEJAR_DE_COMPARTIR", 2, {})
+    inc.refresh_from_db()
+    assert inc.visibilidad == "COMPARTIDA_MANDANTE" and inc.version == 2
+    antes = Notificacion.objects.count()
+    inc = servicios.transicionar(inc, gente["co"], "DEJAR_DE_COMPARTIR", 2, {"motivo": "error"})
+    assert inc.visibilidad == "INTERNA" and inc.version == 3
+    assert not Notificacion.objects.filter(destinatario=gente["ma"]).exists()
+    assert Notificacion.objects.count() == antes  # ni al equipo: es una decisión del Coordinador
+    assert AuditEvent.objects.filter(accion="INCIDENCIA_DEJAR_DE_COMPARTIR").count() == 1
+    assert [a for a, _ in _hist(inc)][-2:] == ["COMPARTIR", "DEJAR_DE_COMPARTIR"]
+    contrato.validar(inc)
+    with pytest.raises(servicios.TransicionNoPermitida, match="No está compartida"):
+        servicios.transicionar(inc, gente["co"], "DEJAR_DE_COMPARTIR", 3, {"motivo": "x"})
+
+
+def test_comentarios_nacen_internos_y_el_mandante_siempre_comparte(inc, gente):
+    assert servicios.comentar(inc, gente["rv"], "a").visibilidad == "INTERNO"
+    with pytest.raises(servicios.DatoInvalido, match="solo puede ser interno"):
+        servicios.comentar(inc, gente["rv"], "b", visible_mandante=True)
+    inc = servicios.transicionar(inc, gente["co"], "COMPARTIR", 1, {"confirmar": True})
+    assert (
+        servicios.comentar(inc, gente["rv"], "c", visible_mandante=True).visibilidad == "COMPARTIDO"
+    )
+    assert servicios.comentar(inc, gente["rv"], "d").visibilidad == "INTERNO"
+    assert (
+        servicios.comentar(inc, gente["ma"], "e", visible_mandante=False).visibilidad
+        == "COMPARTIDO"
+    )
+    inc = servicios.transicionar(inc, gente["co"], "DEJAR_DE_COMPARTIR", 2, {"motivo": "x"})
+    with pytest.raises(SinPermiso):  # tras dejar de compartir el Mandante ya no comenta
+        servicios.comentar(inc, gente["ma"], "f")
