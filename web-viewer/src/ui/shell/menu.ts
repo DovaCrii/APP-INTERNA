@@ -74,7 +74,7 @@ export function abrirMenu(boton: HTMLElement, etiqueta: string, items: ItemMenu[
       bs[j].focus();
     }
   });
-  document.body.append(menu);
+  (document.getElementById("lienzo-contenedor") ?? document.body).append(menu); // dentro de un landmark: axe «region»
   const r = boton.getBoundingClientRect();
   menu.style.left = `${Math.round(Math.max(4, Math.min(r.left, window.innerWidth - menu.offsetWidth - 4)))}px`;
   const abajo = r.bottom + 2;

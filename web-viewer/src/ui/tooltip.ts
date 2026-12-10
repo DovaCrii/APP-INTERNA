@@ -18,7 +18,8 @@ function tip(): HTMLElement {
     nodo = el("div", { id: ID, role: "tooltip", hidden: "" });
     nodo.addEventListener("pointerenter", () => clearTimeout(tSalida)); // el puntero puede pasar al tooltip sin que desaparezca
     nodo.addEventListener("pointerleave", () => ocultar());
-    document.body.append(nodo);
+    // dentro del landmark <main> (position: fixed no depende del contenedor): fuera de él axe marca «region»
+    (document.getElementById("lienzo-contenedor") ?? document.body).append(nodo);
   }
   return nodo;
 }
