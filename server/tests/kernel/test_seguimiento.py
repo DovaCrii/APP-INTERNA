@@ -330,3 +330,9 @@ def test_fixture_compartida_se_proyecta():
         "COMPARTIR",
         "COMPARTIR",
     ]  # un evento por periodo compartido; el interno intermedio no aparece
+
+
+def test_sin_dato_de_visibilidad_compartir_y_dejar_de_compartir_se_deniegan():
+    assert sg.evaluar("ABIERTA", "COMPARTIR", "CO").permitido is False
+    assert sg.evaluar("ABIERTA", "DEJAR_DE_COMPARTIR", "CO").permitido is False
+    assert sg.evaluar("ABIERTA", "COMPARTIR", "CO", visibilidad="INTERNA").permitido is True

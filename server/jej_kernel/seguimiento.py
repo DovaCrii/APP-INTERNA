@@ -96,8 +96,7 @@ def evaluar(
     """¿Puede un actor con `rol` y `relaciones` ejecutar `accion` en `estado`? Ante la duda, NO.
 
     `visibilidad`: la de la incidencia. COMPARTIR solo desde INTERNA y DEJAR_DE_COMPARTIR solo desde
-    COMPARTIDA_MANDANTE. Si se omite (None) esa condición no se comprueba (compatibilidad); quien aplica la
-    acción (`aplicar`, los servicios) siempre la pasa.
+    COMPARTIDA_MANDANTE; si se omite (None), esas dos acciones se deniegan (ante la duda, NO).
     """
     if accion not in TRANSICIONES:
         return Decision(False, f"Acción desconocida: {accion}")
@@ -117,7 +116,7 @@ def evaluar(
             if rol == "AD"
             else "Modo lectura: tu rol no opera incidencias",
         )
-    if r.visibilidad_origen and visibilidad is not None and visibilidad != r.visibilidad_origen:
+    if r.visibilidad_origen and visibilidad != r.visibilidad_origen:  # sin dato de visibilidad: NO
         if r.visibilidad_origen == "INTERNA":
             return Decision(False, "Ya está compartida con el mandante")
         return Decision(False, "No está compartida con el mandante")

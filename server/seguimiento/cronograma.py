@@ -6,7 +6,7 @@ from datetime import date
 
 from accounts import acceso
 from core import audit
-from design.models import DesignVersion
+from design.models import DesignVersion, Line
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Max
@@ -288,6 +288,9 @@ def emitir_corte(
     project, usuario, line, cronograma: Cronograma, fecha_corte: date, hoy: date | None = None
 ) -> CorteAvance:
     acceso.exigir(usuario, project, "seguimiento.emitir_corte")
+    Line.objects.select_for_update().get(
+        pk=line.pk
+    )  # serializa emisiones de la misma línea (orden y auditoría)
     if cronograma.project_id != project.pk or line.project_id != project.pk:
         raise DatoInvalido("cronograma o línea de otro proyecto")
     motivo = avance.dia_corte_invalido(
@@ -307,6 +310,9 @@ def emitir_corte(
             f"Ya existe un corte emitido posterior ({_dmy(k.fecha_corte)}) para {line.codigo}; "
             "los cortes se emiten en orden de fecha."
         )
+    Line.objects.select_for_update().get(
+        pk=line.pk
+    )  # serializa emisiones de la misma línea (orden y auditoría)
     ahora = timezone.now()  # = conocido_a del cálculo = emitido_en del corte (auditable)
     dv, res, _ = _calcular(project, line, cronograma, fecha_corte, ahora)
     try:
@@ -342,6 +348,8 @@ def auditar_corte(corte: CorteAvance) -> bool:
     """
     if avance.hash_resultado(corte.resultado) != corte.resultado_sha256:
         return False
+    if not isinstance(corte.resultado.get("parametros"), dict):
+        return False  # corte sin los parámetros guardados: no auditable
     params = {
         k: corte.resultado["parametros"].get(k) for k in ("c3_dia_corte", "c3_distribucion_plan")
     }

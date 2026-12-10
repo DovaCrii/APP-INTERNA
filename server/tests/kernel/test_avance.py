@@ -460,3 +460,18 @@ def test_desempate_por_registro_y_entradas_invalidas():
     assert "DECLARACION_INVALIDA" in _codigos(r)
     with pytest.raises(ValueError):
         avance.calcular_avance(**_kw("2026-12-18", [d1], conocido_a="2026-12-18"))  # sin zona
+
+
+def test_desempate_ordena_por_instante_y_no_por_texto_con_desfases_distintos():
+    # 09:30 en -04:00 (13:30Z) es ANTERIOR a 10:00 en -03:00 (13:00Z)? No: 13:30Z es posterior a 13:00Z.
+    d = {"tramo_id": "FX-L1-S01", "declarado_por": "U-0002", "verificado_por": None,
+         "fecha_verificacion": None, "fecha_declaracion": "2026-12-15"}  # fmt: skip
+    a = {**d, "completado": True, "registrado_en": "2026-12-15T10:00:00-03:00"}  # 13:00Z
+    b = {
+        **d,
+        "completado": False,
+        "registrado_en": "2026-12-15T09:30:00-04:00",
+    }  # 13:30Z (texto «menor»)
+    s01 = lambda r: next(e for e in _tarea(r, "FX-T1")["elementos"] if e["id"] == "FX-L1-S01")  # noqa: E731
+    assert s01(avance.calcular_avance(**_kw("2026-12-18", [a, b])))["completado"] is False
+    assert s01(avance.calcular_avance(**_kw("2026-12-18", [b, a])))["completado"] is False

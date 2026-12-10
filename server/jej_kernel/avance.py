@@ -20,12 +20,13 @@ import hashlib
 import io
 import json
 import math
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 from jej_kernel import canonico, consulta_elementos, contratos, ruta
 
 DISTRIBUCIONES = ("LINEAL_DIAS",)
 DECIMALES_PCT = 4
+_SIN_REGISTRO = datetime.min.replace(tzinfo=UTC)  # lo anterior al registro por instantes va primero
 _CAMPOS_CURVA = ("programado_pct", "real_declarado_pct", "real_verificado_pct")
 QUE_NO_DEMUESTRA = [
     "El avance físico es una razón de longitudes de eje de tramos declarados; no mide calidad, costo ni "
@@ -321,7 +322,9 @@ def calcular_avance(
         ev = {**dec, "_f": f, "_fv": fv, "_n": n, "_re": r_en, "_ve": v_en}
         eventos.setdefault(ref, []).append(ev)
     for lista in eventos.values():
-        lista.sort(key=lambda e: (e["_f"], e["_re"].isoformat() if e["_re"] else "", e["_n"]))
+        lista.sort(
+            key=lambda e: (e["_f"], e["_re"] or _SIN_REGISTRO, e["_n"])
+        )  # por instante, no por texto
     for ref, lista in sorted(eventos.items()):
         _avisos_tardios(alertas, ref, lista, previo)
     for dec, f, a_en in anulaciones:
