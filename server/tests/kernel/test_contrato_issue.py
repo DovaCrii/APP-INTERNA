@@ -42,3 +42,24 @@ def test_punto_y_camara_son_opcionales():
     d = copy.deepcopy(POS)
     del d["ancla"]["punto"], d["ancla"]["camara"]
     assert contratos.errores("issue-1", d) == []
+
+
+COMPARTIDA = contratos.cargar_json(SEG / "issue_compartida_fx.json")
+
+
+def test_fixture_compartir_dejar_de_compartir_compartir_es_valido():
+    assert contratos.errores("issue-1", COMPARTIDA) == []
+    assert [e["accion"] for e in COMPARTIDA["historial"]] == [
+        "CREAR", "COMPARTIR", "DEJAR_DE_COMPARTIR", "COMPARTIR",
+    ]  # fmt: skip
+
+
+def test_accion_desconocida_en_el_historial_se_rechaza_y_la_nueva_se_admite():
+    d = copy.deepcopy(COMPARTIDA)
+    d["historial"][2]["accion"] = "PUBLICAR"
+    assert contratos.errores("issue-1", d)
+    assert any(n["nombre"] == "accion_de_historial_desconocida" for n in NEG)
+
+
+def test_los_fixtures_previos_siguen_validos():
+    assert contratos.errores("issue-1", POS) == []

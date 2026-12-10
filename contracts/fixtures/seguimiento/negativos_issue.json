@@ -1327,5 +1327,116 @@
       "version": 3,
       "es_fixture": true
     }
+  },
+  {
+    "nombre": "accion_de_historial_desconocida",
+    "instancia": {
+      "schema": "jej.issue/1",
+      "id": "INC-000002",
+      "proyecto": "FX-PROY",
+      "tipo": "DEFECTO",
+      "titulo": "Soporte compartido y retirado (FIXTURE)",
+      "descripcion": "Incidencia sintÃƒÂ©tica de prueba.",
+      "prioridad": "MEDIA",
+      "estado": "ABIERTA",
+      "visibilidad": "COMPARTIDA_MANDANTE",
+      "ancla": {
+        "jej_id": "FX-L1-SP1",
+        "clase_elemento": "SOPORTE",
+        "linea": "FX-L1",
+        "design_version_numero": 1,
+        "route_sha256": "d1d9ed77b4554fd5fa8224f7f1f2b01742f2b26d53c54df39ffb7590dbf3eaef",
+        "punto": {
+          "e_m": 300010.0,
+          "n_m": 6000002.0,
+          "el_m": 100.0,
+          "georeference_id": "FX-GEO-1",
+          "georef_validada": false
+        },
+        "camara": {
+          "tipo": "PERSPECTIVA",
+          "marco": "PROYECTADO_ENEL_M",
+          "pos": [
+            300020.0,
+            6000010.0,
+            110.0
+          ],
+          "objetivo": [
+            300010.0,
+            6000002.0,
+            100.0
+          ],
+          "arriba": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "fov_deg": 50.0
+        }
+      },
+      "personas": {
+        "autor": "U-0001",
+        "responsable": "U-0002",
+        "resuelta_por": null,
+        "cerrada_por": null
+      },
+      "resolucion": "",
+      "motivo": "",
+      "vence": "2026-12-20",
+      "relojes": {
+        "diseno": {
+          "valor": "2026-12-09T00:00:00Z",
+          "procedencia": "EXTRAIDA_DE_METADATOS",
+          "fuente": "DesignVersion FX-L1 v1 (fixture)"
+        },
+        "captura": {
+          "valor": null,
+          "procedencia": "NO_APLICA",
+          "fuente": ""
+        },
+        "planificacion": {
+          "valor": null,
+          "procedencia": "NO_APLICA",
+          "fuente": ""
+        },
+        "ejecucion": {
+          "valor": null,
+          "procedencia": "NO_APLICA",
+          "fuente": ""
+        }
+      },
+      "historial": [
+        {
+          "ts": "2026-12-10T12:00:00Z",
+          "actor": "U-0001",
+          "accion": "CREAR",
+          "estado_nuevo": "ABIERTA",
+          "nota": ""
+        },
+        {
+          "ts": "2026-12-11T12:00:00Z",
+          "actor": "U-0001",
+          "accion": "COMPARTIR",
+          "estado_nuevo": "ABIERTA",
+          "nota": ""
+        },
+        {
+          "ts": "2026-12-12T12:00:00Z",
+          "actor": "U-0001",
+          "accion": "PUBLICAR",
+          "estado_nuevo": "ABIERTA",
+          "nota": "Se compartiÃ³ por error (FIXTURE)."
+        },
+        {
+          "ts": "2026-12-13T12:00:00Z",
+          "actor": "U-0001",
+          "accion": "COMPARTIR",
+          "estado_nuevo": "ABIERTA",
+          "nota": ""
+        }
+      ],
+      "version": 4,
+      "es_fixture": true
+    }
   }
 ]

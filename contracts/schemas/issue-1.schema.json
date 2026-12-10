@@ -31,7 +31,8 @@
         }
       ]
     },
-    "historial": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/evento" } },
+    "historial": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/evento" },
+      "description": "Eventos en orden. COMPARTIR y DEJAR_DE_COMPARTIR delimitan los periodos de visibilidad para el mandante (ADR 0030): el mandante solo ve los eventos ocurridos mientras estuvo compartida, decidido por el orden de los eventos y no por ts." },
     "version": { "type": "integer", "minimum": 1 },
     "es_fixture": { "type": "boolean" }
   },
@@ -91,7 +92,7 @@
       "properties": {
         "ts": { "type": "string", "format": "date-time" },
         "actor": { "$ref": "#/$defs/persona" },
-        "accion": { "enum": ["CREAR", "INICIAR", "RESOLVER", "VERIFICAR_CERRAR", "RECHAZAR_RESOLUCION", "DESCARTAR", "REABRIR", "REASIGNAR", "COMPARTIR"] },
+        "accion": { "enum": ["CREAR", "INICIAR", "RESOLVER", "VERIFICAR_CERRAR", "RECHAZAR_RESOLUCION", "DESCARTAR", "REABRIR", "REASIGNAR", "COMPARTIR", "DEJAR_DE_COMPARTIR"] },
         "estado_nuevo": { "enum": ["ABIERTA", "EN_CURSO", "RESUELTA", "CERRADA", "DESCARTADA"] },
         "nota": { "type": "string" }
       }
