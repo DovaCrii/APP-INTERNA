@@ -196,7 +196,22 @@ def test_corte_igual_al_oraculo_curva_y_congelado(proyecto, linea, dv1, gente, c
     assert contratos.errores("progress-cut-1", c1.resultado) == []
     sha1 = c1.resultado_sha256
     # un avance posterior NO recalcula el corte emitido, y repetir la emisión falla
-    cr.declarar_avance(proyecto, gente["pr"], linea, "FX-L1-S09", True, D("2026-12-17"), HOY)
+    with pytest.raises(
+        cr.DatoInvalido, match="Indica el motivo"
+    ):  # fecha <= último corte: exige motivo
+        cr.declarar_avance(proyecto, gente["pr"], linea, "FX-L1-S09", True, D("2026-12-17"), HOY)
+    assert not AvanceElemento.objects.filter(jej_id="FX-L1-S09").exists()  # sin fila creada
+    tardia = cr.declarar_avance(
+        proyecto,
+        gente["pr"],
+        linea,
+        "FX-L1-S09",
+        True,
+        D("2026-12-17"),
+        HOY,
+        motivo="faltó cargarla (FIXTURE)",
+    )
+    assert tardia.motivo_registro == "faltó cargarla (FIXTURE)"
     with pytest.raises(cr.Duplicado, match="no se recalculan"):
         cr.emitir_corte(proyecto, gente["co"], linea, cron, D("2026-12-18"), HOY)
     assert CorteAvance.objects.get(pk=c1.pk).resultado_sha256 == sha1
@@ -209,6 +224,16 @@ def test_corte_igual_al_oraculo_curva_y_congelado(proyecto, linea, dv1, gente, c
         == ORACULO["casos"][1]["global"]["programado_pct"]
     )
     assert c2.resultado["curva"][0]["programado_pct"] == esperado["global"]["programado_pct"]
+    # El punto de K1 dentro de K2 es EXACTAMENTE K1.resultado.global (congelado, no recalculado)
+    for k in ("programado_pct", "real_declarado_pct", "real_verificado_pct"):
+        assert c2.resultado["curva"][0][k] == c1.resultado["global"][k]
+    # el registro tardío se informa como AVISO en K2, y K1 no cambió
+    avisos = [a for a in c2.resultado["alertas"] if a["codigo"] == "AVANCE_REGISTRADO_TRAS_CORTE"]
+    assert len(avisos) == 1 and "faltó cargarla (FIXTURE)" in avisos[0]["detalle"]
+    assert not [a for a in c1.resultado["alertas"] if a["codigo"].endswith("TRAS_CORTE")]
+    assert cr.auditar_corte(CorteAvance.objects.get(pk=c1.pk)) is True
+    assert cr.auditar_corte(c2) is True
+    assert CorteAvance.objects.get(pk=c1.pk).resultado_sha256 == sha1
     assert Notificacion.objects.filter(tipo="CORTE_EMITIDO", destinatario=gente["rv"]).count() == 2
     assert AuditEvent.objects.filter(accion="CORTE_EMITIDO").count() == 2
 
@@ -231,3 +256,66 @@ def test_corte_sin_metodo_declarado_deja_programado_no_evaluado(
         c.resultado["global"]["programado_pct"] is None
         and c.resultado["global"]["desviacion_pct"] is None
     )
+
+
+# --- ADR 0031: anulación, orden de cortes, motivo en verificación y auditoría
+def test_auditar_corte_detecta_resultado_alterado(proyecto, linea, dv1, gente, cron, con_c3):
+    _cargar_avance_del_oraculo(proyecto, linea, gente)
+    c1 = cr.emitir_corte(proyecto, gente["co"], linea, cron, D("2026-12-18"), HOY)
+    assert cr.auditar_corte(c1) is True
+    c1.resultado["global"]["real_declarado_pct"] = 99.0  # alteración en memoria del JSON guardado
+    assert cr.auditar_corte(c1) is False
+    c1.resultado_sha256 = avance.hash_resultado(c1.resultado)  # alteración «con SHA recalculado»
+    assert cr.auditar_corte(c1) is False  # el recálculo con lo que se sabía no coincide
+
+
+def test_anular_avance_reglas_y_efecto_en_el_corte_siguiente(
+    proyecto, linea, dv1, gente, cron, con_c3
+):
+    _cargar_avance_del_oraculo(proyecto, linea, gente)
+    c1 = cr.emitir_corte(proyecto, gente["co"], linea, cron, D("2026-12-18"), HOY)
+    av = AvanceElemento.objects.get(jej_id="FX-L1-S01")
+    for q in ("pr", "rv", "ma"):
+        with pytest.raises(SinPermiso):
+            cr.anular_avance(av, gente[q], "error")
+    with pytest.raises(cr.DatoInvalido, match="indica el motivo"):
+        cr.anular_avance(av, gente["co"], "  ")
+    an = cr.anular_avance(av, gente["co"], "capturada en el tramo equivocado")
+    assert an.anulada_en is not None
+    with pytest.raises(cr.Duplicado, match="ya fue anulada"):
+        cr.anular_avance(av, gente["co"], "otra vez")
+    with pytest.raises(cr.Duplicado, match="ya fue anulada"):  # tampoco se verifica lo anulado
+        cr.verificar_avance(av, gente["rv"], D("2026-12-20"), HOY, motivo="m")
+    c2 = cr.emitir_corte(proyecto, gente["co"], linea, cron, D("2026-12-25"), HOY)
+    codigos = {a["codigo"] for a in c2.resultado["alertas"]}
+    assert "AVANCE_ANULADO_TRAS_CORTE" in codigos
+    assert CorteAvance.objects.get(pk=c1.pk).resultado_sha256 == c1.resultado_sha256
+    assert cr.auditar_corte(c1) is True and cr.auditar_corte(c2) is True
+    # el dato correcto se declara aparte
+    nueva = cr.declarar_avance(
+        proyecto, gente["pr"], linea, "FX-L1-S01", True, D("2026-12-26"), HOY
+    )
+    assert nueva.pk != av.pk
+
+
+def test_corte_con_fecha_anterior_al_ultimo_emitido_da_conflicto(
+    proyecto, linea, dv1, gente, cron, con_c3
+):
+    cr.emitir_corte(proyecto, gente["co"], linea, cron, D("2026-12-25"), HOY)
+    with pytest.raises(cr.CorteNoEmitible, match="en orden de fecha"):
+        cr.emitir_corte(proyecto, gente["co"], linea, cron, D("2026-12-18"), HOY)
+    assert CorteAvance.objects.count() == 1
+
+
+def test_verificacion_tardia_exige_motivo_y_guarda_fecha_de_registro(
+    proyecto, linea, dv1, gente, cron, con_c3
+):
+    av = cr.declarar_avance(proyecto, gente["pr"], linea, "FX-L1-S01", True, D("2026-12-15"), HOY)
+    cr.emitir_corte(proyecto, gente["co"], linea, cron, D("2026-12-18"), HOY)
+    with pytest.raises(cr.DatoInvalido, match="Indica el motivo"):
+        cr.verificar_avance(av, gente["rv"], D("2026-12-16"), HOY)
+    assert AvanceElemento.objects.get(pk=av.pk).verificado_por is None
+    v = cr.verificar_avance(
+        av, gente["rv"], D("2026-12-16"), HOY, motivo="se revisó tarde (FIXTURE)"
+    )
+    assert v.verificado_en is not None and v.motivo_verificacion == "se revisó tarde (FIXTURE)"

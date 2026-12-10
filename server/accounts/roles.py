@@ -91,6 +91,7 @@ ACCIONES: dict[str, frozenset[str]] = {
     "seguimiento.emitir_corte": frozenset({COORDINADOR, DIRECCION}),
     "seguimiento.declarar_avance": frozenset({COORDINADOR, DIRECCION} | _PROYECTISTAS),
     "seguimiento.verificar_avance": frozenset({REVISOR}),
+    "seguimiento.anular_avance": frozenset({COORDINADOR, DIRECCION}),
     "seguimiento.ver_avance": frozenset({COORDINADOR, DIRECCION, REVISOR} | _PROYECTISTAS),
 }
 

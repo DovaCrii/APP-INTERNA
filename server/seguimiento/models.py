@@ -14,6 +14,7 @@ from django.conf import settings
 from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models import F, Q
+from django.utils import timezone
 from jej_kernel import seguimiento as kernel
 
 U = settings.AUTH_USER_MODEL
@@ -323,7 +324,8 @@ class CorteAvance(_Inmutable):
     resultado = models.JSONField()
     resultado_sha256 = models.CharField(max_length=64)
     emitido_por = models.ForeignKey(U, on_delete=models.PROTECT, related_name="+")
-    emitido_en = models.DateTimeField(auto_now_add=True)
+    # Se fija al emitir (default, no auto_now_add) para que el cálculo use exactamente este instante como `conocido_a`.
+    emitido_en = models.DateTimeField(default=timezone.now)
 
     class Meta:
         ordering = ["-fecha_corte", "-id"]

@@ -10,10 +10,12 @@ from design.models import DesignVersion
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Max
+from django.utils import timezone
 from jej_kernel import avance, consulta_elementos, contratos
 from projects.models import ProjectParameters
 
 from seguimiento.models import (
+    AnulacionAvance,
     AvanceElemento,
     CorteAvance,
     Cronograma,
@@ -103,10 +105,33 @@ def _existe_tramo(dv: DesignVersion, jej_id: str) -> bool:
     return any(t["id"] == jej_id for t in dv.route_model.get("tramos", []))
 
 
+def _dmy(f: date) -> str:
+    return f.strftime("%d-%m-%Y")
+
+
+def ultimo_corte(line) -> CorteAvance | None:
+    """Corte emitido más reciente de la línea (por fecha de corte)."""
+    return CorteAvance.objects.filter(line=line).order_by("-fecha_corte").first()
+
+
+def _exigir_motivo_si_es_tardio(line, fecha: date, motivo: str) -> str:
+    """Si la fecha del hecho es <= la del último corte emitido, el motivo es obligatorio (ADR 0031)."""
+    motivo = (motivo or "").strip()
+    k = ultimo_corte(line)
+    if k is not None and fecha <= k.fecha_corte and not motivo:
+        raise DatoInvalido(
+            f"La fecha {_dmy(fecha)} es igual o anterior al último corte emitido de {line.codigo} "
+            f"({_dmy(k.fecha_corte)}). Ese corte no cambiará: el registro se informará como tardío "
+            "en el próximo corte. Indica el motivo."
+        )
+    return motivo
+
+
 @transaction.atomic
 def declarar_avance(
-    project, usuario, line, jej_id: str, completado: bool, fecha: date, hoy: date | None = None
-):
+    project, usuario, line, jej_id: str, completado: bool, fecha: date, hoy: date | None = None,
+    motivo: str = "",
+):  # fmt: skip
     acceso.exigir(usuario, project, "seguimiento.declarar_avance")
     if line.project_id != project.pk:
         raise DatoInvalido("la línea pertenece a otro proyecto")
@@ -116,39 +141,64 @@ def declarar_avance(
         raise DatoInvalido("la fecha de declaración no puede ser futura")
     if not _existe_tramo(_vigente(line), jej_id):
         raise DatoInvalido(f"el tramo {jej_id} no existe en la versión vigente de {line.codigo}")
+    motivo = _exigir_motivo_si_es_tardio(line, fecha, motivo)  # antes de crear nada
     av = AvanceElemento.objects.create(
-        line=line,
-        jej_id=jej_id,
-        completado=completado,
-        fecha_declaracion=fecha,
-        declarado_por=usuario,
-    )
+        line=line, jej_id=jej_id, completado=completado, fecha_declaracion=fecha,
+        declarado_por=usuario, motivo_registro=motivo,
+    )  # fmt: skip
     audit.registrar(
         "AVANCE_DECLARADO", "AvanceElemento", av.pk, actor=usuario, proyecto=project,
-        despues={"jej_id": jej_id, "completado": completado, "fecha": fecha.isoformat()},
+        despues={"jej_id": jej_id, "completado": completado, "fecha": fecha.isoformat(), "motivo": motivo},
     )  # fmt: skip
     return av
 
 
 @transaction.atomic
-def verificar_avance(avance_el: AvanceElemento, usuario, fecha: date, hoy: date | None = None):
+def verificar_avance(
+    avance_el: AvanceElemento, usuario, fecha: date, hoy: date | None = None, motivo: str = ""
+):
     project = avance_el.line.project
     acceso.exigir(usuario, project, "seguimiento.verificar_avance")
     if usuario.pk == avance_el.declarado_por_id:
         raise DatoInvalido("quien verifica no puede ser quien declaró")
     if fecha < avance_el.fecha_declaracion or fecha > (hoy or hoy_santiago()):
         raise DatoInvalido("fecha de verificación fuera de rango")
+    if AnulacionAvance.objects.filter(avance=avance_el).exists():
+        raise Duplicado("Esa declaración ya fue anulada.")
+    motivo = _exigir_motivo_si_es_tardio(avance_el.line, fecha, motivo)
     filas = AvanceElemento.objects.filter(pk=avance_el.pk, verificado_por__isnull=True).update(
-        verificado_por=usuario, fecha_verificacion=fecha
-    )
+        verificado_por=usuario, fecha_verificacion=fecha, verificado_en=timezone.now(),
+        motivo_verificacion=motivo,
+    )  # fmt: skip
     if filas != 1:
         raise Duplicado("ese avance ya fue verificado")
     audit.registrar(
         "AVANCE_VERIFICADO", "AvanceElemento", avance_el.pk, actor=usuario, proyecto=project,
-        despues={"fecha": fecha.isoformat()},
+        despues={"fecha": fecha.isoformat(), "motivo": motivo},
     )  # fmt: skip
     avance_el.refresh_from_db()
     return avance_el
+
+
+@transaction.atomic
+def anular_avance(avance_el: AvanceElemento, usuario, motivo: str) -> AnulacionAvance:
+    """Corrección: la declaración deja de contarse desde ahora; el dato correcto se declara aparte."""
+    project = avance_el.line.project
+    acceso.exigir(usuario, project, "seguimiento.anular_avance")
+    if not (motivo or "").strip():
+        raise DatoInvalido("Para anular una declaración indica el motivo.")
+    try:
+        with transaction.atomic():
+            an = AnulacionAvance.objects.create(
+                avance=avance_el, anulada_por=usuario, motivo=motivo.strip()
+            )
+    except IntegrityError:
+        raise Duplicado("Esa declaración ya fue anulada.") from None
+    audit.registrar(
+        "AVANCE_ANULADO", "AvanceElemento", avance_el.pk, actor=usuario, proyecto=project,
+        despues={"motivo": an.motivo},
+    )  # fmt: skip
+    return an
 
 
 def _parametros_c3(project) -> dict:
@@ -160,8 +210,47 @@ def _parametros_c3(project) -> dict:
     }
 
 
-def _calcular(project, line, cronograma: Cronograma, fecha_corte: date, fechas_curva: list[str]):
-    dv = _vigente(line)
+def _iso(dt) -> str | None:
+    """Instante con zona local (Santiago): el kernel formatea la fecha de los avisos tal como viene escrita."""
+    return timezone.localtime(dt).isoformat() if dt else None
+
+
+def _declaraciones(line) -> list[dict]:
+    out = []
+    for a in AvanceElemento.objects.filter(line=line).select_related("anulacion").order_by("id"):
+        an = getattr(a, "anulacion", None)
+        out.append(
+            {
+                "tramo_id": a.jej_id, "completado": a.completado,
+                "fecha_declaracion": a.fecha_declaracion.isoformat(),
+                "declarado_por": f"U-{a.declarado_por_id:04d}",
+                "verificado_por": f"U-{a.verificado_por_id:04d}" if a.verificado_por_id else None,
+                "fecha_verificacion": a.fecha_verificacion.isoformat() if a.fecha_verificacion else None,
+                "registrado_en": _iso(a.creado_en), "verificado_en": _iso(a.verificado_en),
+                "anulada_en": _iso(an.anulada_en) if an else None,
+                "motivo_registro": a.motivo_registro, "motivo_verificacion": a.motivo_verificacion,
+                "motivo_anulacion": an.motivo if an else "",
+            }
+        )  # fmt: skip
+    return out
+
+
+def _cortes_previos(line, antes_de: date, hasta_emision=None) -> list[dict]:
+    qs = CorteAvance.objects.filter(line=line, fecha_corte__lt=antes_de)
+    if hasta_emision is not None:
+        qs = qs.filter(emitido_en__lte=hasta_emision)
+    return [
+        {"fecha_corte": k.fecha_corte.isoformat(), "emitido_en": _iso(k.emitido_en),
+         "global": k.resultado.get("global")}
+        for k in qs.order_by("fecha_corte")
+    ]  # fmt: skip
+
+
+def _calcular(
+    project, line, cronograma: Cronograma, fecha_corte: date, conocido_a, dv=None, params=None
+):
+    """Calcula con lo que se sabe hasta `conocido_a`. Los puntos de la curva de cortes ya emitidos se toman congelados."""
+    dv = dv or _vigente(line)
     tareas = [
         {
             "id_externo": t.id_externo, "wbs": t.wbs, "nombre": t.nombre,
@@ -171,21 +260,15 @@ def _calcular(project, line, cronograma: Cronograma, fecha_corte: date, fechas_c
         }
         for t in cronograma.tareas.all()
     ]  # fmt: skip
-    decls = [
-        {
-            "tramo_id": a.jej_id, "completado": a.completado,
-            "fecha_declaracion": a.fecha_declaracion.isoformat(), "declarado_por": f"U-{a.declarado_por_id:04d}",
-            "verificado_por": f"U-{a.verificado_por_id:04d}" if a.verificado_por_id else None,
-            "fecha_verificacion": a.fecha_verificacion.isoformat() if a.fecha_verificacion else None,
-        }
-        for a in AvanceElemento.objects.filter(line=line)
-    ]  # fmt: skip
-    params = _parametros_c3(project)
+    params = params if params is not None else _parametros_c3(project)
+    previos = _cortes_previos(line, fecha_corte, conocido_a)
+    fechas_curva = sorted({k["fecha_corte"] for k in previos} | {fecha_corte.isoformat()})
     res = avance.calcular_avance(
         proyecto=project.codigo, linea=line.codigo, design_version_numero=dv.numero, route=dv.route_model,
         cronograma_sha256=cronograma.sha256, tareas=tareas, parametros=params,
-        declaraciones=decls, fecha_corte=fecha_corte.isoformat(), fechas_curva=fechas_curva,
-        es_fixture=cronograma.es_fixture,
+        declaraciones=_declaraciones(line), fecha_corte=fecha_corte.isoformat(),
+        fechas_curva=fechas_curva, es_fixture=cronograma.es_fixture,
+        conocido_a=_iso(conocido_a), cortes_emitidos=previos,
     )  # fmt: skip
     errs = contratos.errores("progress-cut-1", res)
     if errs:
@@ -193,19 +276,10 @@ def _calcular(project, line, cronograma: Cronograma, fecha_corte: date, fechas_c
     return dv, res, params
 
 
-def _fechas_cortes(project, line, extra: date) -> list[str]:
-    previas = CorteAvance.objects.filter(project=project, line=line).values_list(
-        "fecha_corte", flat=True
-    )
-    return sorted({f.isoformat() for f in previas} | {extra.isoformat()})
-
-
 def vista_previa(project, usuario, line, cronograma: Cronograma, fecha_corte: date):
-    """Corte «en preparación»: se calcula, NO se guarda ni se congela."""
+    """Corte «en preparación»: se calcula con lo que se sabe ahora; NO se guarda ni se congela."""
     acceso.exigir(usuario, project, "seguimiento.ver_avance")
-    _, res, _ = _calcular(
-        project, line, cronograma, fecha_corte, _fechas_cortes(project, line, fecha_corte)
-    )
+    _, res, _ = _calcular(project, line, cronograma, fecha_corte, timezone.now())
     return res
 
 
@@ -227,13 +301,19 @@ def emitir_corte(
         raise Duplicado(
             f"ya existe un corte emitido para {fecha_corte.isoformat()}; los cortes emitidos no se recalculan"
         )
-    dv, res, _ = _calcular(
-        project, line, cronograma, fecha_corte, _fechas_cortes(project, line, fecha_corte)
-    )
+    k = ultimo_corte(line)
+    if k is not None and k.fecha_corte > fecha_corte:
+        raise CorteNoEmitible(
+            f"Ya existe un corte emitido posterior ({_dmy(k.fecha_corte)}) para {line.codigo}; "
+            "los cortes se emiten en orden de fecha."
+        )
+    ahora = timezone.now()  # = conocido_a del cálculo = emitido_en del corte (auditable)
+    dv, res, _ = _calcular(project, line, cronograma, fecha_corte, ahora)
     try:
         corte = CorteAvance.objects.create(
             project=project, line=line, cronograma=cronograma, design_version=dv, fecha_corte=fecha_corte,
             resultado=res, resultado_sha256=avance.hash_resultado(res), emitido_por=usuario,
+            emitido_en=ahora,
         )  # fmt: skip
     except IntegrityError:
         raise Duplicado("el corte ya existe") from None
@@ -252,7 +332,28 @@ def emitir_corte(
     return corte
 
 
+def auditar_corte(corte: CorteAvance) -> bool:
+    """¿El corte guardado sigue siendo el que se habría calculado con lo que se sabía al emitirlo?
+
+    Recalcula con `conocido_a = emitido_en` (misma versión de diseño, cronograma y parámetros guardados en el
+    corte) y compara el SHA-256. False si el resultado o su SHA fueron alterados. Límite: las verificaciones
+    anteriores a ADR 0031 no tienen `verificado_en`, así que para cortes anteriores a esa migración el
+    resultado no es confiable.
+    """
+    if avance.hash_resultado(corte.resultado) != corte.resultado_sha256:
+        return False
+    params = {
+        k: corte.resultado["parametros"].get(k) for k in ("c3_dia_corte", "c3_distribucion_plan")
+    }
+    _, res, _ = _calcular(
+        corte.project, corte.line, corte.cronograma, corte.fecha_corte, corte.emitido_en,
+        dv=corte.design_version, params=params,
+    )  # fmt: skip
+    return avance.hash_resultado(res) == corte.resultado_sha256
+
+
 __all__ = [
     "CorteNoEmitible", "CronogramaRechazado", "DatoInvalido", "Duplicado", "declarar_avance",
-    "emitir_corte", "importar_cronograma", "verificar_avance", "vista_previa",
+    "emitir_corte", "importar_cronograma", "verificar_avance", "vista_previa", "anular_avance",
+    "auditar_corte", "ultimo_corte",
 ]  # fmt: skip
