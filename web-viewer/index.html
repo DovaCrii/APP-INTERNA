@@ -16,12 +16,15 @@
         <nav id="versiones" aria-label="Versiones del modelo"></nav>
         <button id="tema" type="button">Tema: automático</button>
       </header>
-      <aside id="panel-izq" aria-label="Capas y vistas">
+      <aside id="panel-izq" aria-label="Capas, vistas y estructura">
+        <div id="tabs-izq" class="pestanas" role="tablist" aria-label="Paneles de la izquierda"></div>
         <section id="capas"></section>
         <section id="vistas"></section>
+        <section id="estructura"></section>
       </aside>
       <main id="lienzo-contenedor">
         <canvas id="lienzo" tabindex="0" aria-label="Escena 3D"></canvas>
+        <div id="rotulos" aria-hidden="true"></div>
         <div id="carga" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <div id="carga-barra"></div>
           <span id="carga-texto">cargando…</span>
@@ -29,10 +32,12 @@
         <div id="viewcube" aria-label="ViewCube"></div>
         <div id="ayuda" hidden></div>
       </main>
-      <aside id="panel-der" aria-label="Propiedades, medición y boceto">
+      <aside id="panel-der" aria-label="Propiedades, medición, boceto y leyenda">
+        <div id="tabs-der" class="pestanas" role="tablist" aria-label="Paneles de la derecha"></div>
         <section id="propiedades"></section>
         <section id="medicion"></section>
         <section id="boceto"></section>
+        <section id="leyenda"></section>
       </aside>
       <nav id="barra-cad" aria-label="Herramientas CAD"></nav>
       <footer id="barra-estado"></footer>

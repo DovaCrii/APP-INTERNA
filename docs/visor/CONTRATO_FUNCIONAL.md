@@ -42,8 +42,24 @@ Las pruebas E2E están en `web-viewer/e2e/*.spec.ts` (Chrome real, WebGL por sof
 | F-3.2-coordenadas | §3.2 | GLB Y-up mm → escena Z-up → UTM m | VERIFICADA_AUTO | `geo.test.ts` (golden), `visor-puro.test.ts` (rotación X +π/2 ≡ `glbAEscena`), kernel A2 (±0,01 mm). **EPSG/datum sin declarar (C-15)**: la barra muestra «sin dato» |
 | F-3.2-georef | §3.2 | Aviso de georreferencia | VERIFICADA_AUTO | `estado.spec` (A6) |
 
+## Funciones v2, ajenas al README original
+Encargo «Visor v2» (rama `encargo-9-visor-v2`). **No existen en el README del visor original**: no tienen original contra el que verificarse, así que su techo es `VERIFICADA_AUTO` y no implican paridad con ningún producto comercial. Cada una se apaga sin dejar rastro: con todas apagadas, el lienzo mide 760×692 y `renderer.info` da 5 llamadas, 1582 triángulos y 5 geometrías en FX-L1 v1 (línea base medida sobre `main`; `v2-paneles.spec`). Efecto sobre coordenadas de todas: ninguno.
+
+| ID | Función | Estado | Evidencia y suposiciones |
+|---|---|---|---|
+| F-v2-pestanas | Pestañas ARIA (izq.: Capas, Vistas, Estructura; der.: Propiedades, Medición, Boceto, Leyenda) y DOM por `textContent` | VERIFICADA_AUTO | `v2-paneles.spec` (roles, tabindex itinerante, flechas/Inicio/Fin; negativo: `<img onerror>` en una propiedad queda como texto) |
+| F-v2-estructura | Árbol capa → grupo → elemento por `jej_id`, búsqueda y sincronía con el picking | VERIFICADA_AUTO | `arbol.test.ts`, `v2-estructura.spec` (18 hojas; «zzz» da 0 filas; `jej_id` duplicado = error visible). La válvula V1 cuelga de dos capas [S: se muestra en cada capa de sus piezas] |
+| F-v2-coloreo | Coloreo por atributo (color Uint8 por vértice) y leyenda con rango, unidad, conteo y «sin dato» | VERIFICADA_AUTO | `coloreo.test.ts` (oráculo a mano), `v2-color.spec` (píxeles idénticos al apagar). Clases numéricas por cuantiles de los datos visibles (5), sin cortes constantes [S: 5 clases] |
+| F-v2-corte | Caja de sección E/N/EL (m) con picking, snap y medición filtrados | VERIFICADA_AUTO | `caja.test.ts` (marco rotado, ±1 mm por cara), `v2-corte.spec` (mín > máx rechazado con 0 planos; con el corte apagado picking 6/6 y medición ±0,05 mm) |
+| F-v2-medicion-multiple | Mediciones M1..Mn con rótulo, borrado y copia en formato técnico | VERIFICADA_AUTO | `multiple.test.ts`, `v2-medicion.spec`. `medir()` no se modificó |
+| F-v2-comparar-c1 | Comparación C1 v1↔v2 con color, símbolo (+ − Δ ↔ =), texto y tabla enlazada | VERIFICADA_AUTO | `c1.test.ts` (mutantes cruzados con el esquema `comparison-1`), `v2-comparar.spec`, `test_c1_visor_fx.py`. La tolerancia `c1_tol_pos_mm` = 10 mm es FIXTURE (`scripts/datos_fx/c1_tolerancia_fx.json`), **pendiente de validar por el usuario**. Cada comparación declara «qué NO demuestra» |
+| F-v2-vistas-usuario | Vistas del usuario con miniatura 160×90 en `localStorage` | VERIFICADA_AUTO | `vistas-usuario.test.ts`, `v2-vistas.spec` (corrupto → lista vacía + aviso; cuota → mensaje y se conservan las previas). Persisten por navegador, no por usuario |
+| F-v2-versiones | Línea de versiones con reloj de diseño y procedencia, o «sin dato» | VERIFICADA_AUTO | `versiones.test.ts`, `v2-versiones.spec`. v3 y v4 se declaran «copia FIXTURE» |
+| F-v2-presentacion | Modo presentación (T): sin paneles, la insignia de georreferencia visible, Esc sale | VERIFICADA_AUTO | `v2-presentacion.spec` (en presentación las teclas de boceto, medir y paneles no actúan) |
+| F-v2-a11y-rendimiento | axe con cada pestaña abierta en ambos temas; indicadores deterministas | VERIFICADA_AUTO | `v2-a11y-rendimiento.spec`: `renderer.info` igual a la base tras los ciclos; cambio de pestaña p95 ≤ 300 ms; heap tras 20 ciclos dentro de ±5 % (coloreo+corte +1,8 %; comparación +0,4 %; ver residuo en `docs/INFORME_ENCARGO6.md`). No hay umbral de fps: el WebGL de las pruebas es por software |
+
 ## Teclas que cambian de significado en modo boceto
-`H` = plano horizontal (fuera del boceto, ocultar paneles) y `Z` = restricción de eje Z (fuera, zoom extensión); `A/V` plano, `E/N` restricción, `O` orto, `Q` perpendicular, `Tab` entrada numérica. Está documentado en la ayuda (`?`).
+`H` = plano horizontal (fuera del boceto, ocultar paneles) y `Z` = restricción de eje Z (fuera, zoom extensión); `T` = presentación (solo fuera del boceto); `A/V` plano, `E/N` restricción, `O` orto, `Q` perpendicular, `Tab` entrada numérica. Está documentado en la ayuda (`?`).
 
 ## Sobre `VERIFICADA_CONTRA_ORIGINAL`
 Queda **fuera de alcance**: el usuario confirmó (2026-12-09) que el original no es recuperable. Este contrato es la especificación definitiva; las filas `AMBIGUA(S)` se cierran con una sesión corta con usuarios del visor antiguo.

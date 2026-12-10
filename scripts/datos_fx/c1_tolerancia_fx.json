@@ -1,0 +1,8 @@
+{
+  "c1_tol_pos_mm": {
+    "valor": 10.0,
+    "unidad": "mm",
+    "fuente": "FIXTURE"
+  },
+  "nota": "Valor SINTÉTICO elegido para el visor de prueba (FX-L1): desplazamientos mayores se marcan DESPLAZADO. No proviene de ninguna norma ni de un proyecto real; debe ser validado por el usuario antes de usarse con datos reales."
+}

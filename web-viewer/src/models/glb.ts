@@ -5,6 +5,7 @@ import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from "three-
 import { glbAEscena, RTC_RADIO_MAX_MM, type Marco, type Vec3 } from "../geo-core/geo";
 import { MarcoEscena } from "../geo-core/marco-escena";
 import { bboxDe, type BBox } from "../nav/vistas";
+import { colorToken } from "../ui/tokens";
 import { fusionar, type Pieza, type Rango } from "./fusion";
 
 // Raycast acelerado por BVH (picking rápido sobre mallas fusionadas).
@@ -40,6 +41,8 @@ export interface ModeloCargado {
   /** Caja del modelo en world (mm relativos al centro RTC). */
   bbox: BBox;
   bytes: number;
+  /** SHA-256 del route-model del que salió el modelo (manifiesto.origen); vincula el modelo con un lado de la comparación C1. */
+  routeSha256: string | null;
 }
 
 export interface SceneConfig {
@@ -179,7 +182,7 @@ export async function cargarModelo(
     (g as any).computeBoundsTree({ indirect: true });
     const c = colores.get(f.capa);
     const mat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(c?.color ?? "#888888"),
+      color: c?.color ? new THREE.Color(c.color) : colorToken("cat-sin-dato"),
       roughness: 0.8,
       metalness: 0.1,
       side: THREE.DoubleSide,
@@ -207,6 +210,7 @@ export async function cargarModelo(
     marco,
     bbox,
     bytes: buf.byteLength,
+    routeSha256: typeof manifiesto.origen?.route_sha256 === "string" ? manifiesto.origen.route_sha256 : null,
   };
 }
 

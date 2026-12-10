@@ -1,4 +1,5 @@
-// Aplicación del visor reconstruido: une escena, carga, picking, navegación, medición, capas, caché y boceto.
+// Aplicación del visor reconstruido: une escena, carga, picking, navegación, medición, capas, caché y boceto,
+// y las funciones v2 (pestañas, estructura, coloreo, caja de sección, medición múltiple, comparación C1, vistas, versiones, presentación).
 import * as THREE from "three";
 import { Escena } from "../scene/escena";
 import { CadNav } from "../nav/cadnav";
@@ -8,11 +9,25 @@ import { cargarModelo, liberar, peticionesGlb, type ElementoModelo, type ModeloC
 import { construirResalte, pickear } from "../models/picking";
 import { CacheLru } from "./cache";
 import { medir, type Medicion } from "../medir/medicion";
+import { formatoTecnico, rotuloCorto, rotuloMedicion } from "../medir/multiple";
 import { aplicarEntrada, parsearEntrada } from "../sketch/entrada-numerica";
 import { aplicarRestriccion, intersectarPlano, type PlanoTrabajo, type Restriccion } from "../sketch/restricciones";
 import { buscarSnap, type ModoSnap } from "../sketch/snap";
 import { Boceto } from "../sketch/boceto";
 import type { Marco, Vec3 } from "../geo-core/geo";
+import { colorToken } from "../ui/tokens";
+import { el, escaparHtml, reemplazar, tablaClaveValor } from "../ui/dom";
+import { Pestanas } from "../ui/pestanas";
+import { PanelEstructura } from "../estructura/panel";
+import { atributosDisponibles, clasificar, type Clasificacion, type DefAtributo } from "../color/coloreo";
+import { aplicarColoreo, hayColoreo, quitarColoreo } from "../color/aplicar";
+import { PanelLeyenda, type VMComparacion } from "../leyenda/panel";
+import { categoriasPorElemento, type Categoria, elementosDe, ladoDeModelo, representa, TOKEN, validarComparacion, type ComparacionC1, type ResultadoValidacion } from "../comparar/c1";
+import { aristasCaja, cajaDeBBox, CLAVES_CAJA, dentroDeCaja, planosDeCaja, validarCaja, type Caja } from "../corte/caja";
+import { PanelCorte } from "../corte/panel";
+import { itemVersion, type ItemVersion } from "../ui/versiones";
+import { PanelVistas } from "../ui/panel-vistas";
+import { agregarVista, borrarVista, leerVistas, MINIATURA_ALTO, MINIATURA_ANCHO, type Almacen, type VistaUsuario } from "../ui/vistas-usuario";
 
 const BASE = "/datos";
 type Modo = "nav" | "medir" | "boceto";
@@ -28,6 +43,22 @@ export interface Parametros {
   georef: "fx" | "validada";
 }
 
+interface EstadoCmp {
+  estado: "inactiva" | "activa" | "error";
+  errores: string[];
+  c: ComparacionC1 | null;
+  verSinCambio: boolean;
+  fila: string | null;
+}
+
+function almacenLocal(): Almacen | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
 export class App {
   esc: Escena;
   nav: CadNav;
@@ -40,9 +71,15 @@ export class App {
   modo: Modo = "nav";
   xray = false;
   panelesOcultos = false;
+  presentacion = false;
+  private panelesAntesDePresentar = false;
   versiones: number[] = [];
+  itemsVersion: ItemVersion[] = [];
+  // medición (múltiple: M1..Mn)
   medPuntos: Vec3[] = [];
+  mediciones: Medicion[] = [];
   medActual: Medicion | null = null;
+  medMensaje = "";
   // boceto
   boceto: Boceto | null = null;
   herramienta: "Ruta" | "Nota" = "Ruta";
@@ -55,16 +92,46 @@ export class App {
   cursorBoceto: Vec3 | null = null;
   cursorSnap = "";
   mensajeBoceto = "";
+  // coloreo por atributo
+  atributos: DefAtributo[] = [];
+  atributoColor: string | null = null;
+  clasif: Clasificacion | null = null;
+  // comparación C1
+  cmp: EstadoCmp = { estado: "inactiva", errores: [], c: null, verSinCambio: false, fila: null };
+  // caja de sección
+  corteActivo = false;
+  corteCaja: Caja | null = null;
+  cortePlanos: THREE.Plane[] = [];
+  private corteTexto: Partial<Record<keyof Caja, string>> = {};
+  private corteMensaje = "";
+  // vistas del usuario
+  vistasUsuario: VistaUsuario[] = [];
+  private vistasAviso = "";
+  private vistasMensaje = "";
+
   private ovResalte = new THREE.Group();
   private ovMedir = new THREE.Group();
   private ovBoceto = new THREE.Group();
+  private ovCorte = new THREE.Group();
   private cursorEstado: Vec3 | null = null;
   private cargaId = 0;
+  private cols: Record<string, THREE.Color>;
+  private tabsIzq: Pestanas;
+  private tabsDer: Pestanas;
+  private estructura: PanelEstructura;
+  private leyenda: PanelLeyenda;
+  private panelCorte: PanelCorte;
+  private panelVistas: PanelVistas;
+  private contCorte = el("div", { id: "corte" });
 
   constructor(private params: Parametros) {
     const canvas = $<HTMLCanvasElement>("lienzo");
+    this.cols = Object.fromEntries(
+      ["escena-resalte", "escena-medicion", "escena-boceto-activo", "escena-boceto-ruta", "escena-nota", "escena-cursor-linea", "escena-snap-vertice", "escena-snap-eje", "escena-snap-cara", "escena-snap-plano", "escena-corte"].map((k) => [k, colorToken(k)]),
+    );
     this.esc = new Escena(canvas);
-    this.esc.overlay.add(this.ovResalte, this.ovMedir, this.ovBoceto);
+    this.esc.overlay.add(this.ovResalte, this.ovMedir, this.ovBoceto, this.ovCorte);
+    this.esc.alRender = () => this.posicionarRotulos();
     this.nav = new CadNav(this.esc, canvas);
     this.nav.hooks = {
       puntoBajoCursor: (ndc) => this.impactoEnNdc(ndc)?.punto ?? null,
@@ -77,16 +144,77 @@ export class App {
       cambio: () => this.alCambiarCamara(),
     };
     this.cube = new ViewCube($("viewcube"), this.nav, this.esc);
+
+    this.tabsIzq = new Pestanas(
+      $("tabs-izq"),
+      [
+        { id: "capas", etiqueta: "Capas", panel: "capas" },
+        { id: "vistas", etiqueta: "Vistas", panel: "vistas" },
+        { id: "estructura", etiqueta: "Estructura", panel: "estructura" },
+      ],
+      "capas",
+    );
+    this.tabsDer = new Pestanas(
+      $("tabs-der"),
+      [
+        { id: "propiedades", etiqueta: "Propiedades", panel: "propiedades" },
+        { id: "medicion", etiqueta: "Medición", panel: "medicion" },
+        { id: "boceto", etiqueta: "Boceto", panel: "boceto" },
+        { id: "leyenda", etiqueta: "Leyenda", panel: "leyenda" },
+      ],
+      "propiedades",
+    );
+    this.estructura = new PanelEstructura($("estructura"), (id) => this.seleccionar(this.expandirGrupo(id)));
+    this.leyenda = new PanelLeyenda($("leyenda"), {
+      alElegirAtributo: (k) => this.colorearPor(k),
+      alComparar: () => void this.alternarComparacion(),
+      alElegirFila: (id) => this.elegirFilaCmp(id),
+      alVerSinCambio: (v) => {
+        this.cmp.verSinCambio = v;
+        this.pintarLeyenda();
+      },
+      alVerLado: (l) => this.verLado(l),
+    });
+    this.panelCorte = new PanelCorte(this.contCorte, {
+      alAplicar: (t) => this.aplicarCorteTexto(t),
+      alAjustar: () => this.ajustarCorteASeleccion(),
+      alRestablecer: () => this.restablecerCorte(),
+      alApagar: () => {
+        this.apagarCorte();
+        this.pintarCorte();
+      },
+    });
+    this.panelVistas = new PanelVistas($("vistas"), {
+      alVistaModelo: (k) => this.aplicarVistaPorClave(k),
+      alGuardar: (n) => this.guardarVistaUsuario(n),
+      alAplicar: (id) => this.aplicarVistaUsuario(id),
+      alBorrar: (id) => this.borrarVistaUsuario(id),
+      alVersion: (n) => void this.cargarVersion(n),
+    });
+    $("lienzo-contenedor").appendChild(el("div", { id: "aviso-presentacion", role: "status", hidden: true }, "Modo presentación · Esc para salir"));
+
     this.nav.aplicar();
     this.conectarEventos(canvas);
     this.construirBarraCad();
     this.pintarBarraEstado();
+    this.pintarLeyenda();
   }
 
   // ------------------------------------------------------------------ carga
   async iniciar(): Promise<void> {
     const v = await (await fetch(`${BASE}/versiones.json`)).json();
     this.versiones = v.versiones;
+    const cfgs = await Promise.all(
+      this.versiones.map(async (n) => {
+        try {
+          const r = await fetch(`${BASE}/scene-config-v${n}.json`);
+          return r.ok ? await r.json() : null;
+        } catch {
+          return null;
+        }
+      }),
+    );
+    this.itemsVersion = this.versiones.map((n, i) => itemVersion(n, cfgs[i]));
     await this.cargarVersion(this.params.version, true);
     if (this.params.vista) this.aplicarVistaPorClave(this.params.vista);
     if (this.params.pieza && this.modelo?.porId.has(this.params.pieza)) this.seleccionar(this.expandirGrupo(this.params.pieza));
@@ -122,16 +250,34 @@ export class App {
   }
 
   private montar(m: ModeloCargado, cfg: SceneConfig, primera: boolean): void {
-    if (this.modelo) for (const c of this.modelo.capas.values()) this.esc.raiz.remove(c.mesh);
+    if (this.modelo) {
+      // el modelo saliente queda en el caché: se devuelve a su estado base (sin coloreo ni planos de corte)
+      quitarColoreo(this.modelo);
+      this.asignarPlanos(this.modelo, null);
+      for (const c of this.modelo.capas.values()) this.esc.raiz.remove(c.mesh);
+    }
     this.modelo = m;
     this.cfg = cfg;
     this.params.version = cfg.version;
     for (const c of m.capas.values()) this.esc.raiz.add(c.mesh);
+    this.corteActivo = false;
+    this.corteCaja = null;
+    this.cortePlanos = [];
+    this.corteMensaje = "";
+    this.vaciarGrupo(this.ovCorte);
+    this.corteTexto = this.textoDeCaja(cajaDeBBox(m.bbox, m.marco));
     this.aplicarXray();
+    this.estructura.mostrar(m.elementos, cfg.capas);
     this.seleccionar([]);
     this.limpiarMedicion();
     this.boceto = new Boceto(`jej.boceto.${cfg.linea}`);
     this.redibujarBoceto();
+    const lectura = leerVistas(almacenLocal(), cfg.linea);
+    this.vistasUsuario = lectura.vistas;
+    this.vistasAviso = lectura.aviso;
+    this.vistasMensaje = "";
+    this.atributos = atributosDisponibles(m.elementos);
+    if (this.atributoColor && !this.atributos.some((a) => a.clave === this.atributoColor)) this.atributoColor = null;
     $("titulo").textContent = cfg.titulo ?? `${cfg.linea} v${cfg.version}`;
     this.pintarVersiones();
     this.pintarCapas();
@@ -139,6 +285,7 @@ export class App {
     this.pintarBoceto();
     this.pintarMedicion();
     this.pintarBarraEstado();
+    this.aplicarColorActual();
     if (primera) this.nav.encuadrar(m.bbox);
     this.actualizarUrl();
     this.esc.pedirRender();
@@ -156,8 +303,14 @@ export class App {
     return new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -(((cy - r.top) / r.height) * 2 - 1));
   }
 
+  /** Con la caja de sección activa, el picking ignora lo que queda fuera del corte (D7). */
+  private filtroCorte(): ((p: THREE.Vector3) => boolean) | null {
+    const planos = this.cortePlanos;
+    return planos.length ? (p) => dentroDeCaja(planos, p) : null;
+  }
+
   private impactoEnNdc(ndc: THREE.Vector2) {
-    return this.modelo ? pickear(this.modelo, this.rayo(ndc)) : null;
+    return this.modelo ? pickear(this.modelo, this.rayo(ndc), new Set(), this.filtroCorte()) : null;
   }
 
   private expandirGrupo(id: string): string[] {
@@ -197,6 +350,15 @@ export class App {
     const v = this.aWorld(u).project(this.esc.camara);
     const r = this.esc.canvas.getBoundingClientRect();
     return { x: r.left + (v.x * 0.5 + 0.5) * r.width, y: r.top + (-v.y * 0.5 + 0.5) * r.height };
+  }
+
+  private vaciarGrupo(g: THREE.Group): void {
+    for (const o of [...g.children]) {
+      g.remove(o);
+      const m = o as THREE.Mesh;
+      m.geometry?.dispose();
+      (m.material as THREE.Material | undefined)?.dispose?.();
+    }
   }
 
   // ------------------------------------------------------------------ eventos
@@ -248,6 +410,9 @@ export class App {
     }
   }
 
+  /** Teclas que siguen activas en modo presentación (el resto, incluidas las del boceto y la medición, queda inactivo). */
+  private static readonly TECLAS_PRESENTACION = new Set(["Z", "F", "1", "2", "3", "0", "P", "X", "T", "Escape"]);
+
   private alTecla(e: KeyboardEvent): void {
     const t = e.target as HTMLElement;
     const enCampo = t && ["INPUT", "SELECT", "TEXTAREA"].includes(t.tagName);
@@ -258,6 +423,7 @@ export class App {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key;
     const K = k.length === 1 ? k.toUpperCase() : k;
+    if (this.presentacion && !App.TECLAS_PRESENTACION.has(K)) return;
     if (this.modo === "boceto") {
       const consumida = this.teclaBoceto(K, e);
       if (consumida) {
@@ -274,9 +440,11 @@ export class App {
       case "D": this.fijarModo(this.modo === "boceto" ? "nav" : "boceto"); break;
       case "X": this.xray = !this.xray; this.aplicarXray(); this.pintarBarraCad(); this.pintarBarraEstado(); break;
       case "H": this.alternarPaneles(); break;
+      case "T": this.alternarPresentacion(); break;
       case "?": this.alternarAyuda(); break;
       case "Escape":
-        if (this.modo === "medir") this.limpiarMedicion();
+        if (this.presentacion) this.alternarPresentacion();
+        else if (this.modo === "medir") this.limpiarMedicion();
         else this.seleccionar([]);
         this.cerrarAyuda();
         break;
@@ -296,16 +464,22 @@ export class App {
   }
 
   fijarModo(m: Modo): void {
+    const antes = this.modo;
     this.modo = m;
     if (m !== "medir") this.limpiarMedicion();
     if (m !== "boceto") {
       this.boceto?.cancelar();
       this.cursorBoceto = null;
     }
+    // el panel derecho sigue al modo: medir → Medición, boceto → Boceto; al salir vuelve a Propiedades
+    if (m === "medir") this.tabsDer.seleccionar("medicion");
+    else if (m === "boceto") this.tabsDer.seleccionar("boceto");
+    else if (antes !== "nav" && this.tabsDer.actual === (antes === "medir" ? "medicion" : "boceto")) this.tabsDer.seleccionar("propiedades");
     this.redibujarBoceto();
     this.pintarBarraCad();
     this.pintarMedicion();
     this.pintarBoceto();
+    this.pintarBarraEstado();
   }
 
   alternarPaneles(): void {
@@ -318,15 +492,37 @@ export class App {
     this.pintarBarraCad();
   }
 
+  /** Modo presentación: oculta paneles, cabecera y barra CAD; la barra de estado (insignia de georreferencia) sigue visible. Esc sale. */
+  alternarPresentacion(): void {
+    const app = $("app");
+    this.presentacion = !this.presentacion;
+    if (this.presentacion) {
+      if (this.modo !== "nav") this.fijarModo("nav");
+      this.cerrarAyuda();
+      this.panelesAntesDePresentar = this.panelesOcultos;
+      app.dataset.presentacion = "true";
+      for (const id of ["panel-izq", "panel-der"]) $(id).hidden = true;
+    } else {
+      delete app.dataset.presentacion;
+      for (const id of ["panel-izq", "panel-der"]) $(id).hidden = this.panelesAntesDePresentar;
+    }
+    $("aviso-presentacion").hidden = !this.presentacion;
+    this.pintarBarraEstado();
+    this.pintarBarraCad();
+    this.esc.redimensionar();
+    this.esc.canvas.focus();
+  }
+
   private alternarAyuda(): void {
     const a = $("ayuda");
     a.hidden = !a.hidden;
     if (!a.hidden) {
       a.innerHTML = `<h2>Ayuda: atajos del visor</h2>
         <p>Rueda: zoom hacia el cursor · Botón central: desplazar · Shift+central: orbitar · Izquierdo: orbitar · Shift/Ctrl+izquierdo o derecho: desplazar · Doble clic en pieza: enfocar · Doble clic central: zoom extensión.</p>
-        <p><b>Z</b> zoom extensión · <b>F</b> enfocar selección · <b>1</b> planta · <b>2</b> frontal · <b>3</b> lateral · <b>0</b> iso SO · <b>P</b> perspectiva/paralela · <b>M</b> medir · <b>X</b> rayos X · <b>H</b> ocultar paneles · <b>D</b> boceto · <b>?</b> ayuda · <b>Esc</b> cancelar.</p>
+        <p><b>Z</b> zoom extensión · <b>F</b> enfocar selección · <b>1</b> planta · <b>2</b> frontal · <b>3</b> lateral · <b>0</b> iso SO · <b>P</b> perspectiva/paralela · <b>M</b> medir · <b>X</b> rayos X · <b>H</b> ocultar paneles · <b>T</b> presentación · <b>D</b> boceto · <b>?</b> ayuda · <b>Esc</b> cancelar o salir de la presentación.</p>
         <p>En modo boceto: <b>A/H/V</b> plano de trabajo, <b>E/N/Z</b> restricción de eje, <b>O</b> orto, <b>Q</b> perpendicular, <b>Tab</b> entrada numérica, <b>Backspace</b> deshacer punto, <b>Enter</b> cerrar, <b>Esc</b> cancelar.</p>
         <p>Entrada numérica: <code>3.5</code> largo · <code>-1%</code> pendiente · <code>EL 99.9</code> cota · <code>dE dN dZ</code> incremento · <code>E N EL</code> absoluto.</p>
+        <p>Paneles: en cada panel, las flechas ←/→ cambian de pestaña. Estructura: ↑/↓ recorren el árbol, →/← abren y cierran, Enter selecciona.</p>
         <button id="cerrar-ayuda">Cerrar</button>`;
       $("cerrar-ayuda").addEventListener("click", () => this.cerrarAyuda());
     }
@@ -361,14 +557,21 @@ export class App {
 
   seleccionar(ids: string[]): void {
     this.seleccion = ids;
+    this.reconstruirResalte();
+    this.pintarPropiedades();
+    this.estructura.sincronizar(ids);
+    this.sincronizarFilaCmp();
+    this.esc.pedirRender();
+    this.actualizarUrl();
+  }
+
+  private reconstruirResalte(): void {
     for (const m of [...this.ovResalte.children]) {
       this.ovResalte.remove(m);
       (m as THREE.Mesh).geometry.dispose();
+      ((m as THREE.Mesh).material as THREE.Material).dispose();
     }
-    if (this.modelo && ids.length) for (const m of construirResalte(this.modelo, ids)) this.ovResalte.add(m);
-    this.pintarPropiedades();
-    this.esc.pedirRender();
-    this.actualizarUrl();
+    if (this.modelo && this.seleccion.length) for (const m of construirResalte(this.modelo, this.seleccion, this.cortePlanos.length ? this.cortePlanos : null)) this.ovResalte.add(m);
   }
 
   private actualizarUrl(vista?: string): void {
@@ -385,7 +588,194 @@ export class App {
     }
   }
 
-  // ------------------------------------------------------------------ medición
+  // ------------------------------------------------------------------ coloreo por atributo y comparación
+  /** Un solo mecanismo de color por vértice para coloreo y comparación: la comparación activa manda sobre el atributo. */
+  private aplicarColorActual(): void {
+    if (!this.modelo) return;
+    const m = this.modelo;
+    const cache = new Map<string, THREE.Color>();
+    const tok = (n: string) => cache.get(n) ?? (cache.set(n, colorToken(n)), cache.get(n)!);
+    if (this.cmp.estado === "activa" && this.cmp.c) {
+      this.clasif = null;
+      const lado = ladoDeModelo(this.cmp.c, m.routeSha256);
+      const cat: Map<string, Categoria> = lado ? categoriasPorElemento(this.cmp.c, m.elementos) : new Map();
+      aplicarColoreo(m, (id) => tok(cat.has(id) ? TOKEN[cat.get(id)!] : "cat-sin-dato"));
+    } else if (this.atributoColor) {
+      const k = clasificar(m.elementos, this.atributoColor, (e) => m.capas.get(e.capa)?.mesh.visible ?? true);
+      this.clasif = k;
+      aplicarColoreo(m, (id) => {
+        const i = k.asignacion.get(id) ?? -1;
+        return tok(i >= 0 ? `cat-${i + 1}` : "cat-sin-dato");
+      });
+    } else {
+      this.clasif = null;
+      quitarColoreo(m);
+    }
+    this.pintarLeyenda();
+    this.esc.pedirRender();
+  }
+
+  colorearPor(clave: string | null): void {
+    this.atributoColor = clave;
+    if (clave && this.cmp.estado === "activa") this.cmp = { ...this.cmp, estado: "inactiva" };
+    this.aplicarColorActual();
+  }
+
+  async alternarComparacion(): Promise<void> {
+    if (this.cmp.estado === "activa") {
+      this.cmp = { ...this.cmp, estado: "inactiva", fila: null };
+      this.aplicarColorActual();
+      return;
+    }
+    try {
+      const r = await fetch(`${BASE}/comparacion-v1-v2.json`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      this.aplicarComparacionJson(await r.json());
+    } catch (e) {
+      this.cmp = { ...this.cmp, estado: "error", errores: [`no se pudo leer la comparación: ${e instanceof Error ? e.message : String(e)}`], c: null };
+      this.aplicarColorActual();
+    }
+  }
+
+  /** Valida y aplica una comparación; si el JSON no cumple, se rechaza completo (no se colorea nada). */
+  aplicarComparacionJson(j: unknown): ResultadoValidacion {
+    const v = validarComparacion(j);
+    if (v.ok) {
+      this.cmp = { ...this.cmp, estado: "activa", errores: [], c: v.c, fila: null };
+      this.atributoColor = null;
+    } else {
+      this.cmp = { ...this.cmp, estado: "error", errores: v.errores, c: null, fila: null };
+    }
+    this.aplicarColorActual();
+    return v;
+  }
+
+  private verLado(l: "A" | "B"): void {
+    const c = this.cmp.c;
+    if (!c) return;
+    const etiqueta = (l === "A" ? c.entradas.a : c.entradas.b).etiqueta;
+    const n = Number(/^v(\d+)$/.exec(etiqueta)?.[1] ?? NaN);
+    if (Number.isFinite(n)) void this.cargarVersion(n);
+  }
+
+  private elegirFilaCmp(id: string): void {
+    if (!this.modelo) return;
+    const ids = elementosDe(id, this.modelo.elementos);
+    if (!ids.length) return;
+    this.seleccionar(this.expandirGrupo(ids[0]));
+    this.cmp.fila = id;
+    this.pintarLeyenda();
+  }
+
+  /** Mantiene en la tabla de comparación la fila del elemento seleccionado en 3D. */
+  private sincronizarFilaCmp(): void {
+    if (this.cmp.estado !== "activa" || !this.cmp.c || !this.modelo) return;
+    const e = this.seleccion[0] ? this.modelo.porId.get(this.seleccion[0]) : null;
+    const previa = this.cmp.fila;
+    if (!e) this.cmp.fila = null;
+    else if (!(previa && representa(e, previa))) this.cmp.fila = this.cmp.c.resultados.find((f) => representa(e, f.elemento_id))?.elemento_id ?? null;
+    this.pintarLeyenda();
+  }
+
+  private vmComparacion(): VMComparacion {
+    const c = this.cmp.c;
+    const m = this.modelo;
+    const lado = c && m ? ladoDeModelo(c, m.routeSha256) : null;
+    return {
+      estado: this.cmp.estado,
+      errores: this.cmp.errores,
+      c,
+      lado,
+      versionActual: this.params.version,
+      filas: c && m ? c.resultados.map((f) => ({ fila: f, elementos3d: elementosDe(f.elemento_id, m.elementos), seleccionada: this.cmp.fila === f.elemento_id })) : [],
+      verSinCambio: this.cmp.verSinCambio,
+      coloreados: c && m && lado ? categoriasPorElemento(c, m.elementos).size : 0,
+      totalElementos: m?.elementos.length ?? 0,
+    };
+  }
+
+  pintarLeyenda(): void {
+    this.leyenda?.render({ atributos: this.atributos, actual: this.atributoColor, clasif: this.clasif }, this.vmComparacion());
+  }
+
+  // ------------------------------------------------------------------ caja de sección
+  private asignarPlanos(m: ModeloCargado, planos: THREE.Plane[] | null): void {
+    for (const c of m.capas.values()) {
+      const mat = c.mesh.material as THREE.Material;
+      if ((mat.clippingPlanes?.length ?? 0) !== (planos?.length ?? 0)) mat.needsUpdate = true;
+      mat.clippingPlanes = planos;
+    }
+  }
+
+  private textoDeCaja(c: Caja): Partial<Record<keyof Caja, string>> {
+    return Object.fromEntries(CLAVES_CAJA.map((k) => [k, c[k].toFixed(3)]));
+  }
+
+  private activarCorte(caja: Caja): void {
+    if (!this.modelo) return;
+    this.corteCaja = caja;
+    this.cortePlanos = planosDeCaja(caja, this.modelo.marco);
+    this.corteActivo = true;
+    this.corteMensaje = "";
+    this.corteTexto = this.textoDeCaja(caja);
+    this.asignarPlanos(this.modelo, this.cortePlanos);
+    this.vaciarGrupo(this.ovCorte);
+    const pts = aristasCaja(caja, this.modelo.marco);
+    this.ovCorte.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: this.cols["escena-corte"], depthTest: false })));
+    this.reconstruirResalte();
+    this.esc.pedirRender();
+  }
+
+  /** Apaga el corte: 0 planos activos y el modelo vuelve a verse y a pickearse completo. */
+  apagarCorte(): void {
+    this.corteActivo = false;
+    this.corteCaja = null;
+    this.cortePlanos = [];
+    if (this.modelo) this.asignarPlanos(this.modelo, null);
+    this.vaciarGrupo(this.ovCorte);
+    this.reconstruirResalte();
+    this.esc.pedirRender();
+  }
+
+  aplicarCorteTexto(t: Record<keyof Caja, string>): string {
+    this.corteTexto = t;
+    const caja: Partial<Record<keyof Caja, number>> = {};
+    for (const k of CLAVES_CAJA) caja[k] = t[k].trim() === "" ? NaN : Number(t[k].trim().replace(",", "."));
+    const err = validarCaja(caja);
+    if (err) {
+      this.apagarCorte();
+      this.corteMensaje = `Caja rechazada: ${err}. El corte queda apagado (0 planos).`;
+      this.pintarCorte();
+      return this.corteMensaje;
+    }
+    this.activarCorte(caja as Caja);
+    this.pintarCorte();
+    return "";
+  }
+
+  ajustarCorteASeleccion(): void {
+    const b = this.seleccion.length ? this.bboxDeIds(this.seleccion) : null;
+    if (!b || !this.modelo) {
+      this.corteMensaje = "Selecciona una pieza para ajustar la caja a la selección.";
+      this.pintarCorte();
+      return;
+    }
+    this.activarCorte(cajaDeBBox(b, this.modelo.marco));
+    this.pintarCorte();
+  }
+
+  restablecerCorte(): void {
+    this.apagarCorte();
+    this.corteMensaje = "";
+    if (this.modelo) this.corteTexto = this.textoDeCaja(cajaDeBBox(this.modelo.bbox, this.modelo.marco));
+    this.pintarCorte();
+  }
+
+  private pintarCorte(): void {
+    this.panelCorte.render({ activo: this.corteActivo, caja: this.corteTexto, mensaje: this.corteMensaje, planos: this.cortePlanos.length });
+  }
+
+  // ------------------------------------------------------------------ medición múltiple
   private snapEn(e: MouseEvent, modo: ModoSnap = "Auto") {
     const r = this.esc.canvas.getBoundingClientRect();
     return buscarSnap({
@@ -397,42 +787,89 @@ export class App {
       alto: r.height,
       modo,
       ignorarFondo: this.ignorarFondo,
+      corte: this.cortePlanos,
     });
   }
 
   private clicMedir(e: PointerEvent): void {
     const s = this.snapEn(e);
     if (!s) return;
-    const p = this.aProyectado(s.punto);
-    if (this.medPuntos.length >= 2) this.limpiarMedicion();
-    this.medPuntos.push(p);
-    if (this.medPuntos.length === 2) this.medActual = medir(this.medPuntos[0], this.medPuntos[1]);
+    this.medMensaje = "";
+    this.medPuntos.push(this.aProyectado(s.punto));
+    if (this.medPuntos.length === 2) {
+      const m = medir(this.medPuntos[0], this.medPuntos[1]);
+      this.mediciones.push(m);
+      this.medActual = m;
+      this.medPuntos = [];
+    }
     this.dibujarMedicion();
     this.pintarMedicion();
   }
 
   limpiarMedicion(): void {
     this.medPuntos = [];
+    this.mediciones = [];
     this.medActual = null;
+    this.medMensaje = "";
+    this.dibujarMedicion();
+    this.pintarMedicion();
+  }
+
+  private borrarMedicion(i: number): void {
+    this.mediciones.splice(i, 1);
+    this.medActual = this.mediciones[this.mediciones.length - 1] ?? null;
     this.dibujarMedicion();
     this.pintarMedicion();
   }
 
   private dibujarMedicion(): void {
-    for (const o of [...this.ovMedir.children]) {
-      this.ovMedir.remove(o);
-      (o as THREE.Line).geometry?.dispose();
+    this.vaciarGrupo(this.ovMedir);
+    this.reconstruirRotulos();
+    if (!this.modelo || (!this.mediciones.length && !this.medPuntos.length)) return this.esc.pedirRender();
+    const color = this.cols["escena-medicion"];
+    const extremos: Vec3[] = [];
+    for (const m of this.mediciones) {
+      this.ovMedir.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([this.aWorld(m.a), this.aWorld(m.b)]), new THREE.LineBasicMaterial({ color, depthTest: false })));
+      extremos.push(m.a, m.b);
     }
-    if (!this.modelo || !this.medPuntos.length) return this.esc.pedirRender();
-    const pts = this.medPuntos.map((p) => this.aWorld(p));
-    const mat = new THREE.LineBasicMaterial({ color: 0xff8a00, depthTest: false });
-    if (pts.length === 2) this.ovMedir.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mat));
-    const puntos = new THREE.Points(
-      new THREE.BufferGeometry().setFromPoints(pts),
-      new THREE.PointsMaterial({ color: 0xff8a00, size: 9, sizeAttenuation: false, depthTest: false }),
+    extremos.push(...this.medPuntos);
+    this.ovMedir.add(
+      new THREE.Points(new THREE.BufferGeometry().setFromPoints(extremos.map((p) => this.aWorld(p))), new THREE.PointsMaterial({ color, size: 9, sizeAttenuation: false, depthTest: false })),
     );
-    this.ovMedir.add(puntos);
     this.esc.pedirRender();
+  }
+
+  /** Rótulos «M1 · 10.000 m» sobre el lienzo (DOM, no interactivos); se reubican tras cada render. */
+  private reconstruirRotulos(): void {
+    reemplazar($("rotulos"), ...this.mediciones.map((m, i) => el("div", { class: "rotulo-med", "data-rotulo": i + 1 }, rotuloCorto(i, m))));
+    this.posicionarRotulos();
+  }
+
+  private posicionarRotulos(): void {
+    const cont = $("rotulos");
+    if (!this.modelo || !cont.children.length) return;
+    const r = this.esc.canvas.getBoundingClientRect();
+    const rc = $("lienzo-contenedor").getBoundingClientRect();
+    this.mediciones.forEach((m, i) => {
+      const nodo = cont.children[i] as HTMLElement | undefined;
+      if (!nodo) return;
+      const mid = this.aWorld([(m.a[0] + m.b[0]) / 2, (m.a[1] + m.b[1]) / 2, (m.a[2] + m.b[2]) / 2]).project(this.esc.camara);
+      const visible = mid.z >= -1 && mid.z <= 1;
+      nodo.hidden = !visible;
+      if (visible) nodo.style.transform = `translate(${r.left - rc.left + (mid.x * 0.5 + 0.5) * r.width}px, ${r.top - rc.top + (-mid.y * 0.5 + 0.5) * r.height}px) translate(-50%, -100%)`;
+    });
+  }
+
+  private async copiarMediciones(): Promise<void> {
+    const texto = formatoTecnico(this.mediciones);
+    try {
+      if (!navigator.clipboard) throw new Error("sin portapapeles");
+      await navigator.clipboard.writeText(texto);
+      this.medMensaje = `Copiadas ${this.mediciones.length} mediciones al portapapeles.`;
+    } catch {
+      this.medMensaje = "No se pudo copiar automáticamente: selecciona el texto de abajo y cópialo.";
+    }
+    this.pintarMedicion();
   }
 
   // ------------------------------------------------------------------ boceto
@@ -465,7 +902,7 @@ export class App {
     const s = buscarSnap({
       modelo: this.modelo, camara: this.esc.camara, rayo: rc,
       px: { x: e.clientX - r.left, y: e.clientY - r.top }, ancho: r.width, alto: r.height,
-      modo, ignorarFondo: this.ignorarFondo,
+      modo, ignorarFondo: this.ignorarFondo, corte: this.cortePlanos,
     }); // fmt: skip
     const prev = this.ultimoPunto();
     let p: Vec3;
@@ -574,34 +1011,66 @@ export class App {
   }
 
   private redibujarBoceto(): void {
-    for (const o of [...this.ovBoceto.children]) {
-      this.ovBoceto.remove(o);
-      (o as THREE.Line).geometry?.dispose();
-    }
+    this.vaciarGrupo(this.ovBoceto);
     if (!this.modelo || !this.boceto) return this.esc.pedirRender();
-    const linea = (pts: Vec3[], color: number) => {
+    const c = this.cols;
+    const linea = (pts: Vec3[], color: THREE.Color) => {
       if (pts.length < 2) return;
       this.ovBoceto.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts.map((p) => this.aWorld(p))), new THREE.LineBasicMaterial({ color, depthTest: false })));
     };
-    const puntos = (pts: Vec3[], color: number, size = 8) => {
+    const puntos = (pts: Vec3[], color: THREE.Color, size = 8) => {
       if (!pts.length) return;
       this.ovBoceto.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(pts.map((p) => this.aWorld(p))), new THREE.PointsMaterial({ color, size, sizeAttenuation: false, depthTest: false })));
     };
     for (const el of this.boceto.elementos) {
-      if (el.tipo === "Ruta") linea(el.puntos, 0x00a86b);
-      puntos(el.puntos, el.tipo === "Nota" ? 0xe6c200 : 0x00a86b);
+      if (el.tipo === "Ruta") linea(el.puntos, c["escena-boceto-ruta"]);
+      puntos(el.puntos, el.tipo === "Nota" ? c["escena-nota"] : c["escena-boceto-ruta"]);
     }
     const a = this.boceto.activo;
     if (a) {
-      linea(a.puntos, 0xff8a00);
-      puntos(a.puntos, 0xff8a00);
-      if (this.cursorBoceto && a.puntos.length) linea([a.puntos[a.puntos.length - 1], this.cursorBoceto], 0x888888);
+      linea(a.puntos, c["escena-boceto-activo"]);
+      puntos(a.puntos, c["escena-boceto-activo"]);
+      if (this.cursorBoceto && a.puntos.length) linea([a.puntos[a.puntos.length - 1], this.cursorBoceto], c["escena-cursor-linea"]);
     }
     if (this.modo === "boceto" && this.cursorBoceto) {
-      const color = { "vértice": 0xffd400, eje: 0x00c853, cara: 0x2979ff, "plano de trabajo": 0x9e9e9e }[this.cursorSnap] ?? 0x9e9e9e;
+      const color = { "vértice": c["escena-snap-vertice"], eje: c["escena-snap-eje"], cara: c["escena-snap-cara"], "plano de trabajo": c["escena-snap-plano"] }[this.cursorSnap] ?? c["escena-snap-plano"];
       puntos([this.cursorBoceto], color, 11);
     }
     this.esc.pedirRender();
+  }
+
+  // ------------------------------------------------------------------ vistas del usuario
+  private guardarVistaUsuario(nombre: string): void {
+    if (!this.modelo || !this.cfg) return;
+    const m = this.modelo.marco;
+    const c = this.esc.camara.position;
+    const r = agregarVista(almacenLocal(), this.cfg.linea, this.vistasUsuario, {
+      nombre,
+      pos_m: [...m.worldAProyectado([c.x, c.y, c.z])] as unknown as Vec3,
+      mira_m: [...m.worldAProyectado([this.nav.target.x, this.nav.target.y, this.nav.target.z])] as unknown as Vec3,
+      ortografica: this.nav.esOrtografica,
+      miniatura: this.esc.capturarMiniatura(MINIATURA_ANCHO, MINIATURA_ALTO),
+    });
+    this.vistasUsuario = r.vistas;
+    this.vistasMensaje = r.ok ? "" : r.mensaje;
+    this.pintarVistas();
+    if (r.ok) document.getElementById("vista-nombre")?.focus();
+  }
+
+  private aplicarVistaUsuario(id: number): void {
+    const v = this.vistasUsuario.find((x) => x.id === id);
+    if (!v || !this.modelo) return;
+    const m = this.modelo.marco;
+    this.nav.aplicarVista(m.proyectadoAWorld(v.pos_m) as unknown as V3, m.proyectadoAWorld(v.mira_m) as unknown as V3, v.ortografica);
+    this.pintarBarraCad();
+  }
+
+  private borrarVistaUsuario(id: number): void {
+    if (!this.cfg) return;
+    const r = borrarVista(almacenLocal(), this.cfg.linea, this.vistasUsuario, id);
+    this.vistasUsuario = r.vistas;
+    this.vistasMensaje = r.ok ? "" : r.mensaje;
+    this.pintarVistas();
   }
 
   // ------------------------------------------------------------------ interfaz
@@ -623,6 +1092,7 @@ export class App {
       b("M", "M Medir", "Medir (M)", this.modo === "medir") +
       b("X", "X Rayos X", "Rayos X (X)", this.xray) +
       b("H", "H Paneles", "Ocultar paneles (H)", this.panelesOcultos) +
+      b("T", "T Presentación", "Modo presentación (T)", this.presentacion) +
       b("D", "D Boceto", "Modo boceto (D)", this.modo === "boceto") +
       b("?", "? Ayuda", "Ayuda (?)");
     for (const el of document.querySelectorAll<HTMLButtonElement>("#barra-cad button")) {
@@ -634,74 +1104,132 @@ export class App {
   }
 
   private pintarVersiones(): void {
-    $("versiones").innerHTML = this.versiones
-      .map((v) => `<button data-v="${v}" aria-pressed="${v === this.params.version}" title="${v > 2 ? "Copia FIXTURE para probar el caché" : "Versión " + v}">v${v}</button>`)
-      .join("");
-    for (const el of document.querySelectorAll<HTMLButtonElement>("#versiones button")) {
-      el.addEventListener("click", () => void this.cargarVersion(Number(el.dataset.v)));
-    }
+    reemplazar(
+      $("versiones"),
+      ...this.versiones.map((v) => {
+        const it = this.itemsVersion.find((x) => x.version === v);
+        const b = el("button", { type: "button", "data-v": v, "aria-pressed": String(v === this.params.version), "aria-current": v === this.params.version ? "true" : null, title: it?.texto ?? `Versión ${v}` }, `v${v}`);
+        b.addEventListener("click", () => void this.cargarVersion(v));
+        return b;
+      }),
+    );
+    this.pintarVistas();
   }
 
   private pintarCapas(): void {
     if (!this.cfg || !this.modelo) return;
-    $("capas").innerHTML =
-      `<h2>Capas</h2>` +
-      this.cfg.capas
-        .map((c) => {
-          const vis = this.modelo!.capas.get(c.k)?.mesh.visible ?? true;
-          return `<label class="fila"><input type="checkbox" data-capa="${c.k}" ${vis ? "checked" : ""}/> <span class="swatch" style="background:${c.color}"></span> ${c.label}</label>`;
-        })
-        .join("") +
-      `<label class="fila"><input type="checkbox" id="ignorar-fondo" ${this.ignorarFondo ? "checked" : ""}/> Ignorar fondo en snap</label>`;
-    for (const el of document.querySelectorAll<HTMLInputElement>("#capas input[data-capa]")) {
-      el.addEventListener("change", () => {
-        const c = this.modelo!.capas.get(el.dataset.capa!);
-        if (c) c.mesh.visible = el.checked;
+    const filas = this.cfg.capas.map((c) => {
+      const vis = this.modelo!.capas.get(c.k)?.mesh.visible ?? true;
+      const cb = el("input", { type: "checkbox", "data-capa": c.k });
+      cb.checked = vis;
+      cb.addEventListener("change", () => {
+        const capa = this.modelo!.capas.get(c.k);
+        if (capa) capa.mesh.visible = cb.checked;
+        if (this.atributoColor && this.cmp.estado !== "activa") this.aplicarColorActual();
         this.esc.pedirRender();
       });
-    }
-    $("ignorar-fondo").addEventListener("change", (ev) => (this.ignorarFondo = (ev.target as HTMLInputElement).checked));
+      const sw = el("span", { class: "swatch" });
+      sw.style.background = c.color;
+      return el("label", { class: "fila" }, cb, " ", sw, ` ${c.label}`);
+    });
+    const ign = el("input", { type: "checkbox", id: "ignorar-fondo" });
+    ign.checked = this.ignorarFondo;
+    ign.addEventListener("change", () => (this.ignorarFondo = ign.checked));
+    reemplazar($("capas"), el("h2", {}, "Capas"), ...filas, el("label", { class: "fila" }, ign, " Ignorar fondo en snap"), this.contCorte);
+    this.pintarCorte();
   }
 
   private pintarVistas(): void {
     if (!this.cfg) return;
-    $("vistas").innerHTML =
-      `<h2>Vistas guardadas</h2>` +
-      this.cfg.vistas.map((v) => `<div class="fila"><button data-vista="${v.k}">${v.label}</button></div>`).join("");
-    for (const el of document.querySelectorAll<HTMLButtonElement>("#vistas button")) {
-      el.addEventListener("click", () => this.aplicarVistaPorClave(el.dataset.vista!));
-    }
+    this.panelVistas.render({
+      modelo: this.cfg.vistas.map((v) => ({ k: v.k, label: v.label })),
+      usuario: this.vistasUsuario,
+      aviso: this.vistasAviso,
+      mensaje: this.vistasMensaje,
+      versiones: this.itemsVersion,
+      versionActual: this.params.version,
+    });
   }
 
   private pintarPropiedades(): void {
+    const e = this.modelo && this.seleccion.length ? (this.modelo.porId.get(this.seleccion[0]) ?? null) : null;
+    this.mostrarPropiedades(e, this.seleccion);
+  }
+
+  /** Panel de propiedades: todo el texto entra por textContent (un valor con marcado se muestra como texto, no se interpreta). */
+  mostrarPropiedades(e: ElementoModelo | null, seleccion: readonly string[] = e ? [e.jej_id] : []): void {
     const cont = $("propiedades");
-    if (!this.modelo || !this.seleccion.length) {
-      cont.innerHTML = `<h2>Propiedades</h2><p>Haz clic en una pieza.</p>`;
+    if (!e) {
+      reemplazar(cont, el("h2", {}, "Propiedades"), el("p", {}, "Haz clic en una pieza."));
       return;
     }
-    const e: ElementoModelo = this.modelo.porId.get(this.seleccion[0])!;
-    const filas = Object.entries(e.props)
-      .filter(([k]) => k !== "grupo")
-      .map(([k, v]) => `<tr><td>${k}</td><td class="mono">${Array.isArray(v) ? v.map((x) => (typeof x === "number" ? x.toFixed(3) : x)).join(", ") : String(v)}</td></tr>`)
-      .join("");
-    cont.innerHTML = `<h2>Propiedades</h2>
-      <p><b id="prop-id">${e.jej_id}</b></p>
-      <p>${e.desc}</p>
-      <table class="props"><tr><td>tipo</td><td>${e.tipo}</td></tr><tr><td>capa</td><td>${e.capa}</td></tr>
-      <tr><td>nodo GLB (etiqueta)</td><td>${e.nodo}</td></tr><tr><td>ifc_guid</td><td class="mono">${e.ifc_guid ?? "—"}</td></tr>${filas}</table>
-      ${this.seleccion.length > 1 ? `<p>Grupo: ${this.seleccion.join(", ")}</p>` : ""}`;
+    const valor = (v: unknown) => (Array.isArray(v) ? v.map((x) => (typeof x === "number" ? x.toFixed(3) : String(x))).join(", ") : String(v));
+    const filas: Array<[string, string]> = [
+      ["tipo", e.tipo],
+      ["capa", e.capa],
+      ["nodo GLB (etiqueta)", e.nodo],
+      ["ifc_guid", e.ifc_guid ?? "—"],
+      ...Object.entries(e.props).filter(([k]) => k !== "grupo").map(([k, v]): [string, string] => [k, valor(v)]),
+    ];
+    const t = tablaClaveValor(filas);
+    for (const fila of t.querySelectorAll("tr")) if (fila.firstElementChild?.textContent === "ifc_guid") fila.children[1].classList.add("mono");
+    reemplazar(
+      cont,
+      el("h2", {}, "Propiedades"),
+      el("p", {}, el("b", { id: "prop-id" }, e.jej_id)),
+      el("p", {}, e.desc),
+      t,
+      seleccion.length > 1 ? el("p", {}, `Grupo: ${seleccion.join(", ")}`) : null,
+    );
   }
 
   private pintarMedicion(): void {
     const cont = $("medicion");
     const m = this.medActual;
-    cont.innerHTML = `<h2>Medición ${this.modo === "medir" ? "(activa: haz 2 clics)" : "(M)"}</h2>` +
-      (m
-        ? `<table class="props mono" id="resultado-medicion">
-            <tr><td>Distancia 3D</td><td>${fmt(m.L3d_m)} m</td></tr><tr><td>Horizontal</td><td>${fmt(m.Lh_m)} m</td></tr>
-            <tr><td>ΔE</td><td>${fmt(m.dE_m)} m</td></tr><tr><td>ΔN</td><td>${fmt(m.dN_m)} m</td></tr>
-            <tr><td>ΔZ</td><td>${fmt(m.dZ_m)} m</td></tr><tr><td>Pendiente</td><td>${m.pend_pct === null ? "—" : fmt(m.pend_pct, 2) + " %"}</td></tr></table>`
-        : `<p>${this.medPuntos.length === 1 ? "Segundo punto…" : "Sin medición."}</p>`);
+    const n = this.mediciones.length;
+    const titulo = el("h2", {}, `Medición ${this.modo === "medir" ? "(activa: haz 2 clics)" : "(M)"}`);
+    if (!n) {
+      reemplazar(cont, titulo, el("p", {}, this.medPuntos.length === 1 ? "Segundo punto…" : "Sin medición."));
+      return;
+    }
+    const ultima = tablaClaveValor(
+      [
+        ["Distancia 3D", `${fmt(m!.L3d_m)} m`],
+        ["Horizontal", `${fmt(m!.Lh_m)} m`],
+        ["ΔE", `${fmt(m!.dE_m)} m`],
+        ["ΔN", `${fmt(m!.dN_m)} m`],
+        ["ΔZ", `${fmt(m!.dZ_m)} m`],
+        ["Pendiente", m!.pend_pct === null ? "—" : `${fmt(m!.pend_pct, 2)} %`],
+      ],
+      { id: "resultado-medicion", class: "props mono" },
+    );
+    const lista = el("table", { class: "props mono", id: "lista-mediciones" });
+    lista.appendChild(el("caption", { class: "solo-lectores" }, "Mediciones de la sesión"));
+    lista.appendChild(el("thead", {}, el("tr", {}, ...["Id", "L3D (m)", "ΔZ (m)", "Pend. (%)", "Acción"].map((t) => el("th", { scope: "col" }, t)))));
+    const cuerpo = el("tbody");
+    this.mediciones.forEach((x, i) => {
+      const borrar = el("button", { type: "button", "data-borrar-med": i + 1, "aria-label": `Borrar ${rotuloMedicion(i)}` }, "✕");
+      borrar.addEventListener("click", () => this.borrarMedicion(i));
+      cuerpo.appendChild(el("tr", {}, el("td", {}, rotuloMedicion(i)), el("td", {}, fmt(x.L3d_m)), el("td", {}, fmt(x.dZ_m)), el("td", {}, x.pend_pct === null ? "—" : fmt(x.pend_pct, 2)), el("td", {}, borrar)));
+    });
+    lista.appendChild(cuerpo);
+    const copiar = el("button", { type: "button", id: "med-copiar" }, "Copiar (formato técnico)");
+    copiar.addEventListener("click", () => void this.copiarMediciones());
+    const borrarTodas = el("button", { type: "button", id: "med-borrar-todas" }, "Borrar todas");
+    borrarTodas.addEventListener("click", () => this.limpiarMedicion());
+    const texto = el("textarea", { id: "med-texto", readonly: true, rows: "5", "aria-label": "Mediciones en formato técnico (para copiar)" });
+    texto.value = formatoTecnico(this.mediciones);
+    reemplazar(
+      cont,
+      titulo,
+      el("h3", {}, `Última medición (${rotuloMedicion(n - 1)})`),
+      ultima,
+      el("h3", {}, `Mediciones (${n})`),
+      lista,
+      el("div", { class: "fila" }, copiar, borrarTodas),
+      el("p", { id: "med-estado", role: "status" }, this.medMensaje),
+      texto,
+    );
   }
 
   private pintarBoceto(): void {
@@ -721,9 +1249,9 @@ export class App {
         <label>Ø <select id="sel-diam" aria-label="Diámetro (mm)">${[63, 90, 110, 160, 200].map((d) => `<option ${d === this.diametro ? "selected" : ""}>${d}</option>`).join("")}</select> mm</label></div>
       <div class="fila"><label>⌨ <input type="text" id="entrada-num" placeholder="3.5 · -1% · EL 99.9 · dE dN dZ" aria-label="Entrada numérica"/></label></div>
       <div class="fila"><input type="text" id="nota-texto" placeholder="Texto de la nota" aria-label="Texto de la nota"/></div>
-      <p id="msg-boceto" role="status">${this.mensajeBoceto || b.mensaje}</p>
-      <p class="mono">Ruta activa: ${b.activo ? b.activo.puntos.length + " punto(s)" : "—"}${this.cursorBoceto ? ` · cursor ${this.cursorBoceto.map((v) => v.toFixed(3)).join(", ")} (${this.cursorSnap})` : ""}</p>
-      <ul class="lista" id="lista-boceto">${b.elementos.map((e) => `<li>#${e.id} ${e.tipo}${e.texto ? ": " + e.texto : ""} · ${e.puntos.length} pt <button data-del="${e.id}" aria-label="Borrar elemento ${e.id}">✕</button></li>`).join("")}</ul>
+      <p id="msg-boceto" role="status">${escaparHtml(this.mensajeBoceto || b.mensaje)}</p>
+      <p class="mono">Ruta activa: ${b.activo ? b.activo.puntos.length + " punto(s)" : "—"}${this.cursorBoceto ? ` · cursor ${this.cursorBoceto.map((v) => v.toFixed(3)).join(", ")} (${escaparHtml(this.cursorSnap)})` : ""}</p>
+      <ul class="lista" id="lista-boceto">${b.elementos.map((e) => `<li>#${e.id} ${e.tipo}${e.texto ? ": " + escaparHtml(e.texto) : ""} · ${e.puntos.length} pt <button data-del="${e.id}" aria-label="Borrar elemento ${e.id}">✕</button></li>`).join("")}</ul>
       <div class="fila"><button id="exportar-boceto">Exportar JSON</button><button id="limpiar-boceto">Limpiar</button></div>`;
     for (const el of cont.querySelectorAll<HTMLButtonElement>("button[data-bt]")) {
       el.addEventListener("click", () => {
@@ -782,16 +1310,18 @@ export class App {
     const datum = g?.crs_vertical?.modelo_geoide ?? (g?.crs_vertical?.epsg ? `EPSG:${g.crs_vertical.epsg}` : null);
     const validada = g?.validacion?.estado === "VALIDADO";
     const c = this.cursorEstado;
-    $("barra-estado").innerHTML = [
-      `<span id="estado-coord" class="mono">${c ? `E ${fmt(c[0])} · N ${fmt(c[1])} · EL ${fmt(c[2])} m` : "E — · N — · EL —"}</span>`,
-      `<span id="estado-epsg">EPSG: ${epsg ?? "sin dato"}</span>`,
-      `<span id="estado-datum">Datum vertical: ${datum ?? "sin dato"}</span>`,
+    const modo = `${this.modo === "nav" ? "Navegación" : this.modo === "medir" ? "Medir" : "Boceto"}${this.nav.esOrtografica ? " · paralela" : ""}${this.xray ? " · Rayos X" : ""}${this.panelesOcultos ? " · paneles ocultos" : ""}${this.presentacion ? " · presentación" : ""}`;
+    reemplazar(
+      $("barra-estado"),
+      el("span", { id: "estado-coord", class: "mono" }, c ? `E ${fmt(c[0])} · N ${fmt(c[1])} · EL ${fmt(c[2])} m` : "E — · N — · EL —"),
+      el("span", { id: "estado-epsg" }, `EPSG: ${epsg ?? "sin dato"}`),
+      el("span", { id: "estado-datum" }, `Datum vertical: ${datum ?? "sin dato"}`),
       validada
-        ? `<span class="badge-ok" id="estado-georef">✔ Georreferencia validada</span>`
-        : `<span class="badge-aviso" id="estado-georef" role="status">⚠ Georreferencia NO validada</span>`,
-      g?.es_fixture || this.cfg ? `<span id="estado-modelo">${this.cfg?.linea ?? ""} v${this.params.version} · ${this.modelo?.elementos.length ?? 0} elementos${g?.es_fixture ? " · FIXTURE" : ""}</span>` : "",
-      `<span id="estado-modo">${this.modo === "nav" ? "Navegación" : this.modo === "medir" ? "Medir" : "Boceto"}${this.nav.esOrtografica ? " · paralela" : ""}${this.xray ? " · Rayos X" : ""}${this.panelesOcultos ? " · paneles ocultos" : ""}</span>`,
-    ].join("");
+        ? el("span", { class: "badge-ok", id: "estado-georef" }, "✔ Georreferencia validada")
+        : el("span", { class: "badge-aviso", id: "estado-georef", role: "status" }, "⚠ Georreferencia NO validada"),
+      g?.es_fixture || this.cfg ? el("span", { id: "estado-modelo" }, `${this.cfg?.linea ?? ""} v${this.params.version} · ${this.modelo?.elementos.length ?? 0} elementos${g?.es_fixture ? " · FIXTURE" : ""}`) : null,
+      el("span", { id: "estado-modo" }, modo),
+    );
   }
 
   // ------------------------------------------------------------------ ganchos de prueba (solo MODE=test)
@@ -815,6 +1345,7 @@ export class App {
             proyeccion: self.nav.esOrtografica ? "ortografica" : "perspectiva",
           },
           xray: self.xray,
+          presentacion: self.presentacion,
           rendersTotales: self.esc.renders,
         };
       },
@@ -831,6 +1362,7 @@ export class App {
         return !!b;
       },
       ultimaMedicion: () => self.medActual,
+      mediciones: () => ({ lista: [...self.mediciones], texto: formatoTecnico(self.mediciones) }),
       boceto: () => self.exportarBoceto(),
       fijarCursorBoceto(p: Vec3) { self.cursorBoceto = p; },
       aplicarEntrada: (t: string) => self.aplicarEntradaNumerica(t),
@@ -839,6 +1371,41 @@ export class App {
       capasVisibles: () => (self.modelo ? [...self.modelo.capas].filter(([, c]) => c.mesh.visible).map(([k]) => k) : []),
       opacidades: () => (self.modelo ? Object.fromEntries([...self.modelo.capas].map(([k, c]) => [k, (c.mesh.material as THREE.MeshStandardMaterial).opacity])) : {}),
       cargarVersion: (n: number) => self.cargarVersion(n),
+      /** Render síncrono y contadores de three (llamadas, triángulos, geometrías): base de las pruebas de rendimiento deterministas. */
+      rendererInfo() {
+        self.esc.renderAhora();
+        const i = self.esc.renderer.info;
+        return { calls: i.render.calls, triangles: i.render.triangles, geometries: i.memory.geometries, textures: i.memory.textures };
+      },
+      coloreo: () => ({
+        activo: !!self.modelo && hayColoreo(self.modelo),
+        atributo: self.atributoColor,
+        clasif: self.clasif ? { tipo: self.clasif.tipo, clases: self.clasif.clases, sinDato: self.clasif.sinDato, total: self.clasif.total } : null,
+        capas: self.modelo
+          ? Object.fromEntries([...self.modelo.capas].map(([k, c]) => [k, { color: (c.mesh.material as THREE.MeshStandardMaterial).color.getHexString(), vertexColors: (c.mesh.material as THREE.MeshStandardMaterial).vertexColors }]))
+          : {},
+      }),
+      colorDePieza(id: string) {
+        const m = self.modelo;
+        if (!m) return null;
+        for (const c of m.capas.values()) {
+          const r = c.rangos.find((x) => x.jej_id === id);
+          const attr = c.mesh.geometry.getAttribute("color");
+          if (!r || !attr || !(c.mesh.material as THREE.MeshStandardMaterial).vertexColors) continue;
+          const v = c.mesh.geometry.getIndex()!.getX(r.ini * 3);
+          return [attr.getX(v), attr.getY(v), attr.getZ(v)].map((x) => Math.round(x * 255));
+        }
+        return null;
+      },
+      corte: () => ({ activo: self.corteActivo, planos: self.cortePlanos.length, caja: self.corteCaja, planosClip: self.modelo ? [...self.modelo.capas.values()].map((c) => (c.mesh.material as THREE.Material).clippingPlanes?.length ?? 0) : [] }),
+      comparacion: () => ({ estado: self.cmp.estado, errores: [...self.cmp.errores], fila: self.cmp.fila }),
+      aplicarComparacionJson: (j: unknown) => self.aplicarComparacionJson(j),
+      vistasUsuario: () => self.vistasUsuario.map((v) => ({ ...v, miniatura: v.miniatura.length })),
+      mostrarPropiedades: (e: ElementoModelo) => self.mostrarPropiedades(e),
+      mostrarEstructura: (elementos: any[]) => self.estructura.mostrar(elementos, self.cfg?.capas ?? []),
+      colorToken: (n: string) => colorToken(n).getHexString(),
+      colorearPor: (k: string | null) => self.colorearPor(k),
+      tokenDeComparacion: (cat: string) => (TOKEN as Record<string, string>)[cat],
     };
   }
 }
