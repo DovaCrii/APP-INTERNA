@@ -1,7 +1,8 @@
 @import "./tokens.css";
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: var(--fs-13)/var(--lh-ui) var(--font-ui); }
+html { height: 100%; }
+body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: var(--fs-13)/var(--lh-ui) var(--font-ui); }
 #app {
   display: grid; height: 100vh;
   grid-template-columns: 220px 1fr 300px;

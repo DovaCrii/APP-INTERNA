@@ -27,6 +27,7 @@ import { aristasCaja, cajaDeBBox, CLAVES_CAJA, dentroDeCaja, planosDeCaja, valid
 import { PanelCorte } from "../corte/panel";
 import { itemVersion, type ItemVersion } from "../ui/versiones";
 import { PanelVistas } from "../ui/panel-vistas";
+import { comando, comandoDeTecla, lineasAyuda, normalizarTecla, textoTooltip } from "../ui/shell/comandos";
 import { agregarVista, borrarVista, leerVistas, MINIATURA_ALTO, MINIATURA_ANCHO, type Almacen, type VistaUsuario } from "../ui/vistas-usuario";
 
 const BASE = "/datos";
@@ -410,9 +411,6 @@ export class App {
     }
   }
 
-  /** Teclas que siguen activas en modo presentación (el resto, incluidas las del boceto y la medición, queda inactivo). */
-  private static readonly TECLAS_PRESENTACION = new Set(["Z", "F", "1", "2", "3", "0", "P", "X", "T", "Escape"]);
-
   private alTecla(e: KeyboardEvent): void {
     const t = e.target as HTMLElement;
     const enCampo = t && ["INPUT", "SELECT", "TEXTAREA"].includes(t.tagName);
@@ -421,36 +419,60 @@ export class App {
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const k = e.key;
-    const K = k.length === 1 ? k.toUpperCase() : k;
-    if (this.presentacion && !App.TECLAS_PRESENTACION.has(K)) return;
-    if (this.modo === "boceto") {
-      const consumida = this.teclaBoceto(K, e);
-      if (consumida) {
-        e.preventDefault();
-        return;
-      }
-    }
-    switch (K) {
-      case "Z": this.zoomExtension(); break;
-      case "F": this.enfocarSeleccion(); break;
-      case "1": case "2": case "3": case "0": this.nav.preset(K); break;
-      case "P": this.nav.alternarProyeccion(); this.pintarBarraCad(); break;
-      case "M": this.fijarModo(this.modo === "medir" ? "nav" : "medir"); break;
-      case "D": this.fijarModo(this.modo === "boceto" ? "nav" : "boceto"); break;
-      case "X": this.xray = !this.xray; this.aplicarXray(); this.pintarBarraCad(); this.pintarBarraEstado(); break;
-      case "H": this.alternarPaneles(); break;
-      case "T": this.alternarPresentacion(); break;
-      case "?": this.alternarAyuda(); break;
-      case "Escape":
-        if (this.presentacion) this.alternarPresentacion();
-        else if (this.modo === "medir") this.limpiarMedicion();
-        else this.seleccionar([]);
-        this.cerrarAyuda();
-        break;
-      default: return;
-    }
+    // El registro único de comandos decide qué tecla vale en cada modo (y en presentación); aquí solo se despacha.
+    const c = comandoDeTecla(normalizarTecla(e.key), this.modo, this.presentacion);
+    if (!c) return;
+    if (c.modos?.length === 1 && c.modos[0] === "boceto" && !this.boceto) return;
+    this.ejecutar(c.id);
     e.preventDefault();
+  }
+
+  /** Ejecuta un comando del registro (cinta, teclado y ayuda llaman a este único punto). */
+  ejecutar(id: string): void {
+    const b = this.boceto;
+    const boceto = (fn: () => void) => {
+      if (this.modo !== "boceto" || !b) return;
+      fn();
+      this.redibujarBoceto();
+      this.pintarBoceto();
+    };
+    switch (id) {
+      case "zoom-ext": this.zoomExtension(); break;
+      case "enfocar": this.enfocarSeleccion(); break;
+      case "vista-planta": this.nav.preset("1"); break;
+      case "vista-frontal": this.nav.preset("2"); break;
+      case "vista-lateral": this.nav.preset("3"); break;
+      case "vista-iso": this.nav.preset("0"); break;
+      case "proyeccion": this.nav.alternarProyeccion(); this.pintarBarraCad(); break;
+      case "medir": this.fijarModo(this.modo === "medir" ? "nav" : "medir"); break;
+      case "boceto": this.fijarModo(this.modo === "boceto" ? "nav" : "boceto"); break;
+      case "xray": this.xray = !this.xray; this.aplicarXray(); this.pintarBarraCad(); this.pintarBarraEstado(); break;
+      case "modo-lienzo": this.alternarPaneles(); break;
+      case "presentacion": this.alternarPresentacion(); break;
+      case "ayuda": this.alternarAyuda(); break;
+      case "esc":
+        if (this.modo === "boceto") {
+          boceto(() => b!.cancelar());
+        } else {
+          if (this.presentacion) this.alternarPresentacion();
+          else if (this.modo === "medir") this.limpiarMedicion();
+          else this.seleccionar([]);
+          this.cerrarAyuda();
+        }
+        break;
+      case "plano-a": case "plano-h": case "plano-v": boceto(() => (this.plano = id.slice(-1).toUpperCase() as PlanoTrabajo)); break;
+      case "rest-e": case "rest-n": case "rest-z": {
+        const r = id.slice(-1).toUpperCase() as Restriccion;
+        boceto(() => (this.restriccion = this.restriccion === r ? "ninguna" : r));
+        break;
+      }
+      case "rest-orto": boceto(() => (this.restriccion = this.restriccion === "orto" ? "ninguna" : "orto")); break;
+      case "rest-perp": boceto(() => (this.restriccion = this.restriccion === "perp" ? "ninguna" : "perp")); break;
+      case "bo-entrada": ($("entrada-num") as HTMLInputElement | null)?.focus(); break;
+      case "bo-deshacer": boceto(() => b!.retroceder()); break;
+      case "bo-cerrar": boceto(() => b!.cerrar()); break;
+      default: break;
+    }
   }
 
   // ------------------------------------------------------------------ acciones
@@ -516,18 +538,22 @@ export class App {
   private alternarAyuda(): void {
     const a = $("ayuda");
     a.hidden = !a.hidden;
-    if (!a.hidden) {
-      a.innerHTML = `<h2>Ayuda: atajos del visor</h2>
-        <p>Rueda: zoom hacia el cursor · Botón central: desplazar · Shift+central: orbitar · Izquierdo: orbitar · Shift/Ctrl+izquierdo o derecho: desplazar · Doble clic en pieza: enfocar · Doble clic central: zoom extensión.</p>
-        <p><b>Z</b> zoom extensión · <b>F</b> enfocar selección · <b>1</b> planta · <b>2</b> frontal · <b>3</b> lateral · <b>0</b> iso SO · <b>P</b> perspectiva/paralela · <b>M</b> medir · <b>X</b> rayos X · <b>H</b> ocultar paneles · <b>T</b> presentación · <b>D</b> boceto · <b>?</b> ayuda · <b>Esc</b> cancelar o salir de la presentación.</p>
-        <p>En modo boceto: <b>A/H/V</b> plano de trabajo, <b>E/N/Z</b> restricción de eje, <b>O</b> orto, <b>Q</b> perpendicular, <b>Tab</b> entrada numérica, <b>Backspace</b> deshacer punto, <b>Enter</b> cerrar, <b>Esc</b> cancelar.</p>
-        <p>Entrada numérica: <code>3.5</code> largo · <code>-1%</code> pendiente · <code>EL 99.9</code> cota · <code>dE dN dZ</code> incremento · <code>E N EL</code> absoluto.</p>
-        <p>Paneles: en cada panel, las flechas ←/→ cambian de pestaña. Estructura: ↑/↓ recorren el árbol, →/← abren y cierran, Enter selecciona.</p>
-        <button id="cerrar-ayuda">Cerrar</button>`;
-      $("cerrar-ayuda").addEventListener("click", () => this.cerrarAyuda());
-    }
+    if (a.hidden) return;
+    const l = lineasAyuda();
+    const teclas = (xs: Array<{ tecla: string; texto: string }>) => xs.flatMap((x, i) => [i ? " · " : "", el("b", {}, x.tecla), ` ${x.texto}`]);
+    const cerrar = el("button", { type: "button", id: "cerrar-ayuda" }, "Cerrar");
+    cerrar.addEventListener("click", () => this.cerrarAyuda());
+    reemplazar(
+      a,
+      el("h2", {}, "Ayuda: atajos del visor"),
+      el("p", {}, "Rueda: zoom hacia el cursor · Botón central: desplazar · Shift+central: orbitar · Izquierdo: orbitar · Shift/Ctrl+izquierdo o derecho: desplazar · Doble clic en pieza: enfocar · Doble clic central: zoom extensión."),
+      el("p", {}, ...teclas(l.general)),
+      el("p", {}, "En modo boceto: ", ...teclas(l.boceto)),
+      el("p", {}, "Entrada numérica: ", el("code", {}, "3.5"), " largo · ", el("code", {}, "-1%"), " pendiente · ", el("code", {}, "EL 99.9"), " cota · ", el("code", {}, "dE dN dZ"), " incremento · ", el("code", {}, "E N EL"), " absoluto."),
+      el("p", {}, "Paneles: en cada panel, las flechas ←/→ cambian de pestaña. Estructura: ↑/↓ recorren el árbol, →/← abren y cierran, Enter selecciona."),
+      cerrar,
+    );
   }
-
   private cerrarAyuda(): void {
     $("ayuda").hidden = true;
   }
@@ -952,26 +978,6 @@ export class App {
     this.pintarBoceto();
   }
 
-  private teclaBoceto(K: string, e: KeyboardEvent): boolean {
-    const b = this.boceto;
-    if (!b) return false;
-    switch (K) {
-      case "A": case "H": case "V": this.plano = K as PlanoTrabajo; break;
-      case "E": case "N": case "Z": this.restriccion = this.restriccion === K ? "ninguna" : (K as Restriccion); break;
-      case "O": this.restriccion = this.restriccion === "orto" ? "ninguna" : "orto"; break;
-      case "Q": this.restriccion = this.restriccion === "perp" ? "ninguna" : "perp"; break;
-      case "Tab": ($("entrada-num") as HTMLInputElement)?.focus(); break;
-      case "Backspace": b.retroceder(); break;
-      case "Enter": b.cerrar(); break;
-      case "Escape": b.cancelar(); break;
-      default: return false;
-    }
-    void e;
-    this.redibujarBoceto();
-    this.pintarBoceto();
-    return true;
-  }
-
   /** Aplica el texto de la entrada numérica como siguiente punto. */
   aplicarEntradaNumerica(texto: string): string {
     const b = this.boceto;
@@ -1078,31 +1084,41 @@ export class App {
     this.pintarBarraCad();
   }
 
-  private pintarBarraCad(): void {
-    const b = (k: string, texto: string, titulo: string, activo = false) =>
-      `<button data-cad="${k}" title="${titulo}" aria-label="${texto}: ${titulo}" aria-pressed="${activo}">${texto}</button>`;
-    $("barra-cad").innerHTML =
-      b("Z", "⤢ Z", "Zoom extensión (Z)") +
-      b("F", "◎ F", "Enfocar selección (F)") +
-      b("1", "1 Planta", "Vista planta (1)") +
-      b("2", "2 Frontal", "Vista frontal (2)") +
-      b("3", "3 Lateral", "Vista lateral (3)") +
-      b("0", "0 Iso SO", "Vista isométrica SO (0)") +
-      b("P", this.nav.esOrtografica ? "P Paralela" : "P Perspectiva", "Proyección (P)", this.nav.esOrtografica) +
-      b("M", "M Medir", "Medir (M)", this.modo === "medir") +
-      b("X", "X Rayos X", "Rayos X (X)", this.xray) +
-      b("H", "H Paneles", "Ocultar paneles (H)", this.panelesOcultos) +
-      b("T", "T Presentación", "Modo presentación (T)", this.presentacion) +
-      b("D", "D Boceto", "Modo boceto (D)", this.modo === "boceto") +
-      b("?", "? Ayuda", "Ayuda (?)");
-    for (const el of document.querySelectorAll<HTMLButtonElement>("#barra-cad button")) {
-      el.addEventListener("click", () => {
-        this.esc.canvas.focus();
-        window.dispatchEvent(new KeyboardEvent("keydown", { key: el.dataset.cad! }));
-      });
+  /** Estado de cada comando alternable (aria-pressed); la cinta y la barra provisional lo leen de aquí. */
+  estadoComando(id: string): { pulsado?: boolean; etiqueta?: string } {
+    switch (id) {
+      case "proyeccion": return { pulsado: this.nav.esOrtografica, etiqueta: this.nav.esOrtografica ? "Paralela" : "Perspectiva" };
+      case "medir": return { pulsado: this.modo === "medir" };
+      case "boceto": return { pulsado: this.modo === "boceto" };
+      case "xray": return { pulsado: this.xray };
+      case "modo-lienzo": return { pulsado: this.panelesOcultos };
+      case "presentacion": return { pulsado: this.presentacion };
+      default: return {};
     }
   }
 
+  private pintarBarraCad(): void {
+    const ids = ["zoom-ext", "enfocar", "vista-planta", "vista-frontal", "vista-lateral", "vista-iso", "proyeccion", "medir", "xray", "modo-lienzo", "presentacion", "boceto", "ayuda"];
+    reemplazar(
+      $("barra-cad"),
+      ...ids.map((id) => {
+        const c = comando(id);
+        const est = this.estadoComando(id);
+        const tt = textoTooltip(c);
+        const etiqueta = est.etiqueta ?? c.etiqueta;
+        const b = el(
+          "button",
+          { type: "button", "data-cad": c.tecla, "data-cmd": id, title: `${tt.titulo} (${tt.atajo})`, "aria-pressed": c.alternable || est.pulsado !== undefined ? String(!!est.pulsado) : "false" },
+          `${tt.atajo} ${etiqueta}`,
+        );
+        b.addEventListener("click", () => {
+          this.esc.canvas.focus();
+          this.ejecutar(id);
+        });
+        return b;
+      }),
+    );
+  }
   private pintarVersiones(): void {
     reemplazar(
       $("versiones"),
