@@ -20,3 +20,6 @@ metricas/
 # Spike S1b (encargo 6): PostgreSQL local, bases generadas y registros (desechables)
 bench/s1b/.datos/
 bench/s1b/resultados/
+
+# Visor v3: capturas de revisión de diseño (no se versionan)
+web-viewer/capturas/
