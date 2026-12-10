@@ -2,6 +2,7 @@
 // medio con tooltip y botón para copiar el jej_id. La unidad sale del sufijo del nombre (_m, _mm, _pct) y nunca se inventa. Todo texto por textContent.
 import type { ElementoModelo } from "../models/glb";
 import { el, type Hijo } from "./dom";
+import { adjuntarTooltip } from "./tooltip";
 import { sinDato } from "./estado";
 import { formatoEsCL } from "./formato";
 import { idTruncado } from "./truncar";
@@ -66,7 +67,7 @@ export interface AccionesProp {
 
 /** Contenido completo del panel Propiedades para un elemento (o el estado vacío). `#prop-id` y el texto de las propiedades se conservan para las pruebas. */
 export function contenidoPropiedades(e: ElementoModelo | null, seleccion: readonly string[], acc: AccionesProp): Hijo[] {
-  if (!e) return [el("h2", {}, "Propiedades"), el("p", {}, "Haz clic en una pieza.")];
+  if (!e) return [el("h2", { class: "solo-lectores" }, "Propiedades"), el("p", {}, "Haz clic en una pieza.")];
   const estado = el("span", { id: "prop-copia", class: "solo-lectores", role: "status" });
   const copiar = el("button", { type: "button", id: "prop-copiar", "aria-label": "Copiar jej_id" }, "Copiar");
   copiar.addEventListener("click", async () => {
@@ -83,10 +84,13 @@ export function contenidoPropiedades(e: ElementoModelo | null, seleccion: readon
   const atributos: Fila[] = Object.entries(e.props)
     .filter(([k]) => k !== "grupo")
     .map(([nombre, valor]) => ({ nombre, valor }));
+  const desc = e.desc ? el("p", { class: "prop-desc", id: "prop-desc" }, e.desc) : null;
+  if (desc) adjuntarTooltip(desc, e.desc, false); // la descripción se recorta a 2 líneas; el texto completo sale en el tooltip y queda en el DOM
   return [
-    el("h2", {}, "Propiedades"),
+    el("h2", { class: "solo-lectores" }, "Propiedades"),
+    el("p", { class: "prop-tipo", id: "prop-tipo" }, e.tipo),
     el("p", { class: "prop-cabecera" }, el("b", { id: "prop-id" }, idTruncado(e.jej_id)), " ", copiar, estado),
-    el("p", {}, e.desc),
+    desc,
     categoria("Identidad", identidad),
     atributos.length ? categoria("Atributos", atributos) : null,
     seleccion.length > 1 ? el("p", {}, `Grupo: ${seleccion.join(", ")}`) : null,

@@ -66,7 +66,7 @@ export class PanelLeyenda {
 
   render(col: VMColoreo, cmp: VMComparacion): void {
     const previo = document.activeElement instanceof HTMLElement && this.cont.contains(document.activeElement) ? document.activeElement.id : "";
-    reemplazar(this.cont, el("h2", {}, "Leyenda"), this.coloreo(col), this.comparacion(cmp));
+    reemplazar(this.cont, el("h2", { class: "solo-lectores" }, "Leyenda"), this.coloreo(col), this.comparacion(cmp));
     if (previo) document.getElementById(previo)?.focus();
   }
 
@@ -79,7 +79,7 @@ export class PanelLeyenda {
       sel.appendChild(o);
     }
     sel.addEventListener("change", () => this.cb.alElegirAtributo(sel.value === "" ? null : sel.value));
-    const bloque = el("section", { class: "bloque", "aria-label": "Coloreo por atributo" }, el("h3", {}, "Coloreo por atributo"), el("div", { class: "fila" }, el("label", {}, "Colorear por ", sel)));
+    const bloque = el("section", { class: "bloque", "aria-label": "Coloreo por atributo" }, el("h3", { class: "sec-titulo" }, "Coloreo por atributo"), el("div", { class: "fila" }, el("label", {}, "Colorear por ", sel)));
     const k = col.clasif;
     if (!k) {
       bloque.appendChild(el("p", { id: "leyenda-estado" }, "Sin coloreo: cada capa conserva su color."));
@@ -99,7 +99,7 @@ export class PanelLeyenda {
   private comparacion(v: VMComparacion): HTMLElement {
     const boton = el("button", { type: "button", id: "btn-comparar", "aria-pressed": String(v.estado === "activa") }, "Comparar A/B");
     boton.addEventListener("click", () => this.cb.alComparar());
-    const bloque = el("section", { class: "bloque", "aria-label": "Comparación C1" }, el("h3", {}, "Comparación C1 (diseño contra diseño)"), el("div", { class: "fila" }, boton));
+    const bloque = el("section", { class: "bloque", "aria-label": "Comparación C1" }, el("h3", { class: "sec-titulo" }, "Comparación C1 (diseño contra diseño)"), el("div", { class: "fila" }, boton));
     if (v.estado === "error") {
       bloque.appendChild(mensajeEstado("error", "Comparación rechazada (no se aplicó nada):", { id: "cmp-error", role: "alert" }));
       bloque.appendChild(el("ul", { class: "lista" }, ...v.errores.map((e) => el("li", {}, e))));
@@ -166,7 +166,7 @@ export class PanelLeyenda {
     }
     tabla.appendChild(cuerpo);
     bloque.appendChild(tabla);
-    bloque.appendChild(el("h3", {}, "Qué NO demuestra esta comparación"));
+    bloque.appendChild(el("h3", { class: "sec-titulo" }, "Qué NO demuestra esta comparación"));
     bloque.appendChild(el("ul", { class: "lista", id: "cmp-no-demuestra" }, ...c.que_no_demuestra.map((t) => el("li", {}, t))));
     return bloque;
   }

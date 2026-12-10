@@ -1424,7 +1424,7 @@ export class App {
     const ign = el("input", { type: "checkbox", id: "ignorar-fondo" });
     ign.checked = this.ignorarFondo;
     ign.addEventListener("change", () => (this.ignorarFondo = ign.checked));
-    reemplazar($("capas"), el("h2", {}, "Capas"), ...filas, el("label", { class: "fila" }, ign, " Ignorar fondo en snap"));
+    reemplazar($("capas"), el("h2", { class: "solo-lectores" }, "Capas"), ...filas, el("label", { class: "fila" }, ign, " Ignorar fondo en snap"));
   }
 
   private pintarVistas(): void {
@@ -1453,9 +1453,9 @@ export class App {
     const cont = $("medicion");
     const m = this.medActual;
     const n = this.mediciones.length;
-    const titulo = el("h2", {}, `Medición ${this.modo === "medir" ? "(activa: haz 2 clics)" : "(M)"}`);
+    const titulo = el("h2", { class: "solo-lectores" }, `Medición ${this.modo === "medir" ? "(activa: haz 2 clics)" : "(M)"}`);
     if (!n) {
-      reemplazar(cont, titulo, el("p", {}, this.medPuntos.length === 1 ? "Segundo punto…" : "Sin medición."));
+      reemplazar(cont, titulo, el("p", {}, this.medPuntos.length === 1 ? "Segundo punto…" : "Sin medición."), this.modo === "medir" ? el("p", { class: "nota" }, "Modo medir activo: haz 2 clics sobre el modelo.") : null);
       return;
     }
     const ultima = tablaClaveValor(
@@ -1488,9 +1488,9 @@ export class App {
     reemplazar(
       cont,
       titulo,
-      el("h3", {}, `Última medición (${rotuloMedicion(n - 1)})`),
+      el("h3", { class: "sec-titulo" }, `Última medición (${rotuloMedicion(n - 1)})`),
       ultima,
-      el("h3", {}, `Mediciones (${n})`),
+      el("h3", { class: "sec-titulo" }, `Mediciones (${n})`),
       lista,
       el("div", { class: "fila" }, copiar, borrarTodas),
       el("p", { id: "med-estado", role: "status" }, this.medMensaje),
@@ -1501,7 +1501,7 @@ export class App {
   private pintarBoceto(): void {
     const cont = $("boceto");
     if (this.modo !== "boceto") {
-      reemplazar(cont, el("h2", {}, "Boceto (D)"), el("p", {}, `${this.boceto?.elementos.length ?? 0} elemento(s) guardado(s) en este navegador.`));
+      reemplazar(cont, el("h2", { class: "solo-lectores" }, "Boceto (D)"), el("p", {}, `${this.boceto?.elementos.length ?? 0} elemento(s) guardado(s) en este navegador.`));
       return;
     }
     const b = this.boceto!;
@@ -1549,7 +1549,7 @@ export class App {
     });
     reemplazar(
       cont,
-      el("h2", {}, "Boceto 3D"),
+      el("h2", { class: "solo-lectores" }, "Boceto 3D"),
       el("div", { class: "fila" }, bt("Ruta", "Ruta", this.herramienta === "Ruta"), bt("Nota", "Nota", this.herramienta === "Nota"), selSnap),
       el("div", { class: "fila" }, "Plano: ", ...(["A", "H", "V"] as const).map((p) => bt("plano-" + p, p, this.plano === p))),
       el("div", { class: "fila" }, "Restricción: ", ...[["E", "E"], ["N", "N"], ["Z", "Z"], ["perp", "\u27c2"], ["orto", "Orto"]].map(([r, t]) => bt("rest-" + r, t, this.restriccion === r))),

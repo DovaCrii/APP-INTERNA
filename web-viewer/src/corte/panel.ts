@@ -71,8 +71,8 @@ export class PanelCorte {
     const bloque = el(
       "section",
       { class: "bloque", "aria-label": "Caja de sección" },
-      el("h2", {}, "Corte"),
-      el("h3", {}, "Caja de sección (E/N/EL, m)"),
+      el("h2", { class: "solo-lectores" }, "Corte"),
+      el("h3", { class: "sec-titulo" }, "Caja de sección (E/N/EL, m)"),
       el("label", { class: "fila" }, this.activo, " Corte activo"),
       rejilla,
       el("div", { class: "fila" }, aplicar, ajustar, reset),

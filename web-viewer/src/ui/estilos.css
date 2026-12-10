@@ -75,7 +75,8 @@ button.btn-icono .icono { width: var(--icono); height: var(--icono); }
 /* dock inferior: 28 px plegado, 220 abierto (variable --h-dock-inf); la cabecera con las pestañas llega en T8 */
 #dock-inf { grid-area: inf; position: relative; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; background: var(--surface); border-top: 1px solid var(--border); }
 #dock-inf-cab { flex: none; height: var(--h-dock-inf-plegado); display: flex; align-items: stretch; gap: var(--esp-2); padding: 0 var(--esp-3); background: var(--surface-3); }
-#dock-inf-cab .pestanas { margin: 0; flex-wrap: nowrap; align-items: stretch; }
+#dock-inf-cab .pestanas { margin: 0; flex-wrap: nowrap; align-items: stretch; flex: 0 0 auto; }
+#dock-inf-cab #dock-inf-alternar { white-space: nowrap; flex: none; }
 #dock-inf-cab button { align-self: center; }
 #dock-inf-cab #dock-inf-alternar { margin-left: auto; }
 #linea-comandos { flex: 1 1 14rem; min-width: 8rem; max-width: 36rem; display: flex; align-items: center; gap: var(--esp-2); align-self: center; margin-left: var(--esp-4); }
@@ -98,7 +99,7 @@ button.btn-icono .icono { width: var(--icono); height: var(--icono); }
 #app[data-modo-ancho="hojas"] #panel-izq { left: var(--w-riel); width: var(--w-hoja-izq); }
 #app[data-modo-ancho="hojas"] #panel-der { right: var(--w-riel); width: var(--w-hoja-der); }
 /* riel de pestañas del dock lateral oculto (D-3): 28 px, pestañas en vertical, 12/400, objetivos >= 24×24 */
-.riel { display: flex; flex-direction: column; align-items: stretch; gap: var(--esp-1); padding: var(--esp-2) 0; background: var(--surface-3); min-width: 0; min-height: 0; overflow: hidden; }
+.riel { display: flex; flex-direction: column; align-items: stretch; gap: var(--esp-1); padding: var(--esp-2) 0; background: var(--surface-3); min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
 #riel-izq { grid-area: izq; border-right: 1px solid var(--border); }
 #riel-der { grid-area: der; border-left: 1px solid var(--border); }
 .riel[hidden] { display: none; }
@@ -177,7 +178,8 @@ ul.lista { margin: 0; padding-left: var(--esp-5); }
 
 /* ---------------------------------------------------------------- visor v2 (encargo 9): solo var(--…) */
 .solo-lectores { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-h3 { font-size: var(--fs-13); margin: var(--esp-4) 0 var(--esp-2); }
+/* subtítulos de sección (D-8): 12/600 MAYÚSCULAS +0,04 em, con regla superior; el nombre del panel lo da la pestaña (su h2 es solo para lectores) */
+h3, .sec-titulo { font-size: var(--fs-12); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin: var(--esp-4) 0 var(--esp-2); padding-top: var(--esp-2); border-top: 1px solid var(--border); }
 .bloque { margin-bottom: var(--esp-4); }
 .nota { font-size: var(--fs-12); color: var(--text-muted); margin: var(--esp-2) 0; }
 textarea { width: 100%; font-size: var(--fs-12); resize: vertical; }
@@ -194,6 +196,13 @@ button.dock-menu { flex: none; }
 .menu-emergente button.item-menu { justify-content: flex-start; width: 100%; }
 .menu-emergente button[aria-checked="true"]::before { content: "\2713"; }
 .menu-grupo { padding: var(--esp-2) var(--esp-3) var(--esp-1); font-size: var(--fs-12); font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+/* pestañas de dock como tira (D-8): fondo --surface-3, sin borde lateral, alto --control-h; la activa en --surface con barra inferior de 3 px */
+.dock-cab { background: var(--surface-3); border-bottom: 1px solid var(--border); margin: calc(-1 * var(--esp-3)) calc(-1 * var(--esp-3)) var(--esp-3); padding: 0 var(--esp-2); align-items: stretch; }
+.dock-cab .pestanas { margin-bottom: 0; gap: 0; }
+.dock-cab button.dock-menu { align-self: center; }
+.pestanas button.pestana:not(.tab-cinta) { height: var(--control-h); min-height: 0; padding: 0 var(--esp-3); justify-content: center; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; font-weight: 400; }
+.pestanas button.pestana:not(.tab-cinta):hover { background: var(--hover-bg); }
+.pestanas button.pestana:not(.tab-cinta)[aria-selected="true"] { background: var(--surface); border-bottom-color: var(--tab-activa); font-weight: 600; }
 /* pestaña: 600 al activarse sin cambiar el ancho (la etiqueta en negrita reserva su ancho con ::after oculto) */
 button.pestana { font-size: var(--fs-12); padding: 3px var(--esp-3); display: inline-flex; flex-direction: column; align-items: center; }
 button.pestana::after { content: attr(data-etiqueta); font-weight: 600; height: 0; overflow: hidden; visibility: hidden; user-select: none; }
@@ -273,6 +282,8 @@ button.vista-tarjeta img { display: block; width: 160px; height: 90px; max-width
   button[aria-pressed="true"], button[role="tab"][aria-selected="true"] { border-bottom: 3px solid HighlightText; }
 }
 /* rejilla de propiedades (T9): 3 columnas nombre / valor / unidad; cifras tabulares a la derecha; categorías plegables */
+.prop-tipo { margin: 0; font-size: var(--fs-13); font-weight: 600; color: var(--text); }
+.prop-desc { margin: var(--esp-1) 0 var(--esp-2); font-size: var(--fs-13); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .prop-cabecera { display: flex; align-items: center; gap: var(--esp-2); flex-wrap: wrap; }
 details.categoria { margin: var(--esp-3) 0; border-top: 1px solid var(--border); }
 details.categoria > summary { cursor: pointer; padding: var(--esp-2) 0; font-size: var(--fs-12); font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
