@@ -31,13 +31,14 @@ import { PanelVistas } from "../ui/panel-vistas";
 import { Shell } from "../ui/shell/shell";
 import { Cinta, TEXTO_RESULTADOS_VACIO, type EstadoBoton } from "../ui/shell/cinta";
 import { Docks, type RegionDock } from "../ui/shell/docks";
-import { adjuntarTooltip } from "../ui/tooltip";
+import { adjuntarTooltip, mostrar as mostrarTooltip } from "../ui/tooltip";
+import { truncarMedio } from "../ui/truncar";
 import { comando, comandoDeTecla, lineasAyuda, normalizarTecla, textoTooltip } from "../ui/shell/comandos";
 import { icono } from "../ui/iconos";
 import { insignia, mensajeEstado } from "../ui/estado";
 import { contenidoPropiedades } from "../ui/propiedades";
 import { copiarAlPortapapeles } from "../ui/portapapeles";
-import { conUnidad, formatoEsCL, SIN_DATO } from "../ui/formato";
+import { conUnidad, formatoEsCL, SIN_DATO, textoCopia } from "../ui/formato";
 import { agregarVista, borrarVista, leerVistas, MINIATURA_ALTO, MINIATURA_ANCHO, type Almacen, type VistaUsuario } from "../ui/vistas-usuario";
 
 const BASE = "/datos";
@@ -225,6 +226,7 @@ export class App {
     this.shell = new Shell($("app"), almacenLocal(), () => this.alCambiarShell());
     this.nav.aplicar();
     this.conectarEventos(canvas);
+    this.iniciarLineaComandos();
     this.pintarDocksTitulo();
     this.pintarDockInfCab();
     this.pintarBarraEstado();
@@ -577,6 +579,7 @@ export class App {
     else if (m === "boceto") this.mostrarPanel("boceto");
     else if (antes !== "nav" && this.panelActivoDe("propiedades") === (antes === "medir" ? "medicion" : "boceto")) this.mostrarPanel("propiedades");
     if (m === "boceto") this.cinta.seleccionar("boceto"); // D activa su pestaña de la cinta
+    this.pintarLineaComandos();
     this.redibujarBoceto();
     this.pintarBarraCad();
     this.pintarMedicion();
@@ -710,6 +713,7 @@ export class App {
     this.pintarPropiedades();
     this.estructura.sincronizar(ids);
     this.tabla.sincronizar(ids);
+    this.pintarBarraEstado();
     this.sincronizarFilaCmp();
     this.esc.pedirRender();
     this.actualizarUrl();
@@ -1370,15 +1374,6 @@ export class App {
     selPend.addEventListener("change", () => (this.pendientePct = selPend.value === "" ? null : Number(selPend.value)));
     const selDiam = el("select", { id: "sel-diam", "aria-label": "Diámetro (mm)" }, ...[63, 90, 110, 160, 200].map((d) => el("option", { selected: d === this.diametro }, String(d))));
     selDiam.addEventListener("change", () => (this.diametro = Number(selDiam.value)));
-    const campo = el("input", { type: "text", id: "entrada-num", placeholder: "3.5 · -1% · EL 99.9 · dE dN dZ", "aria-label": "Entrada numérica" });
-    campo.addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter") {
-        this.mensajeBoceto = this.aplicarEntradaNumerica(campo.value);
-        if (!this.mensajeBoceto) campo.value = "";
-        this.pintarBoceto();
-        ($("entrada-num") as HTMLInputElement).focus();
-      }
-    });
     const lista = el(
       "ul",
       { class: "lista", id: "lista-boceto" },
@@ -1407,13 +1402,34 @@ export class App {
       el("div", { class: "fila" }, "Plano: ", ...(["A", "H", "V"] as const).map((p) => bt("plano-" + p, p, this.plano === p))),
       el("div", { class: "fila" }, "Restricción: ", ...[["E", "E"], ["N", "N"], ["Z", "Z"], ["perp", "\u27c2"], ["orto", "Orto"]].map(([r, t]) => bt("rest-" + r, t, this.restriccion === r))),
       el("div", { class: "fila" }, el("label", {}, "Pendiente ", selPend), el("label", {}, "Ø ", selDiam, " mm")),
-      el("div", { class: "fila" }, el("label", {}, "⌨ ", campo)),
       el("div", { class: "fila" }, el("input", { type: "text", id: "nota-texto", placeholder: "Texto de la nota", "aria-label": "Texto de la nota" })),
       el("p", { id: "msg-boceto", role: "status" }, this.mensajeBoceto || b.mensaje),
       el("p", { class: "mono" }, `Ruta activa: ${b.activo ? b.activo.puntos.length + " punto(s)" : "—"}${this.cursorBoceto ? ` · cursor ${this.cursorBoceto.map((v) => formatoEsCL(v, 3)).join(" ; ")} (${this.cursorSnap})` : ""}`),
       lista,
       el("div", { class: "fila" }, exportar, limpiar),
     );
+  }
+
+  /** Línea de comandos del dock inferior (`#entrada-num`): siempre en el DOM, activa solo en modo Boceto; Enter aplica el valor, Esc devuelve el foco al lienzo. */
+  private iniciarLineaComandos(): void {
+    const campo = $("entrada-num") as HTMLInputElement;
+    $("linea-comandos").prepend(icono("teclado"));
+    campo.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") {
+        this.mensajeBoceto = this.aplicarEntradaNumerica(campo.value);
+        if (!this.mensajeBoceto) campo.value = "";
+        this.pintarBoceto();
+      } else if (ev.key === "Escape") {
+        ev.stopPropagation();
+        this.esc.canvas.focus();
+      }
+    });
+    this.pintarLineaComandos();
+  }
+
+  private pintarLineaComandos(): void {
+    const campo = document.getElementById("entrada-num") as HTMLInputElement | null;
+    if (campo) campo.disabled = this.modo !== "boceto";
   }
 
   private descargarBoceto(): void {
@@ -1428,24 +1444,70 @@ export class App {
     URL.revokeObjectURL(a.href);
   }
 
+  /** Segmentos de la barra de estado: se crean una vez y se actualizan en el sitio (sin role=status que cambie con el cursor; el movimiento no reconstruye nodos). */
+  private segmentos: Record<string, HTMLElement> = {};
+  private georefValidada: boolean | null = null;
+  private claveModelo = "";
+  private coordCopia: Vec3 | null = null;
+
+  private iniciarBarraEstado(): void {
+    const crear = (id: string, ...hijos: Parameters<typeof el>[2][]) => (this.segmentos[id] = el("span", { id: `estado-${id}`, class: "seg" }, ...hijos));
+    const copiar = el("button", { type: "button", id: "estado-copiar", class: "btn-icono", "aria-label": "Copiar E N EL", "aria-disabled": "true" }, icono("copiar"));
+    copiar.addEventListener("click", async () => {
+      if (!this.coordCopia) return;
+      const ok = await copiarAlPortapapeles(this.coordCopia.map((v) => textoCopia(v, 3)).join(" "));
+      mostrarTooltip(copiar, ok ? "Copiado: E N EL en metros, punto decimal, sin miles" : "No se pudo copiar");
+    });
+    adjuntarTooltip(copiar, () => (this.coordCopia ? "Copia E N EL (m) con punto decimal y sin miles" : "No disponible: mueve el cursor sobre el modelo"));
+    this.segmentos.copiar = copiar;
+    reemplazar(
+      $("barra-estado"),
+      crear("modo"),
+      el("span", { class: "seg seg-coord" }, el("span", { id: "estado-coord", class: "mono" }), copiar),
+      crear("snap"),
+      crear("epsg"),
+      crear("datum"),
+      crear("georef-lugar"),
+      crear("sel"),
+      crear("modelo"),
+    );
+  }
+
   pintarBarraEstado(): void {
+    if (!this.segmentos.modo) this.iniciarBarraEstado();
+    const sg = this.segmentos;
     const g = this.georef;
     const epsg = g?.crs_horizontal?.epsg ?? null;
     const datum = g?.crs_vertical?.modelo_geoide ?? (g?.crs_vertical?.epsg ? `EPSG:${g.crs_vertical.epsg}` : null);
     const validada = g?.validacion?.estado === "VALIDADO";
     const c = this.cursorEstado;
+    if (c) this.coordCopia = c;
     const modo = `${this.modo === "nav" ? "Navegación" : this.modo === "medir" ? "Medir" : "Boceto"}${this.nav.esOrtografica ? " · paralela" : ""}${this.xray ? " · Rayos X" : ""}${this.panelesOcultos ? " · paneles ocultos" : ""}${this.presentacion ? " · presentación" : ""}`;
-    reemplazar(
-      $("barra-estado"),
-      el("span", { id: "estado-coord", class: "mono" }, c ? `E ${fmt(c[0])} · N ${fmt(c[1])} · EL ${fmt(c[2])} m` : `E ${SIN_DATO} · N ${SIN_DATO} · EL ${SIN_DATO}`),
-      el("span", { id: "estado-epsg" }, `EPSG: ${epsg ?? "sin dato"}`),
-      el("span", { id: "estado-datum" }, `Datum vertical: ${datum ?? "sin dato"}`),
-      validada
+    const poner = (nodo: HTMLElement, t: string) => {
+      if (nodo.textContent !== t) nodo.textContent = t;
+    };
+    poner(sg.modo, modo);
+    poner($("estado-coord"), c ? `E ${fmt(c[0])} · N ${fmt(c[1])} · EL ${fmt(c[2])} m` : `E ${SIN_DATO} · N ${SIN_DATO} · EL ${SIN_DATO}`);
+    if (this.coordCopia) sg.copiar.removeAttribute("aria-disabled");
+    poner(sg.snap, `Snap: ${this.snapModo}`);
+    poner(sg.epsg, `EPSG: ${epsg ?? SIN_DATO}`);
+    poner(sg.datum, `Datum vertical: ${datum ?? SIN_DATO}`);
+    // la insignia de georreferencia solo se reemplaza al cambiar de estado (es la única región viva de la barra)
+    if (this.georefValidada !== validada) {
+      this.georefValidada = validada;
+      const nueva = validada
         ? insignia("ok", "Georreferencia validada", { id: "estado-georef" }, { palabra: "", clase: "badge-ok" })
-        : insignia("aviso", "Georreferencia NO validada", { id: "estado-georef", role: "status" }, { palabra: "", clase: "badge-aviso" }),
-      g?.es_fixture || this.cfg ? el("span", { id: "estado-modelo" }, `${this.cfg?.linea ?? ""} v${this.params.version} · ${this.modelo?.elementos.length ?? 0} elementos`, g?.es_fixture ? " " : null, g?.es_fixture ? insignia("fixture") : null) : null,
-      el("span", { id: "estado-modo" }, modo),
-    );
+        : insignia("aviso", "Georreferencia NO validada", { id: "estado-georef", role: "status" }, { palabra: "", clase: "badge-aviso" });
+      const previo = document.getElementById("estado-georef");
+      if (previo) previo.replaceWith(nueva);
+      else sg["georef-lugar"].replaceChildren(nueva);
+    }
+    poner(sg.sel, this.seleccion.length ? `Selección: ${this.seleccion.length} · ${truncarMedio(this.seleccion[0])}` : "Selección: ninguna");
+    const clave = `${g?.es_fixture ? 1 : 0}|${this.cfg?.linea ?? ""}|${this.params.version}|${this.modelo?.elementos.length ?? 0}`;
+    if (clave !== this.claveModelo) {
+      this.claveModelo = clave;
+      sg.modelo.replaceChildren(...(g?.es_fixture || this.cfg ? [`${this.cfg?.linea ?? ""} v${this.params.version} · ${this.modelo?.elementos.length ?? 0} elementos`, ...(g?.es_fixture ? [" ", insignia("fixture")] : [])] : []));
+    }
   }
 
   // ------------------------------------------------------------------ ganchos de prueba (solo MODE=test)

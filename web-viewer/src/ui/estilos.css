@@ -40,6 +40,10 @@ button.btn-cinta[hidden] { display: none; }
 .cinta-vacia { margin: 0; }
 #cinta-menu { position: absolute; top: calc(100% - var(--esp-1)); z-index: 20; min-width: 14rem; display: flex; flex-direction: column; padding: var(--esp-1); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radio-2); box-shadow: var(--elev-pop); }
 #cinta-menu button.item-menu { justify-content: flex-start; width: 100%; }
+#barra-estado .seg { display: inline-flex; align-items: center; gap: var(--esp-2); }
+#barra-estado .seg + .seg { padding-left: var(--esp-4); border-left: 1px solid var(--on-header-muted); }
+#barra-estado button.btn-icono { color: var(--on-header); background: transparent; border-color: transparent; height: var(--objetivo-min); min-height: 0; }
+#barra-estado button[aria-disabled="true"] { opacity: 1; color: var(--on-header-muted); cursor: not-allowed; }
 #barra-estado { grid-area: est; background: var(--header); color: var(--on-header); display: flex; gap: var(--esp-5); align-items: center; padding: 0 var(--esp-4); font-variant-numeric: tabular-nums slashed-zero; white-space: nowrap; overflow: hidden; }
 #titulo-docks { display: flex; gap: var(--esp-1); margin-left: auto; }
 /* botones sobre la barra de título (--header): contorno claro; activo = invertido (fondo --on-header) con barra inferior, no solo color */
@@ -67,6 +71,9 @@ button.btn-icono .icono { width: var(--icono); height: var(--icono); }
 #dock-inf-cab .pestanas { margin: 0; flex-wrap: nowrap; align-items: stretch; }
 #dock-inf-cab button { align-self: center; }
 #dock-inf-cab #dock-inf-alternar { margin-left: auto; }
+#linea-comandos { flex: 1 1 14rem; min-width: 8rem; max-width: 36rem; display: flex; align-items: center; gap: var(--esp-2); align-self: center; margin-left: var(--esp-4); }
+#linea-comandos input { flex: 1; min-width: 0; height: calc(var(--h-dock-inf-plegado) - var(--esp-1)); font-family: var(--font-mono); font-size: var(--fs-12); }
+#linea-comandos input:disabled { color: var(--deshabilitado-fg); }
 #dock-inf-cuerpo { flex: 1; min-height: 0; overflow: auto; padding: var(--esp-3); }
 #app[data-dock-inf="plegado"] #dock-inf-cuerpo { display: none; }
 
