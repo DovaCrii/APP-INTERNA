@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:project-package:1",
+  "title": "Paquete de proyecto: índice de la estructura estática que lee el visor (aprobado por el usuario, D6, 2026-12-10)",
+  "$comment": "El paquete es una carpeta con paquete.json en la raíz y, al lado, exactamente los archivos que el visor pide por HTTP: versiones.json, scene-config-v{n}.json, comparacion-vA-vB.json, georef.json (y georef-validada.json), v{n}/{modelo.glb,meta.json,manifiesto.json,bom.json}. Es un derivado regenerable (ADR 0012). Toda ruta es relativa y ningún segmento empieza con punto. indice_sha256 = SHA-256 de las líneas «ruta<TAB>sha256<LF>» de `archivos`, ordenadas por ruta (UTF-8). Los esquemas solo validan forma: que cada ruta referenciada esté en `archivos` y que el SHA de disco coincida lo comprueba jej_paquete.validar.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "es_fixture", "proyecto", "linea", "versiones_json", "versiones", "georeferencia",
+               "comparaciones", "archivos", "indice_sha256", "procedencia", "que_no_demuestra", "relojes"],
+  "properties": {
+    "schema": { "const": "jej.project-package/1" },
+    "es_fixture": { "type": "boolean" },
+    "proyecto": { "type": "string", "pattern": "^[A-Z0-9-]{1,32}$" },
+    "linea": { "type": "string", "pattern": "^[A-Z0-9-]{1,32}$" },
+    "versiones_json": { "const": "versiones.json" },
+    "versiones": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["numero", "escena", "modelo", "route_sha256"],
+        "properties": {
+          "numero": { "type": "integer", "minimum": 1 },
+          "escena": { "$ref": "#/$defs/ruta_escena" },
+          "modelo": {
+            "type": "object", "additionalProperties": false, "required": ["glb", "meta", "manifiesto", "bom"],
+            "properties": {
+              "glb": { "$ref": "#/$defs/ruta" },
+              "meta": { "$ref": "#/$defs/ruta" },
+              "manifiesto": { "$ref": "#/$defs/ruta" },
+              "bom": { "$ref": "#/$defs/ruta" }
+            }
+          },
+          "route_sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" }
+        }
+      }
+    },
+    "georeferencia": {
+      "type": "object", "additionalProperties": false, "required": ["actual", "validada"],
+      "properties": {
+        "actual": { "$ref": "#/$defs/ruta" },
+        "validada": { "oneOf": [{ "$ref": "#/$defs/ruta" }, { "type": "null" }] }
+      }
+    },
+    "comparaciones": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["tipo", "a", "b", "archivo"],
+        "properties": {
+          "tipo": { "enum": ["C1", "C2", "C3"] },
+          "a": { "type": "string", "pattern": "^v[0-9]+$" },
+          "b": { "type": "string", "pattern": "^v[0-9]+$" },
+          "archivo": { "type": "string", "pattern": "^comparacion-v[0-9]+-v[0-9]+\\.json$" }
+        }
+      }
+    },
+    "resultados_hidraulicos": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["archivo", "caso_id", "estado", "lineas", "resultado_sha256"],
+        "properties": {
+          "archivo": { "$ref": "#/$defs/ruta" },
+          "caso_id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+          "estado": { "enum": ["CALCULADO", "NO_EVALUADO", "NO_CONVERGIDO", "OBSOLETO"] },
+          "lineas": {
+            "type": "array", "minItems": 1,
+            "items": {
+              "type": "object", "additionalProperties": false, "required": ["id", "route_sha256"],
+              "properties": {
+                "id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+                "route_sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" }
+              }
+            }
+          },
+          "resultado_sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" }
+        }
+      }
+    },
+    "archivos": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["ruta", "rol", "sha256", "tamano_bytes"],
+        "properties": {
+          "ruta": { "$ref": "#/$defs/ruta" },
+          "rol": { "enum": ["VERSIONES", "ESCENA", "MODELO_GLB", "MODELO_META", "MANIFIESTO", "BOM",
+                            "GEORREFERENCIA", "COMPARACION", "RESULTADO_HIDRAULICO"] },
+          "sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" },
+          "tamano_bytes": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "indice_sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" },
+    "procedencia": {
+      "type": "object", "additionalProperties": false, "required": ["generador", "generador_version", "fuentes_sha256"],
+      "properties": {
+        "generador": { "type": "string", "minLength": 1 },
+        "generador_version": { "type": "string", "minLength": 1 },
+        "fuentes_sha256": { "type": "array", "items": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" } }
+      }
+    },
+    "que_no_demuestra": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+    "relojes": { "$ref": "urn:jej:schema:common:1#/$defs/relojes" }
+  },
+  "$defs": {
+    "ruta": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$",
+      "maxLength": 200
+    },
+    "ruta_escena": { "type": "string", "pattern": "^scene-config-v[0-9]+\\.json$" }
+  }
+}
