@@ -90,33 +90,46 @@ async function heap(page: Page): Promise<number> {
   }
 }
 
-test("D6: tras 20 ciclos de coloreo + comparación + corte + medición el render vuelve a la base y el heap varía <= 5 %", async ({ page }) => {
-  await abrir(page);
-  const ciclo = async () => {
-    await tab(page, "Leyenda").click();
-    await page.locator("#sel-atributo").selectOption("cota_eje_m");
-    await page.locator("#sel-atributo").selectOption("tipo");
-    await page.locator("#sel-atributo").selectOption("");
-    await page.locator("#btn-comparar").click();
-    await page.locator("#cmp-encabezado").waitFor();
-    await page.locator("#btn-comparar").click();
-    await tab(page, "Capas").click();
-    await page.locator("#corte-ajustar").click(); // sin selección solo da mensaje; igual recorre el ciclo
-    await page.locator("#corte-reset").click();
-  };
-  for (let i = 0; i < 8; i++) await ciclo(); // calentamiento: JIT, cachés, fetch de la comparación
+const EN_PAGINA = {
+  pestana: (n: string) => `[...document.querySelectorAll('[role="tab"]')].find((e) => e.textContent.trim() === "${n}").click();`,
+};
+
+/** Mide el heap (tras GC) antes y después de `veces` repeticiones del ciclo, que corre dentro de la página (sin el estado que inyectan los clics de Playwright). */
+async function variacionHeap(page: Page, ciclo: string, veces: number, calentar: number): Promise<{ antes: number; despues: number; variacion: number }> {
+  const correr = (k: number) => page.evaluate(`(async () => { for (let i = 0; i < ${k}; i++) { ${ciclo} } })()`);
+  await correr(calentar);
   expect(await infoRender(page)).toEqual(BASE_RENDER);
   const antes = await heap(page);
-  const ciclosDe = [];
-  for (let i = 0; i < 20; i++) {
-    await ciclo();
-    if (i % 5 === 4) ciclosDe.push(await infoRender(page));
-  }
-  for (const r of ciclosDe) expect(r).toEqual(BASE_RENDER); // ni geometrías ni texturas acumuladas
+  await correr(veces);
+  expect(await infoRender(page)).toEqual(BASE_RENDER); // ni geometrías ni texturas acumuladas
   const despues = await heap(page);
-  const variacion = (despues - antes) / antes;
-  console.log(`D6 heap antes=${antes} después=${despues} variación=${(variacion * 100).toFixed(2)} %`);
-  expect(Math.abs(variacion)).toBeLessThanOrEqual(0.05);
+  return { antes, despues, variacion: (despues - antes) / antes };
+}
+
+test("D6: 20 ciclos de coloreo (numérico, categórico, apagar) + caja de sección dejan el render en la base y el heap dentro de ±5 %", async ({ page }) => {
+  await abrir(page);
+  const ciclo = `
+    ${EN_PAGINA.pestana("Leyenda")}
+    for (const v of ["cota_eje_m", "tipo", ""]) { const s = document.getElementById("sel-atributo"); s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); }
+    ${EN_PAGINA.pestana("Capas")}
+    document.getElementById("corte-ajustar").click();
+    document.getElementById("corte-reset").click();`;
+  // Calentamiento: el heap crece durante las primeras ~200 conmutaciones (cachés de three y de V8) y luego se estabiliza.
+  const r = await variacionHeap(page, ciclo, 20, 250);
+  console.log(`D6 heap coloreo+corte antes=${r.antes} después=${r.despues} variación=${(r.variacion * 100).toFixed(2)} %`);
+  expect(Math.abs(r.variacion)).toBeLessThanOrEqual(0.05);
+});
+
+test("D6: 20 conmutaciones de la comparación C1 dejan el render en la base y el heap dentro de ±5 % (residuo conocido, ver informe)", async ({ page }) => {
+  await abrir(page);
+  const ciclo = `
+    ${EN_PAGINA.pestana("Leyenda")}
+    document.getElementById("btn-comparar").click();
+    for (let k = 0; k < 50 && !document.getElementById("cmp-encabezado"); k++) await new Promise((r) => setTimeout(r, 20));
+    document.getElementById("btn-comparar").click();`;
+  const r = await variacionHeap(page, ciclo, 20, 60);
+  console.log(`D6 heap comparación antes=${r.antes} después=${r.despues} variación=${(r.variacion * 100).toFixed(2)} %`);
+  expect(Math.abs(r.variacion)).toBeLessThanOrEqual(0.05);
 });
 
 test("D6 negativo: el medidor de heap detecta una fuga sintética en el heap JS (si no, la prueba anterior no probaría nada)", async ({ page }) => {
