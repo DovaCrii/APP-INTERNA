@@ -9,7 +9,7 @@ Reglas de datos:
 
 from __future__ import annotations
 
-from core.models import _Inmutable
+from core.models import AuditoriaInmutable, _Inmutable
 from django.conf import settings
 from django.core.validators import RegexValidator
 from django.db import models
@@ -209,8 +209,28 @@ class VinculoTareaElemento(_Inmutable):
         constraints = [models.UniqueConstraint(fields=["tarea", "jej_id"], name="vinculo_unico")]
 
 
+class _AvanceQuerySet(models.QuerySet):
+    """Solo se admite el UPDATE de verificación (`verificado_por`, `fecha_verificacion`); nada se borra."""
+
+    _CAMPOS_VERIFICACION = frozenset({"verificado_por", "verificado_por_id", "fecha_verificacion"})
+
+    def update(self, **kwargs):
+        if not kwargs or not set(kwargs) <= self._CAMPOS_VERIFICACION:
+            raise AuditoriaInmutable("AvanceElemento solo admite actualizar la verificación")
+        return super().update(**kwargs)
+
+    def delete(self):
+        raise AuditoriaInmutable("AvanceElemento no se puede borrar")
+
+
 class AvanceElemento(models.Model):
-    """Declaración de avance de un tramo. Solo la verificación puede completarse después."""
+    """Declaración de avance de un tramo. Solo la verificación puede completarse después.
+
+    Inmutable: `save()` solo inserta, no se borra, y el único UPDATE permitido es el condicional de
+    verificación (`cronograma.verificar_avance`, que exige `verificado_por IS NULL`).
+    """
+
+    objects = _AvanceQuerySet.as_manager()
 
     line = models.ForeignKey("design.Line", on_delete=models.PROTECT, related_name="+")
     jej_id = models.CharField(max_length=64, validators=[_JEJ_ID])
@@ -222,6 +242,16 @@ class AvanceElemento(models.Model):
     )
     fecha_verificacion = models.DateField(null=True, blank=True)
     creado_en = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise AuditoriaInmutable(
+                "AvanceElemento es inmutable: la verificación usa UPDATE condicional"
+            )
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise AuditoriaInmutable("AvanceElemento no se puede borrar")
 
     class Meta:
         ordering = ["fecha_declaracion", "id"]

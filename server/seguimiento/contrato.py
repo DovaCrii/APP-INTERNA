@@ -14,7 +14,8 @@ def _z(dt) -> str:
 
 
 def a_contrato(inc: Incidencia) -> dict:
-    eventos = list(inc.historial.select_related("actor").order_by("id"))
+    # `.all()` respeta un `prefetch_related("historial")` (listas y bandeja sin N+1); se ordena en Python.
+    eventos = sorted(inc.historial.all(), key=lambda e: e.id)
     resolvio = [e for e in eventos if e.accion == "RESOLVER"]
     sin = {"valor": None, "procedencia": "NO_APLICA", "fuente": ""}
     ejec = (

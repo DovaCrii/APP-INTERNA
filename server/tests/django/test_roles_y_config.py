@@ -77,6 +77,10 @@ def test_ningun_otro_modulo_define_conjuntos_de_roles():
         raiz / "design" / "services.py",
         raiz / "registro" / "servicios.py",
         raiz / "registro" / "api.py",
+        raiz / "seguimiento" / "servicios.py",
+        raiz / "seguimiento" / "cronograma.py",
+        raiz / "seguimiento" / "api.py",
+        raiz / "seguimiento" / "contrato.py",
     ):
         for n in ast.walk(ast.parse(ruta.read_text(encoding="utf-8"))):
             if (

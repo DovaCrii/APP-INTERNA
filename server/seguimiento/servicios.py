@@ -12,10 +12,10 @@ from datetime import UTC, datetime
 
 from accounts import roles
 from accounts.acceso import SinPermiso, rol_de
-from accounts.models import Membership
+from accounts.models import Membership, User
 from core import audit
 from design.models import DesignVersion
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.utils import timezone
 from jej_kernel import comparar
@@ -71,6 +71,28 @@ def _ahora_iso() -> str:
     return timezone.now().astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+MSJ_RESPONSABLE = (
+    "El responsable debe ser un miembro del proyecto con un rol que opera incidencias."
+)
+
+
+def _resolver_responsable(project, valor):
+    """Acepta un `User` o un id de persona `U-nnnn`. El mismo error exista o no la persona o la membresía.
+
+    Se llama DESPUÉS de comprobar permiso y estado, para que quien no puede reasignar no pueda distinguir
+    ids existentes de inexistentes.
+    """
+    u = valor
+    if isinstance(valor, str):
+        try:
+            u = User.objects.filter(pk=int(valor.removeprefix("U-"))).first()
+        except ValueError:
+            u = None
+    if u is None or perfil(u, project) not in kernel.OPERAN:
+        raise DatoInvalido(MSJ_RESPONSABLE)
+    return u
+
+
 def _a_user_id(persona: str | None):
     return None if persona is None else int(persona.removeprefix("U-"))
 
@@ -118,6 +140,21 @@ def _ancla(line, jej_id: str) -> tuple[DesignVersion, str]:
     raise DatoInvalido(f"el elemento {jej_id} no existe en la versión vigente de {line.codigo}")
 
 
+def _tomar_contador(project) -> ContadorIncidencia:
+    """Fila del correlativo del proyecto, bloqueada. La crea si falta; si otra transacción la creó
+    a la vez (IntegrityError), reintenta leyéndola."""
+    for _ in range(2):
+        try:
+            with (
+                transaction.atomic()
+            ):  # punto de guardado: un IntegrityError no rompe la transacción externa
+                ContadorIncidencia.objects.get_or_create(project=project)
+        except IntegrityError:
+            continue
+        break
+    return ContadorIncidencia.objects.select_for_update().get(project=project)
+
+
 @transaction.atomic
 def crear_incidencia(
     project, usuario, line, jej_id, tipo, titulo, prioridad, responsable,
@@ -131,12 +168,11 @@ def crear_incidencia(
         raise TransicionNoPermitida(d.motivo, "PERMISO")
     if responsable is None:
         raise DatoInvalido("Una incidencia exige responsable")
-    if perfil(responsable, project) not in kernel.OPERAN:
-        raise DatoInvalido(
-            "el responsable debe ser miembro del proyecto con un rol que opera incidencias"
-        )
+    responsable = _resolver_responsable(
+        project, responsable
+    )  # tras el permiso: no filtra existencia
     dv, clase = _ancla(line, jej_id)
-    ct, _ = ContadorIncidencia.objects.select_for_update().get_or_create(project=project)
+    ct = _tomar_contador(project)
     ContadorIncidencia.objects.filter(pk=ct.pk).update(ultimo=F("ultimo") + 1)
     ct.refresh_from_db()
     inc = Incidencia(
@@ -171,11 +207,6 @@ def transicionar(
 ):
     """Aplica una acción del kernel con UPDATE condicional. Devuelve la incidencia refrescada."""
     datos = dict(datos or {})
-    if accion == "REASIGNAR" and datos.get("responsable") is not None:
-        nuevo = datos["responsable"]
-        if perfil(nuevo, incidencia.project) not in kernel.OPERAN:
-            raise DatoInvalido("el nuevo responsable debe operar incidencias en el proyecto")
-        datos["responsable"] = id_persona(nuevo.pk)
     inc = Incidencia.objects.select_related("project", "line", "design_version").get(
         pk=incidencia.pk
     )
@@ -190,6 +221,11 @@ def transicionar(
     dec = kernel.evaluar(inc.estado, accion, p, kernel.relaciones_de(actual, yo))
     if not dec.permitido:
         raise TransicionNoPermitida(dec.motivo, _causa(inc.estado, accion, dec.motivo))
+    if accion == "REASIGNAR" and datos.get("responsable") is not None:
+        # Recién ahora (permiso y estado ya aprobados) se resuelve a la persona.
+        datos["responsable"] = id_persona(
+            _resolver_responsable(inc.project, datos["responsable"]).pk
+        )
     try:
         nueva = kernel.aplicar(actual, accion, yo, p, _ahora_iso(), datos)
     except kernel.TransicionInvalida as e:

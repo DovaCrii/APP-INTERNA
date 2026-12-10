@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import datetime as dt
 
-from accounts import acceso
-from accounts.models import User
+from accounts import acceso, roles
+from accounts.models import Membership
 from design.models import Line
+from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.db.models import Exists, OuterRef, Q
 from django.http import JsonResponse
 from django.utils import timezone
 from jej_kernel import bandeja as kbandeja
@@ -98,29 +100,6 @@ def _perfil(user, project) -> str:
     return p
 
 
-def _incidencia(user, codigo: str) -> Incidencia:
-    """Resuelve INC-nnnnnn de los proyectos del usuario. El Mandante solo alcanza lo compartido (si no, 404)."""
-    try:
-        numero = int(codigo.removeprefix("INC-"))
-    except ValueError:
-        raise NoEncontrada from None
-    cand = (
-        Incidencia.objects.select_related("project", "line", "design_version")
-        .filter(numero=numero, project__membresias__user=user)
-        .distinct()
-    )
-    n = cand.count()
-    if n == 0:
-        raise NoEncontrada
-    if n > 1:
-        raise NoEncontrada  # ambiguo entre proyectos: se exige la ruta con proyecto (ver rutas de proyecto)
-    inc = cand.get()
-    p = _perfil(user, inc.project)
-    if p == "MA" and inc.visibilidad != "COMPARTIDA_MANDANTE":
-        raise NoEncontrada
-    return inc
-
-
 def _incidencia_de_proyecto(user, codigo_proyecto: str, codigo: str) -> Incidencia:
     pr = _proyecto(codigo_proyecto)
     p = _perfil(user, pr)
@@ -175,8 +154,10 @@ class FiltrosIn(Schema):
 def listar_incidencias(request, codigo: str, f: Query[FiltrosIn]):
     pr = _proyecto(codigo)
     p = _perfil(request.user, pr)
-    qs = Incidencia.objects.select_related("project", "line", "design_version", "autor").filter(
-        project=pr
+    qs = (
+        Incidencia.objects.select_related("project", "line", "design_version", "autor")
+        .prefetch_related("historial")
+        .filter(project=pr)
     )
     if p == "MA":
         qs = qs.filter(visibilidad="COMPARTIDA_MANDANTE")
@@ -222,11 +203,9 @@ def crear_incidencia(request, codigo: str, datos: IncidenciaIn):
     linea = Line.objects.filter(project=pr, codigo=datos.linea).first()
     if linea is None:
         raise servicios.DatoInvalido(f"línea desconocida: {datos.linea}")
-    resp = User.objects.filter(pk=_a_id(datos.responsable)).first()
-    if resp is None:
-        raise servicios.DatoInvalido("responsable desconocido")
+    # El responsable llega como id y lo resuelve el servicio DESPUÉS de comprobar el permiso.
     inc = servicios.crear_incidencia(
-        pr, request.user, linea, datos.jej_id, datos.tipo, datos.titulo, datos.prioridad, resp,
+        pr, request.user, linea, datos.jej_id, datos.tipo, datos.titulo, datos.prioridad, datos.responsable,
         descripcion=datos.descripcion, vence=datos.vence, punto=datos.punto, camara=datos.camara,
     )  # fmt: skip
     return Status(201, _detalle(inc, request.user))
@@ -257,10 +236,9 @@ def accion_incidencia(request, codigo: str, inc: str, accion: str, datos: Accion
     if datos.motivo is not None:
         payload["motivo"] = datos.motivo
     if datos.responsable is not None:
-        nuevo = User.objects.filter(pk=_a_id(datos.responsable)).first()
-        if nuevo is None:
-            raise servicios.DatoInvalido("responsable desconocido")
-        payload["responsable"] = nuevo
+        payload["responsable"] = (
+            datos.responsable
+        )  # id sin resolver: lo resuelve el servicio tras el permiso
     if datos.cambiar_vence:
         payload["vence"] = datos.vence.isoformat() if datos.vence else None
     i = servicios.transicionar(i, request.user, accion, datos.version, payload)
@@ -287,16 +265,31 @@ def comentar(request, codigo: str, inc: str, datos: ComentarioIn):
 
 # --- bandeja y notificaciones --------------------------------------------------------------------
 @api.get("/proyectos/{codigo}/bandeja")
-def bandeja(request, codigo: str):
+def bandeja(
+    request, codigo: str, tramo: str | None = None, desde: int = 0, limite: int | None = None
+):
+    """Bandeja del usuario. Los conteos son de TODA la bandeja; `filas` se pagina por tramo
+    (`desde`, `limite`; `limite` no pasa de `BANDEJA_PAGINA_MAX`). Con `tramo` solo se devuelve ese tramo."""
     pr = _proyecto(codigo)
     p = _perfil(request.user, pr)
     if p in ("MA", "AD"):
         raise acceso.SinPermiso("el rol no tiene bandeja")
+    if desde < 0 or (limite is not None and limite < 1):
+        raise servicios.DatoInvalido("desde y limite deben ser positivos")
+    if tramo is not None and tramo not in kbandeja.TRAMOS:
+        raise servicios.DatoInvalido(f"tramo desconocido: {tramo}")
+    tope = settings.BANDEJA_PAGINA_MAX
+    limite = min(limite or tope, tope)
     hoy = servicios.hoy_santiago()
+    # Solo lo que podría estar en MI bandeja (responsable o por verificar); el resto no se carga.
+    base = (
+        Incidencia.objects.select_related("project", "line", "design_version")
+        .prefetch_related("historial")
+        .filter(project=pr)
+        .filter(Q(responsable=request.user) | Q(estado="RESUELTA"))
+    )
     mias = []
-    for i in Incidencia.objects.select_related("project", "line", "design_version").filter(
-        project=pr
-    ):
+    for i in base:
         datos = contrato.a_contrato(i)
         rel = kernel.relaciones_de(datos, f"U-{request.user.pk:04d}")
         if i.estado == "RESUELTA":
@@ -306,12 +299,17 @@ def bandeja(request, codigo: str):
             mias.append(datos)
     res = kbandeja.clasificar(mias, hoy)
     ids = {i["id"]: i for i in mias}
-    for t in res["tramos"].values():
+    for nombre, t in list(res["tramos"].items()):
+        if tramo is not None and nombre != tramo:
+            t["filas"] = []
+            continue
+        pagina = t["ids"][desde : desde + limite]
         t["filas"] = [
             {"id": x, "titulo": ids[x]["titulo"], "estado": ids[x]["estado"], "prioridad": ids[x]["prioridad"],
              "vence": kbandeja.texto_vencimiento(ids[x]["vence"], hoy)}
-            for x in t["ids"]
+            for x in pagina
         ]  # fmt: skip
+        t["desde"], t["limite"] = desde, limite
     return {"hoy": hoy.isoformat(), **res, "etiquetas": kbandeja.ETIQUETAS}
 
 
@@ -322,9 +320,23 @@ def _notif(n: Notificacion) -> dict:
     }  # fmt: skip
 
 
+def _notificaciones_visibles(user):
+    """Solo notificaciones de proyectos donde el usuario SIGUE siendo miembro. Si hoy es Mandante, solo las
+    de incidencias compartidas con él (una membresía cambiada no filtra lo que antes era interno)."""
+    mem = Membership.objects.filter(user=user, project=OuterRef("project"))
+    operativa = mem.exclude(rol=roles.CLIENTE_OBSERVADOR)
+    return (
+        Notificacion.objects.filter(destinatario=user)
+        .annotate(es_miembro=Exists(mem), es_operativa=Exists(operativa))
+        .filter(
+            Q(es_operativa=True) | Q(es_miembro=True, incidencia__visibilidad="COMPARTIDA_MANDANTE")
+        )
+    )
+
+
 @api.get("/notificaciones")
 def notificaciones(request):
-    qs = Notificacion.objects.filter(destinatario=request.user).select_related("incidencia")
+    qs = _notificaciones_visibles(request.user).select_related("incidencia")
     return {
         "sin_leer": qs.filter(leida_en__isnull=True).count(),
         "items": [_notif(n) for n in qs[:50]],
@@ -333,21 +345,23 @@ def notificaciones(request):
 
 @api.post("/notificaciones/{nid}/leer")
 def leer(request, nid: int):
-    filas = Notificacion.objects.filter(
-        pk=nid, destinatario=request.user, leida_en__isnull=True
-    ).update(leida_en=timezone.now())
-    if not Notificacion.objects.filter(pk=nid, destinatario=request.user).exists():
+    visibles = _notificaciones_visibles(request.user).filter(pk=nid)
+    if not visibles.exists():
         raise NoEncontrada
+    filas = Notificacion.objects.filter(pk=nid, leida_en__isnull=True).update(
+        leida_en=timezone.now()
+    )
     return {"leidas": filas}
 
 
 @api.post("/notificaciones/leer_todas")
 def leer_todas(request):
-    return {
-        "leidas": Notificacion.objects.filter(
-            destinatario=request.user, leida_en__isnull=True
-        ).update(leida_en=timezone.now())
-    }
+    ids = list(
+        _notificaciones_visibles(request.user)
+        .filter(leida_en__isnull=True)
+        .values_list("pk", flat=True)
+    )
+    return {"leidas": Notificacion.objects.filter(pk__in=ids).update(leida_en=timezone.now())}
 
 
 # --- cronograma, avance y cortes (solo roles que operan; el Mandante recibe 403) -------------------

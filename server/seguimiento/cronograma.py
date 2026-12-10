@@ -7,6 +7,7 @@ from datetime import date
 from accounts import acceso
 from core import audit
 from design.models import DesignVersion
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Max
 from jej_kernel import avance, consulta_elementos, contratos
@@ -52,6 +53,20 @@ def importar_cronograma(
         tareas = avance.leer_cronograma_csv(texto_csv)
     except contratos.ContratoInvalido as e:
         raise CronogramaRechazado(e.errores) from None
+    tope = settings.CRONOGRAMA_MAX_VINCULOS
+    por_tarea: list[list[str]] = []
+    total = 0
+    for t in tareas:  # se corta en cuanto se supera el tope: no se materializa todo el CSV
+        ids = consulta_elementos.parsear(t["consulta_elementos"])
+        total += len(ids)
+        if total > tope:
+            raise CronogramaRechazado(
+                [
+                    f"el cronograma vincula más de {tope} elementos en total "
+                    "(tope CRONOGRAMA_MAX_VINCULOS; decisión pendiente)"
+                ]
+            )
+        por_tarea.append(ids)
     sha = avance.sha256_texto(texto_csv.removeprefix("﻿"))
     if Cronograma.objects.filter(project=project, sha256=sha).exists():
         raise Duplicado("ese cronograma ya fue importado (mismo SHA-256)")
@@ -60,7 +75,7 @@ def importar_cronograma(
         project=project, version=ult + 1, sha256=sha, nombre_original=nombre_original[:255],
         importado_por=usuario, es_fixture=es_fixture,
     )  # fmt: skip
-    for t in tareas:
+    for t, ids in zip(tareas, por_tarea, strict=True):
         tc = TareaCronograma.objects.create(
             cronograma=cr, id_externo=t["id_externo"], wbs=t["wbs"], nombre=t["nombre"],
             inicio_plan=t["inicio_plan"], fin_plan=t["fin_plan"], predecesoras=t["predecesoras"],
@@ -68,10 +83,7 @@ def importar_cronograma(
             consulta_elementos=t["consulta_elementos"], fuente=t["fuente"],
         )  # fmt: skip
         VinculoTareaElemento.objects.bulk_create(
-            [
-                VinculoTareaElemento(tarea=tc, jej_id=i)
-                for i in consulta_elementos.parsear(t["consulta_elementos"])
-            ]
+            [VinculoTareaElemento(tarea=tc, jej_id=i) for i in ids]
         )
     audit.registrar(
         "CRONOGRAMA_IMPORTADO", "Cronograma", cr.pk, actor=usuario, proyecto=project,

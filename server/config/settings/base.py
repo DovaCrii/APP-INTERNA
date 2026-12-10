@@ -103,3 +103,12 @@ ALMACEN_DIR = Path(os.environ.get("JEJ_ALMACEN_DIR") or (LOCAL_DIR / "almacen"))
 REGISTRO_TAMANO_MAX_BYTES = int(
     os.environ.get("JEJ_REGISTRO_TAMANO_MAX_BYTES", str(200 * 1024 * 1024))
 )
+
+# --- Seguimiento: tope TOTAL de vínculos tarea-elemento por cronograma (además del tope por rango del kernel).
+# Valor: DECISIÓN PENDIENTE, sin fuente (FIXTURE para pruebas y desarrollo). Evita que un CSV pequeño en texto
+# (p. ej. varias tareas con rangos enormes) genere millones de filas. Quien despliega lo fija con
+# JEJ_CRONOGRAMA_MAX_VINCULOS; este valor por defecto solo existe para no dejar la ruta sin tope.
+CRONOGRAMA_MAX_VINCULOS = int(os.environ.get("JEJ_CRONOGRAMA_MAX_VINCULOS", "200000"))
+
+# --- Seguimiento: paginación de la bandeja (política de interfaz, no valor de ingeniería).
+BANDEJA_PAGINA_MAX = int(os.environ.get("JEJ_BANDEJA_PAGINA_MAX", "200"))
