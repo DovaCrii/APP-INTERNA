@@ -296,6 +296,11 @@ table.rejilla-prop td.prop-valor.num { text-align: right; font-variant-numeric: 
 table.rejilla-prop td.prop-unidad { font-size: var(--fs-12); color: var(--text-muted); }
 table.rejilla-prop th, table.rejilla-prop td { height: var(--h-fila); padding: var(--esp-1) var(--esp-2); border-bottom: 1px solid var(--border); vertical-align: top; }
 
+/* lista de mediciones: cifras a la derecha y tabulares; vista previa del formato técnico plegada (D-9) */
+#lista-mediciones td.num, #lista-mediciones th.num { text-align: right; font-variant-numeric: tabular-nums slashed-zero; }
+details.vista-previa { margin: var(--esp-3) 0; }
+details.vista-previa > summary { cursor: pointer; padding: var(--esp-2) 0; font-size: var(--fs-12); color: var(--text-muted); }
+
 /* tabla de elementos (T10) */
 .tabla-barra { margin-top: 0; }
 .tabla-conteo { margin: 0; color: var(--text-muted); font-size: var(--fs-12); font-variant-numeric: tabular-nums; }

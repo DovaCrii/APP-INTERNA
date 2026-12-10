@@ -16,7 +16,7 @@ import { buscarSnap, type ModoSnap } from "../sketch/snap";
 import { Boceto } from "../sketch/boceto";
 import type { Marco, Vec3 } from "../geo-core/geo";
 import { colorToken } from "../ui/tokens";
-import { el, reemplazar, tablaClaveValor } from "../ui/dom";
+import { el, reemplazar } from "../ui/dom";
 import { Pestanas } from "../ui/pestanas";
 import { PanelEstructura } from "../estructura/panel";
 import { PanelTabla } from "../tabla/panel";
@@ -35,11 +35,11 @@ import { adjuntarTooltip, mostrar as mostrarTooltip } from "../ui/tooltip";
 import { truncarMedio } from "../ui/truncar";
 import { comando, comandoDeTecla, lineasAyuda, normalizarTecla, textoTooltip } from "../ui/shell/comandos";
 import { icono } from "../ui/iconos";
-import { insignia, mensajeEstado } from "../ui/estado";
+import { insignia, mensajeEstado, sinDato } from "../ui/estado";
 import { contenidoPropiedades } from "../ui/propiedades";
 import { copiarAlPortapapeles } from "../ui/portapapeles";
 import { CATALOGO, PanelMensajes, RegistroMensajes } from "../ui/mensajes";
-import { conUnidad, formatoEsCL, SIN_DATO, textoCopia } from "../ui/formato";
+import { formatoEsCL, SIN_DATO, textoCopia } from "../ui/formato";
 import { agregarVista, borrarVista, leerVistas, MINIATURA_ALTO, MINIATURA_ANCHO, type Almacen, type VistaUsuario } from "../ui/vistas-usuario";
 
 const BASE = "/datos";
@@ -1458,25 +1458,32 @@ export class App {
       reemplazar(cont, titulo, el("p", {}, this.medPuntos.length === 1 ? "Segundo punto…" : "Sin medición."), this.modo === "medir" ? el("p", { class: "nota" }, "Modo medir activo: haz 2 clics sobre el modelo.") : null);
       return;
     }
-    const ultima = tablaClaveValor(
-      [
-        ["Distancia 3D", `${fmt(m!.L3d_m)} m`],
-        ["Horizontal", `${fmt(m!.Lh_m)} m`],
-        ["ΔE", `${fmt(m!.dE_m)} m`],
-        ["ΔN", `${fmt(m!.dN_m)} m`],
-        ["ΔZ", `${fmt(m!.dZ_m)} m`],
-        ["Pendiente", conUnidad(m!.pend_pct, "%", 2)],
-      ],
-      { id: "resultado-medicion", class: "props mono" },
+    // D-9: tres columnas nombre / valor / unidad; el valor va a la derecha con cifras tabulares (la coma queda alineada)
+    const fila = (nombre: string, valor: string | null, unidad: string) =>
+      el("tr", {}, el("th", { scope: "row", class: "prop-nombre" }, nombre), el("td", { class: "prop-valor num" }, valor ?? sinDato()), el("td", { class: "prop-unidad" }, valor === null ? "" : unidad));
+    const ultima = el(
+      "table",
+      { id: "resultado-medicion", class: "rejilla-prop", "aria-label": `Última medición (${rotuloMedicion(n - 1)})` },
+      el("colgroup", {}, el("col", { class: "c-nombre" }), el("col", { class: "c-valor" }), el("col", { class: "c-unidad" })),
+      el(
+        "tbody",
+        {},
+        fila("Distancia 3D", fmt(m!.L3d_m), "m"),
+        fila("Horizontal", fmt(m!.Lh_m), "m"),
+        fila("ΔE", fmt(m!.dE_m), "m"),
+        fila("ΔN", fmt(m!.dN_m), "m"),
+        fila("ΔZ", fmt(m!.dZ_m), "m"),
+        fila("Pendiente", m!.pend_pct === null ? null : fmt2(m!.pend_pct), "%"),
+      ),
     );
     const lista = el("table", { class: "props mono", id: "lista-mediciones" });
     lista.appendChild(el("caption", { class: "solo-lectores" }, "Mediciones de la sesión"));
-    lista.appendChild(el("thead", {}, el("tr", {}, ...["Id", "L3D (m)", "ΔZ (m)", "Pend. (%)", "Acción"].map((t) => el("th", { scope: "col" }, t)))));
+    lista.appendChild(el("thead", {}, el("tr", {}, ...["Id", "L3D (m)", "ΔZ (m)", "Pend. (%)", "Acción"].map((t, i) => el("th", { scope: "col", class: i >= 1 && i <= 3 ? "num" : null }, t)))));
     const cuerpo = el("tbody");
     this.mediciones.forEach((x, i) => {
       const borrar = el("button", { type: "button", "data-borrar-med": i + 1, "aria-label": `Borrar ${rotuloMedicion(i)}` }, "✕");
       borrar.addEventListener("click", () => this.borrarMedicion(i));
-      cuerpo.appendChild(el("tr", {}, el("td", {}, rotuloMedicion(i)), el("td", {}, fmt(x.L3d_m)), el("td", {}, fmt(x.dZ_m)), el("td", {}, fmt2(x.pend_pct)), el("td", {}, borrar)));
+      cuerpo.appendChild(el("tr", {}, el("td", {}, rotuloMedicion(i)), el("td", { class: "num" }, fmt(x.L3d_m)), el("td", { class: "num" }, fmt(x.dZ_m)), el("td", { class: "num" }, fmt2(x.pend_pct)), el("td", {}, borrar)));
     });
     lista.appendChild(cuerpo);
     const copiar = el("button", { type: "button", id: "med-copiar" }, "Copiar (formato técnico)");
@@ -1494,7 +1501,7 @@ export class App {
       lista,
       el("div", { class: "fila" }, copiar, borrarTodas),
       el("p", { id: "med-estado", role: "status" }, this.medMensaje),
-      texto,
+      el("details", { class: "vista-previa", id: "med-vista-previa" }, el("summary", {}, "Vista previa del formato técnico"), texto),
     );
   }
 
