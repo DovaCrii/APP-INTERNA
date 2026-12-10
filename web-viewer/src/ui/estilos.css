@@ -177,6 +177,15 @@ ul.lista { margin: 0; padding-left: var(--esp-5); }
 }
 
 #tema { margin-left: auto; }
+/* D-11: cabecera estrecha: Densidad y Tema se agrupan en «Preferencias» (los botones siguen en el DOM, ocultos) */
+#preferencias { margin-left: auto; display: inline-flex; align-items: center; gap: var(--esp-2); flex: none; }
+#preferencias[hidden] { display: none; }
+#cabecera[data-pref="1"] #densidad, #cabecera[data-pref="1"] #tema, #cabecera[data-pref="2"] #densidad, #cabecera[data-pref="2"] #tema { display: none; }
+#cabecera[data-pref="2"] #preferencias .pref-texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#cabecera[data-pref="1"], #cabecera[data-pref="2"] { flex-wrap: nowrap; }
+#cabecera[data-pref="1"] #versiones, #cabecera[data-pref="2"] #versiones, #cabecera[data-pref="1"] #titulo-docks, #cabecera[data-pref="2"] #titulo-docks { display: flex; flex-wrap: nowrap; flex: none; }
+#cabecera[data-pref="1"] #titulo, #cabecera[data-pref="2"] #titulo { flex: 1 1 0; min-width: 0; }
+#cabecera[data-pref="1"] .marca, #cabecera[data-pref="2"] .marca { white-space: nowrap; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------------------------------------------------------------- visor v2 (encargo 9): solo var(--…) */
 .solo-lectores { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
