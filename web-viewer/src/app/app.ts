@@ -34,6 +34,8 @@ import { adjuntarTooltip } from "../ui/tooltip";
 import { comando, comandoDeTecla, lineasAyuda, normalizarTecla, textoTooltip } from "../ui/shell/comandos";
 import { icono } from "../ui/iconos";
 import { insignia, mensajeEstado } from "../ui/estado";
+import { contenidoPropiedades } from "../ui/propiedades";
+import { copiarAlPortapapeles } from "../ui/portapapeles";
 import { conUnidad, formatoEsCL, SIN_DATO } from "../ui/formato";
 import { agregarVista, borrarVista, leerVistas, MINIATURA_ALTO, MINIATURA_ANCHO, type Almacen, type VistaUsuario } from "../ui/vistas-usuario";
 
@@ -1281,29 +1283,7 @@ export class App {
 
   /** Panel de propiedades: todo el texto entra por textContent (un valor con marcado se muestra como texto, no se interpreta). */
   mostrarPropiedades(e: ElementoModelo | null, seleccion: readonly string[] = e ? [e.jej_id] : []): void {
-    const cont = $("propiedades");
-    if (!e) {
-      reemplazar(cont, el("h2", {}, "Propiedades"), el("p", {}, "Haz clic en una pieza."));
-      return;
-    }
-    const valor = (v: unknown) => (Array.isArray(v) ? v.map((x) => (typeof x === "number" ? formatoEsCL(x, 3) : String(x))).join(", ") : String(v));
-    const filas: Array<[string, string]> = [
-      ["tipo", e.tipo],
-      ["capa", e.capa],
-      ["nodo GLB (etiqueta)", e.nodo],
-      ["ifc_guid", e.ifc_guid ?? "—"],
-      ...Object.entries(e.props).filter(([k]) => k !== "grupo").map(([k, v]): [string, string] => [k, valor(v)]),
-    ];
-    const t = tablaClaveValor(filas);
-    for (const fila of t.querySelectorAll("tr")) if (fila.firstElementChild?.textContent === "ifc_guid") fila.children[1].classList.add("mono");
-    reemplazar(
-      cont,
-      el("h2", {}, "Propiedades"),
-      el("p", {}, el("b", { id: "prop-id" }, e.jej_id)),
-      el("p", {}, e.desc),
-      t,
-      seleccion.length > 1 ? el("p", {}, `Grupo: ${seleccion.join(", ")}`) : null,
-    );
+    reemplazar($("propiedades"), ...contenidoPropiedades(e, seleccion, { copiar: (t) => copiarAlPortapapeles(t) }));
   }
 
   private pintarMedicion(): void {

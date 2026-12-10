@@ -75,7 +75,7 @@ test("T-t5: el puntero puede pasar al tooltip sin que desaparezca (WCAG 1.4.13 p
 
 test("T-t5: un ID corto no se trunca ni lleva tooltip; el tooltip cabe en el viewport y no usa title nativo", async ({ page }) => {
   await montar(page);
-  await expect(page.locator("#id-corto [aria-hidden=true]")).toHaveText("FX-L1-S01");
+  await expect(page.locator("#id-corto")).toHaveText("FX-L1-S01"); // cabe entero: un solo texto, sin duplicado ni tooltip
   await page.locator("#id-corto").focus();
   await expect(page.locator("#tooltip")).toBeHidden();
   await page.locator("#id-largo").focus();

@@ -17,12 +17,14 @@ export function truncarMedio(texto: string, ini = INI, fin = FIN): string {
  */
 export function idTruncado(completo: string, atributos: Record<string, string | number | boolean | null | undefined> = {}): HTMLElement {
   const corto = truncarMedio(completo);
+  const clase = `trunc trunc-medio mono${atributos.class ? ` ${atributos.class}` : ""}`;
+  if (corto === completo) return el("span", { ...atributos, class: clase }, completo); // cabe entero: un solo texto, sin duplicado para lectores
   const nodo = el(
     "span",
-    { ...atributos, class: `trunc trunc-medio mono${atributos.class ? ` ${atributos.class}` : ""}`, tabindex: "0", "data-completo": completo },
+    { ...atributos, class: clase, tabindex: "0", "data-completo": completo },
     el("span", { "aria-hidden": "true" }, corto),
     el("span", { class: "solo-lectores" }, completo),
   );
-  if (corto !== completo) adjuntarTooltip(nodo, completo);
+  adjuntarTooltip(nodo, completo);
   return nodo;
 }

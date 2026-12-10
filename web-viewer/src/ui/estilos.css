@@ -221,3 +221,15 @@ button.vista-tarjeta img { display: block; width: 160px; height: 90px; max-width
   button, select, input[type="text"], textarea { border: 1px solid ButtonText; }
   button[aria-pressed="true"], button[role="tab"][aria-selected="true"] { border-bottom: 3px solid HighlightText; }
 }
+/* rejilla de propiedades (T9): 3 columnas nombre / valor / unidad; cifras tabulares a la derecha; categorías plegables */
+.prop-cabecera { display: flex; align-items: center; gap: var(--esp-2); flex-wrap: wrap; }
+details.categoria { margin: var(--esp-3) 0; border-top: 1px solid var(--border); }
+details.categoria > summary { cursor: pointer; padding: var(--esp-2) 0; font-size: var(--fs-12); font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+table.rejilla-prop { width: 100%; border-collapse: collapse; table-layout: fixed; }
+table.rejilla-prop .c-nombre { width: 38%; }
+table.rejilla-prop .c-unidad { width: 3.5rem; }
+table.rejilla-prop th.prop-nombre { text-align: left; font-weight: 400; font-size: var(--fs-12); color: var(--text-muted); overflow-wrap: anywhere; }
+table.rejilla-prop td.prop-valor { font-size: var(--fs-13); overflow-wrap: anywhere; }
+table.rejilla-prop td.prop-valor.num { text-align: right; font-variant-numeric: tabular-nums slashed-zero; }
+table.rejilla-prop td.prop-unidad { font-size: var(--fs-12); color: var(--text-muted); }
+table.rejilla-prop th, table.rejilla-prop td { height: var(--h-fila); padding: var(--esp-1) var(--esp-2); border-bottom: 1px solid var(--border); vertical-align: top; }
