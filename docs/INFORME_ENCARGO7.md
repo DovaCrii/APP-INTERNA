@@ -1,7 +1,55 @@
 # Informe del encargo 7 — Visor v3 (look & feel de ingeniería)
 
-Estado: EN CURSO (rama local `encargo-10-visor-v3`, worktree `D:\I+D\APP-INTERNA-v3`, sin push ni PR). Modelo ejecutor: `claude-sonnet-5-5`.
-Ficha: `docs/ux/FICHA_VISOR_V3.md`. Este informe se completa al cierre; aquí queda la tabla pedida antes de T6.
+Estado: CERRADO, pendiente de la revisión de diseño de Opus (rama local `encargo-10-visor-v3`, worktree `D:\I+D\APP-INTERNA-v3`, sin push ni PR). Modelo ejecutor: `claude-sonnet-5-5`.
+Ficha: `docs/ux/FICHA_VISOR_V3.md`. La tabla pedida antes de T6 queda al final de la sección «Tabla T-v3 → T-t».
+
+## Resumen
+Modelo ejecutor: `claude-sonnet-5-5`. Todas las tareas de la ficha (T1 a T15 y T-t0 a T-t10) implementadas, un commit local por tarea (T12 y T13 comparten commit; T-t9 y T-t10 también). Sin push ni PR. No se tocaron `contracts/`, `server/`, `worker/`, `scripts/`, `reglas.py`, `geo-core`, ADR existentes, `CLAUDE.md` ni `.claude/settings.json` (solo cambian `web-viewer/`, `docs/`, `knowledge/`, `.gitignore` y `pixi.toml`).
+Efecto sobre coordenadas, unidades y precisión: ninguno en el código de escena (ADR 0004 intacto). Cambia el tamaño del lienzo.
+
+## Conteos antes / después
+| Comando | Antes (línea base T1) | Después | Observación |
+|---|---|---|---|
+| `pixi run lint` | verde | verde | |
+| pytest (sin e2e) | 341 passed, 1 skipped | 341 passed, 1 skipped | El usuario mencionó 168 (cifra de ESTADO tras el encargo 9); lo medido en esta rama es 341 porque incluye H1/H1b. Discrepancia declarada |
+| Vitest | 409 (15 archivos) | 623 (28 archivos) | +214 |
+| Playwright (`e2e-visor`) | 111 | 200 | +89; algunos E2E v2 se adaptaron (ver desviaciones) |
+| `pixi run build-visor` | verde | verde | |
+| `git status` tras e2e-visor | limpio | limpio | fixtures deterministas |
+| `npm audit` | | 0 vulnerabilidades | dependencias nuevas: íconos Tabler y `@fontsource/jetbrains-mono` (registradas en `docs/VERSIONES.md`) |
+`pixi run e2e` (Django) no se ejecutó: el encargo no tocó `server/`, `worker/`, `contracts/` ni `scripts/` (comprobado con `git diff --stat` desde T1). `pixi run bench` no se pidió.
+
+## Lienzo medido
+1280×800, densidad compacta: **692×644** (v2: 760×692). Fracción del área de la ventana: defecto ≈43,5 %; un dock lateral cerrado ≈63,9 %; modo lienzo ≈80,5 % (la ficha preveía ≈85 %: no se alcanza, declarado; se interpretó «≥60 % / ≥80 %» como un dock cerrado ≥60 % y modo lienzo ≥80 % [S]).
+Densidad: compacta = control 28, fila 24, banda 40; cómoda = 36/32/56; `pointer:coarse` = 44. Árbol a 1920×1080 en compacta: ≥25 filas visibles (medido sobre el Árbol, porque la tabla del dock inferior no las alberga).
+
+## Resultado de T-t0 (rasgos OpenType reales de Inter latín 400/600)
+Trae `calt ccmp dnom frac locl numr pnum tnum`. No trae `zero`, `ss02`, `cv05` ni `c2sc`: `slashed-zero` es inerte y no se afirma cero con barra; `tnum` funciona; el peso 500 cae a 400. Detalle en `docs/ux/ADDENDUM_TIPOGRAFIA_v3.md`.
+
+## Pruebas nuevas relevantes
+`estados`, `tooltip`, `cinta`, `docks`, `propiedades`, `tabla`, `barra-estado`, `atajos`, `densidad`, `legibilidad`, `daltonismo`, `a11y-v3` (E2E); `tipografia`, `contraste-roles`, `formato`, `truncar`, `tabla`, `densidad`, `daltonismo`, `glosario`, `atajos-doc`, `sin-innerhtml` (Vitest). Cada criterio medible lleva control negativo. Razones de contraste: jerarquía text > muted > subtle >= 4,5 en 7 superficies y ambos temas; PROHIBIDOS `accent-text` sobre `surface-2` (4,35) y `accent` sobre `surface-2` (2,98).
+Paleta categórica: ΔE76 mínimo >= 10 (FIXTURE) en visión normal, protan y deutan simulados (Machado 2009); es una distancia de color simulada, no una afirmación de aptitud para daltónicos.
+axe: 0 violaciones en cada pestaña, panel, tooltip, divisor y menú, en compacta y cómoda y ambos temas. Cero `innerHTML` en `src/` y cero literales de color fuera de `tokens.css` (se eliminó la excepción `HEREDADOS`; luces y ViewCube pasan a tokens).
+Capturas «antes», «después» y «tipo» en `web-viewer/capturas/` (no versionadas).
+
+## Desviaciones y decisiones de interpretación (para revisión de Opus)
+1. Los seis campos de la caja de sección se quedan en el dock Capas; la cinta Corte lleva solo comandos.
+2. Los controles completos del boceto (incluido `#sel-snap`) se quedan en el inspector Boceto; en la cinta Snap es cíclico.
+3. «Mensajes» del dock inferior queda oculto (D6): la ficha no define su contenido (pregunta de diseño abierta).
+4. La línea de comandos `#entrada-num` va en la cabecera del dock inferior [S]; la ficha no precisa la ubicación.
+5. «Mover a» no persiste la ubicación (solo memoria de sesión). Presets de Ancho [S]: 200/260/400 izquierdo y 260/320/440 derecho.
+6. Solo D activa la pestaña Boceto de la cinta (M no activa Medir). Esc queda global; los atajos de una tecla solo valen con foco en el lienzo.
+7. La pestaña se llama «Árbol» (v2: «Estructura»); Leyenda pasa al dock inferior.
+8. Agrupación de miles desde 1.000 [S]; la copia técnica usa punto y no agrupa miles.
+9. Contraste: se subieron las superficies de selección (`--sel-bg`, `--hover-bg`, `--pulsado-bg`) para cumplir la jerarquía; el enlace de fila seleccionada pasa a color de texto (`--primary` sobre `--sel-bg` daba 4,09).
+10. UX-1 pasa a 692×644 y UX-6b a 260/320 por mandato de la ficha; UX-6 cambió de `box-shadow` a `border-bottom` de 3 px.
+11. Barra de estado y título: pasan a envolver y ceder ancho (`flex-wrap`, elipsis con tooltip) para cumplir 1024 px sin ocultar E, N, EL, EPSG, datum ni la insignia; el plegado del dock inferior mide con variable en rem.
+12. Paleta categórica: se mantuvo el matiz de Okabe-Ito pero se ajustó la luminancia a la ventana del 3:1 de ambos temas (el amarillo y el celeste originales no pasan); el octavo color es pizarra en lugar del negro. Los colores de datos no cambian con el tema.
+13. Tooltip y menús emergentes se montan dentro de `<main>` (axe «region»).
+14. Varios E2E v2 se acotaron a los docks o abren antes el dock inferior (cambia el lienzo); sin cambiar tolerancias.
+
+## Límites
+No se afirma: «sin regresiones», paridad con productos comerciales, FPS, accesibilidad completa, uso con lector de pantalla, iPad, WCAG AA global, APCA ni aptitud para daltónicos. Los umbrales ΔE76 >= 10 y los presets de ancho son FIXTURE o suposición pendientes de validación del usuario. El orden de F6 y la cinta se probaron con teclado en Chrome; no con otros navegadores.
 
 ## Tabla «T-v3 → T-t que la modifica» (entregada antes de T6)
 Cada tarea de layout hereda los criterios de las tareas tipográficas posteriores; el orden de ejecución es T1–T6, T-t0–T-t5, T7–T13, T-t6, T-t7, T-t8, T14, T-t9, T15, T-t10.
