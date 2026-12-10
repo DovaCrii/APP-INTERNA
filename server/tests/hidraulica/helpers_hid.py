@@ -61,3 +61,37 @@ def datos_de(obj, ruta=""):
     elif isinstance(obj, list):
         for i, v in enumerate(obj):
             yield from datos_de(v, f"{ruta}/{i}")
+
+
+def red_sint(n: int, semilla: int, q_min: float, q_max: float) -> dict:
+    """Red sintética 1D de agua (árbol + cuerdas, nodo 0 de carga fija). Todo valor es FIXTURE.
+
+    Misma construcción que `bench/run.py::red_hidraulica_sintetica`, pero con el rango de demanda por
+    nodo (m3/s) como parámetro. Un nodo de cada dos tiene demanda uniforme en [q_min, q_max].
+    """
+    import numpy as np
+
+    rng = np.random.default_rng(semilla)
+    n_nodos = int(n * 0.7)
+    desde = list(rng.integers(0, np.arange(1, n_nodos)))
+    hasta = list(range(1, n_nodos))
+    pares = set(zip(desde, hasta, strict=True))
+    while len(desde) < n:
+        a, b = sorted(rng.choice(n_nodos, size=2, replace=False))
+        if (a, b) not in pares:
+            pares.add((a, b))
+            desde.append(int(a))
+            hasta.append(int(b))
+    m = len(desde)
+    demanda = np.where(rng.random(n_nodos) < 0.5, rng.uniform(q_min, q_max, n_nodos), 0.0)
+    demanda[0] = 0.0
+    return {
+        "desde": np.array(desde, dtype=int),
+        "hasta": np.array(hasta, dtype=int),
+        "n_nodos": n_nodos,
+        "L": rng.uniform(20.0, 200.0, m),
+        "D": rng.choice([0.063, 0.08, 0.1, 0.15], m),
+        "eps": np.full(m, 1.5e-6),
+        "K": rng.uniform(0.0, 1.0, m),
+        "demanda": demanda,
+    }
