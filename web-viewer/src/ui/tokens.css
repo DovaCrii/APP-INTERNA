@@ -164,6 +164,7 @@
   --h-cinta: calc(var(--h-tabs-cinta) + var(--h-banda));
   --h-dock-inf-plegado: 1.75rem;
   --h-fila: 1.5rem;
+  --w-riel: 1.75rem; /* riel de pestañas del dock lateral oculto (modos «uno» y «hojas»; D-3) */
   --h-cabecera-tabla: 1.5rem;
   --divisor-w: 0.25rem;
   --icono: 1.25rem;

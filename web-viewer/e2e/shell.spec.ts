@@ -201,12 +201,15 @@ test("T6: entre 1024 y 1279 px solo hay un dock lateral abierto; abrir uno cierr
   await page.setViewportSize({ width: 1100, height: 760 });
   await abrir(page);
   let s = await shell(page);
-  expect([s.visibles.izq, s.visibles.der, s.visibles.modo]).toEqual([true, false, "uno"]);
+  expect([s.visibles.izq, s.visibles.der, s.visibles.modo]).toEqual([false, true, "uno"]); // D-3: el dock por defecto es el derecho
+  await expect(page.locator("#panel-izq")).toBeHidden();
+  await ejecutar(page, "dock-izq");
+  s = await shell(page);
+  expect([s.visibles.izq, s.visibles.der]).toEqual([true, false]);
   await expect(page.locator("#panel-der")).toBeHidden();
   await ejecutar(page, "dock-der");
   s = await shell(page);
   expect([s.visibles.izq, s.visibles.der]).toEqual([false, true]);
-  await expect(page.locator("#panel-izq")).toBeHidden();
   expect((await caja(page, "#lienzo")).width).toBeGreaterThanOrEqual(320);
 });
 

@@ -68,6 +68,10 @@ export class Pestanas {
     return this.botones.has(id);
   }
 
+  etiquetas(): Array<{ id: string; etiqueta: string }> {
+    return this.defs.map((d) => ({ id: d.id, etiqueta: d.etiqueta }));
+  }
+
   ids(): string[] {
     return this.defs.map((d) => d.id);
   }

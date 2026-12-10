@@ -95,8 +95,17 @@ button.btn-icono .icono { width: var(--icono); height: var(--icono); }
   top: var(--hoja-top, calc(var(--h-titulo) + var(--h-cinta))); bottom: var(--hoja-bottom, calc(var(--h-estado) + var(--h-dock-inf-plegado)));
   max-width: 90vw;
 }
-#app[data-modo-ancho="hojas"] #panel-izq { left: 0; width: var(--w-hoja-izq); }
-#app[data-modo-ancho="hojas"] #panel-der { right: 0; width: var(--w-hoja-der); }
+#app[data-modo-ancho="hojas"] #panel-izq { left: var(--w-riel); width: var(--w-hoja-izq); }
+#app[data-modo-ancho="hojas"] #panel-der { right: var(--w-riel); width: var(--w-hoja-der); }
+/* riel de pestañas del dock lateral oculto (D-3): 28 px, pestañas en vertical, 12/400, objetivos >= 24×24 */
+.riel { display: flex; flex-direction: column; align-items: stretch; gap: var(--esp-1); padding: var(--esp-2) 0; background: var(--surface-3); min-width: 0; min-height: 0; overflow: hidden; }
+#riel-izq { grid-area: izq; border-right: 1px solid var(--border); }
+#riel-der { grid-area: der; border-left: 1px solid var(--border); }
+.riel[hidden] { display: none; }
+button.riel-tab { writing-mode: vertical-rl; font-size: var(--fs-12); font-weight: 400; padding: var(--esp-3) var(--esp-1); min-width: var(--objetivo-min); min-height: var(--objetivo-min); border-radius: 0; border-color: transparent; background: transparent; white-space: nowrap; align-self: center; }
+button.riel-tab:hover { background: var(--hover-bg); }
+#riel-izq button.riel-tab[aria-current="true"] { background: var(--surface); border-right: 3px solid var(--tab-activa); }
+#riel-der button.riel-tab[aria-current="true"] { background: var(--surface); border-left: 3px solid var(--tab-activa); }
 button.cerrar-hoja { display: none; flex: none; align-items: center; gap: var(--esp-2); }
 #app[data-modo-ancho="hojas"] button.cerrar-hoja { display: inline-flex; }
 .marca { font-family: var(--font-marca); font-weight: 700; font-size: inherit; line-height: inherit; margin: 0; }

@@ -35,7 +35,7 @@ export const PRESETS_ANCHO = {
 } as const;
 
 /** Anchos fijos de la ficha (px a 16 px de raíz): se usan para calcular el espacio que queda al lienzo. */
-export const FIJOS = { titulo: 32, tabsCinta: 28, banda: 40, bandaComoda: 56, estado: 28, infPlegado: 28, divisor: 4 } as const;
+export const FIJOS = { titulo: 32, tabsCinta: 28, banda: 40, bandaComoda: 56, estado: 28, infPlegado: 28, divisor: 4, riel: 28 } as const;
 
 export interface Ventana {
   w: number;

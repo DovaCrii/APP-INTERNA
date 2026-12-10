@@ -222,6 +222,7 @@ export class App {
       alCambiar: () => {
         this.pintarDocksTitulo();
         this.sincronizarLeidos();
+        this.pintarRieles();
       },
     });
     this.panelMensajes = new PanelMensajes($("mensajes"), this.mensajes, (t) => this.copiarTexto(t), (t) => this.docks.etiquetar("mensajes", t), $("mensajes-vivo"));
@@ -268,6 +269,7 @@ export class App {
     this.iniciarLineaComandos();
     this.pintarDocksTitulo();
     this.pintarDockInfCab();
+    this.pintarRieles();
     this.pintarBarraEstado();
     this.pintarLeyenda();
   }
@@ -638,6 +640,32 @@ export class App {
     }
   }
 
+  /** Pestañas de los rieles (D-3): se reconstruyen solo si cambia el conjunto; un clic abre el panel (en «uno» intercambia docks; en «hojas» abre la hoja). */
+  private pintarRieles(): void {
+    if (!this.shell || !this.docks) return;
+    for (const r of ["izq", "der"] as const) {
+      const riel = $(`riel-${r}`);
+      const items = this.docks.tabs[r].etiquetas();
+      const firma = items.map((i) => `${i.id}:${i.etiqueta}`).join("|");
+      if (riel.dataset.firma !== firma) {
+        riel.dataset.firma = firma;
+        reemplazar(
+          riel,
+          ...items.map((i) => {
+            const b = el("button", { type: "button", class: "riel-tab", "data-riel-tab": i.id }, i.etiqueta);
+            b.addEventListener("click", () => this.abrirPanel(i.id));
+            return b;
+          }),
+        );
+      }
+      const actual = this.docks.tabs[r].actual;
+      for (const b of riel.querySelectorAll<HTMLElement>("button.riel-tab")) {
+        if (b.dataset.rielTab === actual) b.setAttribute("aria-current", "true");
+        else b.removeAttribute("aria-current");
+      }
+    }
+  }
+
   /** Los errores y advertencias dejan de ser «sin leer» cuando la pestaña Mensajes está a la vista. */
   private sincronizarLeidos(): void {
     if (!this.shell || !this.docks) return;
@@ -734,6 +762,7 @@ export class App {
   /** Se invoca cada vez que el shell cambia la disposición: refresca los botones de dock del título. */
   private alCambiarShell(): void {
     this.sincronizarLeidos();
+    this.pintarRieles();
     this.pintarDocksTitulo();
     this.pintarDockInfCab();
   }

@@ -161,13 +161,21 @@ export class Shell {
       izq = l.izq.abierto;
       der = l.der.abierto;
     } else if (modo === "uno") {
-      izq = l.izq.abierto;
-      der = l.der.abierto && !l.izq.abierto;
+      // D-3: en 1024–1279 px el dock por defecto es el derecho (Propiedades); el izquierdo solo si el derecho está plegado
+      der = l.der.abierto;
+      izq = l.izq.abierto && !l.der.abierto;
     } else {
       izq = this.hoja === "izq";
       der = this.hoja === "der";
     }
     return { izq, der, inf: l.inf.abierto, modo };
+  }
+
+  /** Rieles de pestañas (D-3): en los modos «uno» y «hojas» el dock lateral que no se ve deja una tira de 28 px con sus pestañas. */
+  rieles(v: Visibles = this.visibles()): { izq: boolean; der: boolean } {
+    if (this.presentacion || this.lienzo || v.modo === "completo") return { izq: false, der: false };
+    if (v.modo === "hojas") return { izq: true, der: true };
+    return { izq: !v.izq, der: !v.der };
   }
 
   /** Aplica la disposición al DOM: variables CSS en #app, `hidden` en docks y divisores, y atributos ARIA de los divisores. */
@@ -176,14 +184,16 @@ export class Shell {
     const win = this.ventana();
     const l = this.layout;
     const px = (n: number) => `${n}px`;
-    const wIzq = v.izq ? Math.min(l.izq.ancho, limitesAncho("izq", l, win, v.der).max) : 0;
-    const wDer = v.der ? Math.min(l.der.ancho, limitesAncho("der", l, win, v.izq).max) : 0;
+    const rl = this.rieles(v);
+    const winL = { w: win.w - (rl.izq || rl.der ? FIJOS.riel : 0), h: win.h }; // el riel de un dock oculto también resta ancho al lienzo
+    const wIzq = v.izq ? Math.min(l.izq.ancho, limitesAncho("izq", l, winL, v.der).max) : 0;
+    const wDer = v.der ? Math.min(l.der.ancho, limitesAncho("der", l, winL, v.izq).max) : 0;
     const hojas = v.modo === "hojas";
     const lim = limitesAlto(win, this.comoda());
     const alto = v.inf ? Math.min(l.inf.alto, lim.max) : FIJOS.infPlegado;
     const s = this.app.style;
-    s.setProperty("--w-izq", hojas ? "0px" : px(wIzq));
-    s.setProperty("--w-der", hojas ? "0px" : px(wDer));
+    s.setProperty("--w-izq", rl.izq ? "var(--w-riel)" : hojas ? "0px" : px(wIzq));
+    s.setProperty("--w-der", rl.der ? "var(--w-riel)" : hojas ? "0px" : px(wDer));
     s.setProperty("--w-hoja-izq", px(Math.min(l.izq.ancho, win.w * 0.9)));
     s.setProperty("--w-hoja-der", px(Math.min(l.der.ancho, win.w * 0.9)));
     s.setProperty("--w-div-izq", v.izq && !hojas ? "var(--divisor-w)" : "0px");
@@ -196,6 +206,8 @@ export class Shell {
     this.app.dataset.dockInf = v.inf ? "abierto" : "plegado";
     $("panel-izq").hidden = !v.izq;
     $("panel-der").hidden = !v.der;
+    $("riel-izq").hidden = !rl.izq;
+    $("riel-der").hidden = !rl.der;
     $("div-izq").hidden = !v.izq || hojas;
     $("div-der").hidden = !v.der || hojas;
     $("dock-inf").hidden = this.presentacion;
