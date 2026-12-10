@@ -178,6 +178,7 @@ html[data-densidad="comoda"] {
   --h-banda: 3.5rem;
   --h-fila: 2rem;
   --h-cabecera-tabla: 2rem;
+  --h-dock-inf-plegado: 2.375rem; /* D-7: cabecera del dock inferior = botón cómodo (2.25rem) + 2 px (la ficha dice 2.25rem, pero su criterio «≥ botón + 2 px» exige 38 px) */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -276,5 +277,6 @@ html[data-densidad="comoda"] {
     --h-titulo: 3rem;
     --h-tabs-cinta: 2.75rem;
     --h-estado: 2.25rem;
+    --h-dock-inf-plegado: 3rem; /* botón táctil 2.75rem + 2 px redondeado a 3rem */
   }
 }

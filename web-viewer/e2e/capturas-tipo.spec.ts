@@ -95,15 +95,18 @@ for (const esquema of ["light", "dark"] as const) {
 }
 
 test.describe("@capturas tipo extras", () => {
-  test("densidad cómoda (claro y oscuro)", async ({ page }) => {
-    for (const esquema of ["light", "dark"] as const) {
+  // D-7: la densidad se FIJA con su estado persistido (no se conmuta con un clic: en la segunda vuelta conmutaba de vuelta a «compacta»)
+  for (const esquema of ["light", "dark"] as const) {
+    test(`densidad cómoda (${esquema})`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: esquema });
+      await page.addInitScript(() => localStorage.setItem("jej.densidad", "comoda"));
       await abrir(page);
-      await page.locator("#densidad").click();
+      const etiqueta = await page.locator("#densidad").innerText();
+      if (etiqueta !== "Densidad: cómoda") throw new Error(`la captura cómoda dice «${etiqueta}»`);
       await page.locator("#dock-inf-alternar").click();
       await page.screenshot({ path: join(DIR, `extra-comoda-${esquema}.png`) });
-    }
-  });
+    });
+  }
   test("raíz de 24 px", async ({ page }) => {
     await abrir(page);
     await page.evaluate(() => (document.documentElement.style.fontSize = "24px"));

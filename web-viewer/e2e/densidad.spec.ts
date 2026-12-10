@@ -32,6 +32,28 @@ test("T13: cómoda: control 36, fila 32, banda 56; la altura de los botones y de
   expect(await alto(page, "#tabla-elementos tbody tr[data-id]")).toBe(32);
 });
 
+test("D-7: en cómoda la cabecera del dock inferior (plegado) contiene sus botones: alto ≥ el del botón + 2 px", async ({ page }) => {
+  await abrir(page);
+  const medir = () =>
+    page.evaluate(() => {
+      const cab = document.getElementById("dock-inf-cab")!.getBoundingClientRect().height;
+      const b = Math.max(...[...document.querySelectorAll<HTMLElement>("#dock-inf-cab button")].map((x) => x.getBoundingClientRect().height));
+      return { cab, b };
+    });
+  await page.locator("#densidad").click();
+  const k = await medir();
+  expect(Math.round(k.b)).toBeGreaterThanOrEqual(36); // los botones de la cabecera usan el control cómodo
+  expect(k.cab, `cabecera ${k.cab} vs botón ${k.b}`).toBeGreaterThanOrEqual(k.b + 2);
+});
+
+test("D-7 negativo: con el token antiguo (1.75rem) en cómoda la cabecera recorta a sus botones", async ({ page }) => {
+  await abrir(page);
+  await page.locator("#densidad").click();
+  await page.addStyleTag({ content: 'html[data-densidad="comoda"] { --h-dock-inf-plegado: 1.75rem !important; }' });
+  const r = await page.evaluate(() => ({ cab: document.getElementById("dock-inf-cab")!.getBoundingClientRect().height, b: Math.max(...[...document.querySelectorAll<HTMLElement>("#dock-inf-cab button")].map((x) => x.getBoundingClientRect().height)) }));
+  expect(r.cab).toBeLessThan(r.b + 2);
+});
+
 test("T13: la elección persiste al recargar y «compacta» quita el atributo", async ({ page }) => {
   await abrir(page);
   await page.locator("#densidad").click();
