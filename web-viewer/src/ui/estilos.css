@@ -100,8 +100,9 @@ button.btn-icono .icono { width: var(--icono); height: var(--icono); }
   top: var(--hoja-top, calc(var(--h-titulo) + var(--h-cinta))); bottom: var(--hoja-bottom, calc(var(--h-estado) + var(--h-dock-inf-plegado)));
   max-width: 90vw;
 }
-#app[data-modo-ancho="hojas"] #panel-izq { left: var(--w-riel); width: var(--w-hoja-izq); }
-#app[data-modo-ancho="hojas"] #panel-der { right: var(--w-riel); width: var(--w-hoja-der); }
+/* C-5: ancho de hoja = min(max(ancho elegido, 26 rem), 90 vw): en rem para que crezca con la raíz */
+#app[data-modo-ancho="hojas"] #panel-izq { left: var(--w-riel); width: min(max(var(--w-hoja-izq), 26rem), 90vw); }
+#app[data-modo-ancho="hojas"] #panel-der { right: var(--w-riel); width: min(max(var(--w-hoja-der), 26rem), 90vw); }
 /* riel de pestañas del dock lateral oculto (D-3): 28 px, pestañas en vertical, 12/400, objetivos >= 24×24 */
 .riel { display: flex; flex-direction: column; align-items: stretch; gap: var(--esp-1); padding: var(--esp-2) 0; background: var(--surface-3); min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
 #riel-izq { grid-area: izq; border-right: 1px solid var(--border); }
@@ -225,6 +226,7 @@ button.dock-menu { flex: none; }
 /* D-13: las pestañas nunca saltan de línea; cada una se encoge y recorta con «…» (tooltip con la etiqueta completa) */
 .pestanas { flex-wrap: nowrap; }
 .pestanas button.pestana { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.pestanas button.pestana[hidden] { display: none; } /* C-5: pestaña fuera de la tira (está en el menú «⋯» del dock) */
 .pestana-texto { display: block; max-width: 100%; }
 /* D-13: fila de capa = casilla | muestra | etiqueta; la etiqueta nunca baja bajo la casilla */
 label.fila-capa { display: grid; grid-template-columns: auto auto 1fr; align-items: center; column-gap: var(--esp-2); min-height: var(--h-fila); }

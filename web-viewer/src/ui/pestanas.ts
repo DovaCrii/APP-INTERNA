@@ -15,16 +15,60 @@ export class Pestanas {
   private botones = new Map<string, HTMLButtonElement>();
   private actualId: string;
   private defs: DefPestana[] = [];
+  private ro: ResizeObserver | null = null;
+  private ajustando = false;
 
   constructor(
     private lista: HTMLElement,
     defs: DefPestana[],
     inicial: string,
     private alCambiar: (id: string) => void = () => {},
+    /** Se llama cuando cambia el conjunto de pestañas ocultas por falta de ancho. */
+    private alAjustar: () => void = () => {},
   ) {
     this.actualId = inicial;
     for (const d of defs) this.agregar(d, undefined, false);
     this.pintar();
+    // C-5: la lista decide qué pestañas caben con >= 4 caracteres; las demás pasan al menú «⋯» del dock
+    if (typeof ResizeObserver !== "undefined") {
+      this.ro = new ResizeObserver(() => this.ajustar());
+      this.ro.observe(lista);
+    }
+  }
+
+  /** Pestañas que no caben (con >= 4 caracteres visibles) y están fuera de la tira: se ofrecen en el menú «⋯» con su nombre completo. */
+  ocultas(): DefPestana[] {
+    return this.defs.filter((d) => this.botones.get(d.id)?.hidden);
+  }
+
+  /** Oculta, desde el final y sin tocar la activa, las pestañas necesarias para que ninguna `.pestana-texto` visible quede truncada con menos de 4 caracteres. */
+  ajustar(): void {
+    if (this.ajustando) return;
+    this.ajustando = true;
+    try {
+      const antes = this.ocultas().map((d) => d.id).join();
+      for (const b of this.botones.values()) b.hidden = false;
+      if (this.lista.clientWidth > 0) {
+        const c = document.createElement("canvas").getContext("2d")!;
+        const pocos = (): boolean =>
+          [...this.botones.values()].some((b) => {
+            const t = b.querySelector<HTMLElement>(".pestana-texto");
+            if (b.hidden || !t) return false;
+            if (t.scrollWidth <= t.clientWidth) return false; // completa: sin elipsis
+            const s = getComputedStyle(t);
+            c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+            return t.clientWidth < 4 * c.measureText("0").width;
+          });
+        const candidatas = this.defs.filter((d) => d.id !== this.actualId).map((d) => d.id).reverse();
+        for (const id of candidatas) {
+          if (!pocos()) break;
+          this.botones.get(id)!.hidden = true;
+        }
+      }
+      if (this.ocultas().map((d) => d.id).join() !== antes) this.alAjustar();
+    } finally {
+      this.ajustando = false;
+    }
   }
 
   /** Añade una pestaña (al final o en `indice`); su panel pasa a ser tabpanel de esta lista. */
@@ -41,7 +85,10 @@ export class Pestanas {
     const i = indice === undefined ? this.defs.length : Math.min(indice, this.defs.length);
     this.defs.splice(i, 0, d);
     this.lista.insertBefore(b, this.lista.children[i] ?? null);
-    if (pintar) this.pintar();
+    if (pintar) {
+      this.pintar();
+      this.ajustar();
+    }
   }
 
   /** Quita una pestaña (no toca el panel); si era la activa pasa a la primera que quede. */
@@ -53,6 +100,7 @@ export class Pestanas {
     this.botones.delete(id);
     if (this.actualId === id) this.actualId = this.defs[0]?.id ?? "";
     this.pintar();
+    this.ajustar();
     return d;
   }
 
@@ -66,6 +114,7 @@ export class Pestanas {
     if (t) t.textContent = texto;
     else b.textContent = texto;
     b.dataset.etiqueta = texto;
+    this.ajustar();
   }
 
   tiene(id: string): boolean {
@@ -89,6 +138,7 @@ export class Pestanas {
     const cambio = id !== this.actualId;
     this.actualId = id;
     this.pintar();
+    this.ajustar(); // la activa nunca queda oculta: si estaba en el menú, desplaza a otra
     if (enfocar) this.botones.get(id)!.focus();
     if (cambio) this.alCambiar(id);
   }
@@ -104,15 +154,16 @@ export class Pestanas {
   }
 
   private alTecla(e: KeyboardEvent, id: string): void {
-    const i = this.defs.findIndex((d) => d.id === id);
+    const vis = this.defs.filter((d) => !this.botones.get(d.id)?.hidden); // las pestañas del menú «⋯» no entran en el recorrido con flechas
+    const i = vis.findIndex((d) => d.id === id);
     let j = -1;
-    if (e.key === "ArrowRight") j = (i + 1) % this.defs.length;
-    else if (e.key === "ArrowLeft") j = (i - 1 + this.defs.length) % this.defs.length;
+    if (e.key === "ArrowRight") j = (i + 1) % vis.length;
+    else if (e.key === "ArrowLeft") j = (i - 1 + vis.length) % vis.length;
     else if (e.key === "Home") j = 0;
-    else if (e.key === "End") j = this.defs.length - 1;
+    else if (e.key === "End") j = vis.length - 1;
     if (j < 0) return;
     e.preventDefault();
     e.stopPropagation();
-    this.seleccionar(this.defs[j].id, true);
+    this.seleccionar(vis[j].id, true);
   }
 }

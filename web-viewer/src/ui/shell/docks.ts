@@ -127,6 +127,7 @@ export class Docks {
   private itemsMenu(r: RegionDock): ItemMenu[] {
     const id = this.tabs[r].actual;
     const items: ItemMenu[] = [];
+    for (const d of this.tabs[r].ocultas()) items.push({ grupo: "Más pestañas", etiqueta: d.etiqueta, accion: () => this.tabs[r].seleccionar(d.id, true) }); // C-5: las que no caben con >= 4 caracteres
     if (id) for (const d of ["izq", "der", "inf"] as const) if (d !== r) items.push({ grupo: "Mover a", etiqueta: NOMBRE_REGION[d], accion: () => this.mover(id, d) });
     if (r !== "inf") {
       const actual = this.o.anchoActual(r);

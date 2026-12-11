@@ -1,6 +1,7 @@
 // Shell del visor v3 (T6): aplica la disposición (docks, divisores, modo lienzo, presentación, hojas bajo 1024 px) al DOM y recorre las 7 regiones con F6.
 // El lienzo es la única fila/columna «1fr»: el shell solo escribe variables CSS en #app.
 import { icono } from "../iconos";
+import { adjuntarTooltip } from "../tooltip";
 import { Divisor } from "./divisor";
 import {
   ajustar,
@@ -100,7 +101,11 @@ export class Shell {
   /** D-1: botón «Cerrar panel» en la cabecera de cada hoja, Esc que la cierra y medición de sus bordes reales. */
   private iniciarHojas(): void {
     for (const b of document.querySelectorAll<HTMLButtonElement>("button[data-cerrar-hoja]")) {
-      b.replaceChildren(icono("cerrar"), document.createTextNode("Cerrar panel"));
+      // C-5: solo ícono (×) con nombre accesible y tooltip; el texto «Cerrar panel» ocupaba 115 px de la cabecera de la hoja
+      b.replaceChildren(icono("cerrar"));
+      b.setAttribute("aria-label", "Cerrar panel");
+      b.classList.add("btn-icono");
+      adjuntarTooltip(b, "Cerrar panel");
       b.addEventListener("click", () => this.cerrarHoja());
     }
     for (const id of ["panel-izq", "panel-der"] as const) {

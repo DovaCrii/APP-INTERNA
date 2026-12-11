@@ -27,7 +27,7 @@ test("D-13: con la raíz en 24 px ninguna pestaña de dock queda fuera de la pri
 
 test("D-13 negativo: con flex-wrap: wrap y sin encogimiento la medición detecta pestañas en una segunda fila", async ({ page }) => {
   await raiz24(page);
-  await page.addStyleTag({ content: ".pestanas { flex-wrap: wrap !important; } .pestanas button.pestana { flex: none !important; }" });
+  await page.addStyleTag({ content: ".pestanas { flex-wrap: wrap !important; } .pestanas button.pestana { flex: none !important; display: inline-flex !important; }" }); // C-5: también muestra las pestañas que pasaron al menú «⋯»
   expect((await fueraDePrimeraFila(page)).length).toBeGreaterThan(0);
 });
 
@@ -43,7 +43,9 @@ test("D-13: la pestaña recortada conserva su etiqueta completa en el DOM y en e
     await page.waitForTimeout(700);
     await expect(page.locator("#tooltip")).toContainText(x.txt);
   }
-  expect(r.length).toBeGreaterThan(0); // con 24 px al menos una pestaña de los docks se recorta
+  // C-5: con 24 px una pestaña se recorta (con >= 4 caracteres) o, si no cabe así, pasa al menú «⋯» del dock
+  const enMenu = await page.locator("#tabs-izq [role=tab][hidden], #tabs-der [role=tab][hidden]").count();
+  expect(r.length + enMenu).toBeGreaterThan(0);
 });
 
 test("D-13: cada fila de capa es casilla | muestra | etiqueta en una sola línea, con la raíz en 24 px", async ({ page }) => {
