@@ -798,6 +798,7 @@ export class App {
 
   /** Se invoca cada vez que el shell cambia la disposición: refresca los botones de dock del título. */
   private alCambiarShell(): void {
+    if (this.shell && this.cinta) this.cinta.plegar(this.shell.lienzo);
     this.sincronizarLeidos();
     this.pintarRieles();
     this.pintarDocksTitulo();

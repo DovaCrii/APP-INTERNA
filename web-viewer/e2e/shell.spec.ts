@@ -230,20 +230,19 @@ test("T6: bajo 1024 px los docks son hojas superpuestas que no cambian el tamañ
   await expect(page.locator("#panel-izq")).toBeHidden();
 });
 
-// Medición del lienzo (ficha 7c): modo lienzo, 2 densidades × 3 resoluciones; área de #lienzo / ventana. Los 6 valores (1 decimal) se acumulan en test-results/lienzo.json
-// (cada prueba lee y fusiona el archivo: Playwright reinicia el worker tras un fallo, así que no se puede acumular en memoria).
+// Medición del lienzo (fichas 7c/7d): modo lienzo con la banda de la cinta plegada, 2 densidades × 3 resoluciones; área de #lienzo / ventana >= 80,0 %.
+// Los 6 valores (1 decimal) se acumulan en mediciones/lienzo.json (no versionada; test-results se vacía en cada corrida): cada prueba lee y fusiona el archivo
+// porque Playwright reinicia el worker tras un fallo y no se puede acumular en memoria.
 const RESOLUCIONES = [
   { w: 1280, h: 800 },
   { w: 1920, h: 1080 },
   { w: 1024, h: 768 },
 ] as const;
-// Combinaciones medidas que hoy NO llegan a 80,0 % (ver informe): se marcan como fallo esperado hasta que Opus decida el ajuste de diseño; si alguna pasa, la prueba avisa.
-const BAJO_80 = new Set(["comoda 1280x800", "compacta 1024x768", "comoda 1024x768"]);
 
 function registrarLienzo(clave: string, valor: number): void {
-  mkdirSync("test-results", { recursive: true });
-  const f = "test-results/lienzo.json";
-  const previo = existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : { unidad: "% del área de la ventana (modo lienzo)", valores: {} };
+  mkdirSync("mediciones", { recursive: true });
+  const f = "mediciones/lienzo.json";
+  const previo = existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : { unidad: "% del área de la ventana (modo lienzo, banda de la cinta plegada)", valores: {} };
   previo.valores[clave] = valor;
   writeFileSync(f, JSON.stringify(previo, null, 2));
 }
@@ -256,12 +255,11 @@ async function medirLienzo(page: Page) {
   });
 }
 
-test.describe("C-lienzo (7c): área del lienzo en modo lienzo >= 80,0 %", () => {
+test.describe("R-1 (7d): área del lienzo en modo lienzo >= 80,0 %", () => {
   for (const dens of ["compacta", "comoda"] as const) {
     for (const r of RESOLUCIONES) {
       const clave = `${dens} ${r.w}x${r.h}`;
       test(`${dens} ${r.w}×${r.h}`, async ({ page }) => {
-        test.fail(BAJO_80.has(clave), "no llega a 80,0 %: decisión de diseño pendiente (informe, INFORME_ENCARGO7)");
         await page.setViewportSize({ width: r.w, height: r.h });
         if (dens === "comoda") await page.addInitScript(() => localStorage.setItem("jej.densidad", "comoda"));
         await abrir(page);
@@ -276,6 +274,50 @@ test.describe("C-lienzo (7c): área del lienzo en modo lienzo >= 80,0 %", () => 
       });
     }
   }
+
+  test("la banda desplegada se superpone sin cambiar el rect de #lienzo; Esc cierra y devuelve el foco a la pestaña", async ({ page }) => {
+    await abrir(page);
+    await tecla(page, "h");
+    await page.waitForTimeout(300);
+    await expect(page.locator("#cinta-banda")).toBeHidden();
+    await expect(page.locator("#cinta-salir-lienzo")).toBeVisible();
+    await expect(page.locator("#cinta-salir-lienzo")).toHaveText("Salir del modo lienzo (H)");
+    const plegado = await caja(page, "#lienzo");
+    await page.locator("#cinta-tab-modelo").click();
+    await expect(page.locator("#cinta-banda")).toBeVisible();
+    expect(await page.locator("#cinta-banda").evaluate((e) => getComputedStyle(e).position)).toBe("absolute");
+    const desplegado = await caja(page, "#lienzo");
+    for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(desplegado[k] - plegado[k]), `rect.${k}`).toBeLessThanOrEqual(0.5);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#cinta-banda")).toBeHidden();
+    await expect(page.locator("#cinta-tab-modelo")).toBeFocused();
+    // F10 la abre con el foco en la pestaña activa; clic fuera la cierra; ejecutar un comando la cierra
+    await page.keyboard.press("F10");
+    await expect(page.locator("#cinta-banda")).toBeVisible();
+    await expect(page.locator("#cinta-tab-modelo")).toBeFocused();
+    await page.locator("#cabecera").click({ position: { x: 4, y: 4 } });
+    await expect(page.locator("#cinta-banda")).toBeHidden();
+    await page.locator("#cinta-tab-vista").click();
+    await page.locator('#barra-cad [data-cmd="zoom-ext"]').click();
+    await expect(page.locator("#cinta-banda")).toBeHidden();
+    const final = await caja(page, "#lienzo");
+    for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(final[k] - plegado[k]), `rect.${k}`).toBeLessThanOrEqual(0.5);
+    // «Salir del modo lienzo (H)» devuelve la cinta completa
+    await page.locator("#cinta-salir-lienzo").click();
+    await expect(page.locator("#cinta-banda")).toBeVisible();
+    await expect(page.locator("#cinta-salir-lienzo")).toBeHidden();
+    expect((await shell(page)).lienzo).toBe(false);
+  });
+
+  test("negativo: con la banda forzada visible (en flujo) el área baja de 80,0 % (cómoda 1280×800)", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("jej.densidad", "comoda"));
+    await abrir(page);
+    await tecla(page, "h");
+    await page.addStyleTag({ content: '#app[data-paneles="ocultos"] { grid-template-rows: minmax(var(--h-titulo), auto) var(--h-cinta) minmax(0, 1fr) var(--h-dock-inf, var(--h-dock-inf-plegado)) minmax(var(--h-estado), auto) !important; } #cinta-banda { display: flex !important; position: relative !important; }' });
+    await page.waitForTimeout(300);
+    const m = await medirLienzo(page);
+    expect(m.area).toBeLessThan(0.8);
+  });
 
   test("negativo: con el dock inferior abierto el área baja de 80,0 % (1280×800 compacta)", async ({ page }) => {
     await abrir(page);

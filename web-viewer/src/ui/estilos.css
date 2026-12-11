@@ -17,7 +17,10 @@ em, i, cite, dfn, var, address { font-style: normal; }
 /* el título del modelo cede ancho antes de que la barra salte de línea; el texto completo sigue en el DOM */
 #titulo { flex: 1 1 6rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #cinta { grid-area: cin; display: flex; flex-direction: column; min-width: 0; background: var(--surface-2); border-bottom: 1px solid var(--border); position: relative; z-index: 8; }
-#cinta-tabs { flex: none; height: var(--h-tabs-cinta); display: flex; align-items: stretch; gap: var(--esp-1); padding: 0 var(--esp-3); border-bottom: 1px solid var(--border); }
+#cinta-fila { flex: none; display: flex; align-items: stretch; position: relative; }
+#cinta-fila::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; border-bottom: 1px solid var(--border); pointer-events: none; }
+#cinta-tabs { flex: 1 1 auto; min-width: 0; height: var(--h-tabs-cinta); display: flex; align-items: stretch; gap: var(--esp-1); padding: 0 var(--esp-3); border-bottom: 1px solid transparent; }
+#cinta-salir-lienzo { flex: none; align-self: center; height: calc(var(--control-h) - 0.25rem); margin: 0 var(--esp-3) 0 var(--esp-2); padding: 0 var(--esp-3); font-size: var(--fs-12); white-space: nowrap; }
 #cinta-banda { flex: none; height: var(--h-banda); display: flex; align-items: center; padding: 0 var(--esp-3); min-width: 0; position: relative; }
 #panel-izq { grid-area: izq; overflow: auto; background: var(--surface); border-right: 1px solid var(--border); padding: var(--esp-3); min-width: 0; }
 #panel-der { grid-area: der; overflow: auto; background: var(--surface); border-left: 1px solid var(--border); padding: var(--esp-3); min-width: 0; }
@@ -27,6 +30,11 @@ em, i, cite, dfn, var, address { font-style: normal; }
 #lienzo { position: absolute; top: 0; left: var(--w-div-izq, 0px); width: calc(100% - var(--w-div-izq, 0px) - var(--w-div-der, 0px)); height: 100%; display: block; outline: none; }
 #barra-cad { flex: 1 1 0; display: flex; gap: var(--esp-6); align-items: center; min-width: 0; overflow: hidden; flex-wrap: nowrap; }
 #barra-cad[hidden] { display: none; }
+/* R-1 (7d, U5 = 1): en modo lienzo la banda de la cinta se pliega (queda la fila de pestañas con «Salir del modo lienzo (H)»); al pulsar una pestaña, F10 o Alt se despliega
+   superpuesta (position:absolute: el lienzo no cambia de tamaño) y se cierra con Esc, clic fuera o al ejecutar un comando. */
+#app[data-paneles="ocultos"] { grid-template-rows: minmax(var(--h-titulo), auto) calc(var(--h-tabs-cinta) + 1px) minmax(0, 1fr) var(--h-dock-inf, var(--h-dock-inf-plegado)) minmax(var(--h-estado), auto); }
+#cinta[data-plegada="true"] #cinta-banda { display: none; }
+#cinta[data-plegada="true"][data-desplegada="true"] #cinta-banda { display: flex; position: absolute; top: 100%; left: 0; right: 0; z-index: 30; background: var(--surface-2); border-bottom: 1px solid var(--border-strong); box-shadow: var(--elev-pop); }
 /* cinta v3 (T7): pestañas 13 px (600 activa, ancho reservado), grupos separados ≥3× el espacio interno, botones con ícono + etiqueta 12/400 */
 button.tab-cinta { font-size: var(--fs-13); border-radius: 0; border-color: transparent; background: transparent; padding: 0 var(--esp-4); }
 button.tab-cinta:hover:not([aria-selected="true"]) { background: var(--hover-bg); }

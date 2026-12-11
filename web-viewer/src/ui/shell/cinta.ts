@@ -35,6 +35,11 @@ export class Cinta {
   private menu: HTMLElement | null = null;
   private ocultosPorAncho: string[] = [];
   private raf = 0;
+  /** R-1 (7d): en modo lienzo la banda está plegada; `desplegada` la muestra superpuesta (sin cambiar el tamaño del lienzo). */
+  private plegada = false;
+  private desplegada = false;
+  private altSolo = false;
+  private raiz: HTMLElement;
 
   constructor(
     private lista: HTMLElement,
@@ -43,19 +48,47 @@ export class Cinta {
     private puerto: PuertoCinta,
     private alClicRaton: () => void = () => {},
   ) {
+    this.raiz = banda.parentElement as HTMLElement;
     lista.setAttribute("role", "tablist");
     lista.setAttribute("aria-label", "Pestañas de la cinta");
     banda.setAttribute("role", "tabpanel");
     banda.id = banda.id || "cinta-banda";
     for (const p of PESTANAS_CINTA) {
       const b = el("button", { type: "button", role: "tab", id: `cinta-tab-${p.id}`, "aria-controls": banda.id, "data-pestana": p.id, "data-etiqueta": p.etiqueta, class: "pestana tab-cinta" }, p.etiqueta);
-      b.addEventListener("click", () => this.seleccionar(p.id));
+      b.addEventListener("click", () => {
+        if (this.plegada && this.desplegada && this.actualId === p.id) this.cerrarBanda(true);
+        else this.seleccionar(p.id, false, this.plegada);
+      });
       b.addEventListener("keydown", (e) => this.alTeclaTab(e, p.id));
       this.tabs.set(p.id, b);
       lista.appendChild(b);
     }
     this.toolbar = new Toolbar(barra, "Herramientas de la cinta");
+    document.getElementById("cinta-salir-lienzo")?.addEventListener("click", () => {
+      this.puerto.ejecutar("modo-lienzo", false);
+      this.refrescar();
+    });
+    this.raiz.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && this.desplegada) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.cerrarBanda(true);
+      }
+    });
+    // F10 o Alt solo (pulsar y soltar sin otra tecla) despliegan la banda plegada y llevan el foco a la pestaña activa
+    window.addEventListener("keydown", (e) => {
+      this.altSolo = e.key === "Alt";
+      if (e.key === "F10" && this.plegada) {
+        e.preventDefault();
+        this.alternarBanda();
+      }
+    }, true);
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "Alt" && this.altSolo && this.plegada && !e.ctrlKey && !e.shiftKey && !e.metaKey) this.alternarBanda();
+      this.altSolo = false;
+    });
     document.addEventListener("pointerdown", (e) => {
+      if (this.desplegada && !this.raiz.contains(e.target as Node)) this.cerrarBanda(false);
       if (this.menu && !this.menu.contains(e.target as Node) && e.target !== this.mas && !this.mas?.contains(e.target as Node)) this.cerrarMenu(false);
     });
     new ResizeObserver(() => this.programarReflujo()).observe(banda);
@@ -68,8 +101,50 @@ export class Cinta {
     return this.actualId;
   }
 
-  seleccionar(id: PestanaCinta, enfocar = false): void {
+  /** Pliega o restituye la banda (modo lienzo). Al plegar queda solo la fila de pestañas y el botón «Salir del modo lienzo (H)». */
+  plegar(on: boolean): void {
+    if (this.plegada === on) return;
+    this.plegada = on;
+    this.desplegada = false;
+    this.raiz.dataset.plegada = String(on);
+    this.raiz.dataset.desplegada = "false";
+    const salir = document.getElementById("cinta-salir-lienzo");
+    if (salir) salir.hidden = !on;
+    this.programarReflujo();
+  }
+
+  get bandaDesplegada(): boolean {
+    return this.plegada && this.desplegada;
+  }
+
+  private alternarBanda(): void {
+    if (this.desplegada) this.cerrarBanda(true);
+    else {
+      this.abrirBanda();
+      this.tabs.get(this.actualId)!.focus();
+    }
+  }
+
+  private abrirBanda(): void {
+    if (!this.plegada) return;
+    this.desplegada = true;
+    this.raiz.dataset.desplegada = "true";
+    this.programarReflujo();
+  }
+
+  /** Cierra la banda superpuesta; con `devolverFoco` el foco vuelve a la pestaña activa. */
+  cerrarBanda(devolverFoco: boolean): void {
+    if (!this.desplegada) return;
+    this.cerrarMenu(false);
+    this.desplegada = false;
+    this.raiz.dataset.desplegada = "false";
+    ocultarTooltip();
+    if (devolverFoco) this.tabs.get(this.actualId)!.focus();
+  }
+
+  seleccionar(id: PestanaCinta, enfocar = false, desplegar = false): void {
     this.actualId = id;
+    if (desplegar) this.abrirBanda();
     this.cerrarMenu(false);
     ocultarTooltip();
     for (const [pid, b] of this.tabs) {
@@ -148,6 +223,7 @@ export class Cinta {
       if (!teclado) this.alClicRaton();
       this.puerto.ejecutar(c.id, teclado);
       this.refrescar();
+      this.cerrarBanda(teclado);
     });
     adjuntarTooltip(b, () => this.textoTooltip(c));
     return b;
@@ -240,6 +316,7 @@ export class Cinta {
         this.cerrarMenu(true);
         this.puerto.ejecutar(id, true);
         this.refrescar();
+        this.cerrarBanda(true);
       });
       adjuntarTooltip(it, () => this.textoTooltip(c), false); // el ítem ya muestra etiqueta, atajo y motivo; con foco, Esc cerraría primero el tooltip
       return it;

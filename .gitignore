@@ -23,3 +23,4 @@ bench/s1b/resultados/
 
 # Visor v3: capturas de revisión de diseño (no se versionan)
 web-viewer/capturas/
+web-viewer/mediciones/
