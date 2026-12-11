@@ -1640,6 +1640,7 @@ export class App {
   /** Segmentos de la barra de estado: se crean una vez y se actualizan en el sitio (sin role=status que cambie con el cursor; el movimiento no reconstruye nodos). */
   private segmentos: Record<string, HTMLElement> = {};
   private georefValidada: boolean | null = null;
+  private georefEstado = "";
   private claveModelo = "";
   private textoModelo = "";
   private coordCopia: Vec3 | null = null;
@@ -1784,21 +1785,28 @@ export class App {
     poner(sg.epsg, `EPSG: ${epsg ?? SIN_DATO}`);
     poner(sg.datum, `Datum vertical: ${datum ?? SIN_DATO}`);
     // la insignia de georreferencia solo se reemplaza al cambiar de estado (es la única región viva de la barra)
-    if (this.georefValidada !== validada) {
-      this.georefValidada = validada;
-      const nueva = validada
-        ? insignia("ok", "Georreferencia validada", { id: "estado-georef" }, { palabra: "", clase: "badge-ok" })
-        : insignia("aviso", "Georreferencia NO validada", { id: "estado-georef", role: "status" }, { palabra: "", clase: "badge-aviso" });
+    // C-8: sin modelo (error de carga) no hay dato que validar: segmento neutro «Georreferencia: sin dato», sin aviso
+    const sinModelo = this.errorCarga && !this.modelo;
+    const estadoGeo = sinModelo ? "sin" : validada ? "ok" : "aviso";
+    if (this.georefEstado !== estadoGeo) {
+      this.georefEstado = estadoGeo;
+      this.georefValidada = estadoGeo === "sin" ? null : validada;
+      const nueva =
+        estadoGeo === "sin"
+          ? el("span", { id: "estado-georef", class: "georef-sin-dato" }, "Georreferencia: ", sinDato())
+          : validada
+            ? insignia("ok", "Georreferencia validada", { id: "estado-georef" }, { palabra: "", clase: "badge-ok" })
+            : insignia("aviso", "Georreferencia NO validada", { id: "estado-georef", role: "status" }, { palabra: "", clase: "badge-aviso" });
       const previo = document.getElementById("estado-georef");
       if (previo) previo.replaceWith(nueva);
       else sg["georef-lugar"].replaceChildren(nueva);
     }
+    $("viewcube").hidden = sinModelo; // C-8: ViewCube (con su botón Inicio) no se ofrece sin modelo
     const textoSel = this.seleccion.length ? `${this.seleccion.length} · ${truncarMedio(this.seleccion[0])}` : "ninguna";
     const corta = this.nivelBarra >= 1;
     (sg.sel.children[0] as HTMLElement).hidden = !corta;
     (sg.sel.querySelector(".estado-pref") as HTMLElement).className = corta ? "estado-pref solo-lectores" : "estado-pref";
     if (this.selTexto.data !== textoSel) this.selTexto.data = textoSel;
-    const sinModelo = this.errorCarga && !this.modelo;
     const clave = `${this.nivelBarra}|${sinModelo ? "S" : ""}${g?.es_fixture ? 1 : 0}|${this.cfg?.linea ?? ""}|${this.params.version}|${this.modelo?.elementos.length ?? 0}`;
     if (clave !== this.claveModelo) {
       this.claveModelo = clave;

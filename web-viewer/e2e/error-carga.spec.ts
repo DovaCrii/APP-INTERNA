@@ -52,3 +52,33 @@ test("D-6 negativo: con respuesta 200 no aparece el estado de error ni su mensaj
   const lista = await page.evaluate(() => (window as any).__jej.mensajes().lista);
   expect(lista.filter((m: any) => m.nivel === "error")).toHaveLength(0);
 });
+
+// C-8 (ficha 7c): sin modelo la georreferencia es un dato neutro (no un aviso) y el ViewCube con Inicio no se ofrece.
+test("C-8: en error de carga el segmento dice «Georreferencia: sin dato», sin insignia de aviso y sin ViewCube", async ({ page }) => {
+  await page.route(RUTA, (r) => r.fulfill({ status: 404, body: "no" }));
+  await page.goto("/?linea=FX-L1&v=1");
+  await expect(page.locator("#carga-error .carga-tarjeta")).toBeVisible();
+  await expect(page.locator("#estado-georef")).toHaveText("Georreferencia: sin dato");
+  await expect(page.locator("#estado-georef.badge-aviso")).toHaveCount(0);
+  await expect(page.locator("#estado-georef .estado-aviso")).toHaveCount(0);
+  await expect(page.locator("#viewcube")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Home: vista isométrica" })).toBeHidden();
+});
+
+test("C-8 negativo: con respuesta 200 la insignia de georreferencia y el ViewCube vuelven", async ({ page }) => {
+  await page.goto("/?linea=FX-L1&v=1");
+  await page.waitForFunction(() => (window as any).__jej?.listo === true, undefined, { timeout: 30_000 });
+  await expect(page.locator("#estado-georef.badge-aviso")).toHaveCount(1);
+  await expect(page.locator("#viewcube")).toBeVisible();
+});
+
+test("C-8: «Reintentar» con el recurso recuperado devuelve la insignia y el ViewCube", async ({ page }) => {
+  await page.route(RUTA, (r) => r.fulfill({ status: 404, body: "no" }));
+  await page.goto("/?linea=FX-L1&v=1");
+  await expect(page.locator("#estado-georef")).toHaveText("Georreferencia: sin dato");
+  await page.unroute(RUTA);
+  await page.getByRole("button", { name: "Reintentar" }).click();
+  await page.waitForFunction(() => (window as any).__jej?.listo === true, undefined, { timeout: 30_000 });
+  await expect(page.locator("#estado-georef.badge-aviso")).toHaveCount(1);
+  await expect(page.locator("#viewcube")).toBeVisible();
+});
