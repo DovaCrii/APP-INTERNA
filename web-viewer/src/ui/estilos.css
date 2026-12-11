@@ -165,6 +165,8 @@ button:focus-visible, canvas:focus-visible, input:focus-visible, select:focus-vi
 .estado-msg:empty { display: none; }
 .estado-msg .icono { margin-top: 0.15em; }
 .sin-dato { color: var(--text-muted); }
+/* R-4 (7d): sobre la barra de estado (fondo --header) --text-muted no llega a 4,5:1; se usa el secundario de la cabecera */
+#barra-estado .sin-dato, #cabecera .sin-dato { color: var(--on-header-muted); }
 
 #carga { position: absolute; left: var(--esp-4); right: var(--esp-4); top: var(--esp-4); background: var(--header); color: var(--on-header); padding: 6px 10px; border-radius: var(--radio-2); z-index: 5; }
 #carga-barra { height: 4px; width: 0; background: var(--carga-barra); margin-bottom: var(--esp-2); transition: width var(--dur-hover); }

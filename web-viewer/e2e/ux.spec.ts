@@ -87,6 +87,23 @@ for (const esquema of ["light", "dark"] as const) {
   });
 }
 
+for (const esquema of ["light", "dark"] as const) {
+  test(`R-4 (${esquema}): «sin dato» en la barra de estado cumple >= 4,5:1 contra --header (y con --text-muted falla)`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: esquema });
+    // el «sin dato» con clase vive en «Georreferencia: sin dato» (sin modelo); se provoca con un 404 de scene-config
+    await page.route("**/datos/scene-config-v1.json", (r) => r.fulfill({ status: 404, body: "no" }));
+    await page.goto("/?linea=FX-L1&v=1");
+    await expect(page.locator("#estado-georef.georef-sin-dato .sin-dato")).toBeVisible();
+    expect(await page.locator("#barra-estado .sin-dato").count()).toBeGreaterThan(0);
+    exigir(await contrastes(page, ["#barra-estado .sin-dato"]), ["#barra-estado .sin-dato"]);
+    // control negativo (solo en claro: en oscuro --text-muted ya pasa): con el color anterior (--text-muted) la medición falla
+    if (esquema === "dark") return;
+    await page.addStyleTag({ content: "#barra-estado .sin-dato { color: var(--text-muted) !important; }" });
+    const malos = (await contrastes(page, ["#barra-estado .sin-dato"])).filter((m) => m.ratio < 4.5);
+    expect(malos.length, "con --text-muted el contraste debe quedar bajo 4,5:1").toBeGreaterThan(0);
+  });
+}
+
 test("UX-2c control negativo: un nodo #58B7E6 sobre #FFF debe fallar la medición", async ({ page }) => {
   await abrir(page);
   await page.evaluate(() => {
