@@ -1,5 +1,5 @@
 # Ficha Topo-0: sección Topografía, rescate de AeroGeo y flujo al visor
-Autor: Opus 5.5 (planner), 2026-12-11. Resumen fiel guardado por Sonnet 5.5. Estado: **PROPUESTA, pendiente de aprobación del usuario (D-T0…D-T9)**.
+Autor: Opus 5.5 (planner), 2026-12-11. Resumen fiel guardado por Sonnet 5.5. Estado: **APROBADA por el usuario con las recomendaciones D-T0…D-T9 (2026-12-11)**. D-T7 (parámetros y tolerancias con fuente) y D-T8 (C-15) siguen dependiendo del usuario; mientras tanto FIXTURE. Construcción en cola tras fusión de v3 y mvp-base; T13/T14 bloqueadas (wireframe de Opus).
 
 ## Hallazgo principal
 AeroGeo (`D:\I+D\AeroGeo`, MIT © Cristóbal Muñoz — DovaCrii) **no procesa nubes ni terreno**: es un motor GNSS (PPP/PPK), CRS y geoetiquetado de fotos de dron. No hay nada que rescatar para LAS/LAZ/COPC, MDT, curvas, perfiles ni volúmenes: eso se construye con PDAL/GDAL. Lo valioso: coordenadas de base y de control con marco y época, `crs/plano_local` (caso C), catálogo CRS curado, manifiestos `aerogeo/manifiesto@1`. No tiene `.git` (sin commit citable). El complemento QGIS es GPL v2 (descartar). Trae valores numéricos por omisión (choque con CLAUDE.md §3 si se porta). ADR 0028 L16 y ADR 0032 L23 piden integrarlo por manifiesto, no por código.
