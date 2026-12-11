@@ -214,3 +214,42 @@ Las 6 >= 80,0 %. Cruce `canvas.width/dpr == rect.width` (±1 px) cumplido. Negat
 | `v2-medicion.spec.ts --repeat-each=30` | 150 passed |
 Capturas regeneradas con `CAPTURAS=1 CAPTURAS_FASE=despues` (91 pruebas verdes): `web-viewer/capturas/despues/` 11 archivos, `web-viewer/capturas/tipo/` 80 archivos (12 estados × 6 + 8 extras; incluye `modo-lienzo-*` y `modo-lienzo-banda-*`), no versionadas. Sin captura revisada por Opus: no se afirma validación visual, forced-colors completo ni «sin regresiones»; el visor no se declara cerrado.
 
+
+## Revisión 7e (tras la revisión de capturas de 7d)
+Ficha: `docs/ux/FICHA_VISOR_V3_REVISION_7E.md`. Modelo ejecutor: `claude-sonnet-5-5`. Un commit por tarea, sin push. No se tocó `contracts/`, `reglas.py` ni `geo-core`. Efecto en coordenadas, unidades y precisión: ninguno (solo UI y gramática de entrada de texto; U6 acotada solo deja de rechazar números sin ambigüedad).
+
+| Tarea | Estado | Nota |
+|---|---|---|
+| T1 pestaña Mensajes | hecha | `button.pestana` pasa de flex-column a rejilla (ícono y texto en la fila 1; la etiqueta oculta en negrita en la fila 2 de alto 0); nombre accesible por `aria-label` «Mensajes (1), con errores sin leer». Medido en los 6 estados error-carga (2 temas × 3 configuraciones); negativo con flex-direction:column falla |
+| T2 barra sin cortes | hecha | Degradación: texto del modelo, Snap, y «· paneles ocultos» del modo (`data-oculta-modo`); máximo 2 líneas (4 con raíz > 16 px) y sin `.seg` cortado. Aserción en las 80 capturas tipo y en las 2 pruebas de raíz 24 px (a 1280×800 y a 640×400) |
+| T3 U6 acotada | hecha | `RE_AMBIGUO = /^[-+]?[1-9]\d{0,2}\.\d{3}$/`; casos de la ficha en Vitest y «299990.123» en el panel Corte; enmienda 16 en ADR 0027 y en la ficha de correcciones |
+| T4 R-10 | hecha, ver desviaciones | `requiereModelo` en 31 de 50 comandos; golden Vitest; `e2e/sin-modelo.spec.ts` (5 pruebas) |
+| T5 R-2 diseño real | hecha | `e2e/rieles.spec.ts`, 640×400 dsf 2 raíz 16, sin ocultar nada; helpers `medirTextosRiel`/`problemasTextosRiel` en `util.ts` |
+| T6 docs | hecha | Esta sección y ADR 0027 punto 16 |
+
+### Nota U6 (acotada)
+Ambiguo solo si la parte entera puede ser un grupo de miles (1 a 3 dígitos, sin cero inicial). Rechaza «300.010», «1.234», «-1.234», «−1.234», «1 2 3.000», «@5 6 1.500» (y «1.234 2 3», por token). Acepta «0.125», «EL 2242.123», «299990.500», «1234.567», «299990.5», «3.5», «−1,5». «1.234,5» y «1,234.5» siguen rechazados. Reemplaza la desviación 5 de 7d.
+
+### R-10: comandos que requieren modelo (31)
+zoom-ext, enfocar, vista-planta, vista-frontal, vista-lateral, vista-iso, xray, guardar-vista, corte-alternar, corte-ajustar, corte-restablecer, corte-editar, medir, med-borrar, boceto, herr-ruta, herr-nota, plano-a, plano-h, plano-v, snap-ciclo, rest-e, rest-n, rest-z, rest-orto, rest-perp, bo-entrada, bo-deshacer, bo-cerrar, bo-limpiar, comparar. Exentos (19): proyeccion, presentacion, modo-lienzo, ayuda, restablecer-diseno, abrir-arbol, abrir-capas, abrir-vistas, abrir-propiedades, abrir-tabla, abrir-leyenda, med-copiar, bo-exportar, cmp-ver-a, cmp-ver-b, dock-izq, dock-inf, dock-der, esc. Los 50 ids existen tal cual en `comandos.ts`.
+
+### Desviaciones y puntos para Opus
+1. T4: la ficha pide «los 31 visibles en cinta», pero 8 de los 31 no tienen botón (sin `pestana`): rest-e, rest-n, rest-z, rest-orto, rest-perp, bo-entrada, bo-deshacer, bo-cerrar. El E2E comprueba los 23 con botón (cinta y «Más ▾» a 640×400); los 8 restantes solo están cubiertos por el golden y por su atajo. Los 15 exentos con botón no llevan el motivo «sin modelo»; 4 de ellos (med-copiar, bo-exportar, cmp-ver-a, cmp-ver-b) siguen aria-disabled por su motivo propio.
+2. T4: el bloqueo del atajo se aplica solo cuando `requiereModelo` y no hay modelo (no a cualquier comando con otro motivo), para no cambiar el comportamiento existente. Motivo en el código: «no hay modelo cargado» (la cinta antepone «No disponible: »). «Ajustar a selección» del panel Corte hereda el motivo.
+3. T2: el segmento «Navegación · paneles ocultos» se acorta ocultando solo el sufijo; el texto oculto deja de leerse a lectores de pantalla en ese estado. La degradación ahora también se dispara por segmentos cortados, no solo por exceso de líneas.
+4. T1: se retiró el `<span>` solo-lectores «(con errores sin leer)» a favor de `aria-label`.
+5. T5: pasó a la primera sin cambios de diseño; el riel real a 640×400 muestra Árbol/Capas/Vistas y Propiedades/Medición con texto (el resto en «⋯»).
+6. Los helpers de T5 no se reutilizaron en `riel-separacion.spec.ts` (queda su copia local).
+
+### Backlog v3.1 (no ejecutado)
+U7 coordenadas E/N/EL sin miles en Propiedades (recomendada); banda que tapa ⌂/ViewCube; fondo oscuro del lienzo en tema oscuro; marca corta «LD · LAB» < 48 rem; resaltado de selección más visible; popover con flecha.
+
+### Conteos 7e
+| Comando | Resultado |
+|---|---|
+| `pixi run lint` | verde |
+| pytest | 341 passed, 1 skipped |
+| Vitest | 693 passed (32 archivos) |
+| `pixi run build-visor` | verde |
+| `pixi run e2e-visor` (2 corridas seguidas) | 353 passed; 353 passed |
+Capturas regeneradas con `CAPTURAS=1 CAPTURAS_FASE=despues` (92 pruebas verdes): `web-viewer/capturas/despues/` 11 archivos y `web-viewer/capturas/tipo/` 81 archivos (12 estados × 6 + 9 extras), no versionadas; `capturas/antes/` (11) no es línea base. Sin captura revisada por Opus: no se afirma validación visual, forced-colors completo ni «sin regresiones»; el visor no se declara cerrado.
