@@ -27,17 +27,31 @@ export function textoValor(v: unknown): string | null {
 
 const esNumerico = (v: unknown): boolean => typeof v === "number" || (Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === "number"));
 
-interface Fila {
+export interface Fila {
   nombre: string;
   valor: unknown;
   /** Se muestra como identificador truncado al medio (jej_id, GUID, SHA). */
   id?: boolean;
+  /** Número con 3 decimales fijos (coordenadas y vectores en m). */
+  fijo3?: boolean;
 }
 
-function tabla(filas: Fila[], etiqueta: string): HTMLTableElement {
+const EJES_VECTOR = ["E", "N", "EL"];
+
+/** D-2: un vector `*_m` de 3 números se muestra en 3 subfilas E/N/EL, con 3 decimales fijos es-CL y unidad «m» en su columna. */
+function esVectorM(f: Fila): f is Fila & { valor: [number, number, number] } {
+  return /_m$/.test(f.nombre) && Array.isArray(f.valor) && f.valor.length === 3 && f.valor.every((x) => typeof x === "number" && Number.isFinite(x));
+}
+
+/** Expande los vectores `*_m` en subfilas; el resto de las filas pasa igual. */
+export function expandirVectores(filas: Fila[]): Fila[] {
+  return filas.flatMap((f) => (esVectorM(f) ? f.valor.map((x, i) => ({ nombre: `${f.nombre} · ${EJES_VECTOR[i]}`, valor: x, fijo3: true })) : [f]));
+}
+
+function tabla(filasOrig: Fila[], etiqueta: string): HTMLTableElement {
   const cuerpo = el("tbody");
-  for (const f of filas) {
-    const t = textoValor(f.valor);
+  for (const f of expandirVectores(filasOrig)) {
+    const t = f.fijo3 && typeof f.valor === "number" ? formatoEsCL(f.valor, 3) : textoValor(f.valor);
     const celda: Hijo = t === null ? sinDato() : f.id ? idTruncado(t) : t;
     cuerpo.append(
       el(

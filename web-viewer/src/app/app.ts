@@ -10,7 +10,7 @@ import { construirResalte, pickear } from "../models/picking";
 import { CacheLru } from "./cache";
 import { medir, type Medicion } from "../medir/medicion";
 import { formatoTecnico, rotuloCorto, rotuloMedicion } from "../medir/multiple";
-import { aplicarEntrada, parsearEntrada } from "../sketch/entrada-numerica";
+import { AYUDA_ENTRADA, aplicarEntrada, parsearEntrada } from "../sketch/entrada-numerica";
 import { aplicarRestriccion, intersectarPlano, type PlanoTrabajo, type Restriccion } from "../sketch/restricciones";
 import { buscarSnap, type ModoSnap } from "../sketch/snap";
 import { Boceto } from "../sketch/boceto";
@@ -44,8 +44,6 @@ import { formatoEsCL, SIN_DATO, textoCopia } from "../ui/formato";
 import { agregarVista, borrarVista, leerVistas, MINIATURA_ALTO, MINIATURA_ANCHO, type Almacen, type VistaUsuario } from "../ui/vistas-usuario";
 
 const BASE = "/datos";
-/** Formato de la línea de comandos del Boceto (mismo texto en el placeholder y en el mensaje de error). */
-const AYUDA_ENTRADA = "3.5 · -1% · EL 99.9 · dE dN dZ";
 type Modo = "nav" | "medir" | "boceto";
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -1255,7 +1253,10 @@ export class App {
     const b = this.boceto;
     if (!b || !this.modelo) return "sin modelo";
     const e = parsearEntrada(texto);
-    if (e.tipo === "invalida") return `Entrada inválida: ${e.motivo}`;
+    if (e.tipo === "invalida") {
+      this.mensajes.registrar(CATALOGO.entradaInvalida(texto, AYUDA_ENTRADA));
+      return `Entrada inválida: ${e.motivo}`;
+    }
     const prev = this.ultimoPunto();
     const cursor = this.cursorBoceto ?? prev;
     let p: Vec3 | null = null;

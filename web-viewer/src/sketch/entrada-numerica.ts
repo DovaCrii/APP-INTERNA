@@ -1,7 +1,7 @@
 // Entrada numérica del boceto (README §2.7). Gramática cerrada:
 //   `3.5` largo (m)            `-1%` pendiente            `EL 2242.1` cota
 //   `dE dN dZ` incremento      `E N EL` o `@E N EL` punto absoluto
-// Acepta coma o punto decimal. Un triple se interpreta como absoluto si empieza con `@` o si |primer valor| > 1e5 [S].
+// Acepta coma o punto decimal (un solo separador por número) y el signo «−» (U+2212). Rechaza la agrupación de miles («1.234,5», «1,234.5», «1.234.567»). Un triple se interpreta como absoluto si empieza con `@` o si |primer valor| > 1e5 [S].
 import type { Vec3 } from "../geo-core/geo";
 
 export type EntradaParseada =
@@ -23,9 +23,15 @@ function n(s: string): number {
   return Number(s.replace(",", "."));
 }
 
+/** Ayuda de formato que se muestra como marcador del campo y en el aviso de entrada no válida. */
+export const AYUDA_ENTRADA = "3,5 · −1 % · EL 99,9 · dE dN dZ";
+// Más de un separador en un mismo número es agrupación de miles (rechazada, U1 = C).
+const RE_VARIOS_SEP = /\d+[.,]\d*[.,]\d/;
+
 export function parsearEntrada(texto: string): EntradaParseada {
-  const t = texto.trim();
+  const t = texto.trim().replace(/−/g, "-");
   if (t === "") return { tipo: "invalida", motivo: "vacía" };
+  if (RE_VARIOS_SEP.test(t)) return { tipo: "invalida", motivo: "no se admite separador de miles; usa un solo separador decimal (coma o punto)" };
   let m = RE_LARGO.exec(t);
   if (m) return { tipo: "largo", valor_m: n(m[1]) };
   m = RE_PEND.exec(t);

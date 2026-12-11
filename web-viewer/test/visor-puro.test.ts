@@ -28,11 +28,15 @@ describe("entrada numérica (README §2.7)", () => {
     ["300010.5 6000000 99.9", { tipo: "absoluto", p: [300010.5, 6000000, 99.9] }],
     ["@5 6 7", { tipo: "absoluto", p: [5, 6, 7] }],
     ["@ 5 6 7", { tipo: "absoluto", p: [5, 6, 7] }],
+    ["−1 %", { tipo: "pendiente", pct: -1 }],
+    ["3,5", { tipo: "largo", valor_m: 3.5 }],
+    ["EL 99,9", { tipo: "cota", el_m: 99.9 }],
+    ["−0,5 1 2", { tipo: "incremento", d: [-0.5, 1, 2] }],
   ];
   for (const [txt, esperado] of validas) {
     it(`válida: «${txt}»`, () => expect(parsearEntrada(txt)).toEqual(esperado));
   }
-  const invalidas = ["", "abc", "1 2", "1 2 3 4", "EL", "12 %%", "EL 1 2"];
+  const invalidas = ["", "abc", "1 2", "1 2 3 4", "EL", "12 %%", "EL 1 2", "1.234,5", "1,234.5", "1.234.567", "1.234,5 2 3", "EL 2.242,1"];
   for (const txt of invalidas) {
     it(`inválida: «${txt}»`, () => expect(parsearEntrada(txt).tipo).toBe("invalida"));
   }
