@@ -1,12 +1,17 @@
 // Capturas de revisión de diseño (visor v3, T1/T15). Etiqueta @capturas: NO corren en el e2e normal; se lanzan con `pixi run capturas-visor`.
-// Salen a web-viewer/capturas/<CAPTURAS_DIR> (por defecto «antes»); esa carpeta no se versiona. Solo datos sintéticos FIXTURE.
+// Salen a web-viewer/capturas/<CAPTURAS_FASE> (OBLIGATORIA: «antes» o «despues»; sin ella la corrida falla para no sobrescribir la línea base); esa carpeta no se versiona. Solo datos sintéticos FIXTURE.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "@playwright/test";
 import { abrir, clicEn, tecla } from "./util";
 
-const DIR = join(import.meta.dirname, "..", "capturas", process.env.CAPTURAS_DIR ?? "antes");
-mkdirSync(DIR, { recursive: true });
+// C-4 (7c): sin fase explícita no se escribe nada (antes el valor por defecto «antes» sobrescribía la línea base). Solo en modo capturas, para no romper el e2e normal.
+const FASE = process.env.CAPTURAS_FASE;
+if (process.env.CAPTURAS && FASE !== "antes" && FASE !== "despues") {
+  throw new Error("capturas.spec.ts: defina CAPTURAS_FASE=antes|despues (ej. $env:CAPTURAS_FASE='despues')");
+}
+const DIR = join(import.meta.dirname, "..", "capturas", FASE ?? "sin-fase");
+if (process.env.CAPTURAS) mkdirSync(DIR, { recursive: true });
 
 for (const esquema of ["light", "dark"] as const) {
   test.describe(`@capturas ${esquema}`, () => {

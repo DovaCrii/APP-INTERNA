@@ -1,5 +1,5 @@
 // Capturas de revisión de diseño tipo (visor v3 T-t9). Etiqueta @capturas: NO corren en el e2e normal; se lanzan con `pixi run capturas-visor`.
-// Matriz: 2 temas × 3 configuraciones × 7 estados + extras (densidad cómoda, raíz 24 px, forced-colors). Salen a web-viewer/capturas/<CAPTURAS_DIR>
+// Matriz: 2 temas × 3 configuraciones × 10 estados (7 de T-t9 + «corte-pestana», «mensajes-panel», «georref-tras-pulsar» de 7c) + extras (densidad cómoda, raíz 24 px, forced-colors). Salen a web-viewer/capturas/<CAPTURAS_DIR>
 // (por defecto «tipo»); esa carpeta no se versiona. Solo datos sintéticos FIXTURE. No afirma nada: son imágenes para la revisión posterior de Opus.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -48,6 +48,31 @@ const ESTADOS: Estado[] = [
     },
   },
   { id: "error-carga", preparar: async (p) => void (await p.locator("#carga-error .carga-tarjeta").waitFor()) }, // se abre con 404 en scene-config (ver abajo)
+  {
+    id: "corte-pestana",
+    preparar: async (p) => {
+      // en 1024 y a 200 % el dock derecho es una hoja: se abre con el comando de la cinta antes de elegir la pestaña
+      if (!(await p.locator("#panel-der").isVisible())) await p.locator('button[data-cmd="dock-der"]').click();
+      await p.locator("#tab-corte").click();
+      await p.locator("#panel-der").waitFor({ state: "visible" });
+    },
+  },
+  {
+    id: "mensajes-panel",
+    // se abre con el 404 real de scene-config (ver abajo): «Ver mensajes» abre el panel y el filtro queda en «Errores»
+    preparar: async (p) => {
+      await p.locator("#carga-ver-mensajes").click();
+      await p.locator("#mensajes").waitFor({ state: "visible" });
+      await p.locator("#mensajes-filtro").selectOption("error");
+    },
+  },
+  {
+    id: "georref-tras-pulsar",
+    preparar: async (p) => {
+      await p.locator("#estado-georef").click(); // vuelve a registrar el aviso de georreferencia NO validada
+      await p.waitForTimeout(300);
+    },
+  },
   { id: "georref-no-validada", preparar: async (p) => void (await p.locator("#barra-estado").scrollIntoViewIfNeeded()) },
   {
     id: "tooltip-id-truncado",
@@ -79,7 +104,7 @@ for (const esquema of ["light", "dark"] as const) {
       test.use({ colorScheme: esquema, viewport: cfg.viewport, deviceScaleFactor: cfg.dsf });
       for (const est of ESTADOS) {
         test(`${est.id} (${esquema}, ${cfg.id})`, async ({ page }) => {
-          if (est.id === "error-carga") {
+          if (est.id === "error-carga" || est.id === "mensajes-panel") {
             // D-6: el error se provoca con un 404 real sobre scene-config (la línea no cambia las rutas de datos)
             await page.route("**/datos/scene-config-v1.json", (r) => r.fulfill({ status: 404, body: "no" }));
             await page.goto("/?linea=FX-L1&v=1");
@@ -117,6 +142,20 @@ test.describe("@capturas tipo extras", () => {
         await page.locator('button[data-cmd="dock-der"]').click();
         await page.locator("#panel-der").waitFor({ state: "visible" });
         await page.screenshot({ path: join(DIR, `extra-hoja-200-${esquema}.png`) });
+      });
+    });
+  }
+  // C-4: hoja de dock a 200 % con una pieza seleccionada (la hoja muestra Propiedades de FX-L1-S02)
+  for (const esquema of ["light", "dark"] as const) {
+    test.describe(`hoja a 200 % con selección (${esquema})`, () => {
+      test.use({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 });
+      test("hoja derecha con selección", async ({ page }) => {
+        await page.emulateMedia({ colorScheme: esquema });
+        await abrir(page);
+        await page.evaluate(() => (window as any).__jej.seleccionar(["FX-L1-S02"]));
+        await page.locator('button[data-cmd="dock-der"]').click();
+        await page.locator("#panel-der").waitFor({ state: "visible" });
+        await page.screenshot({ path: join(DIR, `extra-hoja-200-con-seleccion-${esquema}.png`) });
       });
     });
   }
