@@ -58,6 +58,7 @@ button.btn-cinta[hidden] { display: none; }
 /* R-7: segmentos ocultos ENTEROS cuando la barra pasaría de 2 líneas (app.ts ocultarSegmentosEnteros): primero el texto del modelo (la insignia FIXTURE queda), luego Snap */
 #barra-estado[data-oculta-modelo] #estado-modelo .trunc { display: none; }
 #barra-estado[data-oculta-snap] #estado-snap { display: none; }
+#barra-estado[data-oculta-modo] #estado-modo .modo-paneles { display: none; } /* T2 (7e): tercer paso de la degradación: «Navegación · paneles ocultos» -> «Navegación» */
 /* C-3: si la selección o el modelo desbordan aun en el nivel reducido, no se recortan: la barra salta de línea (data-envolver lo pone app.ts) */
 #barra-estado[data-envolver] #estado-sel, #barra-estado[data-envolver] #estado-modelo { min-width: max-content; }
 #barra-estado .seg-flex .trunc { flex: 0 1 auto; min-width: 0; }

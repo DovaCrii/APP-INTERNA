@@ -85,4 +85,34 @@ export async function capturaCanvas(page: Page): Promise<Buffer> {
   return page.locator("#lienzo").screenshot();
 }
 
+/** T2 (7e): segmentos `.seg` visibles de la barra de estado con el contenido cortado (scrollWidth > clientWidth + 1), o fuera del rect de la barra. Vacío = ninguno a medias. */
+export async function segmentosCortados(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const barra = document.getElementById("barra-estado")!;
+    const rb = barra.getBoundingClientRect();
+    const malos: string[] = [];
+    for (const s of barra.querySelectorAll<HTMLElement>(".seg")) {
+      if (!s.getClientRects().length) continue;
+      const cortes = [s, ...s.querySelectorAll<HTMLElement>(".trunc")].filter((e) => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1);
+      const r = s.getBoundingClientRect();
+      const fuera = r.left < rb.left - 0.5 || r.right > rb.right + 0.5 || r.top < rb.top - 0.5 || r.bottom > rb.bottom + 0.5;
+      if (cortes.length || fuera) malos.push(`${s.id || s.className}: «${(s.textContent ?? "").trim()}» scrollW=${s.scrollWidth} clientW=${s.clientWidth}${fuera ? " fuera-de-barra" : ""}`);
+    }
+    return malos;
+  });
+}
+
+/** T2 (7e): líneas que ocupa la barra de estado (segmentos visibles agrupados por la altura de su centro). */
+export const lineasBarraEstado = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    const centros: number[] = [];
+    for (const s of document.querySelectorAll<HTMLElement>("#barra-estado > .seg")) {
+      if (!s.getClientRects().length) continue;
+      const r = s.getBoundingClientRect();
+      const cy = r.top + r.height / 2;
+      if (!centros.some((c) => Math.abs(c - cy) <= 4)) centros.push(cy);
+    }
+    return centros.length;
+  });
+
 export { expect };

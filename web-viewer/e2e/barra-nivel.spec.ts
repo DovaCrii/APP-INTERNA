@@ -1,7 +1,7 @@
 // Visor v3 D-10 (ficha 7b): la barra de estado se adapta a su ancho (consulta de contenedor): <72 rem selección corta y modelo «v1 · 18 el.»;
 // <48 rem el modelo se reduce a la insignia FIXTURE. E, N, EL, EPSG, datum e insignia de georreferencia nunca se ocultan ni se truncan a menos de 4 caracteres.
 import { test, type Page } from "@playwright/test";
-import { abrir, expect } from "./util";
+import { abrir, expect, lineasBarraEstado, segmentosCortados, tecla } from "./util";
 
 const visibleTexto = (page: Page, sel: string) =>
   page.locator(sel).evaluate((e) => {
@@ -256,5 +256,34 @@ test.describe("R-7 barra muy estrecha (520×400): se ocultan segmentos enteros, 
     await expect(page.locator("#barra-estado")).not.toHaveAttribute("data-oculta-modelo", /.*/);
     await expect(page.locator("#barra-estado")).not.toHaveAttribute("data-oculta-snap", /.*/);
     await expect(page.locator("#estado-snap")).toBeVisible();
+  });
+});
+
+// T2 (7e): ningún segmento de la barra cortado. Orden de degradación: 1) texto del modelo, 2) Snap, 3) «Navegación · paneles ocultos» -> «Navegación».
+test.describe("T2 modo lienzo a 1280×800-200 (640×400, dsf 2)", () => {
+  test.use({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 });
+  test("en modo lienzo se lee «Sin selección» completo, ningún .seg cortado y <= 2 líneas", async ({ page }) => {
+    await abrir(page);
+    await tecla(page, "h");
+    await page.locator("#cinta-salir-lienzo").waitFor({ state: "visible" });
+    await page.waitForTimeout(300);
+    expect(await visibleTexto(page, "#estado-sel")).toBe("Sin selección");
+    expect(await segmentosCortados(page)).toEqual([]);
+    expect(await lineasBarraEstado(page)).toBeLessThanOrEqual(2);
+    // el tercer paso de la degradación acorta el modo; los dos primeros ya se aplicaron (modelo y Snap)
+    const r = await page.evaluate(() => {
+      const b = document.getElementById("barra-estado")!;
+      return { modelo: "ocultaModelo" in b.dataset, snap: "ocultaSnap" in b.dataset, modo: "ocultaModo" in b.dataset, texto: document.getElementById("estado-modo")!.innerText.replace(/\s+/g, " ").trim() };
+    });
+    if (r.modo) {
+      expect(r.modelo && r.snap, "el modo solo se acorta después de ocultar modelo y Snap").toBe(true);
+      expect(r.texto).toBe("Navegación");
+    } else expect(r.texto).toBe("Navegación · paneles ocultos");
+  });
+  test("negativo: con #estado-sel{max-width:40px} la medición de segmentos cortados falla", async ({ page }) => {
+    await abrir(page);
+    await page.evaluate(() => (window as any).__jej.seleccionar(["FX-L1-S02"]));
+    await page.addStyleTag({ content: "#barra-estado #estado-sel { max-width: 40px !important; min-width: 0 !important; flex: none !important; overflow: hidden; }" });
+    expect((await segmentosCortados(page)).length).toBeGreaterThan(0);
   });
 });

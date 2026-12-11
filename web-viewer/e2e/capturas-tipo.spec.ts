@@ -4,7 +4,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test, type Page } from "@playwright/test";
-import { abrir, clicEn, tecla } from "./util";
+import { abrir, clicEn, expect, lineasBarraEstado, segmentosCortados, tecla } from "./util";
 
 const DIR = join(import.meta.dirname, "..", "capturas", process.env.CAPTURAS_DIR ?? "tipo");
 mkdirSync(DIR, { recursive: true });
@@ -132,6 +132,9 @@ for (const esquema of ["light", "dark"] as const) {
             await abrir(page, "linea=FX-L1&v=1");
           }
           await est.preparar(page);
+          await page.waitForTimeout(150);
+          // T2 (7e): en todos los estados tipo ningún segmento visible de la barra queda cortado ni a medias
+          expect(await segmentosCortados(page), `segmentos de la barra cortados en ${est.id} (${esquema}, ${cfg.id})`).toEqual([]);
           await page.screenshot({ path: join(DIR, `${est.id}-${esquema}-${cfg.id}.png`) });
         });
       }
@@ -183,7 +186,20 @@ test.describe("@capturas tipo extras", () => {
     await abrir(page);
     await page.evaluate(() => (document.documentElement.style.fontSize = "24px"));
     await page.waitForTimeout(400);
+    // T2 (7e): con raíz de 24 px (a 640×400 en la ficha; aquí a la ventana por defecto) la barra no pasa de 4 líneas y ningún segmento queda a medias
+    expect(await segmentosCortados(page), "segmentos cortados con raíz 24 px").toEqual([]);
+    expect(await lineasBarraEstado(page)).toBeLessThanOrEqual(4);
     await page.screenshot({ path: join(DIR, "extra-raiz-24px.png") });
+  });
+  test("raíz de 24 px a 640×400 (1280×800 a 200 %)", async ({ page }) => {
+    await page.setViewportSize({ width: 640, height: 400 });
+    await abrir(page);
+    await page.evaluate(() => (document.documentElement.style.fontSize = "24px"));
+    await page.waitForTimeout(400);
+    // T2 (7e): hasta 4 líneas y ningún segmento a medias
+    expect(await segmentosCortados(page), "segmentos cortados con raíz 24 px a 640×400").toEqual([]);
+    expect(await lineasBarraEstado(page)).toBeLessThanOrEqual(4);
+    await page.screenshot({ path: join(DIR, "extra-raiz-24px-640x400.png") });
   });
   test("forced-colors", async ({ page }) => {
     await page.emulateMedia({ forcedColors: "active" });

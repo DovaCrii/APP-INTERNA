@@ -1796,6 +1796,7 @@ export class App {
       const barra = $("barra-estado");
       delete barra.dataset.ocultaModelo; // R-7: cada evaluación parte con todos los segmentos a la vista
       delete barra.dataset.ocultaSnap;
+      delete barra.dataset.ocultaModo;
       let n = this.nivelFijoPrueba ?? this.nivelMinimoBarra();
       let envolver = false;
       for (;;) {
@@ -1893,13 +1894,24 @@ export class App {
     return centros.length;
   }
 
-  /** R-7 (7d): si aun con el nivel más corto la barra pasa de 2 líneas, se ocultan ENTEROS (display:none por CSS) primero el texto del modelo y luego «Snap».
+  /** T2 (7e): true si algún `.seg` visible de la barra (o su `.trunc`) tiene el contenido cortado (scrollWidth > clientWidth + 1). */
+  private hayCortes(): boolean {
+    return [...$("barra-estado").querySelectorAll<HTMLElement>(".seg")].some((s) => s.getClientRects().length > 0 && [s, ...s.querySelectorAll<HTMLElement>(".trunc")].some((e) => e.getClientRects().length > 0 && e.scrollWidth > e.clientWidth + 1));
+  }
+
+  /** R-7 (7d) / T2 (7e): si aun con el nivel más corto la barra pasa del máximo de líneas (2; 4 con raíz > 16 px) o algún segmento queda cortado, se degrada en este orden y solo hasta que quepa:
+   *  1) texto del modelo, 2) Snap, 3) el segmento de modo pasa de «Navegación · paneles ocultos» a «Navegación». Cada paso oculta ENTERO (display:none por CSS).
    *  E/N/EL, EPSG, datum, georreferencia y la insignia FIXTURE nunca se ocultan; nada queda a medias. */
   private ocultarSegmentosEnteros(barra: HTMLElement): void {
-    if (this.lineasBarra() <= 2) return;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const maxLineas = rem > 16.5 ? 4 : 2;
+    const cabe = () => this.lineasBarra() <= maxLineas && !this.hayCortes();
+    if (cabe()) return;
     barra.dataset.ocultaModelo = "";
-    if (this.lineasBarra() <= 2) return;
+    if (cabe()) return;
     barra.dataset.ocultaSnap = "";
+    if (cabe()) return;
+    barra.dataset.ocultaModo = "";
   }
 
   /** C-10: el primer segmento de cada línea (la barra salta de línea) no lleva separador a su izquierda. Se repite hasta que las marcas se estabilizan (quitar un separador puede mover un segmento). */
@@ -1930,11 +1942,14 @@ export class App {
     const validada = g?.validacion?.estado === "VALIDADO";
     const c = this.cursorEstado;
     if (c) this.coordCopia = c;
-    const modo = `${this.modo === "nav" ? "Navegación" : this.modo === "medir" ? "Medir" : "Boceto"}${this.nav.esOrtografica ? " · paralela" : ""}${this.xray ? " · Rayos X" : ""}${this.panelesOcultos ? " · paneles ocultos" : ""}${this.presentacion ? " · presentación" : ""}`;
+    // T2 (7e): «· paneles ocultos» va en su propio span para que la degradación lo pueda ocultar entero (data-oculta-modo)
+    const modoBase = `${this.modo === "nav" ? "Navegación" : this.modo === "medir" ? "Medir" : "Boceto"}${this.nav.esOrtografica ? " · paralela" : ""}${this.xray ? " · Rayos X" : ""}`;
+    const modoPaneles = this.panelesOcultos ? " · paneles ocultos" : "";
+    const modoFin = this.presentacion ? " · presentación" : "";
     const poner = (nodo: HTMLElement, t: string) => {
       if (nodo.textContent !== t) nodo.textContent = t;
     };
-    poner(sg.modo, modo);
+    if (sg.modo.textContent !== modoBase + modoPaneles + modoFin) sg.modo.replaceChildren(modoBase, ...(modoPaneles ? [el("span", { class: "modo-paneles" }, modoPaneles)] : []), modoFin);
     poner($("estado-coord"), c ? `E ${fmt(c[0])} · N ${fmt(c[1])} · EL ${fmt(c[2])} m` : `E ${SIN_DATO} · N ${SIN_DATO} · EL ${SIN_DATO}`);
     if (this.coordCopia) sg.copiar.removeAttribute("aria-disabled");
     poner(sg.snap, `Snap: ${this.snapModo}`);
