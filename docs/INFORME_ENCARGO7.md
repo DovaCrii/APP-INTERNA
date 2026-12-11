@@ -81,9 +81,9 @@ Modelo ejecutor: `claude-sonnet-5-5`. Ficha: `docs/ux/FICHA_VISOR_V3_CORRECCIONE
 - El panel «Estructura» pasa a llamarse «Árbol» en su h2 (ya era «Árbol» en la pestaña).
 
 ### Desviaciones y decisiones de interpretación
-1. D-7: la ficha indica `--h-dock-inf-plegado` = 2.25rem en cómoda, pero su propio criterio (cabecera >= botón + 2 px) exige 38 px con el control cómodo de 36 px. Se usó 2.375rem (3rem con `pointer:coarse`). Devolver a Opus.
-2. D-10: el criterio «<4 caracteres antes de la elipsis» se mide con un mínimo de segmento (selección 6,5 rem, modelo 6 rem); a 1280 px la selección aún se trunca (10 caracteres visibles), lo que cumple el criterio.
-3. D-11: a 360 px la cabecera desborda 11 px en horizontal; el criterio solo cubre 640×400 (cabecera = `--h-titulo`).
+1. D-7 (aceptada en 7c con 2,375 rem): la ficha indica `--h-dock-inf-plegado` = 2.25rem en cómoda, pero su propio criterio (cabecera >= botón + 2 px) exige 38 px con el control cómodo de 36 px. Se usó 2.375rem (3rem con `pointer:coarse`). Devolver a Opus.
+2. D-10 (interpretación RECHAZADA en 7c; el criterio aplica al valor, no al prefijo; ver C-3): el criterio «<4 caracteres antes de la elipsis» se medía con un mínimo de segmento (selección 6,5 rem, modelo 6 rem).
+3. D-11 (a 360 px fuera del objetivo declarado, 7c): a 360 px la cabecera desborda 11 px en horizontal; el criterio solo cubre 640×400 (cabecera = `--h-titulo`).
 4. D-13/D-15: el texto de cada pestaña va en un `span.pestana-texto` (el `textContent` del botón no cambia); el visto de la casilla se dibuja con bordes CSS porque la máscara SVG en data-URI llevaba `http://` y A13 (build sin URL) la rechaza.
 5. D-15: UX-4 (objetivo >= 24 px) mide la fila (`label`) de la casilla, no el cuadro de 16 px; se añadió el negativo de la casilla sola. Ninguna tolerancia se aflojó.
 6. D-14: Restricción queda como botones dentro de la rejilla (la ficha la lista como parámetro sin fijar el control).
@@ -102,7 +102,7 @@ Modelo ejecutor: `claude-sonnet-5-5`. Ficha: `docs/ux/FICHA_VISOR_V3_CORRECCIONE
 | `pixi run build-visor` | verde | verde |
 
 ### Capturas
-Regeneradas tras D-2/D-5 con `CAPTURAS=1 npx playwright test --grep @capturas` (59 pruebas en verde): `web-viewer/capturas/{antes,despues,tipo}/` (75 archivos, no versionadas), incluidas `tipo/extra-hoja-200-{light,dark}.png`. Pendientes de revisión de diseño por Opus. El área del lienzo en modo lienzo (U2 = A, 80,5 %) no se midió de nuevo; solo pasa el umbral >= 80 % de `shell.spec.ts`.
+Regeneradas tras D-2/D-5 con `CAPTURAS=1 npx playwright test --grep @capturas` (59 pruebas en verde): `web-viewer/capturas/{antes,despues,tipo}/` (70 archivos al momento de ese informe, no 75: error de conteo corregido en 7c; no versionadas), incluidas `tipo/extra-hoja-200-{light,dark}.png`. Pendientes de revisión de diseño por Opus. El área del lienzo en modo lienzo (U2 = A, 80,5 %) no se midió de nuevo; solo pasa el umbral >= 80 % de `shell.spec.ts`.
 
 ### Límites
 No se afirma: «sin regresiones», WCAG AA global, contraste 1.4.11 de casillas nativas (solo de la casilla propia, medido por token), uso con lector de pantalla, ni que el estado de error, la densidad cómoda en oscuro o la pantalla de georreferencia estén validados antes de la revisión de las capturas por Opus.
@@ -122,3 +122,50 @@ Cada tarea de layout hereda los criterios de las tareas tipográficas posteriore
 | T13 densidad | T-t1, T-t6 | la densidad cambia alturas, no tamaños de letra; raíz 150 % |
 | T14 pruebas transversales (axe) | T-t3, T-t6, T-t7 | `forced-colors`, 200 %, coloreo con patrón y etiqueta |
 | T15 capturas y documentos | T-t9, T-t10 | matriz de capturas tipográficas; ADR 0027 y addendum |
+
+## Revisión 7c (correcciones tras la revisión de capturas)
+Ficha: `docs/ux/FICHA_VISOR_V3_REVISION_7C.md`. Modelo ejecutor: `claude-sonnet-5-5`. Un commit por tarea, sin push. No se tocó `contracts/`, `reglas.py` ni `geo-core`. Efecto en coordenadas, unidades y precisión: ninguno (solo UI; C-2 cambia el formato de números `_m` a 3 decimales fijos, no su valor).
+
+| Tarea | Estado | Nota |
+|---|---|---|
+| C-1 forced-colors | hecha | Regla Highlight/HighlightText con especificidad >= la de `estilos.css:221`; E2E en 3 docks y cinta; negativo verificado a mano retirando la regla (la prueba falla). Forced-colors NO se afirma completo: solo la pestaña activa |
+| C-2 unidades | hecha | Unidad desde el nombre original; toda fila `_m` con 3 decimales (un escalar `largo_m` = 12 ahora muestra «12,000»; la prueba E2E de T9 se actualizó) |
+| C-3 D-10 | hecha | Nivel por desborde medido; si aun así desborda, la barra se envuelve (`data-envolver`). A 1280×800 el nivel es 1 (modelo «v1 · 18 el.»), ID completo |
+| C-4 capturas | hecha | `CAPTURAS_FASE` obligatoria; 4 estados nuevos |
+| C-5 pestañas | hecha | «Cerrar panel» en ícono; hoja `min(max(ancho,26rem),90vw)`; pestañas que no caben con 4 caracteres van al «⋯» del dock |
+| C-6 riel | hecha | gap 8 px; desborde al «⋯» del riel (con raíz 24 px a 640×400 el riel mide ~82 px y solo cabe el «⋯») |
+| C-7 título | hecha | «FX-L1 v1» con cabecera <56 rem; la marca cede con elipsis y tooltip |
+| C-8 error | hecha | «Georreferencia: sin dato» neutro; `#viewcube` (con Inicio) oculto |
+| C-9 comando | hecha | `<label>` «Comando» 12 px |
+| C-10 barra | hecha | marca de inicio de línea; «Sin selección» con prefijo oculto |
+| C-11 Ø | hecha | FIXTURE en código y UI |
+| C-12 docs | hecha | Enmiendas D-7, D-10, D-11 y 75→70 |
+
+### Medición del lienzo (modo lienzo, % del área de la ventana; `web-viewer/test-results/lienzo.json`)
+| Densidad | 1280×800 | 1920×1080 | 1024×768 |
+|---|---|---|---|
+| compacta | 80,5 | 85,6 | 77,3 |
+| cómoda | 76,6 | 82,7 | 73,3 |
+Cruce `canvas.width/dpr == rect.width` (±1 px) cumplido en las 6. **NO se cumple >= 80,0 % en 3 de 6** (cómoda 1280×800, compacta y cómoda 1024×768). Esas tres pruebas están marcadas `test.fail` (fallo esperado) hasta que Opus decida el ajuste de diseño; no se tocó el layout para forzarlo. Negativo (dock inferior abierto < 80,0 %) cumplido.
+
+### Desviaciones y puntos para Opus
+1. Lienzo: 3 combinaciones bajo 80,0 % (arriba). Decisión de diseño pendiente.
+2. C-3: la ficha no definía qué hacer si el segmento sigue desbordando en el nivel máximo; se añadió la envoltura de la barra (`min-width: max-content` en selección y modelo). Una segunda línea en la barra reduce el lienzo.
+3. C-3: la prueba D-10 «ancho» pasó a 1920×1080 (a 1280 el nivel 0 ya no es el resultado). Dos pruebas T11 de la barra cambiaron a «Selección: Sin selección» a 1280 (efecto de C-3 + C-10).
+4. C-5: las pruebas D-13 de pestañas se adaptaron (las pestañas ocultas pasan al menú; el negativo las muestra con `display`).
+5. C-6: con raíz 24 px a 640×400 el riel puede quedar solo con el «⋯», incluso ocultando la pestaña activa.
+6. C-7: añadió `.trunc` y tooltip a la marca (el auditor de recortes lo exigía); ese ajuste quedó en el commit de C-9.
+7. C-8: «Inicio» se interpretó como el botón home del ViewCube.
+8. C-4 «georref-tras-pulsar»: la ficha no define qué se ve tras pulsar; la captura es el estado inmediatamente posterior al clic.
+9. D-7 opcional `calc(var(--control-h) + 0.125rem)`: no aplicado.
+10. Intermitencia: `v2-medicion.spec.ts` «T5: texto técnico» falló en la corrida completa y en la primera repetición (L3D=10,178 en vez de 10,000) y luego pasó 3 de 3 y en cada commit de la rama; no se identificó la causa. Hay que tratarla como prueba posiblemente inestable (NV).
+
+### Conteos 7c (una sola corrida de cada comando)
+| Comando | Resultado |
+|---|---|
+| `pixi run lint` | verde |
+| pytest | 341 passed, 1 skipped |
+| Vitest | 661 passed (32 archivos) |
+| `pixi run build-visor` | verde |
+| `pixi run e2e-visor` | 302 passed, 1 failed (la intermitente de v2-medicion), 3 fallos esperados del lienzo contados aparte |
+Capturas regeneradas con `CAPTURAS=1 CAPTURAS_FASE=despues` (79 pruebas verdes): `web-viewer/capturas/despues/` 11 archivos, `web-viewer/capturas/tipo/` 68 archivos (no versionadas). `capturas/antes/` (11 archivos) está sobrescrita y NO es línea base (declarada perdida; no se reconstruye). Total en disco: 90 archivos. Sin captura revisada por Opus: no se afirma validación visual de D-4, D-12 ni D-16, ni «sin regresiones».
