@@ -130,6 +130,7 @@ export class App {
   plano: PlanoTrabajo = "A";
   restriccion: Restriccion = "ninguna";
   pendientePct: number | null = null;
+  /** FIXTURE (C-11, ficha 7c): 110 mm es un valor de ejemplo del boceto, no un dato de ingeniería ni de un proyecto; sin fuente citada. */
   diametro = 110;
   ignorarFondo = false;
   cursorBoceto: Vec3 | null = null;
@@ -1569,7 +1570,8 @@ export class App {
     });
     const selPend = el("select", { id: "sel-pend", "aria-label": "Pendiente predefinida" }, ...opciones([["", "—"], ["0", "0 %"], ["-0.5", "\u22120,5 %"], ["-1", "\u22121 %"], ["-2", "\u22122 %"], ["1", "+1 %"]], this.pendientePct === null ? "" : String(this.pendientePct)));
     selPend.addEventListener("change", () => (this.pendientePct = selPend.value === "" ? null : Number(selPend.value)));
-    const selDiam = el("select", { id: "sel-diam", "aria-label": "Diámetro (mm)" }, ...[63, 90, 110, 160, 200].map((d) => el("option", { selected: d === this.diametro }, String(d))));
+    // FIXTURE (C-11, ficha 7c): la lista 63/90/110/160/200 mm es de ejemplo para el boceto; no proviene de una norma ni de un catálogo citado
+    const selDiam = el("select", { id: "sel-diam", "aria-label": "Diámetro (mm, FIXTURE)" }, ...[63, 90, 110, 160, 200].map((d) => el("option", { selected: d === this.diametro }, String(d))));
     selDiam.addEventListener("change", () => (this.diametro = Number(selDiam.value)));
     const lista = el(
       "ul",
@@ -1594,7 +1596,7 @@ export class App {
         ...param("Snap", selSnap, "sel-snap"),
         ...param("Restricción", el("span", { class: "fila-botones", role: "group", "aria-label": "Restricción" }, ...[["E", "E"], ["N", "N"], ["Z", "Z"], ["perp", "\u27c2"], ["orto", "Orto"]].map(([r, t]) => bt("rest-" + r, t, this.restriccion === r)))),
         ...param("Pendiente", selPend, "sel-pend"),
-        ...param("Ø (mm)", selDiam, "sel-diam"),
+        ...param("Ø (mm, FIXTURE)", selDiam, "sel-diam"),
         ...param("Texto de la nota", el("input", { type: "text", id: "nota-texto", placeholder: "Texto de la nota" }), "nota-texto"),
         ...param("Ruta activa", el("span", { class: "mono", id: "boceto-ruta" }, `${b.activo ? b.activo.puntos.length + " punto(s)" : "—"}${this.cursorBoceto ? ` · cursor ${this.cursorBoceto.map((v) => formatoEsCL(v, 3)).join(" ; ")} (${this.cursorSnap})` : ""}`)),
       ),

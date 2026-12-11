@@ -7,7 +7,7 @@ test("D-14: el inspector Boceto tiene la rejilla Snap, Restricción, Pendiente, 
   await tecla(page, "d");
   await page.locator("#tab-boceto").click();
   const nombres = await page.locator("#boceto .rejilla-param .param-nombre").allInnerTexts();
-  expect(nombres).toEqual(["Snap", "Restricción", "Pendiente", "Ø (mm)", "Texto de la nota", "Ruta activa"]);
+  expect(nombres).toEqual(["Snap", "Restricción", "Pendiente", "Ø (mm, FIXTURE)", "Texto de la nota", "Ruta activa"]);
   for (const id of ["#sel-snap", "#sel-pend", "#sel-diam", "#nota-texto"]) await expect(page.locator(id)).toBeVisible();
   // los modos viven solo en la cinta
   for (const b of ["Ruta", "Nota", "plano-A", "plano-H", "plano-V"]) await expect(page.locator(`#boceto button[data-bt="${b}"]`)).toHaveCount(0);
