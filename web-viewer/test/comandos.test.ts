@@ -10,6 +10,7 @@ import {
   idsDuplicados,
   lineasAyuda,
   MODOS,
+  requiereModelo,
   PESTANAS_CINTA,
   textoTooltip,
   type Comando,
@@ -69,5 +70,31 @@ describe("registro de comandos", () => {
   });
   it("hay atajos por modo", () => {
     for (const m of MODOS) expect(atajosDeModo(m).length).toBeGreaterThan(8);
+  });
+});
+
+// R-10 (7e): golden de los comandos que requieren un modelo cargado (31 de 50); los otros 19 quedan exentos.
+describe("requiereModelo (R-10, 7e)", () => {
+  const REQUIEREN = [
+    "zoom-ext", "enfocar", "vista-planta", "vista-frontal", "vista-lateral", "vista-iso", "xray", "guardar-vista",
+    "corte-alternar", "corte-ajustar", "corte-restablecer", "corte-editar", "medir", "med-borrar", "boceto", "herr-ruta", "herr-nota",
+    "plano-a", "plano-h", "plano-v", "snap-ciclo", "rest-e", "rest-n", "rest-z", "rest-orto", "rest-perp",
+    "bo-entrada", "bo-deshacer", "bo-cerrar", "bo-limpiar", "comparar",
+  ];
+  const EXENTOS = [
+    "proyeccion", "presentacion", "modo-lienzo", "ayuda", "restablecer-diseno", "abrir-arbol", "abrir-capas", "abrir-vistas", "abrir-propiedades",
+    "abrir-tabla", "abrir-leyenda", "med-copiar", "bo-exportar", "cmp-ver-a", "cmp-ver-b", "dock-izq", "dock-inf", "dock-der", "esc",
+  ];
+  it("la lista filtrada es exactamente la de la ficha (31) y el registro tiene 50 comandos", () => {
+    expect(COMANDOS.length).toBe(50);
+    expect(REQUIEREN.length).toBe(31);
+    expect(EXENTOS.length).toBe(19);
+    expect(COMANDOS.filter((c) => c.requiereModelo).map((c) => c.id).sort()).toEqual([...REQUIEREN].sort());
+    expect(COMANDOS.filter((c) => !c.requiereModelo).map((c) => c.id).sort()).toEqual([...EXENTOS].sort());
+  });
+  it("el helper requiereModelo(id) coincide con el campo y un id desconocido da false", () => {
+    for (const id of REQUIEREN) expect(requiereModelo(id), id).toBe(true);
+    for (const id of EXENTOS) expect(requiereModelo(id), id).toBe(false);
+    expect(requiereModelo("no-existe")).toBe(false);
   });
 });

@@ -37,20 +37,22 @@ export interface Comando {
   primario?: boolean;
   /** Botón con aria-pressed. */
   alternable?: boolean;
+  /** R-10 (7e): sin modelo cargado el comando queda no disponible (aria-disabled, motivo «no hay modelo cargado», prioridad sobre cualquier otro motivo) y su atajo no hace nada. */
+  requiereModelo?: boolean;
 }
 
 const C = (c: Comando): Comando => c;
 
 export const COMANDOS: readonly Comando[] = [
   // ---- Vista
-  C({ id: "zoom-ext", etiqueta: "Zoom extensión", icono: "zoom-ext", ayuda: "Encuadra el modelo completo", tecla: "Z", modos: ["nav", "medir"], presentacion: true, pestana: "vista", grupo: "Encuadre", primario: true }),
-  C({ id: "enfocar", etiqueta: "Enfocar selección", icono: "enfocar", ayuda: "Encuadra la selección actual", tecla: "F", presentacion: true, pestana: "vista", grupo: "Encuadre", primario: true }),
-  C({ id: "vista-planta", etiqueta: "Planta", icono: "planta", ayuda: "Vista en planta", tecla: "1", presentacion: true, pestana: "vista", grupo: "Vistas", primario: true }),
-  C({ id: "vista-frontal", etiqueta: "Frontal", icono: "frontal", ayuda: "Vista frontal", tecla: "2", presentacion: true, pestana: "vista", grupo: "Vistas", primario: true }),
-  C({ id: "vista-lateral", etiqueta: "Lateral", icono: "lateral", ayuda: "Vista lateral", tecla: "3", presentacion: true, pestana: "vista", grupo: "Vistas", primario: true }),
-  C({ id: "vista-iso", etiqueta: "Isométrica SO", icono: "iso", ayuda: "Vista isométrica suroeste", tecla: "0", presentacion: true, pestana: "vista", grupo: "Vistas", primario: true }),
+  C({ id: "zoom-ext", requiereModelo: true, etiqueta: "Zoom extensión", icono: "zoom-ext", ayuda: "Encuadra el modelo completo", tecla: "Z", modos: ["nav", "medir"], presentacion: true, pestana: "vista", grupo: "Encuadre", primario: true }),
+  C({ id: "enfocar", requiereModelo: true, etiqueta: "Enfocar selección", icono: "enfocar", ayuda: "Encuadra la selección actual", tecla: "F", presentacion: true, pestana: "vista", grupo: "Encuadre", primario: true }),
+  C({ id: "vista-planta", requiereModelo: true, etiqueta: "Planta", icono: "planta", ayuda: "Vista en planta", tecla: "1", presentacion: true, pestana: "vista", grupo: "Vistas", primario: true }),
+  C({ id: "vista-frontal", requiereModelo: true, etiqueta: "Frontal", icono: "frontal", ayuda: "Vista frontal", tecla: "2", presentacion: true, pestana: "vista", grupo: "Vistas", primario: true }),
+  C({ id: "vista-lateral", requiereModelo: true, etiqueta: "Lateral", icono: "lateral", ayuda: "Vista lateral", tecla: "3", presentacion: true, pestana: "vista", grupo: "Vistas", primario: true }),
+  C({ id: "vista-iso", requiereModelo: true, etiqueta: "Isométrica SO", icono: "iso", ayuda: "Vista isométrica suroeste", tecla: "0", presentacion: true, pestana: "vista", grupo: "Vistas", primario: true }),
   C({ id: "proyeccion", etiqueta: "Perspectiva/Paralela", icono: "perspectiva", ayuda: "Alterna entre proyección en perspectiva y paralela (ortográfica)", tecla: "P", presentacion: true, pestana: "vista", grupo: "Vistas", primario: false, alternable: true }),
-  C({ id: "xray", etiqueta: "Rayos X", icono: "rayos-x", ayuda: "Hace translúcido el modelo para ver el interior", tecla: "X", presentacion: true, pestana: "vista", grupo: "Visualización", primario: true, alternable: true }),
+  C({ id: "xray", requiereModelo: true, etiqueta: "Rayos X", icono: "rayos-x", ayuda: "Hace translúcido el modelo para ver el interior", tecla: "X", presentacion: true, pestana: "vista", grupo: "Visualización", primario: true, alternable: true }),
   C({ id: "presentacion", etiqueta: "Presentación", icono: "presentacion", ayuda: "Oculta paneles y herramientas; Esc sale", tecla: "T", presentacion: true, pestana: "vista", grupo: "Visualización", primario: false, alternable: true }),
   C({ id: "modo-lienzo", etiqueta: "Modo lienzo", icono: "modo-lienzo", ayuda: "Oculta los paneles laterales para ampliar el lienzo", tecla: "H", modos: ["nav", "medir"], pestana: "vista", grupo: "Visualización", primario: false, alternable: true }),
   C({ id: "ayuda", etiqueta: "Ayuda", icono: "ayuda", ayuda: "Muestra los atajos y los controles del visor", tecla: "?", pestana: "vista", grupo: "Ayuda", primario: false }),
@@ -61,36 +63,36 @@ export const COMANDOS: readonly Comando[] = [
   C({ id: "abrir-vistas", etiqueta: "Vistas", icono: "vistas", ayuda: "Abre las vistas guardadas y las versiones", pestana: "modelo", grupo: "Paneles", primario: true }),
   C({ id: "abrir-propiedades", etiqueta: "Propiedades", icono: "propiedades", ayuda: "Abre las propiedades de la selección", pestana: "modelo", grupo: "Paneles", primario: true }),
   C({ id: "abrir-tabla", etiqueta: "Tabla", icono: "tabla", ayuda: "Abre la tabla de elementos", pestana: "modelo", grupo: "Paneles", primario: false }),
-  C({ id: "guardar-vista", etiqueta: "Guardar vista", icono: "guardar-vista", ayuda: "Lleva al nombre de la vista nueva para guardar la cámara actual", pestana: "modelo", grupo: "Vistas", primario: false }),
+  C({ id: "guardar-vista", requiereModelo: true, etiqueta: "Guardar vista", icono: "guardar-vista", ayuda: "Lleva al nombre de la vista nueva para guardar la cámara actual", pestana: "modelo", grupo: "Vistas", primario: false }),
   // ---- Corte
-  C({ id: "corte-alternar", etiqueta: "Caja de sección", icono: "caja-seccion", ayuda: "Activa o apaga el corte por caja (E/N/EL)", pestana: "corte", grupo: "Caja", primario: true, alternable: true }),
-  C({ id: "corte-ajustar", etiqueta: "Ajustar a selección", icono: "ajustar", ayuda: "Ajusta la caja a la pieza seleccionada", pestana: "corte", grupo: "Caja", primario: true }),
-  C({ id: "corte-restablecer", etiqueta: "Restablecer", icono: "restablecer", ayuda: "Apaga el corte y vuelve a la caja del modelo", pestana: "corte", grupo: "Caja", primario: false }),
-  C({ id: "corte-editar", etiqueta: "Editar caja", icono: "propiedades", ayuda: "Lleva a los seis valores de la caja (pestaña Corte)", pestana: "corte", grupo: "Caja", primario: false }),
+  C({ id: "corte-alternar", requiereModelo: true, etiqueta: "Caja de sección", icono: "caja-seccion", ayuda: "Activa o apaga el corte por caja (E/N/EL)", pestana: "corte", grupo: "Caja", primario: true, alternable: true }),
+  C({ id: "corte-ajustar", requiereModelo: true, etiqueta: "Ajustar a selección", icono: "ajustar", ayuda: "Ajusta la caja a la pieza seleccionada", pestana: "corte", grupo: "Caja", primario: true }),
+  C({ id: "corte-restablecer", requiereModelo: true, etiqueta: "Restablecer", icono: "restablecer", ayuda: "Apaga el corte y vuelve a la caja del modelo", pestana: "corte", grupo: "Caja", primario: false }),
+  C({ id: "corte-editar", requiereModelo: true, etiqueta: "Editar caja", icono: "propiedades", ayuda: "Lleva a los seis valores de la caja (pestaña Corte)", pestana: "corte", grupo: "Caja", primario: false }),
   // ---- Medir
-  C({ id: "medir", etiqueta: "Medir", icono: "medir", ayuda: "Mide entre dos puntos con snap (dos clics)", tecla: "M", presentacion: false, pestana: "medir", grupo: "Medición", primario: true, alternable: true }),
+  C({ id: "medir", requiereModelo: true, etiqueta: "Medir", icono: "medir", ayuda: "Mide entre dos puntos con snap (dos clics)", tecla: "M", presentacion: false, pestana: "medir", grupo: "Medición", primario: true, alternable: true }),
   C({ id: "med-copiar", etiqueta: "Copiar mediciones", icono: "copiar", ayuda: "Copia las mediciones en formato técnico", pestana: "medir", grupo: "Medición", primario: true }),
-  C({ id: "med-borrar", etiqueta: "Borrar todas", icono: "borrar", ayuda: "Borra todas las mediciones de la sesión", pestana: "medir", grupo: "Medición", primario: false }),
+  C({ id: "med-borrar", requiereModelo: true, etiqueta: "Borrar todas", icono: "borrar", ayuda: "Borra todas las mediciones de la sesión", pestana: "medir", grupo: "Medición", primario: false }),
   // ---- Boceto
-  C({ id: "boceto", etiqueta: "Boceto", icono: "boceto", ayuda: "Modo boceto 3D: traza rutas y notas sobre el modelo", tecla: "D", pestana: "boceto", grupo: "Modo", primario: true, alternable: true }),
-  C({ id: "herr-ruta", etiqueta: "Ruta", icono: "ruta", ayuda: "Herramienta de ruta", pestana: "boceto", grupo: "Herramienta", primario: true, alternable: true }),
-  C({ id: "herr-nota", etiqueta: "Nota", icono: "nota", ayuda: "Herramienta de nota", pestana: "boceto", grupo: "Herramienta", primario: true, alternable: true }),
-  C({ id: "plano-a", etiqueta: "Plano A", icono: "plano-a", ayuda: "Plano de trabajo automático", tecla: "A", modos: ["boceto"], pestana: "boceto", grupo: "Plano de trabajo", primario: true, alternable: true }),
-  C({ id: "plano-h", etiqueta: "Plano H", icono: "plano-h", ayuda: "Plano de trabajo horizontal", tecla: "H", modos: ["boceto"], pestana: "boceto", grupo: "Plano de trabajo", primario: true, alternable: true }),
-  C({ id: "plano-v", etiqueta: "Plano V", icono: "plano-v", ayuda: "Plano de trabajo vertical", tecla: "V", modos: ["boceto"], pestana: "boceto", grupo: "Plano de trabajo", primario: true, alternable: true }),
-  C({ id: "snap-ciclo", etiqueta: "Snap", icono: "snap", ayuda: "Cambia el modo de snap (Auto, Eje, Superficie)", pestana: "boceto", grupo: "Precisión", primario: true }),
-  C({ id: "rest-e", etiqueta: "Eje E", icono: "plano-h", ayuda: "Restringe el trazo al eje E", tecla: "E", modos: ["boceto"], grupo: "Restricción" }),
-  C({ id: "rest-n", etiqueta: "Eje N", icono: "plano-h", ayuda: "Restringe el trazo al eje N", tecla: "N", modos: ["boceto"], grupo: "Restricción" }),
-  C({ id: "rest-z", etiqueta: "Eje Z", icono: "plano-v", ayuda: "Restringe el trazo al eje Z", tecla: "Z", modos: ["boceto"], grupo: "Restricción" }),
-  C({ id: "rest-orto", etiqueta: "Orto", icono: "plano-h", ayuda: "Restringe el trazo a ángulos rectos", tecla: "O", modos: ["boceto"], grupo: "Restricción" }),
-  C({ id: "rest-perp", etiqueta: "Perpendicular", icono: "plano-h", ayuda: "Restringe el trazo a la perpendicular del tramo anterior", tecla: "Q", modos: ["boceto"], grupo: "Restricción" }),
-  C({ id: "bo-entrada", etiqueta: "Entrada numérica", icono: "teclado", ayuda: "Lleva el foco a la entrada numérica", tecla: "Tab", modos: ["boceto"], grupo: "Entrada" }),
-  C({ id: "bo-deshacer", etiqueta: "Deshacer punto", icono: "deshacer", ayuda: "Quita el último punto de la ruta activa", tecla: "Backspace", modos: ["boceto"], grupo: "Entrada" }),
-  C({ id: "bo-cerrar", etiqueta: "Cerrar ruta", icono: "enter", ayuda: "Termina la ruta activa", tecla: "Enter", modos: ["boceto"], grupo: "Entrada" }),
+  C({ id: "boceto", requiereModelo: true, etiqueta: "Boceto", icono: "boceto", ayuda: "Modo boceto 3D: traza rutas y notas sobre el modelo", tecla: "D", pestana: "boceto", grupo: "Modo", primario: true, alternable: true }),
+  C({ id: "herr-ruta", requiereModelo: true, etiqueta: "Ruta", icono: "ruta", ayuda: "Herramienta de ruta", pestana: "boceto", grupo: "Herramienta", primario: true, alternable: true }),
+  C({ id: "herr-nota", requiereModelo: true, etiqueta: "Nota", icono: "nota", ayuda: "Herramienta de nota", pestana: "boceto", grupo: "Herramienta", primario: true, alternable: true }),
+  C({ id: "plano-a", requiereModelo: true, etiqueta: "Plano A", icono: "plano-a", ayuda: "Plano de trabajo automático", tecla: "A", modos: ["boceto"], pestana: "boceto", grupo: "Plano de trabajo", primario: true, alternable: true }),
+  C({ id: "plano-h", requiereModelo: true, etiqueta: "Plano H", icono: "plano-h", ayuda: "Plano de trabajo horizontal", tecla: "H", modos: ["boceto"], pestana: "boceto", grupo: "Plano de trabajo", primario: true, alternable: true }),
+  C({ id: "plano-v", requiereModelo: true, etiqueta: "Plano V", icono: "plano-v", ayuda: "Plano de trabajo vertical", tecla: "V", modos: ["boceto"], pestana: "boceto", grupo: "Plano de trabajo", primario: true, alternable: true }),
+  C({ id: "snap-ciclo", requiereModelo: true, etiqueta: "Snap", icono: "snap", ayuda: "Cambia el modo de snap (Auto, Eje, Superficie)", pestana: "boceto", grupo: "Precisión", primario: true }),
+  C({ id: "rest-e", requiereModelo: true, etiqueta: "Eje E", icono: "plano-h", ayuda: "Restringe el trazo al eje E", tecla: "E", modos: ["boceto"], grupo: "Restricción" }),
+  C({ id: "rest-n", requiereModelo: true, etiqueta: "Eje N", icono: "plano-h", ayuda: "Restringe el trazo al eje N", tecla: "N", modos: ["boceto"], grupo: "Restricción" }),
+  C({ id: "rest-z", requiereModelo: true, etiqueta: "Eje Z", icono: "plano-v", ayuda: "Restringe el trazo al eje Z", tecla: "Z", modos: ["boceto"], grupo: "Restricción" }),
+  C({ id: "rest-orto", requiereModelo: true, etiqueta: "Orto", icono: "plano-h", ayuda: "Restringe el trazo a ángulos rectos", tecla: "O", modos: ["boceto"], grupo: "Restricción" }),
+  C({ id: "rest-perp", requiereModelo: true, etiqueta: "Perpendicular", icono: "plano-h", ayuda: "Restringe el trazo a la perpendicular del tramo anterior", tecla: "Q", modos: ["boceto"], grupo: "Restricción" }),
+  C({ id: "bo-entrada", requiereModelo: true, etiqueta: "Entrada numérica", icono: "teclado", ayuda: "Lleva el foco a la entrada numérica", tecla: "Tab", modos: ["boceto"], grupo: "Entrada" }),
+  C({ id: "bo-deshacer", requiereModelo: true, etiqueta: "Deshacer punto", icono: "deshacer", ayuda: "Quita el último punto de la ruta activa", tecla: "Backspace", modos: ["boceto"], grupo: "Entrada" }),
+  C({ id: "bo-cerrar", requiereModelo: true, etiqueta: "Cerrar ruta", icono: "enter", ayuda: "Termina la ruta activa", tecla: "Enter", modos: ["boceto"], grupo: "Entrada" }),
   C({ id: "bo-exportar", etiqueta: "Exportar boceto", icono: "exportar", ayuda: "Descarga el boceto como JSON", pestana: "boceto", grupo: "Salida", primario: false }),
-  C({ id: "bo-limpiar", etiqueta: "Limpiar boceto", icono: "borrar", ayuda: "Borra todos los elementos del boceto", pestana: "boceto", grupo: "Salida", primario: false }),
+  C({ id: "bo-limpiar", requiereModelo: true, etiqueta: "Limpiar boceto", icono: "borrar", ayuda: "Borra todos los elementos del boceto", pestana: "boceto", grupo: "Salida", primario: false }),
   // ---- Comparar
-  C({ id: "comparar", etiqueta: "Comparar A/B", icono: "comparar", ayuda: "Colorea el modelo según los cambios entre dos versiones de diseño", pestana: "comparar", grupo: "Comparación", primario: true, alternable: true }),
+  C({ id: "comparar", requiereModelo: true, etiqueta: "Comparar A/B", icono: "comparar", ayuda: "Colorea el modelo según los cambios entre dos versiones de diseño", pestana: "comparar", grupo: "Comparación", primario: true, alternable: true }),
   C({ id: "cmp-ver-a", etiqueta: "Ver lado A", icono: "versiones", ayuda: "Carga la versión del lado A de la comparación", pestana: "comparar", grupo: "Comparación", primario: false }),
   C({ id: "cmp-ver-b", etiqueta: "Ver lado B", icono: "versiones", ayuda: "Carga la versión del lado B de la comparación", pestana: "comparar", grupo: "Comparación", primario: false }),
   C({ id: "abrir-leyenda", etiqueta: "Leyenda", icono: "leyenda", ayuda: "Abre la leyenda y el coloreo por atributo", pestana: "comparar", grupo: "Coloreo", primario: true }),
@@ -114,6 +116,9 @@ export function comando(id: string): Comando {
 export function normalizarTecla(k: string): string {
   return k.length === 1 ? k.toUpperCase() : k;
 }
+
+/** R-10 (7e): true si el comando necesita un modelo cargado (id desconocido: false). */
+export const requiereModelo = (id: string): boolean => porId.get(id)?.requiereModelo === true;
 
 export const modosDe = (c: Comando): readonly ModoApp[] => c.modos ?? MODOS;
 

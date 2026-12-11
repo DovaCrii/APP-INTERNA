@@ -33,7 +33,7 @@ import { Cinta, TEXTO_RESULTADOS_VACIO, type EstadoBoton } from "../ui/shell/cin
 import { Docks, type RegionDock } from "../ui/shell/docks";
 import { adjuntarTooltip, mostrar as mostrarTooltip } from "../ui/tooltip";
 import { truncarMedio } from "../ui/truncar";
-import { comando, comandoDeTecla, lineasAyuda, normalizarTecla, textoTooltip } from "../ui/shell/comandos";
+import { comando, comandoDeTecla, lineasAyuda, normalizarTecla, requiereModelo, textoTooltip } from "../ui/shell/comandos";
 import { icono } from "../ui/iconos";
 import { abrirMenu } from "../ui/shell/menu";
 import { PANELES } from "../ui/shell/paneles";
@@ -555,6 +555,7 @@ export class App {
     // El registro único de comandos decide qué tecla vale en cada modo (y en presentación); aquí solo se despacha.
     const c = comandoDeTecla(normalizarTecla(e.key), this.modo, this.presentacion);
     if (!c) return;
+    if (c.requiereModelo && !this.modelo) return; // R-10 (7e): atajo de un comando no disponible: no hace nada
     if (c.modos?.length === 1 && c.modos[0] === "boceto" && !this.boceto) return;
     this.ejecutar(c.id);
     e.preventDefault();
@@ -1445,6 +1446,8 @@ export class App {
   /** Estado de cada comando alternable (aria-pressed); la cinta y la barra provisional lo leen de aquí. */
   estadoComando(id: string): EstadoBoton {
     if (this.noImplementados.has(id)) return { oculto: true };
+    // R-10 (7e): sin modelo, los comandos que lo requieren quedan no disponibles con un único motivo, que manda sobre cualquier otro
+    if (!this.modelo && requiereModelo(id)) return { motivo: "no hay modelo cargado" };
     const enBoceto = this.modo === "boceto";
     const soloBoceto = enBoceto ? undefined : "activa el modo Boceto (D)";
     switch (id) {
