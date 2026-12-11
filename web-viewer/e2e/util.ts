@@ -102,6 +102,35 @@ export async function segmentosCortados(page: Page): Promise<string[]> {
   });
 }
 
+/** T5 (7e): rects del TEXTO (Range) y del botón de cada pestaña visible de un riel, y el rect del riel. */
+export const medirTextosRiel = (page: Page, riel: string) =>
+  page.evaluate((sel) => {
+    const rr = document.querySelector<HTMLElement>(sel)!.getBoundingClientRect();
+    const bs = [...document.querySelectorAll<HTMLElement>(`${sel} button`)].filter((b) => b.getClientRects().length > 0);
+    return {
+      riel: { top: rr.top, bottom: rr.bottom, left: rr.left, right: rr.right },
+      items: bs.map((b) => {
+        const rg = document.createRange();
+        rg.selectNodeContents(b);
+        const t = rg.getBoundingClientRect();
+        const x = b.getBoundingClientRect();
+        return { n: b.textContent || b.getAttribute("aria-label"), hayTexto: (b.textContent || "").trim().length > 0, t: { top: t.top, bottom: t.bottom, left: t.left, right: t.right }, b: { top: x.top, bottom: x.bottom, left: x.left, right: x.right } };
+      }),
+    };
+  }, riel);
+
+/** T5 (7e): problemas de la medición de textos de un riel (vacío = el texto de cada botón queda dentro de su botón y del riel, con >= 8 px entre textos). */
+export function problemasTextosRiel(m: Awaited<ReturnType<typeof medirTextosRiel>>): string[] {
+  const malos: string[] = [];
+  const con = m.items.filter((i) => i.hayTexto);
+  for (const [i, x] of con.entries()) {
+    if (x.t.top < x.b.top - 0.5 || x.t.bottom > x.b.bottom + 0.5) malos.push(`«${x.n}»: el texto desborda su botón`);
+    if (x.t.top < m.riel.top - 0.5 || x.t.bottom > m.riel.bottom + 0.5 || x.t.left < m.riel.left - 0.5 || x.t.right > m.riel.right + 0.5) malos.push(`«${x.n}»: el texto sale del riel`);
+    if (i > 0 && x.t.top - con[i - 1].t.bottom < 7.99) malos.push(`«${con[i - 1].n}» y «${x.n}»: menos de 8 px entre textos`);
+  }
+  return malos;
+}
+
 /** T2 (7e): líneas que ocupa la barra de estado (segmentos visibles agrupados por la altura de su centro). */
 export const lineasBarraEstado = (page: Page): Promise<number> =>
   page.evaluate(() => {
