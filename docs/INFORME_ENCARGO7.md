@@ -253,3 +253,48 @@ U7 coordenadas E/N/EL sin miles en Propiedades (recomendada); banda que tapa ⌂
 | `pixi run build-visor` | verde |
 | `pixi run e2e-visor` (2 corridas seguidas) | 353 passed; 353 passed |
 Capturas regeneradas con `CAPTURAS=1 CAPTURAS_FASE=despues` (92 pruebas verdes): `web-viewer/capturas/despues/` 11 archivos y `web-viewer/capturas/tipo/` 81 archivos (12 estados × 6 + 9 extras), no versionadas; `capturas/antes/` (11) no es línea base. Sin captura revisada por Opus: no se afirma validación visual, forced-colors completo ni «sin regresiones»; el visor no se declara cerrado.
+
+## Revisión 7f (tras la revisión de capturas de 7e)
+Ficha: resumen fiel de la ficha 7f (`docs/ux/`), más las decisiones del coordinador durante la ronda (Opus). Modelo ejecutor: `claude-sonnet-5-5`. Un commit por tarea, sin push. No se tocó `contracts/`, `reglas.py` ni `geo-core`. Efecto en coordenadas, unidades y precisión: ninguno (solo UI: cabecera del dock inferior, pestañas, barra de estado).
+
+| Tarea | Commit | Estado | Nota |
+|---|---|---|---|
+| T1 ícono junto al texto en «Mensajes» | `8a5d1c1` | hecha | ver 7f-T1 |
+| T1b-1 `Pestanas` con predicado externo | `84e3572` | hecha | `opciones.desborda`; candidatas = no activas desde el final, las de error al final; guarda `ajustando` intacta. Prueba en Playwright (Chrome real), no Vitest: `e2e/pestanas-desborde.spec.ts` (5 pruebas) |
+| T1b-2 cabecera compacta y cableado | `0162f69` | hecha, ver desviaciones | `docks.ts` (`desborda` por dock), `app.ts` (`desbordaCabInf`, `desbordaCabInfCompactando`, `ajustarCabInf`, ResizeObserver con clave), `estilos.css` (`data-compacto`); la regla de la línea 94 no se tocó |
+| T1b-3 pruebas | `7703cd7` | hecha | reactivado el bloque de T1 a raíz 24 (sin `fixme`), `medirCabecera` ampliada, casos (a)-(d), N1, N2 |
+| 7f-T2 sufijo solo-lectores | `2bf99da` | hecha | stash aplicado sin conflicto; 2 pruebas nuevas en `barra-nivel.spec.ts` (positiva y negativa) |
+| T3 verificación y docs | este commit | hecha | conteos abajo |
+
+### Orden de degradación de la cabecera del dock inferior (normativo)
+1. «Panel inferior» pasa a solo ícono (`#dock-inf-cab[data-compacto]`; el nombre accesible queda fijo en `aria-label` y hay tooltip).
+2. Las pestañas no activas pasan al «⋯» (grupo «Más pestañas») empezando por el final; las que llevan `.pestana-icono-error` son las últimas candidatas.
+3. La pestaña activa y el campo Comando (etiqueta visible, `min-width: 8rem`) nunca se degradan.
+Principios que prevalecen sobre cualquier aserción: (1) nada cortado ni fuera de `#dock-inf-cab`; (2) activa y Comando no se degradan; (3) `#entrada-num` >= 4 rem; (4) orden ícono -> pestañas por el final.
+**Límite:** por debajo de «pestaña activa + Comando + ⋯ + ícono» no se garantiza nada.
+
+### Medición y decisiones (historia)
+- A 640×400 dsf 2 raíz 24 con error de carga, con solo el criterio geométrico, la medición dejó Tabla, Leyenda y Mensajes visibles y solo Resultados en el «⋯» (la ficha estimaba, como NV, Leyenda oculta). Decisión del coordinador: criterio ajustado a lo medido.
+- Esa configuración dejaba `#entrada-num` en 3,98 rem. El criterio de 4 rem prevaleció sobre la holgura medida (decisión del coordinador): `desbordaCabInf` cuenta como desborde que `#entrada-num` mida < 4 rem. Resultado a raíz 24: `data-compacto`; Tabla y Mensajes visibles; Leyenda y Resultados en el «⋯».
+- A raíz 16 en 640×400 con error de carga, sin compactar cabe todo, pero `#entrada-num` mide 62,4 px = 3,90 rem; con la regla de 4 rem la cabecera también se compacta a raíz 16 (decisión A1 del coordinador). N2a y (c) pasan a «puede haber `data-compacto`, pero 0 pestañas ocultas y `#entrada-num` >= 4 rem». A 1024×768 (N2b) no hay compactación ni pestañas ocultas.
+
+### Desviaciones y puntos para Opus
+1. T1b-1: la ficha pedía un Vitest con jsdom; jsdom no está en la pila ni se agrega sin ADR (decisión del coordinador): la prueba corre en Playwright importando la clase real desde el servidor de desarrollo.
+2. T1b-2: `ajustar()` también corre por el ResizeObserver propio de `Pestanas`, antes que `ajustarCabInf`. Para garantizar el orden 1 -> 2, el predicado que recibe `Pestanas` (`desbordaCabInfCompactando`) compacta primero y reevalúa; con todas las pestañas visibles (inicio de una pasada) reinicia `data-compacto`. Aceptado por el coordinador.
+3. T1b-2: el aviso «ResizeObserver loop completed with undelivered notifications» (Vite lo registra como error no capturado) aparecía con mi cambio y NO en la base `84e3572` (comprobación única: `mensajes.spec.ts` en una copia de la base, 33 pasadas, 1 omitida, 0 avisos; con el cambio, 2 avisos). Corrección: el ResizeObserver de `Pestanas` difiere `ajustar()` a un frame (y une avisos). Tras ello, 0 avisos en `mensajes.spec.ts` y en las dos corridas completas. Afecta también a los docks laterales (solo el momento del ajuste: un frame después).
+4. 7f-T2: el stash añadía una segunda regla `.solo-lectores` en `estilos.css`; ya existía una equivalente (v2), así que se quitó la duplicada. La prueba de 7e «Navegación» usaba `innerText` y ahora usa el texto visible (excluye `.solo-lectores`), porque el sufijo permanece en el árbol de accesibilidad (`textContent` y `ariaSnapshot` contienen «paneles ocultos»; visualmente solo «Navegación»; rect <= 1 px; `.seg` sin corte). Negativo: con `display:none` la prueba lo detecta.
+5. Incidente de proceso: un `git stash` + `git stash apply stash@{1}` erróneo mezcló brevemente el stash de 7f-T2 con mi árbol de trabajo; se revirtió y se restauró sin pérdida (el stash de 7f-T2 se aplicó después en su turno y está consumido).
+6. Una captura nueva (no una prueba de la ficha): `extra-error-carga-raiz-24px-{light,dark}.png` en `capturas-tipo.spec.ts`.
+
+### Backlog v3.1 (no ejecutado)
+U7 coordenadas E/N/EL sin miles en Propiedades; banda que tapa ⌂/ViewCube; fondo oscuro del lienzo en tema oscuro; marca corta «LD · LAB» < 48 rem; resaltado de selección más visible; popover con flecha; E2E con atajos de los 8 comandos sin botón (rest-e, rest-n, rest-z, rest-orto, rest-perp, bo-entrada, bo-deshacer, bo-cerrar); helpers de T5 en `riel-separacion.spec.ts`; placeholder de Comando truncado a 200 %.
+
+### Conteos 7f
+| Comando | Resultado |
+|---|---|
+| `pixi run lint` | verde (ruff y tsc) |
+| pytest | 341 passed, 1 skipped |
+| Vitest (`pixi run test` y `test-visor`) | 693 passed (32 archivos) |
+| `pixi run build-visor` | verde |
+| `pixi run e2e-visor` (2 corridas seguidas) | 381 passed; 381 passed |
+Capturas regeneradas con `CAPTURAS=1 CAPTURAS_FASE=despues` (94 pruebas verdes): `web-viewer/capturas/despues/` 11 archivos y `web-viewer/capturas/tipo/` 83 archivos, incluidas `extra-error-carga-raiz-24px-light.png` y `extra-error-carga-raiz-24px-dark.png`; no versionadas. Sin captura revisada por Opus: no se afirma validación visual, forced-colors completo ni «sin regresiones»; el visor no se declara cerrado.

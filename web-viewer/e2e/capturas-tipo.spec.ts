@@ -201,6 +201,22 @@ test.describe("@capturas tipo extras", () => {
     expect(await lineasBarraEstado(page)).toBeLessThanOrEqual(4);
     await page.screenshot({ path: join(DIR, "extra-raiz-24px-640x400.png") });
   });
+  // 7f T1b: error de carga a 640×400 (1280×800 a 200 %) con raíz de 24 px: cabecera del dock inferior degradada (compacta, pestañas al «⋯»)
+  for (const esquema of ["light", "dark"] as const) {
+    test.describe(`error-carga raíz 24 (${esquema})`, () => {
+      test.use({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 });
+      test("error de carga a 640×400 con raíz de 24 px", async ({ page }) => {
+        await page.emulateMedia({ colorScheme: esquema });
+        await page.route("**/datos/scene-config-v1.json", (r) => r.fulfill({ status: 404, body: "no" }));
+        await page.goto("/?linea=FX-L1&v=1");
+        await page.locator("#carga-error .carga-tarjeta").waitFor();
+        await page.evaluate(() => (document.documentElement.style.fontSize = "24px"));
+        await page.waitForTimeout(400);
+        expect(await segmentosCortados(page), "segmentos cortados en error-carga con raíz 24 px").toEqual([]);
+        await page.screenshot({ path: join(DIR, `extra-error-carga-raiz-24px-${esquema}.png`) });
+      });
+    });
+  }
   test("forced-colors", async ({ page }) => {
     await page.emulateMedia({ forcedColors: "active" });
     await abrir(page);
