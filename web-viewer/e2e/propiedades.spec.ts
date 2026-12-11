@@ -21,7 +21,7 @@ test("T9: tres columnas, categorías abiertas, unidades por sufijo, cifras es-CL
   const fila = (n: string) => page.locator("#propiedades tr", { has: page.locator(`th:text-is("${n}")`) });
   expect(await fila("od_mm").locator("td").allInnerTexts()).toEqual(["110", "mm"]);
   expect(await fila("cota_eje_m").locator("td").allInnerTexts()).toEqual(["489.573,214", "m"]);
-  expect(await fila("largo_m").locator("td").allInnerTexts()).toEqual(["12", "m"]);
+  expect(await fila("largo_m").locator("td").allInnerTexts()).toEqual(["12,000", "m"]); // C-2 (7c): todo número de una fila _m con 3 decimales fijos;
   expect(await fila("pts").locator("td").first().innerText()).toBe("1,500, 2");
   // sin sufijo reconocido: sin unidad inventada
   expect((await fila("sin_sufijo").locator("td").allInnerTexts())[1]).toBe("");

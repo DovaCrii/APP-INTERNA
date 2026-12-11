@@ -34,6 +34,8 @@ export interface Fila {
   id?: boolean;
   /** Número con 3 decimales fijos (coordenadas y vectores en m). */
   fijo3?: boolean;
+  /** Unidad tomada del nombre ORIGINAL de la fila (C-2: las subfilas E/N/EL de un vector `*_m` heredan «m» aunque su nombre expandido ya no termine en `_m`). */
+  unidad?: string;
 }
 
 const EJES_VECTOR = ["E", "N", "EL"];
@@ -45,13 +47,20 @@ function esVectorM(f: Fila): f is Fila & { valor: [number, number, number] } {
 
 /** Expande los vectores `*_m` en subfilas; el resto de las filas pasa igual. */
 export function expandirVectores(filas: Fila[]): Fila[] {
-  return filas.flatMap((f) => (esVectorM(f) ? f.valor.map((x, i) => ({ nombre: `${f.nombre} · ${EJES_VECTOR[i]}`, valor: x, fijo3: true })) : [f]));
+  return filas.flatMap((f) => (esVectorM(f) ? f.valor.map((x, i) => ({ nombre: `${f.nombre} · ${EJES_VECTOR[i]}`, valor: x, fijo3: true, unidad: unidadDe(f.nombre) })) : [f]));
+}
+
+/** Texto y unidad de una fila ya expandida. C-2: todo número de una fila `_m` (escalar o subfila de vector) lleva 3 decimales fijos es-CL; la unidad sale del nombre original. */
+export function textoYUnidad(f: Fila): { texto: string | null; unidad: string } {
+  const fijo = f.fijo3 || /_m$/.test(f.nombre);
+  const texto = fijo && typeof f.valor === "number" ? formatoEsCL(f.valor, 3) : textoValor(f.valor);
+  return { texto, unidad: texto === null ? "" : (f.unidad ?? unidadDe(f.nombre)) };
 }
 
 function tabla(filasOrig: Fila[], etiqueta: string): HTMLTableElement {
   const cuerpo = el("tbody");
   for (const f of expandirVectores(filasOrig)) {
-    const t = f.fijo3 && typeof f.valor === "number" ? formatoEsCL(f.valor, 3) : textoValor(f.valor);
+    const { texto: t, unidad } = textoYUnidad(f);
     const celda: Hijo = t === null ? sinDato() : f.id ? idTruncado(t) : t;
     cuerpo.append(
       el(
@@ -59,7 +68,7 @@ function tabla(filasOrig: Fila[], etiqueta: string): HTMLTableElement {
         {},
         el("th", { scope: "row", class: "prop-nombre" }, f.nombre),
         el("td", { class: `prop-valor${esNumerico(f.valor) ? " num" : ""}` }, celda),
-        el("td", { class: "prop-unidad" }, t === null ? "" : unidadDe(f.nombre)),
+        el("td", { class: "prop-unidad" }, unidad),
       ),
     );
   }
