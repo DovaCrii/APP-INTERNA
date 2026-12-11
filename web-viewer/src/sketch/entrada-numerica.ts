@@ -28,8 +28,9 @@ export const AYUDA_ENTRADA = "3,5 · −1 % · EL 99,9 · dE dN dZ";
 // Más de un separador en un mismo número es agrupación de miles (rechazada, U1 = C).
 const RE_VARIOS_SEP = /\d+[.,]\d*[.,]\d/;
 
-// Un solo punto seguido de exactamente 3 dígitos y sin coma («300.010», «1.234») es ambiguo: ¿miles o decimal? (U6: se rechaza).
-const RE_AMBIGUO = /^[-+]?\d+\.\d{3}$/;
+// Un solo punto seguido de exactamente 3 dígitos y sin coma es ambiguo (¿miles o decimal?) solo si la parte entera puede ser un grupo de miles:
+// de 1 a 3 dígitos y sin cero inicial («300.010», «1.234»). «0.125», «2242.123» y «299990.500» no lo son (U6 acotada, 7e).
+const RE_AMBIGUO = /^[-+]?[1-9]\d{0,2}\.\d{3}$/;
 export const MOTIVO_AMBIGUO = "Número ambiguo: use coma decimal (300,010) o escriba sin separador de miles";
 
 export function parsearEntrada(texto: string): EntradaParseada {

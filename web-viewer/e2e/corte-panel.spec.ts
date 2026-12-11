@@ -86,4 +86,9 @@ test("R-6: la caja se muestra con coma decimal y sin miles («299990,000»); «2
     await expect(page.locator("#corte-mensaje")).toContainText(malo === "300.010" ? "ambiguo" : "miles");
     expect((await page.evaluate(() => (window as any).__jej.corte())).planos).toBe(0);
   }
+  // U6 acotada (7e): «299990.123» (parte entera de 6 dígitos) no es ambiguo y el panel lo acepta
+  await page.locator("#corte-e_min_m").fill("299990.123");
+  await page.locator("#corte-aplicar").click();
+  await expect(page.locator("#corte-mensaje")).toHaveText("");
+  await expect(page.locator("#corte-e_min_m")).toHaveValue("299990,123");
 });

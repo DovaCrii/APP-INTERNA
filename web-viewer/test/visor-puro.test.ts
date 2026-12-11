@@ -41,8 +41,8 @@ describe("entrada numérica (README §2.7)", () => {
     it(`inválida: «${txt}»`, () => expect(parsearEntrada(txt).tipo).toBe("invalida"));
   }
 
-  // U6: un solo punto + exactamente 3 dígitos y sin coma es ambiguo.
-  for (const txt of ["300.010", "1.234", "-1.234", "EL 2242.123", "1.234 2 3", "1 2 3.000", "@5 6 1.500", "0.125"]) {
+  // U6 acotada (7e): un solo punto + exactamente 3 dígitos y sin coma es ambiguo solo si la parte entera puede ser un grupo de miles (1 a 3 dígitos, sin cero inicial).
+  for (const txt of ["300.010", "1.234", "-1.234", "−1.234", "1.234 2 3", "1 2 3.000", "@5 6 1.500"]) {
     it(`ambigua (U6): «${txt}»`, () => {
       const r = parsearEntrada(txt);
       expect(r.tipo).toBe("invalida");
@@ -56,12 +56,16 @@ describe("entrada numérica (README §2.7)", () => {
     ["300,010", { tipo: "largo", valor_m: 300.01 }],
     ["1.2345", { tipo: "largo", valor_m: 1.2345 }],
     ["1.23", { tipo: "largo", valor_m: 1.23 }],
+    ["0.125", { tipo: "largo", valor_m: 0.125 }],
+    ["EL 2242.123", { tipo: "cota", el_m: 2242.123 }],
+    ["299990.500", { tipo: "largo", valor_m: 299990.5 }],
+    ["1234.567", { tipo: "largo", valor_m: 1234.567 }],
   ] as Array<[string, any]>) {
     it(`no ambigua (U6): «${txt}»`, () => expect(parsearEntrada(txt)).toEqual(esperado));
   }
 
   // R-6: el panel Corte usa la misma gramática (un solo número)
-  for (const [txt, v] of [["299990.5", 299990.5], ["299990,500", 299990.5], ["−1,5", -1.5], ["0", 0]] as Array<[string, number]>) {
+  for (const [txt, v] of [["299990.5", 299990.5], ["299990.123", 299990.123], ["299990,500", 299990.5], ["−1,5", -1.5], ["0", 0]] as Array<[string, number]>) {
     it(`parsearNumero válido: «${txt}»`, () => expect(parsearNumero(txt)).toEqual({ ok: true, valor: v }));
   }
   for (const txt of ["299.990,5", "300.010", "1,234.5", "abc", "", "1 2", "5 %", "EL 3"]) {
