@@ -1780,13 +1780,15 @@ export class App {
     this.dibujarBarraEstado();
     if (this.ajustandoNivel) return;
     const sg = this.segmentos;
-    const clave = `${$("barra-estado").clientWidth}|${sg.sel.textContent}|${this.claveModelo}|${$("estado-coord").textContent?.length}`;
+    const clave = `${$("barra-estado").clientWidth}|${sg.sel.textContent}|${this.claveModelo}|${$("estado-coord").textContent?.length}|${sg.modo.textContent}|${getComputedStyle(document.documentElement).fontSize}`;
     if (clave === this.claveNivel) return; // sin cambios de ancho ni de contenido: no se fuerza layout en cada movimiento del cursor
     this.ajustandoNivel = true;
     try {
       // por cada nivel (desde el mínimo por ancho): primero con los segmentos truncables; si desbordan, con la barra envuelta (data-envolver:
       // #estado-sel y #estado-modelo no bajan de su contenido y saltan de línea); si aún desbordan, se sube el nivel. A nivel 0 no se envuelve (basta subir a 1).
       const barra = $("barra-estado");
+      delete barra.dataset.ocultaModelo; // R-7: cada evaluación parte con todos los segmentos a la vista
+      delete barra.dataset.ocultaSnap;
       let n = this.nivelFijoPrueba ?? this.nivelMinimoBarra();
       let envolver = false;
       for (;;) {
@@ -1806,11 +1808,12 @@ export class App {
         n++;
         envolver = false;
       }
+      if (this.nivelFijoPrueba === null) this.ocultarSegmentosEnteros(barra);
     } finally {
       this.ajustandoNivel = false;
     }
     this.marcarInicioDeLinea();
-    this.claveNivel = `${$("barra-estado").clientWidth}|${sg.sel.textContent}|${this.claveModelo}|${$("estado-coord").textContent?.length}`;
+    this.claveNivel = `${$("barra-estado").clientWidth}|${sg.sel.textContent}|${this.claveModelo}|${$("estado-coord").textContent?.length}|${sg.modo.textContent}|${getComputedStyle(document.documentElement).fontSize}`;
   }
 
   // ---------------------------------------------------------------- R-3: popover de georreferencia
@@ -1869,6 +1872,27 @@ export class App {
     const b = document.getElementById("estado-georef");
     b?.setAttribute("aria-expanded", "false");
     if (devolverFoco) b?.focus();
+  }
+
+  /** Líneas que ocupa la barra (segmentos visibles agrupados por la altura de su centro). */
+  private lineasBarra(): number {
+    const centros: number[] = [];
+    for (const e of $("barra-estado").children) {
+      if (!(e instanceof HTMLElement) || !e.getClientRects().length) continue;
+      const r = e.getBoundingClientRect();
+      const cy = r.top + r.height / 2;
+      if (!centros.some((c) => Math.abs(c - cy) <= 4)) centros.push(cy);
+    }
+    return centros.length;
+  }
+
+  /** R-7 (7d): si aun con el nivel más corto la barra pasa de 2 líneas, se ocultan ENTEROS (display:none por CSS) primero el texto del modelo y luego «Snap».
+   *  E/N/EL, EPSG, datum, georreferencia y la insignia FIXTURE nunca se ocultan; nada queda a medias. */
+  private ocultarSegmentosEnteros(barra: HTMLElement): void {
+    if (this.lineasBarra() <= 2) return;
+    barra.dataset.ocultaModelo = "";
+    if (this.lineasBarra() <= 2) return;
+    barra.dataset.ocultaSnap = "";
   }
 
   /** C-10: el primer segmento de cada línea (la barra salta de línea) no lleva separador a su izquierda. Se repite hasta que las marcas se estabilizan (quitar un separador puede mover un segmento). */

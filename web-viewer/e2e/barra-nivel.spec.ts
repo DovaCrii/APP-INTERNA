@@ -132,9 +132,20 @@ test.describe("C-10 640×400 (la barra salta de línea)", () => {
   });
   test("negativo: sin las marcas (clase retirada) el primer segmento de una línea envuelta conserva el separador", async ({ page }) => {
     await abrir(page);
-    await page.evaluate(() => document.querySelectorAll(".seg-inicio-linea").forEach((e) => e.classList.remove("seg-inicio-linea")));
-    const l = await lineas(page);
-    expect(l.some((x, i) => i > 0 && x.primero && x.borde !== "0px")).toBe(true);
+    // retirar las marcas y medir en una sola evaluación: un repintado de la barra entre ambas pasos las repondría (era intermitente)
+    const hay = await page.evaluate(() => {
+      document.querySelectorAll(".seg-inicio-linea").forEach((e) => e.classList.remove("seg-inicio-linea"));
+      const segs = [...document.querySelectorAll<HTMLElement>("#barra-estado > .seg")].filter((e) => e.getClientRects().length > 0);
+      let cyPrev = -Infinity;
+      return segs.some((s, i) => {
+        const r = s.getBoundingClientRect();
+        const cy = r.top + r.height / 2;
+        const primero = i === 0 || cy - cyPrev > 4;
+        cyPrev = cy;
+        return i > 0 && primero && getComputedStyle(s).borderLeftWidth !== "0px";
+      });
+    });
+    expect(hay).toBe(true);
   });
   test("con el prefijo oculto la selección vacía dice «Sin selección»", async ({ page }) => {
     await abrir(page);
@@ -146,4 +157,104 @@ test("C-10: con el prefijo visible (1920) la selección vacía sigue diciendo «
   await page.setViewportSize({ width: 1920, height: 1080 });
   await abrir(page);
   await expect(page.locator("#estado-sel")).toHaveText("Selección: ninguna");
+});
+
+// R-7 (7d): máximo 2 líneas a 100 %; si no cabe, se ocultan ENTEROS (display:none) primero el texto del modelo y luego «Snap»; ningún segmento a medias;
+// E/N/EL, EPSG, datum, georreferencia y la insignia FIXTURE nunca se ocultan.
+const medirBarra = (page: Page) =>
+  page.evaluate(() => {
+    const barra = document.getElementById("barra-estado")!;
+    const rb = barra.getBoundingClientRect();
+    const segs = [...barra.querySelectorAll<HTMLElement>(":scope > .seg")].map((s) => {
+      const r = s.getBoundingClientRect();
+      const visible = s.getClientRects().length > 0;
+      return { id: s.id || s.querySelector("[id]")?.id || s.className, visible, top: r.top, bottom: r.bottom, left: r.left, right: r.right, cy: r.top + r.height / 2, dentro: visible && r.top >= rb.top - 0.5 && r.bottom <= rb.bottom + 0.5 && r.left >= rb.left - 0.5 && r.right <= rb.right + 0.5 };
+    });
+    const vis = segs.filter((s) => s.visible);
+    const lineas: number[] = [];
+    for (const s of vis) if (!lineas.some((c) => Math.abs(c - s.cy) <= 4)) lineas.push(s.cy);
+    const sel = document.getElementById("estado-sel")!;
+    const trunc = [sel, ...sel.querySelectorAll<HTMLElement>(".trunc")].map((e) => e.scrollWidth - e.clientWidth);
+    return { segs, lineas: lineas.length, selTrunc: Math.max(...trunc), fixture: !!document.querySelector("#estado-modelo .estado-fixture") && (document.querySelector("#estado-modelo .estado-fixture") as HTMLElement).getClientRects().length > 0 };
+  });
+
+const OBLIGATORIOS = ["estado-coord", "estado-epsg", "estado-datum", "estado-georef-lugar"];
+
+test.describe("R-7 1280×800 compacta", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+  for (const modo of ["nav", "medir", "boceto"] as const) {
+    for (const conSel of [false, true]) {
+      test(`${modo}${conSel ? " con selección" : " sin selección"}: <= 2 líneas, todo .seg visible dentro de la barra y #estado-sel sin truncar`, async ({ page }) => {
+        await abrir(page);
+        if (modo !== "nav") await page.evaluate((m) => (window as any).__jej.ejecutar(m), modo);
+        await page.evaluate((s) => (window as any).__jej.seleccionar(s ? ["FX-L1-S02"] : []), conSel);
+        const c = await page.locator("#lienzo").boundingBox();
+        await page.mouse.move(c!.x + c!.width / 2, c!.y + c!.height / 2); // con el cursor sobre el modelo E/N/EL tienen su ancho máximo
+        await page.mouse.move(c!.x + c!.width / 2 + 5, c!.y + c!.height / 2 + 3);
+        await page.waitForTimeout(250);
+        const m = await medirBarra(page);
+        expect(m.lineas, "líneas de la barra").toBeLessThanOrEqual(2);
+        for (const s of m.segs.filter((x) => x.visible)) expect(s.dentro, `${s.id} dentro del rect de la barra`).toBe(true);
+        expect(m.selTrunc, "#estado-sel sin truncar").toBeLessThanOrEqual(1);
+        for (const id of OBLIGATORIOS) expect(m.segs.find((s) => s.id === id)?.visible, `${id} visible`).toBe(true);
+        expect(m.fixture, "insignia FIXTURE visible").toBe(true);
+      });
+    }
+  }
+});
+
+test.describe("R-7 200 % (640×400)", () => {
+  test.use({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 });
+  test("los segmentos obligatorios y FIXTURE siguen visibles, dentro de la barra y en <= 2 líneas; los ocultos lo están enteros", async ({ page }) => {
+    await abrir(page);
+    await page.evaluate(() => (window as any).__jej.seleccionar(["FX-L1-S02"]));
+    await page.waitForTimeout(200);
+    const m = await medirBarra(page);
+    for (const id of OBLIGATORIOS) {
+      const s = m.segs.find((x) => x.id === id)!;
+      expect(s.visible, `${id} visible`).toBe(true);
+      expect(s.dentro, `${id} dentro de la barra`).toBe(true);
+    }
+    expect(m.fixture).toBe(true);
+    expect(m.lineas).toBeLessThanOrEqual(2);
+    for (const s of m.segs.filter((x) => x.visible)) expect(s.dentro, `${s.id} dentro (ninguno a medias)`).toBe(true);
+  });
+  test("negativo: con un segmento forzado a 30 rem (no cabe) la medición detecta más de 2 líneas o segmentos fuera de la barra", async ({ page }) => {
+    await abrir(page);
+    await page.addStyleTag({ content: "#barra-estado #estado-sel { min-width: 30rem !important; flex: none !important; } #barra-estado #estado-modelo { min-width: 20rem !important; flex: none !important; }" });
+    await page.evaluate(() => (window as any).__jej.seleccionar(["FX-L1-S02"]));
+    await page.waitForTimeout(200);
+    const m = await medirBarra(page);
+    expect(m.lineas > 2 || m.segs.filter((s) => s.visible).some((s) => !s.dentro)).toBe(true);
+  });
+});
+
+test.describe("R-7 barra muy estrecha (520×400): se ocultan segmentos enteros, primero el modelo y luego Snap", () => {
+  test.use({ viewport: { width: 520, height: 400 } });
+  test("el orden es modelo -> Snap, lo oculto no deja rastro (display:none) y los obligatorios y FIXTURE siguen visibles dentro de la barra", async ({ page }) => {
+    await abrir(page);
+    await page.evaluate(() => (window as any).__jej.seleccionar(["FX-L1-S02"]));
+    await page.waitForTimeout(250);
+    const r = await page.evaluate(() => {
+      const b = document.getElementById("barra-estado")!;
+      const rects = (sel: string) => document.querySelector(sel)!.getClientRects().length;
+      return { modelo: "ocultaModelo" in b.dataset, snap: "ocultaSnap" in b.dataset, textoModelo: document.querySelector("#estado-modelo .trunc") ? rects("#estado-modelo .trunc") : -1, snapRects: rects("#estado-snap") };
+    });
+    expect(r.modelo, "a 520 px el texto del modelo se oculta").toBe(true);
+    if (r.snap) expect(r.modelo, "Snap solo se oculta después del modelo").toBe(true);
+    expect(r.textoModelo === 0 || r.textoModelo === -1, "texto del modelo oculto entero").toBe(true);
+    if (r.snap) expect(r.snapRects).toBe(0);
+    else expect(r.snapRects).toBeGreaterThan(0);
+    const m = await medirBarra(page);
+    for (const id of OBLIGATORIOS) expect(m.segs.find((s) => s.id === id)?.visible, `${id} visible`).toBe(true);
+    expect(m.fixture, "FIXTURE visible").toBe(true);
+    for (const s of m.segs.filter((x) => x.visible)) expect(s.dentro, `${s.id} dentro (ninguno a medias)`).toBe(true);
+  });
+  test("a 1280 no se oculta nada", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await abrir(page);
+    await expect(page.locator("#barra-estado")).not.toHaveAttribute("data-oculta-modelo", /.*/);
+    await expect(page.locator("#barra-estado")).not.toHaveAttribute("data-oculta-snap", /.*/);
+    await expect(page.locator("#estado-snap")).toBeVisible();
+  });
 });
