@@ -2011,6 +2011,8 @@ export class App {
       /** Selecciona por jej_id como lo haría un clic en 3D (pruebas de sincronía). */
       seleccionar: (ids: string[]) => self.seleccionar(ids),
       ultimaMedicion: () => self.medActual,
+      /** Puntos de medición (m proyectados): el primero ya pulsado (si falta el segundo) y los extremos de la última medición (R-8: comprobar el enganche). */
+      puntosMedicion: () => ({ pendientes: self.medPuntos.map((p) => [...p]), n: self.mediciones.length, ultima: self.medActual ? { a: [...self.medActual.a], b: [...self.medActual.b] } : null }),
       mediciones: () => ({ lista: [...self.mediciones], texto: formatoTecnico(self.mediciones) }),
       boceto: () => self.exportarBoceto(),
       fijarCursorBoceto(p: Vec3) { self.cursorBoceto = p; },
