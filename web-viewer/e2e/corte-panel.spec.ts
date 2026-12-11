@@ -58,3 +58,32 @@ test("D-4: «Editar caja» de la cinta selecciona la pestaña Corte y enfoca E m
   await expect(page.locator("#tab-corte")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("#corte-e_min_m")).toBeFocused();
 });
+
+// R-6 (7d): el panel Corte muestra coma decimal sin miles y parsea con la gramática de parsearEntrada (U1 = C + U6).
+test("R-6: la caja se muestra con coma decimal y sin miles («299990,000»); «299990.5» se acepta y «299.990,5» y «300.010» se rechazan con mensaje", async ({ page }) => {
+  await abrir(page);
+  await tab(page, "Corte").click();
+  const e = page.locator("#corte-e_min_m");
+  await expect(e).toHaveValue(/^\d+,\d{3}$/);
+  expect(await e.inputValue()).not.toContain(".");
+  const original = await e.inputValue();
+  expect(Number(original.replace(",", "."))).toBeGreaterThan(299000);
+  // aceptado: punto decimal con un solo separador
+  await page.locator("#corte-e_min_m").fill("299990.5");
+  await page.locator("#corte-e_max_m").fill("300500,250");
+  await page.locator("#corte-n_min_m").fill("5999990");
+  await page.locator("#corte-n_max_m").fill("6000500");
+  await page.locator("#corte-el_min_m").fill("90");
+  await page.locator("#corte-el_max_m").fill("120");
+  await page.locator("#corte-aplicar").click();
+  await expect(page.locator("#corte-mensaje")).toHaveText("");
+  await expect(page.locator("#corte-e_min_m")).toHaveValue("299990,500");
+  // rechazados (negativos)
+  for (const malo of ["299.990,5", "300.010"]) {
+    await page.locator("#corte-e_min_m").fill(malo);
+    await page.locator("#corte-aplicar").click();
+    await expect(page.locator("#corte-mensaje")).toContainText("rechazada");
+    await expect(page.locator("#corte-mensaje")).toContainText(malo === "300.010" ? "ambiguo" : "miles");
+    expect((await page.evaluate(() => (window as any).__jej.corte())).planos).toBe(0);
+  }
+});

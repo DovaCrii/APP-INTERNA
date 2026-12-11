@@ -10,7 +10,7 @@ import { construirResalte, pickear } from "../models/picking";
 import { CacheLru } from "./cache";
 import { medir, type Medicion } from "../medir/medicion";
 import { formatoTecnico, rotuloCorto, rotuloMedicion } from "../medir/multiple";
-import { AYUDA_ENTRADA, aplicarEntrada, parsearEntrada } from "../sketch/entrada-numerica";
+import { AYUDA_ENTRADA, aplicarEntrada, parsearEntrada, parsearNumero } from "../sketch/entrada-numerica";
 import { aplicarRestriccion, intersectarPlano, type PlanoTrabajo, type Restriccion } from "../sketch/restricciones";
 import { buscarSnap, type ModoSnap } from "../sketch/snap";
 import { Boceto } from "../sketch/boceto";
@@ -1076,7 +1076,8 @@ export class App {
   }
 
   private textoDeCaja(c: Caja): Partial<Record<keyof Caja, string>> {
-    return Object.fromEntries(CLAVES_CAJA.map((k) => [k, c[k].toFixed(3)]));
+    // R-6: se muestra con coma decimal, 3 decimales y sin separador de miles («299990,000»); al aplicar se parsea con la gramática de parsearEntrada
+    return Object.fromEntries(CLAVES_CAJA.map((k) => [k, c[k].toFixed(3).replace(".", ",")]));
   }
 
   private activarCorte(caja: Caja): void {
@@ -1109,8 +1110,20 @@ export class App {
   aplicarCorteTexto(t: Record<keyof Caja, string>): string {
     this.corteTexto = t;
     const caja: Partial<Record<keyof Caja, number>> = {};
-    for (const k of CLAVES_CAJA) caja[k] = t[k].trim() === "" ? NaN : Number(t[k].trim().replace(",", "."));
-    const err = validarCaja(caja);
+    let err: string | null = null;
+    for (const k of CLAVES_CAJA) {
+      if (t[k].trim() === "") {
+        caja[k] = NaN;
+        continue;
+      }
+      const r = parsearNumero(t[k]);
+      if (r.ok) caja[k] = r.valor;
+      else {
+        caja[k] = NaN;
+        err ??= `${k}: «${t[k].trim()}»: ${r.motivo}`;
+      }
+    }
+    err ??= validarCaja(caja);
     if (err) {
       this.apagarCorte();
       this.corteMensaje = `Caja rechazada: ${err}. El corte queda apagado (0 planos).`;

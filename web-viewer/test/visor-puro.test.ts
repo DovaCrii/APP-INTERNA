@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { glbAEscena, type Vec3 } from "../src/geo-core/geo";
 import { medir } from "../src/medir/medicion";
-import { aplicarEntrada, parsearEntrada } from "../src/sketch/entrada-numerica";
+import { aplicarEntrada, parsearEntrada, parsearNumero } from "../src/sketch/entrada-numerica";
 import { aplicarRestriccion, intersectarPlano } from "../src/sketch/restricciones";
 import { bboxDe, centroBBox, dirDesdeCubo, dirPreset, distanciaEncuadre, radioBBox } from "../src/nav/vistas";
 import { buscarRango, fusionar, type Pieza } from "../src/models/fusion";
@@ -58,6 +58,14 @@ describe("entrada numérica (README §2.7)", () => {
     ["1.23", { tipo: "largo", valor_m: 1.23 }],
   ] as Array<[string, any]>) {
     it(`no ambigua (U6): «${txt}»`, () => expect(parsearEntrada(txt)).toEqual(esperado));
+  }
+
+  // R-6: el panel Corte usa la misma gramática (un solo número)
+  for (const [txt, v] of [["299990.5", 299990.5], ["299990,500", 299990.5], ["−1,5", -1.5], ["0", 0]] as Array<[string, number]>) {
+    it(`parsearNumero válido: «${txt}»`, () => expect(parsearNumero(txt)).toEqual({ ok: true, valor: v }));
+  }
+  for (const txt of ["299.990,5", "300.010", "1,234.5", "abc", "", "1 2", "5 %", "EL 3"]) {
+    it(`parsearNumero rechaza: «${txt}»`, () => expect(parsearNumero(txt).ok).toBe(false));
   }
 
   const ctx = { prev: [0, 0, 0] as Vec3, cursor: [3, 4, 0] as Vec3 };

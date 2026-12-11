@@ -53,10 +53,10 @@ test("T4: «Ajustar a selección» activa 6 planos en cada capa, rellena E/N/EL 
   expect(c.activo).toBe(true);
   expect(c.planos).toBe(6);
   expect(c.planosClip.every((n: number) => n === 6)).toBe(true);
-  for (const k of CLAVES) expect(await campo(page, k).inputValue()).toMatch(/^-?\d+\.\d{3}$/);
+  for (const k of CLAVES) expect(await campo(page, k).inputValue()).toMatch(/^-?\d+,\d{3}$/);
   await expect(page.locator("#corte-resumen")).toContainText("6 planos");
   // la caja contiene al tramo S01 (a_m y b_m del oráculo, redondeo hacia afuera al mm)
-  const e = [await campo(page, "e_min_m").inputValue(), await campo(page, "e_max_m").inputValue()].map(Number);
+  const e = [await campo(page, "e_min_m").inputValue(), await campo(page, "e_max_m").inputValue()].map((v) => Number(v.replace(",", ".")));
   expect(Math.min(ESP.a_m[0], ESP.b_m[0])).toBeGreaterThanOrEqual(e[0] - 1e-9);
   expect(Math.max(ESP.a_m[0], ESP.b_m[0])).toBeLessThanOrEqual(e[1] + 1e-9);
 });

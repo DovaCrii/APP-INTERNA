@@ -52,6 +52,13 @@ export function parsearEntrada(texto: string): EntradaParseada {
   return { tipo: "invalida", motivo: "formato no reconocido" };
 }
 
+/** R-6 (7d): un solo número con la misma gramática que `parsearEntrada` (U1 = C + U6): «299990.5» -> 299990,5; «299.990,5» y «300.010» se rechazan con motivo. */
+export function parsearNumero(texto: string): { ok: true; valor: number } | { ok: false; motivo: string } {
+  const e = parsearEntrada(texto);
+  if (e.tipo === "largo") return { ok: true, valor: e.valor_m };
+  return { ok: false, motivo: e.tipo === "invalida" ? e.motivo : "se espera un solo número" };
+}
+
 export interface ContextoEntrada {
   /** Último punto del trazado (proyectado, m). */
   prev: Vec3;
