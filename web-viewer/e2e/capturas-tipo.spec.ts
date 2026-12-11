@@ -1,5 +1,5 @@
 // Capturas de revisión de diseño tipo (visor v3 T-t9). Etiqueta @capturas: NO corren en el e2e normal; se lanzan con `pixi run capturas-visor`.
-// Matriz: 2 temas × 3 configuraciones × 10 estados (7 de T-t9 + «corte-pestana», «mensajes-panel», «georref-tras-pulsar» de 7c) + extras (densidad cómoda, raíz 24 px, forced-colors). Salen a web-viewer/capturas/<CAPTURAS_DIR>
+// Matriz: 2 temas × 3 configuraciones × 12 estados (7 de T-t9 + «corte-pestana», «mensajes-panel», «georref-tras-pulsar» de 7c + «modo-lienzo» y «modo-lienzo-banda» de 7d) + extras (densidad cómoda, raíz 24 px, forced-colors). Salen a web-viewer/capturas/<CAPTURAS_DIR>
 // (por defecto «tipo»); esa carpeta no se versiona. Solo datos sintéticos FIXTURE. No afirma nada: son imágenes para la revisión posterior de Opus.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -69,7 +69,27 @@ const ESTADOS: Estado[] = [
   {
     id: "georref-tras-pulsar",
     preparar: async (p) => {
-      await p.locator("#estado-georef").click(); // vuelve a registrar el aviso de georreferencia NO validada
+      await p.locator("#estado-georef").click(); // R-3 (7d): abre el popover «Georreferencia NO validada» anclado sobre la insignia
+      await p.locator("#popover-georef").waitFor({ state: "visible" });
+      await p.waitForTimeout(300);
+    },
+  },
+  {
+    // R-1 (7d): modo lienzo con la banda de la cinta plegada (solo pestañas y «Salir del modo lienzo (H)»)
+    id: "modo-lienzo",
+    preparar: async (p) => {
+      await tecla(p, "h");
+      await p.locator("#cinta-salir-lienzo").waitFor({ state: "visible" });
+      await p.waitForTimeout(300);
+    },
+  },
+  {
+    // R-1 (7d): modo lienzo con la banda desplegada (superpuesta) tras pulsar una pestaña
+    id: "modo-lienzo-banda",
+    preparar: async (p) => {
+      await tecla(p, "h");
+      await p.locator("#cinta-tab-vista").click();
+      await p.locator("#cinta-banda").waitFor({ state: "visible" });
       await p.waitForTimeout(300);
     },
   },
