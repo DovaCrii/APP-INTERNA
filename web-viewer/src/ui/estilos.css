@@ -305,6 +305,8 @@ button.vista-tarjeta img { display: block; width: 160px; height: 90px; max-width
   input[type="checkbox"] { appearance: auto; -webkit-appearance: auto; }
   input[type="checkbox"]:checked::after { display: none; }
   button[aria-pressed="true"], button[role="tab"][aria-selected="true"] { border-bottom: 3px solid HighlightText; }
+  /* C-1 (7c): la regla de dock :221 (0,4,1) fijaba el fondo de la pestaña activa; estas igualan o superan su especificidad y van después */
+  .pestanas button.pestana[aria-selected="true"], .pestanas button.pestana:not(.tab-cinta)[aria-selected="true"], button.pestana.tab-cinta[aria-selected="true"] { background: Highlight; color: HighlightText; }
 }
 /* rejilla de propiedades (T9): 3 columnas nombre / valor / unidad; cifras tabulares a la derecha; categorías plegables */
 .prop-tipo { margin: 0; font-size: var(--fs-13); font-weight: 600; color: var(--text); }

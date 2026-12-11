@@ -31,6 +31,15 @@ test.describe("forced-colors", () => {
     expect(tabNo.borde).toBe("1px");
   });
 
+  test("C-1 (7c): con forced-colors la pestaña activa de los 3 docks y de la cinta tiene texto distinto del fondo", async ({ page }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    await abrir(page);
+    for (const lista of ["#tabs-izq", "#tabs-der", "#tabs-inf", "#cinta-tabs"]) {
+      const f = await firma(page, `${lista} [role="tab"][aria-selected="true"]`);
+      expect(f.fg, `${lista}: color del texto != fondo de la pestaña activa`).not.toBe(f.bg);
+    }
+  });
+
   test("T-t3 negativo: un botón activo que solo se distingue por box-shadow es indistinguible con forced-colors", async ({ page }) => {
     await page.emulateMedia({ forcedColors: "active" });
     await abrir(page);
