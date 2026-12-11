@@ -193,7 +193,8 @@ ul.lista { margin: 0; padding-left: var(--esp-5); }
 #cabecera[data-pref="2"] #preferencias .pref-texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 #cabecera[data-pref="1"], #cabecera[data-pref="2"] { flex-wrap: nowrap; }
 #cabecera[data-pref="1"] #versiones, #cabecera[data-pref="2"] #versiones, #cabecera[data-pref="1"] #titulo-docks, #cabecera[data-pref="2"] #titulo-docks { display: flex; flex-wrap: nowrap; flex: none; }
-#cabecera[data-pref="1"] #titulo, #cabecera[data-pref="2"] #titulo { flex: 1 1 0; min-width: 0; }
+#cabecera[data-pref="1"] #titulo, #cabecera[data-pref="2"] #titulo { flex: 0 0 auto; min-width: 0; } /* C-7: con la cabecera estrecha el título es «FX-L1 v1» y no se recorta... */
+#cabecera[data-pref="1"] h1.marca, #cabecera[data-pref="2"] h1.marca { flex: 0 1 auto; min-width: 3rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* ...cede el nombre de la marca (con «…» y su nombre completo en el DOM) */
 #cabecera[data-pref="1"] .marca, #cabecera[data-pref="2"] .marca { white-space: nowrap; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------------------------------------------------------------- visor v2 (encargo 9): solo var(--…) */

@@ -36,6 +36,7 @@ import { truncarMedio } from "../ui/truncar";
 import { comando, comandoDeTecla, lineasAyuda, normalizarTecla, textoTooltip } from "../ui/shell/comandos";
 import { icono } from "../ui/iconos";
 import { abrirMenu } from "../ui/shell/menu";
+import { UMBRAL_PREF_REM } from "../ui/preferencias";
 import { PANELES } from "../ui/shell/paneles";
 import { insignia, mensajeEstado, sinDato } from "../ui/estado";
 import { contenidoPropiedades } from "../ui/propiedades";
@@ -401,7 +402,7 @@ export class App {
     this.vistasMensaje = "";
     this.atributos = atributosDisponibles(m.elementos);
     if (this.atributoColor && !this.atributos.some((a) => a.clave === this.atributoColor)) this.atributoColor = null;
-    $("titulo").textContent = cfg.titulo ?? `${cfg.linea} v${cfg.version}`;
+    this.pintarTitulo();
     this.pintarVersiones();
     this.pintarCapas();
     this.pintarCorte();
@@ -1692,6 +1693,28 @@ export class App {
     adjuntarTooltip(this.segmentos.modelo, () => this.textoModelo, false);
     adjuntarTooltip(this.segmentos.sel, () => this.segmentos.sel.textContent ?? "", false);
   }
+
+  private tituloObservado = false;
+
+  /** C-7: con la cabecera de menos de 56 rem el título del modelo se reduce a «FX-L1 v1» (la insignia FIXTURE de la barra de estado ya informa); el título completo queda en el tooltip. */
+  private pintarTitulo(): void {
+    const t = $("titulo");
+    const cfg = this.cfg;
+    if (!cfg) return;
+    const completo = cfg.titulo ?? `${cfg.linea} v${cfg.version}`;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const corto = $("cabecera").getBoundingClientRect().width / rem < UMBRAL_PREF_REM;
+    const texto = corto ? `${cfg.linea} v${cfg.version}` : completo;
+    if (t.textContent !== texto) t.textContent = texto;
+    this.tituloCompleto = completo;
+    if (!this.tituloObservado) {
+      this.tituloObservado = true;
+      adjuntarTooltip(t, () => (t.textContent === this.tituloCompleto ? "" : this.tituloCompleto), false);
+      if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this.pintarTitulo()).observe($("cabecera"));
+    }
+  }
+
+  private tituloCompleto = "";
 
   /** Nivel mínimo de la barra por ancho (umbrales en rem). */
   private nivelMinimoBarra(): number {
