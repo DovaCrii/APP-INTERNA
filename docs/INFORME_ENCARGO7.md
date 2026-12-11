@@ -101,6 +101,9 @@ Modelo ejecutor: `claude-sonnet-5-5`. Ficha: `docs/ux/FICHA_VISOR_V3_CORRECCIONE
 | Playwright (`e2e-visor`) | 200 | 267 passed (7,3 min, una sola corrida) |
 | `pixi run build-visor` | verde | verde |
 
+### Capturas
+Regeneradas tras D-2/D-5 con `CAPTURAS=1 npx playwright test --grep @capturas` (59 pruebas en verde): `web-viewer/capturas/{antes,despues,tipo}/` (75 archivos, no versionadas), incluidas `tipo/extra-hoja-200-{light,dark}.png`. Pendientes de revisión de diseño por Opus. El área del lienzo en modo lienzo (U2 = A, 80,5 %) no se midió de nuevo; solo pasa el umbral >= 80 % de `shell.spec.ts`.
+
 ### Límites
 No se afirma: «sin regresiones», WCAG AA global, contraste 1.4.11 de casillas nativas (solo de la casilla propia, medido por token), uso con lector de pantalla, ni que el estado de error, la densidad cómoda en oscuro o la pantalla de georreferencia estén validados antes de la revisión de las capturas por Opus.
 
