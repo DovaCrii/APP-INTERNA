@@ -169,3 +169,48 @@ Cruce `canvas.width/dpr == rect.width` (±1 px) cumplido en las 6. **NO se cumpl
 | `pixi run build-visor` | verde |
 | `pixi run e2e-visor` | 302 passed, 1 failed (la intermitente de v2-medicion), 3 fallos esperados del lienzo contados aparte |
 Capturas regeneradas con `CAPTURAS=1 CAPTURAS_FASE=despues` (79 pruebas verdes): `web-viewer/capturas/despues/` 11 archivos, `web-viewer/capturas/tipo/` 68 archivos (no versionadas). `capturas/antes/` (11 archivos) está sobrescrita y NO es línea base (declarada perdida; no se reconstruye). Total en disco: 90 archivos. Sin captura revisada por Opus: no se afirma validación visual de D-4, D-12 ni D-16, ni «sin regresiones».
+
+## Revisión 7d (tras la revisión de capturas de 7c)
+Ficha: `docs/ux/FICHA_VISOR_V3_REVISION_7D.md`. Modelo ejecutor: `claude-sonnet-5-5`. Un commit por tarea, sin push. No se tocó `contracts/`, `reglas.py` ni `geo-core`. Efecto en coordenadas, unidades y precisión: ninguno en la escena (solo UI); R-6 cambia el formato de entrada/visualización de la caja de sección (texto), no su valor.
+Decisiones del usuario: U5 = 1 (modo lienzo con banda plegada); U6 = rechazar número ambiguo («300.010»), aprobada después del primer envío de la ficha (la instrucción inicial decía «no aplicar»); commit «U6: rechazo de número ambiguo» y enmienda U1 → U1+U6 en el ADR 0027 (puntos 14 y 15) y en la ficha de correcciones.
+
+| Tarea | Estado | Nota |
+|---|---|---|
+| R-1 lienzo | hecha | Banda plegada, F10/Alt/pestaña la despliega superpuesta; rect de `#lienzo` idéntico (±0,5 px); Esc devuelve el foco. **Se eliminaron los 3 `test.fail` y `BAJO_80`**: las 6 combinaciones son pruebas normales con >= 0,8 y pasan |
+| R-2 riel 200 % | hecha | Mide el rect del texto (Range); botones con `flex:none`; «⋯» con barra de 3 px y `aria-label` «Más paneles (activo: X)». Las pruebas ocultan barra de estado/dock/cinta y fijan un alto de riel (a 640×400 con raíz 24 px el riel real mide ~82 px y solo cabe el «⋯») |
+| R-3 georreferencia | hecha | Botón con popover no modal; el aviso se registra una vez por carga (se retiró el re-registro por clic); `role=status` pasó al contenedor `#estado-georef-lugar` |
+| R-4 sin dato | hecha | `--on-header-muted`; el `.sin-dato` con clase solo existe en «Georreferencia: sin dato» (error de carga), ahí se mide; el negativo solo falla en claro |
+| R-5 Mensajes | hecha | «Mensajes (n)» = total de entradas; ícono de error con errores sin leer |
+| R-6 Corte | hecha | «299990,000»; parseo con `parsearNumero` (misma gramática que `parsearEntrada`) |
+| R-7 barra | hecha, ver desviaciones | Ocultar enteros modelo y luego Snap |
+| R-8 T5 | hecha | `esperarEscenaEstable` en `aPantalla` y comprobación de enganche en `dosPuntos`; `--repeat-each=30`: 150/150 |
+| R-9 docs | hecha | Esta sección y la enmienda UX-1 |
+| R-10 | NO hecha | La ficha habla de comandos con `requiereModelo`, pero esa propiedad no existe en el registro y no se define qué comandos la llevan; se devuelve a Opus |
+| R-11, R-12 | hechas | Propiedades «Sin modelo cargado.»; título corto con cabecera < 72 rem. Ambas van en un solo commit (tocan el mismo archivo) |
+
+### Medición del lienzo (modo lienzo, banda plegada, % del área; `web-viewer/mediciones/lienzo.json`, no versionada)
+| Densidad | 1280×800 | 1920×1080 | 1024×768 |
+|---|---|---|---|
+| compacta | 83,1 | 89,2 | 82,2 |
+| cómoda | 81,2 | 87,8 | 80,2 |
+Las 6 >= 80,0 %. Cruce `canvas.width/dpr == rect.width` (±1 px) cumplido. Negativos: dock inferior abierto < 80,0 %; banda forzada visible (cómoda 1280×800) < 80,0 %. (Valores de la última corrida; con la barra de estado en una línea los porcentajes son algo mayores.)
+
+### Desviaciones y puntos para Opus
+1. R-7: el síntoma «Sin selecc…» truncado a 1280×800 no se reprodujo antes de cambiar nada (la prueba nueva pasaba). Se añadió el ocultado de segmentos y se incluyeron modo y tamaño de raíz en la clave de reevaluación de la barra, que sí podía dejarla obsoleta. Interpretación: «el modelo» que se oculta es el texto del modelo; la insignia FIXTURE nunca se oculta (la ficha la lista como obligatoria). A raíz 24 px en 640×400 la barra necesita 4 líneas aunque se oculte todo lo opcional: «máximo 2 líneas» solo se cumple a 100 %.
+2. R-1: el botón «Salir del modo lienzo (H)» vive en una fila nueva `#cinta-fila` junto al tablist (un botón dentro de `role=tablist` no es válido).
+3. R-3: el popover también se cierra al cambiar el estado de georreferencia; «Ver mensajes» abre la pestaña Mensajes.
+4. R-5: las pruebas existentes que esperaban «Mensajes (1)» pasan a «(2)» (carga + advertencia).
+5. R-6/U6: «0.125» y cualquier «x.yyy» con un punto se rechazan (literal de la regla).
+6. R-10 no hecha (arriba). R-11 y R-12 comparten commit.
+
+### Conteos 7d
+| Comando | Resultado |
+|---|---|
+| `pixi run lint` | verde |
+| pytest | 341 passed, 1 skipped |
+| Vitest | 687 passed (32 archivos) |
+| `pixi run build-visor` | verde |
+| `pixi run e2e-visor` (2 corridas seguidas) | 331 passed; 331 passed |
+| `v2-medicion.spec.ts --repeat-each=30` | 150 passed |
+Capturas regeneradas con `CAPTURAS=1 CAPTURAS_FASE=despues` (91 pruebas verdes): `web-viewer/capturas/despues/` 11 archivos, `web-viewer/capturas/tipo/` 80 archivos (12 estados × 6 + 8 extras; incluye `modo-lienzo-*` y `modo-lienzo-banda-*`), no versionadas. Sin captura revisada por Opus: no se afirma validación visual, forced-colors completo ni «sin regresiones»; el visor no se declara cerrado.
+

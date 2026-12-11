@@ -31,6 +31,12 @@ barra de título, cinta de herramientas por pestañas, docks redimensionables, r
 12. **Tooltips propios** (`role=tooltip`, 500 ms con puntero, inmediato con foco, Esc lo cierra, persistente al pasar el puntero encima); sin atributo `title`.
 13. **Glosario de la interfaz** (`docs/ux/GLOSARIO_UI.md`) como fuente de los nombres visibles, comprobado por `test/glosario.test.ts`.
 
+14. **Enmienda UX-1 (7d, decisión U5 = 1): modo lienzo con banda de la cinta plegada.** En modo lienzo (H) la banda de la cinta se pliega: queda la fila de pestañas con «Salir del modo lienzo (H)» al extremo derecho.
+    Pulsar una pestaña, F10 o Alt despliega la banda superpuesta (`position:absolute`, sin cambiar el tamaño del lienzo); se cierra con Esc, clic fuera o al ejecutar un comando. El dock inferior plegado y la barra de estado se mantienen.
+    Medición (E2E, `web-viewer/mediciones/lienzo.json`, no versionada): >= 80,0 % del área de la ventana en las 6 combinaciones (compacta/cómoda × 1280×800, 1920×1080, 1024×768). Reemplaza la aceptación del lienzo de 80,5 % (U2 = A) y los `test.fail` de 7c.
+15. **Enmienda U1 → U1 + U6 (7d): gramática numérica de entrada.** Un número admite un solo separador decimal (coma o punto); se rechaza la agrupación de miles («1.234,5», «1,234.5») y, por U6, un solo punto seguido de exactamente 3 dígitos y sin coma («300.010», «1.234»), por ambiguo.
+    La misma gramática (`parsearEntrada`/`parsearNumero`) vale en la línea de comandos del boceto y en el panel Corte; lo que se muestra usa coma decimal sin miles en el panel Corte («299990,000»).
+
 ## Consecuencias
 - Efecto sobre coordenadas, unidades y precisión: **ninguno** en el código de escena (no se tocan `geo-core`, `contracts/` ni `reglas.py`). Cambia el tamaño del lienzo (se mide y se declara en cada prueba).
 - El lienzo por defecto es menor que en v2 (760×692 a 1280×800); el modo lienzo (H) lo recupera a ≈85 % del área.
