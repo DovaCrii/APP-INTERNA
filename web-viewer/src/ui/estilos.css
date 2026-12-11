@@ -95,6 +95,10 @@ button.btn-icono .icono { width: var(--icono); height: var(--icono); }
 #dock-inf-cab #dock-inf-alternar { white-space: nowrap; flex: none; }
 #dock-inf-cab button { align-self: center; }
 #dock-inf-cab #dock-inf-alternar { margin-left: auto; }
+#dock-inf-cab #dock-inf-alternar .alternar-texto { margin-left: var(--esp-1); }
+/* 7f T1b: cabecera compacta (primer paso de la degradación): «Panel inferior» queda solo como ícono, con el mismo relleno que .btn-icono */
+#dock-inf-cab[data-compacto] #dock-inf-alternar .alternar-texto { display: none; }
+#dock-inf-cab[data-compacto] #dock-inf-alternar { padding: 0 var(--esp-2); }
 #linea-comandos { flex: 1 1 14rem; min-width: 8rem; max-width: 36rem; display: flex; align-items: center; gap: var(--esp-2); align-self: center; margin-left: var(--esp-4); }
 #linea-comandos label { flex: none; font-size: var(--fs-12); font-weight: 600; color: var(--text); } /* C-9: etiqueta visible de 12 px */
 #linea-comandos input { flex: 1; min-width: 0; height: calc(var(--h-dock-inf-plegado) - var(--esp-1)); font-family: var(--font-mono); font-size: var(--fs-12); }

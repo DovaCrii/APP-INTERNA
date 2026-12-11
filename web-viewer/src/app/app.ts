@@ -217,6 +217,7 @@ export class App {
         this.pintarRieles();
       },
       alMover: (movidos) => this.shell.fijarPaneles(movidos),
+      desborda: { inf: () => this.desbordaCabInfCompactando() },
     });
     this.panelMensajes = new PanelMensajes($("mensajes"), this.mensajes, (t) => this.copiarTexto(t), (t, e) => this.docks.etiquetar("mensajes", t, e), $("mensajes-vivo"));
     this.mensajes.alCambiar(() => this.sincronizarLeidos());
@@ -842,17 +843,82 @@ export class App {
     this.esc.redimensionar();
   }
 
-  /** Botón del dock inferior que lo abre o pliega (junto a las pestañas y al «⋯»); el listener se añade una vez y después solo se actualiza su estado. */
+  /** Botón del dock inferior que lo abre o pliega (junto a las pestañas y al «⋯»); el listener, el nombre accesible, el tooltip y el observador se añaden una vez y después solo se actualiza su estado. */
   private pintarDockInfCab(): void {
     if (!this.shell) return;
     const abierto = this.shell.visibles().inf;
     const b = $("dock-inf-alternar");
     if (!b.dataset.listo) {
       b.dataset.listo = "1";
+      b.setAttribute("aria-label", "Panel inferior"); // fijo: con la cabecera compacta el texto visible se oculta
+      adjuntarTooltip(b, "Panel inferior");
       b.addEventListener("click", () => this.ejecutar("dock-inf"));
+      this.observarCabInf();
     }
     b.setAttribute("aria-expanded", String(abierto));
-    reemplazar(b, icono(abierto ? "abajo" : "arriba"), " Panel inferior");
+    reemplazar(b, icono(abierto ? "abajo" : "arriba"), el("span", { class: "alternar-texto" }, "Panel inferior"));
+  }
+
+  /** 7f T1b: true si algún hijo visible de la cabecera del dock inferior queda fuera de su caja útil o con el contenido cortado, o si `#entrada-num` mide menos de 4 rem. */
+  private desbordaCabInf(): boolean {
+    const cab = document.getElementById("dock-inf-cab");
+    if (!cab) return false;
+    const limite = cab.getBoundingClientRect().right - (parseFloat(getComputedStyle(cab).paddingRight) || 0) + 0.5;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const campo = document.getElementById("entrada-num");
+    if (campo && campo.getClientRects().length > 0 && campo.getBoundingClientRect().width < 4 * rem) return true; // el campo Comando conserva >= 4 rem (prevalece sobre la holgura geométrica)
+    return [...cab.children].some((h) => {
+      const e = h as HTMLElement;
+      if (e.getClientRects().length === 0) return false;
+      return e.getBoundingClientRect().right > limite || e.scrollWidth > e.clientWidth + 1;
+    });
+  }
+
+  /** Predicado que usa `Pestanas.ajustar` (que parte con todas las pestañas visibles): el primer paso, compactar «Panel inferior», se decide antes de ocultar pestañas. */
+  private desbordaCabInfCompactando(): boolean {
+    const cab = document.getElementById("dock-inf-cab");
+    if (cab) {
+      // con todas las pestañas visibles empieza una pasada de `ajustar`: se decide de nuevo (nunca queda una compactación vieja)
+      if (!document.querySelector("#tabs-inf button.pestana[hidden]")) cab.removeAttribute("data-compacto");
+      if (!cab.hasAttribute("data-compacto") && this.desbordaCabInf()) cab.dataset.compacto = "";
+    }
+    return this.desbordaCabInf();
+  }
+
+  /**
+   * Degradación de la cabecera del dock inferior (orden normativo): 1) «Panel inferior» pasa a solo ícono (`data-compacto`); 2) las pestañas no activas
+   * pasan al «⋯» desde el final (las de error, las últimas); 3) la pestaña activa y el campo Comando no se degradan.
+   * Límite: por debajo de «activa + Comando + ⋯ + ícono» no se garantiza nada.
+   */
+  private ajustarCabInf(): void {
+    const cab = document.getElementById("dock-inf-cab");
+    if (!cab || !this.docks) return;
+    cab.removeAttribute("data-compacto");
+    this.docks.tabs.inf.ajustar(); // parte con todas las pestañas visibles; el predicado compacta primero y luego pide ocultar
+  }
+
+  /** Observa la cabecera; recalcula solo si cambia el ancho, la raíz tipográfica, las etiquetas o la pestaña activa (evita bucles) y difiere a un frame (sin «ResizeObserver loop»). */
+  private observarCabInf(): void {
+    if (typeof ResizeObserver === "undefined") return;
+    let clave = "";
+    let pendiente = false;
+    const evaluar = () => {
+      pendiente = false;
+      const cab = document.getElementById("dock-inf-cab");
+      if (!cab || !this.docks) return;
+      const k = `${cab.clientWidth}|${getComputedStyle(document.documentElement).fontSize}|${this.docks.tabs.inf.etiquetas().map((x) => x.etiqueta).join("/")}|${this.docks.tabs.inf.actual}`;
+      if (k === clave) return;
+      clave = k;
+      this.ajustarCabInf();
+    };
+    const ro = new ResizeObserver(() => {
+      if (pendiente) return;
+      pendiente = true;
+      requestAnimationFrame(evaluar);
+    });
+    for (const id of ["dock-inf-cab", "tabs-inf", "dock-inf-alternar"]) ro.observe($(id));
+    pendiente = true;
+    requestAnimationFrame(evaluar);
   }
 
   /** Botones del título que abren o pliegan los docks (alternables: aria-pressed); se crean una vez y solo se actualiza su estado. */

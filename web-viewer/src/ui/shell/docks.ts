@@ -33,6 +33,8 @@ export interface OpcionesDocks {
   alCambiar(region: RegionDock, id: string): void;
   /** Tras mover un panel a mano: ubicaciones que difieren del defecto, para persistirlas (D-16). */
   alMover?(movidos: Record<string, RegionDock>): void;
+  /** Predicado de desborde por dock (p. ej. cabecera del dock inferior sin ancho): mientras sea true se pasan pestañas al «⋯». */
+  desborda?: Partial<Record<RegionDock, () => boolean>>;
 }
 
 export class Docks {
@@ -51,6 +53,8 @@ export class Docks {
         o.paneles.filter((p) => p.defecto === r),
         o.iniciales[r],
         (id) => o.alCambiar(r, id),
+        undefined,
+        o.desborda?.[r] ? { desborda: o.desborda[r] } : undefined,
       );
     this.tabs = { izq: crear("izq"), der: crear("der"), inf: crear("inf") };
     for (const r of ["izq", "der", "inf"] as const) {

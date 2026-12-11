@@ -34,7 +34,16 @@ export class Pestanas {
     this.pintar();
     // C-5: la lista decide qué pestañas caben con >= 4 caracteres; las demás pasan al menú «⋯» del dock
     if (typeof ResizeObserver !== "undefined") {
-      this.ro = new ResizeObserver(() => this.ajustar());
+      // el ajuste cambia la visibilidad de botones observados: se difiere a un frame (y se une si llegan varios avisos) para no provocar «ResizeObserver loop»
+      let pendiente = false;
+      this.ro = new ResizeObserver(() => {
+        if (pendiente) return;
+        pendiente = true;
+        requestAnimationFrame(() => {
+          pendiente = false;
+          this.ajustar();
+        });
+      });
       this.ro.observe(lista);
     }
   }
