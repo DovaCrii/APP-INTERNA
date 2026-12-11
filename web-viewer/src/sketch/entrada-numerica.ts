@@ -28,9 +28,14 @@ export const AYUDA_ENTRADA = "3,5 · −1 % · EL 99,9 · dE dN dZ";
 // Más de un separador en un mismo número es agrupación de miles (rechazada, U1 = C).
 const RE_VARIOS_SEP = /\d+[.,]\d*[.,]\d/;
 
+// Un solo punto seguido de exactamente 3 dígitos y sin coma («300.010», «1.234») es ambiguo: ¿miles o decimal? (U6: se rechaza).
+const RE_AMBIGUO = /^[-+]?\d+\.\d{3}$/;
+export const MOTIVO_AMBIGUO = "Número ambiguo: use coma decimal (300,010) o escriba sin separador de miles";
+
 export function parsearEntrada(texto: string): EntradaParseada {
   const t = texto.trim().replace(/−/g, "-");
   if (t === "") return { tipo: "invalida", motivo: "vacía" };
+  if (t.split(/[\s;@%]+/).some((tok) => RE_AMBIGUO.test(tok))) return { tipo: "invalida", motivo: MOTIVO_AMBIGUO };
   if (RE_VARIOS_SEP.test(t)) return { tipo: "invalida", motivo: "no se admite separador de miles; usa un solo separador decimal (coma o punto)" };
   let m = RE_LARGO.exec(t);
   if (m) return { tipo: "largo", valor_m: n(m[1]) };

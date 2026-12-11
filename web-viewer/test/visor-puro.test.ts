@@ -41,6 +41,25 @@ describe("entrada numérica (README §2.7)", () => {
     it(`inválida: «${txt}»`, () => expect(parsearEntrada(txt).tipo).toBe("invalida"));
   }
 
+  // U6: un solo punto + exactamente 3 dígitos y sin coma es ambiguo.
+  for (const txt of ["300.010", "1.234", "-1.234", "EL 2242.123", "1.234 2 3", "1 2 3.000", "@5 6 1.500", "0.125"]) {
+    it(`ambigua (U6): «${txt}»`, () => {
+      const r = parsearEntrada(txt);
+      expect(r.tipo).toBe("invalida");
+      expect((r as any).motivo).toMatch(/ambiguo/i);
+    });
+  }
+  for (const [txt, esperado] of [
+    ["299990.5", { tipo: "largo", valor_m: 299990.5 }],
+    ["3.5", { tipo: "largo", valor_m: 3.5 }],
+    ["−1,5", { tipo: "largo", valor_m: -1.5 }],
+    ["300,010", { tipo: "largo", valor_m: 300.01 }],
+    ["1.2345", { tipo: "largo", valor_m: 1.2345 }],
+    ["1.23", { tipo: "largo", valor_m: 1.23 }],
+  ] as Array<[string, any]>) {
+    it(`no ambigua (U6): «${txt}»`, () => expect(parsearEntrada(txt)).toEqual(esperado));
+  }
+
   const ctx = { prev: [0, 0, 0] as Vec3, cursor: [3, 4, 0] as Vec3 };
   it("aplica largo en la dirección prev→cursor", () => {
     const p = aplicarEntrada({ tipo: "largo", valor_m: 10 }, ctx)!;
