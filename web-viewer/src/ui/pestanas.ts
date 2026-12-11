@@ -1,6 +1,7 @@
 // Pestañas ARIA (patrón WAI-ARIA APG «Tabs» con activación automática): tablist/tab/tabpanel,
 // tabindex itinerante, flechas ←/→, Inicio y Fin. Los paneles inactivos llevan `hidden`.
 import { el } from "./dom";
+import { icono } from "./iconos";
 import { adjuntarTooltip } from "./tooltip";
 
 export interface DefPestana {
@@ -104,16 +105,25 @@ export class Pestanas {
     return d;
   }
 
-  /** Cambia el texto de una pestaña (p. ej. «Mensajes (2)»); conserva el ancho reservado para el peso 600. */
-  etiquetar(id: string, texto: string): void {
+  /** Cambia el texto de una pestaña (p. ej. «Mensajes (2)»); conserva el ancho reservado para el peso 600. Con `conError` antepone un ícono de error (R-5). */
+  etiquetar(id: string, texto: string, conError = false): void {
     const b = this.botones.get(id);
     const d = this.defs.find((x) => x.id === id);
-    if (!b || !d || d.etiqueta === texto) return;
+    if (!b || !d) return;
+    const hayIcono = !!b.querySelector(".pestana-icono-error");
+    if (d.etiqueta === texto && hayIcono === conError) return;
     d.etiqueta = texto;
     const t = b.querySelector(".pestana-texto");
     if (t) t.textContent = texto;
     else b.textContent = texto;
     b.dataset.etiqueta = texto;
+    if (conError && !hayIcono) {
+      b.prepend(icono("error", "pestana-icono-error"));
+      b.append(el("span", { class: "solo-lectores pestana-err-sr" }, " (con errores sin leer)"));
+    } else if (!conError && hayIcono) {
+      b.querySelector(".pestana-icono-error")?.remove();
+      b.querySelector(".pestana-err-sr")?.remove();
+    }
     this.ajustar();
   }
 

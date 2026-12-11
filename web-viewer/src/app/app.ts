@@ -216,7 +216,7 @@ export class App {
       },
       alMover: (movidos) => this.shell.fijarPaneles(movidos),
     });
-    this.panelMensajes = new PanelMensajes($("mensajes"), this.mensajes, (t) => this.copiarTexto(t), (t) => this.docks.etiquetar("mensajes", t), $("mensajes-vivo"));
+    this.panelMensajes = new PanelMensajes($("mensajes"), this.mensajes, (t) => this.copiarTexto(t), (t, e) => this.docks.etiquetar("mensajes", t, e), $("mensajes-vivo"));
     this.mensajes.alCambiar(() => this.sincronizarLeidos());
     // elegir una pestaña del dock inferior plegado lo abre (también la ya seleccionada)
     $("tabs-inf").addEventListener("click", () => {

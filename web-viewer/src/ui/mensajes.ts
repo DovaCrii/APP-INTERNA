@@ -84,6 +84,11 @@ export class RegistroMensajes {
     return this.lista.slice(this.leidos).filter(requiereAtencion).length;
   }
 
+  /** Errores aún no leídos (R-5: la pestaña «Mensajes (n)» muestra un ícono de error mientras haya alguno). */
+  get erroresSinLeer(): number {
+    return this.lista.slice(this.leidos).filter((m) => m.nivel === "error").length;
+  }
+
   marcarLeidos(): void {
     if (this.leidos === this.lista.length) return;
     this.leidos = this.lista.length;
@@ -146,7 +151,7 @@ export class PanelMensajes {
     private cont: HTMLElement,
     private reg: RegistroMensajes,
     private copiar: (texto: string) => Promise<boolean>,
-    private etiquetarPestana: (texto: string) => void,
+    private etiquetarPestana: (texto: string, conError: boolean) => void,
     vivo?: HTMLElement,
   ) {
     this.vivo = vivo ?? el("div", { id: "mensajes-vivo", class: "solo-lectores", role: "status", "aria-live": "polite" });
@@ -169,7 +174,8 @@ export class PanelMensajes {
   }
 
   pintar(): void {
-    this.etiquetarPestana(`Mensajes (${this.reg.sinLeer})`);
+    // R-5 (7d): «Mensajes (n)» cuenta TODAS las entradas (= filas con el filtro «Todos»); los errores sin leer se señalan con un ícono de error
+    this.etiquetarPestana(`Mensajes (${this.reg.todos.length})`, this.reg.erroresSinLeer > 0);
     const previo = document.activeElement instanceof HTMLElement && this.cont.contains(document.activeElement) ? document.activeElement.id : "";
     const total = this.reg.todos.length;
     const lista = this.visibles();

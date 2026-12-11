@@ -17,14 +17,14 @@ test("D-12: con un layout guardado inválido aparece 1 advertencia de Diseño y 
   expect(lista.filter((m: any) => m.origen === "Diseño")).toHaveLength(1);
   expect(lista.find((m: any) => m.origen === "Diseño")).toMatchObject({ nivel: "aviso", texto: "La disposición guardada no era válida; se restableció la disposición por defecto." });
   // además de la advertencia de georreferencia (FIXTURE no validada)
-  await expect(tab(page)).toHaveText("Mensajes (2)");
+  await expect(tab(page)).toHaveText("Mensajes (3)"); // R-5: total de entradas = carga (info) + georreferencia + Diseño
 });
 
 test("D-12 negativo: con el layout válido (o ausente) no hay advertencia de Diseño", async ({ page }) => {
   await abrir(page);
   const lista = await page.evaluate(() => (window as any).__jej.mensajes().lista);
   expect(lista.filter((m: any) => m.origen === "Diseño")).toHaveLength(0);
-  await expect(tab(page)).toHaveText("Mensajes (1)"); // solo la georreferencia NO validada
+  await expect(tab(page)).toHaveText("Mensajes (2)"); // R-5: carga (info) + georreferencia NO validada
 });
 
 test("D-12: columnas Hora · Nivel (ícono + palabra) · Origen · Mensaje, conteo «n de N» y filtro por nivel", async ({ page }) => {
@@ -53,16 +53,33 @@ test("D-12: Limpiar deja el texto exacto «Sin mensajes en esta sesión.» y el 
   await expect(page.locator("#mensajes-conteo")).toHaveText("0 de 0 mensajes");
 });
 
-test("D-12: errores nuevos suben el contador mientras la pestaña no está a la vista y se leen al abrirla", async ({ page }) => {
+test("D-12/R-5: «Mensajes (n)» cuenta todas las entradas; con errores sin leer lleva ícono de error, que se va al leerlos", async ({ page }) => {
   await abrir(page);
+  await expect(tab(page)).toHaveText("Mensajes (2)");
+  await expect(tab(page).locator("svg.pestana-icono-error")).toHaveCount(0);
   await page.evaluate(() => (window as any).__jej.registrarMensaje("error", "Prueba", "falla uno"));
   await page.evaluate(() => (window as any).__jej.registrarMensaje("info", "Prueba", "solo información"));
-  await expect(tab(page)).toHaveText("Mensajes (2)"); // georreferencia + error; la información no cuenta
+  await expect(tab(page)).toContainText("Mensajes (4)");
+  await expect(tab(page).locator("svg.pestana-icono-error")).toHaveCount(1);
   await abrirPanel(page);
-  await expect(tab(page)).toHaveText("Mensajes (0)");
+  await expect(tab(page)).toHaveText("Mensajes (4)");
+  await expect(tab(page).locator("svg.pestana-icono-error")).toHaveCount(0);
+  await expect(page.locator("#mensajes-conteo")).toHaveText("4 de 4 mensajes"); // n de la pestaña = filas con «Todos»
+  expect(await page.locator("#mensajes-tabla tbody tr").count()).toBe(4);
   // con la pestaña a la vista un error nuevo se lee al instante
   await page.evaluate(() => (window as any).__jej.registrarMensaje("error", "Prueba", "falla dos"));
-  await expect(tab(page)).toHaveText("Mensajes (0)");
+  await expect(tab(page)).toHaveText("Mensajes (5)");
+});
+
+test("R-5: en error de carga la pestaña cuenta la entrada de error (no dice (0)) y muestra el ícono", async ({ page }) => {
+  await page.route("**/datos/scene-config-v1.json", (r) => r.fulfill({ status: 404, body: "no" }));
+  await page.goto("/?linea=FX-L1&v=1");
+  await expect(page.locator("#carga-error .carga-tarjeta")).toBeVisible();
+  await expect(tab(page)).toContainText(/Mensajes \(1\)/);
+  await expect(tab(page).locator("svg.pestana-icono-error")).toHaveCount(1);
+  await page.locator("#carga-ver-mensajes").click();
+  await page.locator("#mensajes-filtro").selectOption("todos");
+  await expect(page.locator("#mensajes-tabla tbody tr")).toHaveCount(1);
 });
 
 test("D-12: la región aria-live anuncia errores y advertencias, no información, y nunca más de una vez por segundo", async ({ page }) => {
