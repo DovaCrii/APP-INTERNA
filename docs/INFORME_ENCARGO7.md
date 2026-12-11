@@ -51,6 +51,59 @@ Capturas «antes», «después» y «tipo» en `web-viewer/capturas/` (no versio
 ## Límites
 No se afirma: «sin regresiones», paridad con productos comerciales, FPS, accesibilidad completa, uso con lector de pantalla, iPad, WCAG AA global, APCA ni aptitud para daltónicos. Los umbrales ΔE76 >= 10 y los presets de ancho son FIXTURE o suposición pendientes de validación del usuario. El orden de F6 y la cinta se probaron con teclado en Chrome; no con otros navegadores.
 
+## Correcciones de diseño D-1..D-16
+Modelo ejecutor: `claude-sonnet-5-5`. Ficha: `docs/ux/FICHA_VISOR_V3_CORRECCIONES.md` (diseño de Opus). Un commit por tarea (más commits de corrección marcados «(corrección)»), sin push. No se tocaron `contracts/`, `server/`, `worker/`, `geo-core`, `reglas.py` ni `CLAUDE.md`. Efecto sobre coordenadas, unidades y precisión: ninguno (solo interfaz; ADR 0004 intacto).
+
+### Estado por tarea
+| Tarea | Estado | Qué se hizo |
+|---|---|---|
+| D-1 | hecha | Hoja de dock medida contra los bordes reales de cinta y dock inferior; «Cerrar panel», Esc y devolución del foco |
+| D-2 | hecha | Vectores `*_m` en 3 subfilas E/N/EL, 3 decimales es-CL a la derecha, unidad «m» en su columna (U3 = B) |
+| D-3 | hecha | Riel de 28 px con pestañas verticales; en modo «uno» el dock por defecto es el derecho |
+| D-4 | hecha | Pestaña «Corte» con rejilla etiqueta/campo/unidad; Capas solo con capas |
+| D-5 | hecha | `parsearEntrada` (U1 = C): coma o punto decimal, signo «−», rechaza agrupación de miles; ayuda «Boceto (D): 3,5 · −1 % · EL 99,9 · dE dN dZ»; el error entra en Mensajes. Enmienda UX-1 (U2 = A, lienzo 80,5 %) aplicada en ficha y ADR 0027 |
+| D-6 | hecha | Estado de error de carga en el lienzo (detalle, Reintentar, Ver mensajes) y «Sin modelo» en la barra |
+| D-7 | hecha | `--h-dock-inf-plegado` en cómoda (ver desviación 1) |
+| D-8 | hecha | Pestañas en tira, h2 solo para lectores, subtítulos `.sec-titulo`, cabecera del inspector |
+| D-9 | hecha | Medición en tres columnas, cifras tabulares a la derecha, formato técnico plegado |
+| D-10 | hecha | Barra de estado adaptable (<72 rem y <48 rem) |
+| D-11 | hecha | Menú «Preferencias» (<56 rem texto + ícono; <40 rem solo ícono) |
+| D-12 | hecha | Pestaña «Mensajes (n)» con registro en memoria, filtro, copiar, limpiar y aria-live acotada |
+| D-13 | hecha | Pestañas sin salto de línea con recorte y tooltip; filas de capa en rejilla |
+| D-14 | hecha | Inspector Boceto como rejilla de parámetros; leyenda con n a la derecha y máx. 40 rem |
+| D-15 | hecha | Casilla propia y filtro de búsqueda con el estilo de los controles |
+| D-16 | hecha | `jej.layout/2` con `paneles`, migración desde /1, presets «Nombre · N px» |
+
+### IDs de elemento cambiados
+- Nuevos: `cerrar-izq`, `cerrar-der`, `mensajes`, `mensajes-vivo`, `carga-error`, `riel-izq`, `riel-der`, `corte`, `prop-tipo`, `prop-desc`, `med-vista-previa`, `boceto-ruta`, `preferencias` (menú `menu-preferencias`).
+- Eliminados del inspector Boceto (sus comandos ya existían en la cinta): botones `data-bt` Ruta, Nota y plano-A/H/V, `#exportar-boceto`, `#limpiar-boceto`. Se conservan `#sel-snap`, `#sel-pend`, `#sel-diam`, `#nota-texto`, `#msg-boceto` y `data-bt` rest-*.
+- Conservados con otro contenido: `#resultado-medicion` (ahora tabla de 3 columnas), `#med-texto` (dentro del `details`), `#densidad` y `#tema` (ocultos por CSS con la cabecera estrecha; el menú los acciona).
+- El panel «Estructura» pasa a llamarse «Árbol» en su h2 (ya era «Árbol» en la pestaña).
+
+### Desviaciones y decisiones de interpretación
+1. D-7: la ficha indica `--h-dock-inf-plegado` = 2.25rem en cómoda, pero su propio criterio (cabecera >= botón + 2 px) exige 38 px con el control cómodo de 36 px. Se usó 2.375rem (3rem con `pointer:coarse`). Devolver a Opus.
+2. D-10: el criterio «<4 caracteres antes de la elipsis» se mide con un mínimo de segmento (selección 6,5 rem, modelo 6 rem); a 1280 px la selección aún se trunca (10 caracteres visibles), lo que cumple el criterio.
+3. D-11: a 360 px la cabecera desborda 11 px en horizontal; el criterio solo cubre 640×400 (cabecera = `--h-titulo`).
+4. D-13/D-15: el texto de cada pestaña va en un `span.pestana-texto` (el `textContent` del botón no cambia); el visto de la casilla se dibuja con bordes CSS porque la máscara SVG en data-URI llevaba `http://` y A13 (build sin URL) la rechaza.
+5. D-15: UX-4 (objetivo >= 24 px) mide la fila (`label`) de la casilla, no el cuadro de 16 px; se añadió el negativo de la casilla sola. Ninguna tolerancia se aflojó.
+6. D-14: Restricción queda como botones dentro de la rejilla (la ficha la lista como parámetro sin fijar el control).
+7. Los atajos de herramienta y plano de Boceto ahora repintan la cinta (antes solo el inspector).
+8. v2-paneles y rieles esperaban tres pestañas a la derecha; se actualizaron a cuatro (Corte, de D-4). Control negativo de D-1 y de D-11: se fuerza la cabecera en 2 líneas por CSS inyectado (el observador de tamaño restablece atributos).
+9. ADR 0027 y `FICHA_VISOR_V3.md` citaban `jej.layout/1`; se enmendaron a `/2` junto con la enmienda UX-1 (U2 = A).
+10. D-2/D-5: decisiones del usuario U1 = C, U2 = A (80,5 %), U3 = B, U4 = mantener lienzo claro en tema oscuro (sin cambio de código). Los vectores se detectan por sufijo `_m` y largo 3; los escalares `_m` conservan su formato (enteros sin decimales). `parsearEntrada` mantiene su gramática; se añade el rechazo de más de un separador por número («1.234,5», «1,234.5», «1.234.567») y la normalización de «−».
+
+### Conteos antes / después (desde la línea base de este encargo)
+| Comando | Antes | Después |
+|---|---|---|
+| `pixi run lint` | verde | verde |
+| pytest | 341 passed, 1 skipped | 341 passed, 1 skipped |
+| Vitest | 623 | 657 |
+| Playwright (`e2e-visor`) | 200 | 267 passed (7,3 min, una sola corrida) |
+| `pixi run build-visor` | verde | verde |
+
+### Límites
+No se afirma: «sin regresiones», WCAG AA global, contraste 1.4.11 de casillas nativas (solo de la casilla propia, medido por token), uso con lector de pantalla, ni que el estado de error, la densidad cómoda en oscuro o la pantalla de georreferencia estén validados antes de la revisión de las capturas por Opus.
+
 ## Tabla «T-v3 → T-t que la modifica» (entregada antes de T6)
 Cada tarea de layout hereda los criterios de las tareas tipográficas posteriores; el orden de ejecución es T1–T6, T-t0–T-t5, T7–T13, T-t6, T-t7, T-t8, T14, T-t9, T15, T-t10.
 

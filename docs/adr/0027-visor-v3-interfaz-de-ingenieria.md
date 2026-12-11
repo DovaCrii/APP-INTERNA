@@ -16,7 +16,7 @@ barra de título, cinta de herramientas por pestañas, docks redimensionables, r
    `test/contraste.test.ts` (fórmula WCAG 2.x sin redondeo; control negativo con un par a 2,85:1).
 2. **Densidad**: compacta (control 28, fila 24) y cómoda (36/32) con `html[data-densidad]`; `pointer:coarse` impone 44 px.
 3. **Regiones**: título 32 · pestañas de cinta 28 · banda 40 (cómoda 56) · dock izquierdo 260 (200–480) · derecho 320 (260–520) · inferior 28 plegado / 220 abierto · estado 28 · divisores 4 px.
-   El lienzo es el único `1fr` (mínimo 320×240). La disposición se guarda en `localStorage["jej.layout/1"]`; un valor inválido vuelve al defecto.
+   El lienzo es el único `1fr` (mínimo 320×240). La disposición se guarda en `localStorage["jej.layout/2"]`; un valor inválido vuelve al defecto.
 4. **Íconos**: paquete Tabler (MIT) más íconos CAD propios dibujados en la misma rejilla de 24 px, solo trazo, `currentColor`. Versión exacta en `docs/VERSIONES.md`.
 5. **Fuentes**: Inter 400/600 y Space Grotesk 700 (ADR 0024) más JetBrains Mono 400 latín (OFL-1.1, `@fontsource`, autoalojada) solo para identificadores y SHA.
 6. **Atajos de una tecla solo con foco en el lienzo** (el registro único de comandos genera cinta, tooltips, ayuda y atajos).
