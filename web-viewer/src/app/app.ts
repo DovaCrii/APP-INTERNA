@@ -681,11 +681,31 @@ export class App {
     const tabs = [...riel.querySelectorAll<HTMLElement>("button.riel-tab")];
     for (const b of tabs) b.hidden = false;
     if (riel.hidden || riel.clientHeight === 0) return;
-    // geométrico (scrollHeight no cuenta el relleno inferior de una columna flex): el último botón visible debe terminar dentro del riel menos su relleno
+    // R-2 (7d): se mide el rect del TEXTO (Range), no solo el del botón: debe quedar dentro de su botón y del riel (menos su relleno) y a >= 8 px del texto vecino;
+    // el último elemento visible (botón o «⋯») también debe terminar dentro del riel. scrollHeight no cuenta el relleno inferior de una columna flex.
+    const rectTexto = (b: HTMLElement): DOMRect | null => {
+      if (!(b.textContent || "").trim()) return null;
+      const rg = document.createRange();
+      rg.selectNodeContents(b);
+      return rg.getBoundingClientRect();
+    };
     const cabe = () => {
-      const visibles = [...riel.querySelectorAll<HTMLElement>("button.riel-tab")].filter((b) => !b.hidden);
-      const fin = visibles.length ? visibles[visibles.length - 1].getBoundingClientRect().bottom : 0;
-      return fin <= riel.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(riel).paddingBottom) || 0) + 0.5;
+      const rr = riel.getBoundingClientRect();
+      const cs = getComputedStyle(riel);
+      const tope = rr.top + (parseFloat(cs.paddingTop) || 0) - 0.5;
+      const fondo = rr.bottom - (parseFloat(cs.paddingBottom) || 0) + 0.5;
+      const visibles = [...riel.querySelectorAll<HTMLElement>("button")].filter((b) => !b.hidden);
+      let prev: DOMRect | null = null;
+      for (const b of visibles) {
+        const bx = b.getBoundingClientRect();
+        if (bx.top < tope || bx.bottom > fondo) return false;
+        const t = rectTexto(b);
+        if (!t) continue;
+        if (t.top < bx.top - 0.5 || t.bottom > bx.bottom + 0.5 || t.top < tope || t.bottom > fondo) return false;
+        if (prev && t.top - prev.bottom < 7.99) return false;
+        prev = t;
+      }
+      return true;
     };
     if (cabe()) return;
     const r = riel.id === "riel-izq" ? "izq" : "der";
@@ -695,11 +715,17 @@ export class App {
       abrirMenu(mas, `Más paneles ${r === "izq" ? "izquierdos" : "derechos"}`, ocultos.map((i) => ({ etiqueta: i.etiqueta, accion: () => this.abrirPanel(i.id) })), `menu-riel-${r}`);
     });
     riel.append(mas);
+    const actualId = riel.querySelector<HTMLElement>("button.riel-tab[aria-current='true']");
     // primero las que no son la activa, de atrás hacia delante; solo si ni así cabe (raíz muy grande) se oculta también la activa y queda solo el «⋯»
     const orden = [...tabs].reverse().sort((a, b) => Number(a.getAttribute("aria-current") === "true") - Number(b.getAttribute("aria-current") === "true"));
     for (const b of orden) {
       if (cabe()) break;
       b.hidden = true;
+    }
+    // si la pestaña activa quedó dentro del «⋯», este lleva la barra de activo (3 px) y la nombra
+    if (actualId?.hidden) {
+      mas.setAttribute("aria-label", `Más paneles (activo: ${actualId.textContent})`);
+      mas.setAttribute("aria-current", "true");
     }
   }
 

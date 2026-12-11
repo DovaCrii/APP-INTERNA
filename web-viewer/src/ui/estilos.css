@@ -118,7 +118,7 @@ button.btn-icono .icono { width: var(--icono); height: var(--icono); }
 #riel-izq { grid-area: izq; border-right: 1px solid var(--border); }
 #riel-der { grid-area: der; border-left: 1px solid var(--border); }
 .riel[hidden] { display: none; }
-button.riel-tab { writing-mode: vertical-rl; font-size: var(--fs-12); font-weight: 400; padding: var(--esp-3) var(--esp-1); min-width: var(--objetivo-min); min-height: var(--objetivo-min); border-radius: 0; border-color: transparent; background: transparent; white-space: nowrap; align-self: center; }
+button.riel-tab { writing-mode: vertical-rl; font-size: var(--fs-12); font-weight: 400; padding: var(--esp-3) var(--esp-1); min-width: var(--objetivo-min); min-height: var(--objetivo-min); border-radius: 0; border-color: transparent; background: transparent; white-space: nowrap; align-self: center; flex: none; /* R-2: un botón nunca se encoge por debajo de su texto */ }
 button.riel-tab[hidden] { display: none; }
 button.riel-tab:hover { background: var(--hover-bg); }
 #riel-izq button.riel-tab[aria-current="true"] { background: var(--surface); border-right: 3px solid var(--tab-activa); }
