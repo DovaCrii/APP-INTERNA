@@ -1702,9 +1702,11 @@ export class App {
       crear("sel"),
       crear("modelo"),
     );
-    // al pulsar la insignia «NO validada» se vuelve a registrar el aviso (una vez por pulsación; el acceso por teclado es la pestaña Mensajes)
-    this.segmentos["georef-lugar"].addEventListener("click", () => {
-      if (this.georefValidada === false) this.mensajes.registrar(CATALOGO.georef());
+    // R-3 (7d): la insignia «NO validada» es un botón que abre un popover no modal (el aviso se registra una sola vez por carga, en cargarModelo)
+    this.segmentos["georef-lugar"].setAttribute("role", "status");
+    document.addEventListener("pointerdown", (e) => {
+      const b = document.getElementById("estado-georef");
+      if (this.popGeo && !this.popGeo.contains(e.target as Node) && e.target !== b && !b?.contains(e.target as Node)) this.cerrarPopoverGeo(false);
     });
     this.segmentos.sel.classList.add("seg-flex");
     this.segmentos.modelo.classList.add("seg-flex", "seg-flex-2");
@@ -1798,6 +1800,64 @@ export class App {
     this.claveNivel = `${$("barra-estado").clientWidth}|${sg.sel.textContent}|${this.claveModelo}|${$("estado-coord").textContent?.length}`;
   }
 
+  // ---------------------------------------------------------------- R-3: popover de georreferencia
+  private popGeo: HTMLElement | null = null;
+
+  /** Insignia «Georreferencia NO validada» como botón que abre un popover no modal (aria-haspopup="dialog"). */
+  private crearInsigniaGeorefAviso(): HTMLElement {
+    const ins = insignia("aviso", "Georreferencia NO validada", {}, { palabra: "", clase: "badge-aviso" });
+    const b = el("button", { type: "button", id: "estado-georef", class: `${ins.className} estado-boton`, "aria-haspopup": "dialog", "aria-expanded": "false" }, ...Array.from(ins.childNodes));
+    b.addEventListener("click", () => (this.popGeo ? this.cerrarPopoverGeo(true) : this.abrirPopoverGeo()));
+    return b;
+  }
+
+  private abrirPopoverGeo(): void {
+    const b = document.getElementById("estado-georef");
+    if (!b || this.popGeo) return;
+    const g = this.georef;
+    const epsg = g?.crs_horizontal?.epsg ?? null;
+    const datum = g?.crs_vertical?.modelo_geoide ?? (g?.crs_vertical?.epsg ? `EPSG:${g.crs_vertical.epsg}` : null);
+    const ver = el("button", { type: "button" }, "Ver mensajes");
+    const cerrar = el("button", { type: "button" }, "Cerrar");
+    const pop = el(
+      "div",
+      { id: "popover-georef", role: "dialog", "aria-labelledby": "popover-georef-titulo", tabindex: "-1", class: "popover-georef" },
+      el("h2", { id: "popover-georef-titulo" }, "Georreferencia NO validada"),
+      el("p", { class: "mono" }, `EPSG: ${epsg ?? SIN_DATO} · Datum vertical: ${datum ?? SIN_DATO}`),
+      el("p", {}, "Las coordenadas E/N/EL se muestran tal como vienen en el modelo; no están validadas contra un sistema de referencia."),
+      el("div", { class: "popover-acciones" }, ver, cerrar),
+    );
+    ver.addEventListener("click", () => {
+      this.cerrarPopoverGeo(false);
+      this.abrirPanel("mensajes");
+    });
+    cerrar.addEventListener("click", () => this.cerrarPopoverGeo(true));
+    pop.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        this.cerrarPopoverGeo(true);
+      }
+    });
+    document.body.append(pop);
+    this.popGeo = pop;
+    b.setAttribute("aria-expanded", "true");
+    // anclado sobre la insignia (la barra de estado está al pie): borde izquierdo alineado, sin salirse de la ventana
+    const r = b.getBoundingClientRect();
+    pop.style.left = `${Math.max(4, Math.min(r.left, window.innerWidth - pop.offsetWidth - 4))}px`;
+    pop.style.bottom = `${Math.max(4, window.innerHeight - r.top + 4)}px`;
+    pop.focus();
+  }
+
+  private cerrarPopoverGeo(devolverFoco: boolean): void {
+    if (!this.popGeo) return;
+    this.popGeo.remove();
+    this.popGeo = null;
+    const b = document.getElementById("estado-georef");
+    b?.setAttribute("aria-expanded", "false");
+    if (devolverFoco) b?.focus();
+  }
+
   /** C-10: el primer segmento de cada línea (la barra salta de línea) no lleva separador a su izquierda. Se repite hasta que las marcas se estabilizan (quitar un separador puede mover un segmento). */
   private marcarInicioDeLinea(): void {
     const segs = [...$("barra-estado").children].filter((e): e is HTMLElement => e instanceof HTMLElement && e.getClientRects().length > 0);
@@ -1843,12 +1903,13 @@ export class App {
     if (this.georefEstado !== estadoGeo) {
       this.georefEstado = estadoGeo;
       this.georefValidada = estadoGeo === "sin" ? null : validada;
+      this.cerrarPopoverGeo(false);
       const nueva =
         estadoGeo === "sin"
           ? el("span", { id: "estado-georef", class: "georef-sin-dato" }, "Georreferencia: ", sinDato())
           : validada
             ? insignia("ok", "Georreferencia validada", { id: "estado-georef" }, { palabra: "", clase: "badge-ok" })
-            : insignia("aviso", "Georreferencia NO validada", { id: "estado-georef", role: "status" }, { palabra: "", clase: "badge-aviso" });
+            : this.crearInsigniaGeorefAviso();
       const previo = document.getElementById("estado-georef");
       if (previo) previo.replaceWith(nueva);
       else sg["georef-lugar"].replaceChildren(nueva);

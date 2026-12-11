@@ -8,7 +8,7 @@ test("T11: los segmentos están en el orden de la ficha y la georreferencia NO v
   const ids = await page.locator("#barra-estado > .seg").evaluateAll((s) => s.map((x) => x.id || x.querySelector("[id]")?.id));
   expect(ids).toEqual(["estado-modo", "estado-coord", "estado-snap", "estado-epsg", "estado-datum", "estado-georef-lugar", "estado-sel", "estado-modelo"]);
   expect(await page.locator("#barra-estado [role=status]").count()).toBe(1);
-  await expect(page.locator("#estado-georef")).toHaveAttribute("role", "status");
+  await expect(page.locator("#estado-georef-lugar")).toHaveAttribute("role", "status");
   await expect(page.locator("#estado-sel")).toHaveText("Selección: Sin selección"); // a 1280 el nivel sube a 1 (C-3): prefijo oculto y «Sin selección» (C-10)
   await expect(page.locator("#estado-snap")).toHaveText("Snap: Auto");
 });

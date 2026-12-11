@@ -7,7 +7,7 @@ test("F-3.2-estado A6: EPSG y datum 'sin dato' y advertencia de georreferencia N
   await expect(page.locator("#estado-epsg")).toHaveText("EPSG: sin dato");
   await expect(page.locator("#estado-datum")).toHaveText("Datum vertical: sin dato");
   await expect(page.locator("#estado-georef")).toContainText("Georreferencia NO validada");
-  await expect(page.locator("#estado-georef")).toHaveAttribute("role", "status");
+  await expect(page.locator("#estado-georef-lugar")).toHaveAttribute("role", "status");
   await expect(page.locator("#estado-modelo")).toContainText("FIXTURE");
 });
 
