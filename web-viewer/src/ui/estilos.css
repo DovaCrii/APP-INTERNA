@@ -84,6 +84,7 @@ button.btn-icono .icono { width: var(--icono); height: var(--icono); }
 #dock-inf-cab button { align-self: center; }
 #dock-inf-cab #dock-inf-alternar { margin-left: auto; }
 #linea-comandos { flex: 1 1 14rem; min-width: 8rem; max-width: 36rem; display: flex; align-items: center; gap: var(--esp-2); align-self: center; margin-left: var(--esp-4); }
+#linea-comandos label { flex: none; font-size: var(--fs-12); font-weight: 600; color: var(--text); } /* C-9: etiqueta visible de 12 px */
 #linea-comandos input { flex: 1; min-width: 0; height: calc(var(--h-dock-inf-plegado) - var(--esp-1)); font-family: var(--font-mono); font-size: var(--fs-12); }
 #linea-comandos input:disabled { color: var(--deshabilitado-fg); }
 #dock-inf-cuerpo { flex: 1; min-height: 0; overflow: auto; padding: var(--esp-3); }

@@ -1711,6 +1711,8 @@ export class App {
     if (!this.tituloObservado) {
       this.tituloObservado = true;
       adjuntarTooltip(t, () => (t.textContent === this.tituloCompleto ? "" : this.tituloCompleto), false);
+      const marca = document.querySelector<HTMLElement>("#cabecera h1.marca");
+      if (marca) adjuntarTooltip(marca, () => (marca.scrollWidth > marca.clientWidth ? marca.textContent ?? "" : ""), false); // C-7: la marca cede ancho con «…»; su nombre completo en el tooltip
       if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this.pintarTitulo()).observe($("cabecera"));
     }
   }

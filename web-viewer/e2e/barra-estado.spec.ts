@@ -77,3 +77,25 @@ test("T11: la línea de comandos vive en el dock inferior, está deshabilitada f
   await expect(campo).toBeDisabled();
   await expect(page.locator("#boceto #entrada-num")).toHaveCount(0); // ya no está en el panel
 });
+
+test("C-9: #entrada-num tiene una etiqueta visible «Comando» de 12 px delante del campo", async ({ page }) => {
+  await abrir(page);
+  const r = await page.locator("#entrada-num").evaluate((e) => {
+    const i = e as HTMLInputElement;
+    const l = i.labels?.[0];
+    const cl = l?.getBoundingClientRect();
+    const ci = i.getBoundingClientRect();
+    return { n: i.labels?.length ?? 0, texto: l?.textContent, visible: !!l && l.getClientRects().length > 0, fs: l ? getComputedStyle(l).fontSize : "", delante: !!cl && cl.right <= ci.left + 1 };
+  });
+  expect(r.n).toBe(1);
+  expect(r.texto).toBe("Comando");
+  expect(r.visible).toBe(true);
+  expect(r.fs).toBe("12px");
+  expect(r.delante).toBe(true);
+});
+
+test("C-9 negativo: sin la etiqueta (solo aria-label) el campo no tendría labels", async ({ page }) => {
+  await abrir(page);
+  await page.evaluate(() => document.getElementById("entrada-num-etiqueta")!.remove());
+  expect(await page.locator("#entrada-num").evaluate((e) => (e as HTMLInputElement).labels?.length ?? 0)).toBe(0);
+});
