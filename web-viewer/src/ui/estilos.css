@@ -47,6 +47,8 @@ button.btn-cinta[hidden] { display: none; }
 #barra-estado #estado-sel { min-width: 6.5rem; } /* nunca menos de ~8 caracteres visibles: antes de truncar más, la barra salta de línea */
 #barra-estado #estado-modelo { min-width: 6rem; } /* cabe la insignia FIXTURE sola */
 #barra-estado .seg-flex-2 { flex-grow: 2; }
+/* C-3: si la selección o el modelo desbordan aun en el nivel reducido, no se recortan: la barra salta de línea (data-envolver lo pone app.ts) */
+#barra-estado[data-envolver] #estado-sel, #barra-estado[data-envolver] #estado-modelo { min-width: max-content; }
 #barra-estado .seg-flex .trunc { flex: 0 1 auto; min-width: 0; }
 #barra-estado .seg + .seg { margin-left: var(--esp-3); padding-left: var(--esp-3); border-left: 1px solid var(--on-header-muted); }
 #barra-estado button.btn-icono { color: var(--on-header); background: transparent; border-color: transparent; height: var(--objetivo-min); min-height: 0; }

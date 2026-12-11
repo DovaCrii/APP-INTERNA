@@ -1600,6 +1600,10 @@ export class App {
   private coordCopia: Vec3 | null = null;
   /** 0 = ancho (≥72 rem), 1 = medio (48–72 rem), 2 = estrecho (<48 rem). */
   private nivelBarra = 0;
+  private claveNivel = "";
+  /** Solo pruebas (control negativo de C-3): fija el nivel sin adaptarlo al desborde. */
+  private nivelFijoPrueba: number | null = null;
+  private ajustandoNivel = false;
   private selTexto: Text = document.createTextNode("");
 
   private iniciarBarraEstado(): void {
@@ -1632,17 +1636,12 @@ export class App {
     // D-10: la selección es [ícono][prefijo «Selección: »][texto truncable]; el prefijo pasa a solo-lectores cuando la barra es estrecha (el texto accesible no cambia)
     this.selTexto = document.createTextNode("");
     this.segmentos.sel.append(icono("enfocar"), el("span", { class: "trunc" }, el("span", { class: "estado-pref" }, "Selección: "), this.selTexto));
-    // D-10 (consulta de contenedor): <72 rem selección corta y modelo «v1 · 18 el.»; <48 rem el modelo se reduce a la insignia FIXTURE
+    // D-10 / C-3: el nivel MÍNIMO sale del ancho (<72 rem selección corta y modelo «v1 · 18 el.»; <48 rem el modelo se reduce a la insignia FIXTURE);
+    // pintarBarraEstado lo sube mientras #estado-sel o #estado-modelo desborden (scrollWidth > clientWidth), de modo que el ID y el modelo no se recorten de más
     const barra = $("barra-estado");
     const medir = () => {
-      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-      const w = barra.getBoundingClientRect().width / rem;
-      const n = w < 48 ? 2 : w < 72 ? 1 : 0;
-      if (n !== this.nivelBarra) {
-        this.nivelBarra = n;
-        barra.dataset.nivel = String(n);
-        this.pintarBarraEstado();
-      }
+      this.claveNivel = ""; // el ancho cambió: se reevalúa el nivel
+      this.pintarBarraEstado();
     };
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(medir).observe(barra);
     medir();
@@ -1650,8 +1649,56 @@ export class App {
     adjuntarTooltip(this.segmentos.sel, () => this.segmentos.sel.textContent ?? "", false);
   }
 
+  /** Nivel mínimo de la barra por ancho (umbrales en rem). */
+  private nivelMinimoBarra(): number {
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const w = $("barra-estado").getBoundingClientRect().width / rem;
+    return w < 48 ? 2 : w < 72 ? 1 : 0;
+  }
+
+  /** C-3: true si el texto de la selección o del modelo está recortado (el segmento o su `.trunc` desbordan). */
+  private barraDesborda(): boolean {
+    return [this.segmentos.sel, this.segmentos.modelo].some((seg) => [seg, ...seg.querySelectorAll<HTMLElement>(".trunc")].some((e) => e.scrollWidth > e.clientWidth));
+  }
+
   pintarBarraEstado(): void {
     if (!this.segmentos.modo) this.iniciarBarraEstado();
+    this.dibujarBarraEstado();
+    if (this.ajustandoNivel) return;
+    const sg = this.segmentos;
+    const clave = `${$("barra-estado").clientWidth}|${sg.sel.textContent}|${this.claveModelo}|${$("estado-coord").textContent?.length}`;
+    if (clave === this.claveNivel) return; // sin cambios de ancho ni de contenido: no se fuerza layout en cada movimiento del cursor
+    this.ajustandoNivel = true;
+    try {
+      // por cada nivel (desde el mínimo por ancho): primero con los segmentos truncables; si desbordan, con la barra envuelta (data-envolver:
+      // #estado-sel y #estado-modelo no bajan de su contenido y saltan de línea); si aún desbordan, se sube el nivel. A nivel 0 no se envuelve (basta subir a 1).
+      const barra = $("barra-estado");
+      let n = this.nivelFijoPrueba ?? this.nivelMinimoBarra();
+      let envolver = false;
+      for (;;) {
+        if (n !== this.nivelBarra) {
+          this.nivelBarra = n;
+          barra.dataset.nivel = String(n);
+          this.dibujarBarraEstado();
+        }
+        if (envolver) barra.dataset.envolver = "";
+        else delete barra.dataset.envolver;
+        if (this.nivelFijoPrueba !== null || !this.barraDesborda()) break;
+        if (n >= 1 && !envolver) {
+          envolver = true;
+          continue;
+        }
+        if (n >= 2) break;
+        n++;
+        envolver = false;
+      }
+    } finally {
+      this.ajustandoNivel = false;
+    }
+    this.claveNivel = `${$("barra-estado").clientWidth}|${sg.sel.textContent}|${this.claveModelo}|${$("estado-coord").textContent?.length}`;
+  }
+
+  private dibujarBarraEstado(): void {
     const sg = this.segmentos;
     const g = this.georef;
     const epsg = g?.crs_horizontal?.epsg ?? null;
@@ -1722,6 +1769,7 @@ export class App {
           rendersTotales: self.esc.renders,
         };
       },
+      fijarNivelBarra(n: number | null) { self.nivelFijoPrueba = n; self.claveNivel = ""; self.pintarBarraEstado(); },
       aPantalla: (e: number, n: number, el: number) => self.aPantalla([e, n, el]),
       centroElemento(id: string) {
         const b = self.bboxDeIds([id]);

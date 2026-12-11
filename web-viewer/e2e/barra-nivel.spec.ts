@@ -28,12 +28,15 @@ async function preparar(page: Page) {
   await page.evaluate(() => (window as any).__jej.seleccionar(["FX-L1-S02"]));
 }
 
-test("D-10 ancho (1280): selección «Selección: 1 · FX-L1-S02» y modelo completo, sin truncar a menos de 4 caracteres", async ({ page }) => {
+test.describe("D-10 ancho (1920)", () => {
+test.use({ viewport: { width: 1920, height: 1080 } }); // a 1280 el nivel sube por desborde (C-3); el nivel 0 completo se conserva a 1920
+test("D-10 ancho (1920): selección «Selección: 1 · FX-L1-S02» y modelo completo, sin truncar a menos de 4 caracteres", async ({ page }) => {
   await preparar(page);
   await expect(page.locator("#estado-sel")).toHaveText("Selección: 1 · FX-L1-S02");
   expect(await visibleTexto(page, "#estado-sel")).toContain("Selección:");
   await expect(page.locator("#estado-modelo")).toContainText("FX-L1 v1 · 18 elementos");
   for (const x of await truncados(page)) expect(x.chars, `${x.id}: «${x.texto}»`).toBeGreaterThanOrEqual(4); // criterio de la ficha: nunca <4 caracteres antes de «…»
+});
 });
 
 test.describe("D-10 medio (1024)", () => {
@@ -68,3 +71,36 @@ test.describe("D-10 estrecho (640×400, dsf 2)", () => {
     expect(t.some((x) => x.chars < 4)).toBe(true);
   });
 });
+
+// C-3 (7c): el nivel sube mientras #estado-sel o #estado-modelo desborden; los umbrales en rem son solo el mínimo.
+const desbordes = (page: Page) =>
+  page.evaluate(() =>
+    ["#estado-sel", "#estado-modelo"].map((id) => {
+      const seg = document.querySelector<HTMLElement>(id)!;
+      return [seg, ...seg.querySelectorAll<HTMLElement>(".trunc")].some((e) => e.scrollWidth > e.clientWidth);
+    }),
+  );
+
+for (const dens of ["compacta", "comoda"]) {
+  test.describe(`C-3 1280×800 densidad ${dens}`, () => {
+    test.use({ viewport: { width: 1280, height: 800 } });
+    test(`con FX-L1-S02 el ID se ve completo y el modelo muestra al menos «v1 · 18 el.»`, async ({ page }) => {
+      await preparar(page);
+      if (dens === "comoda") await page.locator("#densidad").click();
+      if (dens === "comoda") await expect(page.locator("html")).toHaveAttribute("data-densidad", "comoda");
+      else await expect(page.locator("html")).not.toHaveAttribute("data-densidad", "comoda");
+      await page.evaluate(() => (window as any).__jej.seleccionar(["FX-L1-S02"])); // repinta la barra con la densidad vigente
+      await page.waitForTimeout(150);
+      expect(await visibleTexto(page, "#estado-sel")).toContain("FX-L1-S02");
+      expect(await desbordes(page), "ni la selección ni el modelo recortados").toEqual([false, false]);
+      expect(await visibleTexto(page, "#estado-modelo")).toMatch(/v1 · 18 el/);
+    });
+    test("negativo: con el nivel forzado a 0 (sin adaptar al desborde) la selección o el modelo se recortan y el criterio falla", async ({ page }) => {
+      await preparar(page);
+      if (dens === "comoda") await page.locator("#densidad").click();
+      await page.evaluate(() => (window as any).__jej.fijarNivelBarra(0));
+      await page.waitForTimeout(100);
+      expect(await desbordes(page), "con nivel 0 forzado a 1280 hay recorte").not.toEqual([false, false]);
+    });
+  });
+}
