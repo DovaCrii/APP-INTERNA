@@ -1,4 +1,5 @@
 // Visor v3 T6: shell de regiones, divisores accesibles, persistencia, F6, hojas y áreas del lienzo. Solo datos sintéticos FIXTURE.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { test, type Page } from "@playwright/test";
 import { abrir, clicEn, estado, expect, tecla } from "./util";
 
@@ -227,4 +228,61 @@ test("T6: bajo 1024 px los docks son hojas superpuestas que no cambian el tamañ
   expect({ w: despues.width, h: despues.height }).toEqual({ w: antes.width, h: antes.height });
   await ejecutar(page, "dock-izq");
   await expect(page.locator("#panel-izq")).toBeHidden();
+});
+
+// Medición del lienzo (ficha 7c): modo lienzo, 2 densidades × 3 resoluciones; área de #lienzo / ventana. Los 6 valores (1 decimal) se acumulan en test-results/lienzo.json
+// (cada prueba lee y fusiona el archivo: Playwright reinicia el worker tras un fallo, así que no se puede acumular en memoria).
+const RESOLUCIONES = [
+  { w: 1280, h: 800 },
+  { w: 1920, h: 1080 },
+  { w: 1024, h: 768 },
+] as const;
+// Combinaciones medidas que hoy NO llegan a 80,0 % (ver informe): se marcan como fallo esperado hasta que Opus decida el ajuste de diseño; si alguna pasa, la prueba avisa.
+const BAJO_80 = new Set(["comoda 1280x800", "compacta 1024x768", "comoda 1024x768"]);
+
+function registrarLienzo(clave: string, valor: number): void {
+  mkdirSync("test-results", { recursive: true });
+  const f = "test-results/lienzo.json";
+  const previo = existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : { unidad: "% del área de la ventana (modo lienzo)", valores: {} };
+  previo.valores[clave] = valor;
+  writeFileSync(f, JSON.stringify(previo, null, 2));
+}
+
+async function medirLienzo(page: Page) {
+  return page.evaluate(() => {
+    const c = document.getElementById("lienzo") as HTMLCanvasElement;
+    const r = c.getBoundingClientRect();
+    return { area: (r.width * r.height) / (innerWidth * innerHeight), ancho: r.width, anchoCanvasCss: c.width / devicePixelRatio, dpr: devicePixelRatio };
+  });
+}
+
+test.describe("C-lienzo (7c): área del lienzo en modo lienzo >= 80,0 %", () => {
+  for (const dens of ["compacta", "comoda"] as const) {
+    for (const r of RESOLUCIONES) {
+      const clave = `${dens} ${r.w}x${r.h}`;
+      test(`${dens} ${r.w}×${r.h}`, async ({ page }) => {
+        test.fail(BAJO_80.has(clave), "no llega a 80,0 %: decisión de diseño pendiente (informe, INFORME_ENCARGO7)");
+        await page.setViewportSize({ width: r.w, height: r.h });
+        if (dens === "comoda") await page.addInitScript(() => localStorage.setItem("jej.densidad", "comoda"));
+        await abrir(page);
+        await expect(page.locator("#densidad")).toHaveText(`Densidad: ${dens === "comoda" ? "cómoda" : "compacta"}`);
+        await tecla(page, "h");
+        await page.waitForTimeout(400);
+        const m = await medirLienzo(page);
+        // el canvas dibuja a su tamaño CSS real: ancho del canvas / dpr == ancho del rectángulo (±1 px)
+        expect(Math.abs(m.anchoCanvasCss - m.ancho), "canvas.width/dpr == rect.width ±1 px").toBeLessThanOrEqual(1);
+        registrarLienzo(clave, Math.round(m.area * 1000) / 10);
+        expect(m.area, `${clave}: ${(m.area * 100).toFixed(1)} %`).toBeGreaterThanOrEqual(0.8);
+      });
+    }
+  }
+
+  test("negativo: con el dock inferior abierto el área baja de 80,0 % (1280×800 compacta)", async ({ page }) => {
+    await abrir(page);
+    await tecla(page, "h");
+    await page.locator("#dock-inf-alternar").click();
+    await page.waitForTimeout(400);
+    const m = await medirLienzo(page);
+    expect(m.area).toBeLessThan(0.8);
+  });
 });
