@@ -35,6 +35,7 @@ import { adjuntarTooltip, mostrar as mostrarTooltip } from "../ui/tooltip";
 import { truncarMedio } from "../ui/truncar";
 import { comando, comandoDeTecla, lineasAyuda, normalizarTecla, textoTooltip } from "../ui/shell/comandos";
 import { icono } from "../ui/iconos";
+import { abrirMenu } from "../ui/shell/menu";
 import { PANELES } from "../ui/shell/paneles";
 import { insignia, mensajeEstado, sinDato } from "../ui/estado";
 import { contenidoPropiedades } from "../ui/propiedades";
@@ -654,6 +655,49 @@ export class App {
         if (b.dataset.rielTab === actual) b.setAttribute("aria-current", "true");
         else b.removeAttribute("aria-current");
       }
+      this.ajustarRiel(riel);
+      if (!this.rielesObservados && typeof ResizeObserver !== "undefined") {
+        const ro = new ResizeObserver(() => {
+          for (const x of ["izq", "der"] as const) this.ajustarRiel($(`riel-${x}`));
+        });
+        ro.observe($("riel-izq"));
+        ro.observe($("riel-der"));
+        // el zoom del navegador o el cambio del tamaño de letra cambian el alto de las pestañas sin cambiar el del riel: también al redimensionar la ventana
+        window.addEventListener("resize", () => {
+          for (const x of ["izq", "der"] as const) this.ajustarRiel($(`riel-${x}`));
+        });
+        this.rielesObservados = true;
+      }
+    }
+  }
+
+  private rielesObservados = false;
+
+  /** C-6: si las pestañas verticales no caben en el alto del riel (con >= 8 px entre ellas), las últimas (salvo la activa) pasan al menú «⋯» del riel. */
+  private ajustarRiel(riel: HTMLElement): void {
+    riel.querySelector("button.riel-mas")?.remove(); // el «⋯» solo existe mientras hay pestañas que no caben
+    const tabs = [...riel.querySelectorAll<HTMLElement>("button.riel-tab")];
+    for (const b of tabs) b.hidden = false;
+    if (riel.hidden || riel.clientHeight === 0) return;
+    // geométrico (scrollHeight no cuenta el relleno inferior de una columna flex): el último botón visible debe terminar dentro del riel menos su relleno
+    const cabe = () => {
+      const visibles = [...riel.querySelectorAll<HTMLElement>("button.riel-tab")].filter((b) => !b.hidden);
+      const fin = visibles.length ? visibles[visibles.length - 1].getBoundingClientRect().bottom : 0;
+      return fin <= riel.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(riel).paddingBottom) || 0) + 0.5;
+    };
+    if (cabe()) return;
+    const r = riel.id === "riel-izq" ? "izq" : "der";
+    const mas = el("button", { type: "button", class: "riel-tab riel-mas", "aria-label": "Más paneles", "aria-haspopup": "menu", "aria-expanded": "false" }, icono("mas"));
+    mas.addEventListener("click", () => {
+      const ocultos = this.docks.tabs[r].etiquetas().filter((i) => riel.querySelector<HTMLElement>(`button[data-riel-tab="${i.id}"]`)?.hidden);
+      abrirMenu(mas, `Más paneles ${r === "izq" ? "izquierdos" : "derechos"}`, ocultos.map((i) => ({ etiqueta: i.etiqueta, accion: () => this.abrirPanel(i.id) })), `menu-riel-${r}`);
+    });
+    riel.append(mas);
+    // primero las que no son la activa, de atrás hacia delante; solo si ni así cabe (raíz muy grande) se oculta también la activa y queda solo el «⋯»
+    const orden = [...tabs].reverse().sort((a, b) => Number(a.getAttribute("aria-current") === "true") - Number(b.getAttribute("aria-current") === "true"));
+    for (const b of orden) {
+      if (cabe()) break;
+      b.hidden = true;
     }
   }
 
