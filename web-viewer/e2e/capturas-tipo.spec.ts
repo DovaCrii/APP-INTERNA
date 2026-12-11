@@ -107,6 +107,19 @@ test.describe("@capturas tipo extras", () => {
       await page.screenshot({ path: join(DIR, `extra-comoda-${esquema}.png`) });
     });
   }
+  // D-1/D-3: hoja de dock abierta a 200 % de zoom (640×400 CSS a factor 2); la prueba falla si la hoja no está visible
+  for (const esquema of ["light", "dark"] as const) {
+    test.describe(`hoja a 200 % (${esquema})`, () => {
+      test.use({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 });
+      test("hoja derecha abierta", async ({ page }) => {
+        await page.emulateMedia({ colorScheme: esquema });
+        await abrir(page);
+        await page.locator('button[data-cmd="dock-der"]').click();
+        await page.locator("#panel-der").waitFor({ state: "visible" });
+        await page.screenshot({ path: join(DIR, `extra-hoja-200-${esquema}.png`) });
+      });
+    });
+  }
   test("raíz de 24 px", async ({ page }) => {
     await abrir(page);
     await page.evaluate(() => (document.documentElement.style.fontSize = "24px"));
