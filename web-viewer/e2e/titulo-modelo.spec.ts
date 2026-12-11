@@ -23,3 +23,12 @@ test.describe("C-7 1280×800", () => {
     await expect(page.locator("#titulo")).not.toHaveText("FX-L1 v1");
   });
 });
+
+// R-12 (7d): el título también se reduce con la cabecera < 72 rem (1100 px = 68,75 rem); a 1280 (80 rem) sigue completo.
+test.describe("R-12 1100×760", () => {
+  test.use({ viewport: { width: 1100, height: 760 } });
+  test("con la cabecera de 68,75 rem el título es «FX-L1 v1»", async ({ page }) => {
+    await abrir(page);
+    await expect(page.locator("#titulo")).toHaveText("FX-L1 v1");
+  });
+});

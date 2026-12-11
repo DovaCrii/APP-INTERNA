@@ -36,7 +36,6 @@ import { truncarMedio } from "../ui/truncar";
 import { comando, comandoDeTecla, lineasAyuda, normalizarTecla, textoTooltip } from "../ui/shell/comandos";
 import { icono } from "../ui/iconos";
 import { abrirMenu } from "../ui/shell/menu";
-import { UMBRAL_PREF_REM } from "../ui/preferencias";
 import { PANELES } from "../ui/shell/paneles";
 import { insignia, mensajeEstado, sinDato } from "../ui/estado";
 import { contenidoPropiedades } from "../ui/propiedades";
@@ -44,6 +43,9 @@ import { copiarAlPortapapeles } from "../ui/portapapeles";
 import { CATALOGO, PanelMensajes, RegistroMensajes } from "../ui/mensajes";
 import { formatoEsCL, SIN_DATO, textoCopia } from "../ui/formato";
 import { agregarVista, borrarVista, leerVistas, MINIATURA_ALTO, MINIATURA_ANCHO, type Almacen, type VistaUsuario } from "../ui/vistas-usuario";
+
+/** R-12 (7d): el título del modelo se reduce a «FX-L1 v1» con la cabecera por debajo de este ancho (antes 56 rem, el umbral de Preferencias). */
+const UMBRAL_TITULO_REM = 72;
 
 const BASE = "/datos";
 type Modo = "nav" | "medir" | "boceto";
@@ -335,6 +337,7 @@ export class App {
     const recurso = e instanceof ErrorCarga ? e.recurso : "";
     const detalle = [motivo, recurso].filter(Boolean).join(" · ");
     this.errorCarga = true;
+    this.pintarPropiedades(); // R-11: sin modelo, Propiedades dice «Sin modelo cargado.»
     $("carga").hidden = true;
     const reintentar = el("button", { type: "button", id: "carga-reintentar" }, "Reintentar");
     reintentar.addEventListener("click", () => {
@@ -1518,6 +1521,10 @@ export class App {
   }
 
   private pintarPropiedades(): void {
+    if (!this.modelo) {
+      reemplazar($("propiedades"), el("p", { class: "nota", id: "propiedades-sin-modelo" }, "Sin modelo cargado."));
+      return;
+    }
     const e = this.modelo && this.seleccion.length ? (this.modelo.porId.get(this.seleccion[0]) ?? null) : null;
     this.mostrarPropiedades(e, this.seleccion);
   }
@@ -1741,14 +1748,14 @@ export class App {
 
   private tituloObservado = false;
 
-  /** C-7: con la cabecera de menos de 56 rem el título del modelo se reduce a «FX-L1 v1» (la insignia FIXTURE de la barra de estado ya informa); el título completo queda en el tooltip. */
+  /** C-7 / R-12 (7d): con la cabecera de menos de 72 rem el título del modelo se reduce a «FX-L1 v1» (la insignia FIXTURE de la barra de estado ya informa); el título completo queda en el tooltip. */
   private pintarTitulo(): void {
     const t = $("titulo");
     const cfg = this.cfg;
     if (!cfg) return;
     const completo = cfg.titulo ?? `${cfg.linea} v${cfg.version}`;
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    const corto = $("cabecera").getBoundingClientRect().width / rem < UMBRAL_PREF_REM;
+    const corto = $("cabecera").getBoundingClientRect().width / rem < UMBRAL_TITULO_REM;
     const texto = corto ? `${cfg.linea} v${cfg.version}` : completo;
     if (t.textContent !== texto) t.textContent = texto;
     this.tituloCompleto = completo;

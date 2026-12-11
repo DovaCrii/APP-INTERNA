@@ -82,3 +82,16 @@ test("C-8: «Reintentar» con el recurso recuperado devuelve la insignia y el Vi
   await expect(page.locator("#estado-georef.badge-aviso")).toHaveCount(1);
   await expect(page.locator("#viewcube")).toBeVisible();
 });
+
+// R-11 (7d): sin modelo, Propiedades dice «Sin modelo cargado.»; con modelo (control) no.
+test("R-11: en error de carga Propiedades muestra «Sin modelo cargado.»", async ({ page }) => {
+  await page.route(RUTA, (r) => r.fulfill({ status: 404, body: "no" }));
+  await page.goto("/?linea=FX-L1&v=1");
+  await expect(page.locator("#carga-error .carga-tarjeta")).toBeVisible();
+  await expect(page.locator("#propiedades")).toHaveText("Sin modelo cargado.");
+});
+test("R-11 negativo: con modelo cargado Propiedades no dice «Sin modelo cargado.»", async ({ page }) => {
+  await page.goto("/?linea=FX-L1&v=1");
+  await page.waitForFunction(() => (window as any).__jej?.listo === true);
+  await expect(page.locator("#propiedades")).not.toContainText("Sin modelo cargado.");
+});
