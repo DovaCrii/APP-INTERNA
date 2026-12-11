@@ -123,8 +123,6 @@ for (const raiz of [null, 24] as const) {
   test.describe(`T1 (7f) cabecera #dock-inf-cab a 640×400 dsf 2${raiz ? ` con raíz ${raiz}` : ""}`, () => {
     test.use({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 });
     test("alternar y pestañas sin cortar y dentro de la cabecera", async ({ page }) => {
-      // BLOQUEO 7f-T1: con raíz 24 a 640×400 «⋯» y «Panel inferior» quedan fuera de la cabecera (x 625-839 > 640) también SIN ícono de error: la ficha manda detenerse; sin decisión de diseño del planificador
-      test.fixme(raiz === 24, "cabecera cortada a raíz 24 / 640×400: pendiente de decisión de Opus");
       await page.route("**/datos/scene-config-v1.json", (r) => r.fulfill({ status: 404, body: "no" }));
       await page.goto("/?linea=FX-L1&v=1");
       await expect(page.locator("#carga-error .carga-tarjeta")).toBeVisible();
@@ -139,6 +137,126 @@ for (const raiz of [null, 24] as const) {
     });
   });
 }
+
+// T1b (7f): degradación de la cabecera del dock inferior (orden: 1 «Panel inferior» solo ícono; 2 pestañas no activas al «⋯» desde el final, las de error al final; 3 activa y Comando intactos)
+const cargarConErrorRaiz = async (page: Page, raiz: number | null) => {
+  await page.route("**/datos/scene-config-v1.json", (r) => r.fulfill({ status: 404, body: "no" }));
+  await page.goto("/?linea=FX-L1&v=1");
+  await expect(page.locator("#carga-error .carga-tarjeta")).toBeVisible();
+  await expect(tab(page).locator("svg.pestana-icono-error")).toHaveCount(1);
+  if (raiz) {
+    await page.evaluate((px) => (document.documentElement.style.fontSize = `${px}px`), raiz);
+    await page.waitForTimeout(400);
+  }
+};
+const cab = (page: Page) => page.locator("#dock-inf-cab");
+const ocultas = (page: Page) => page.locator("#tabs-inf button.pestana[hidden]");
+/** Nombres de los ítems del grupo «Más pestañas» del «⋯» inferior (abre y cierra el menú). */
+const masPestanas = async (page: Page): Promise<string[]> => {
+  await page.locator("#menu-inf").click();
+  const nombres = await page.locator("#menu-dock-inf").evaluate((m) => {
+    const out: string[] = [];
+    let dentro = false;
+    for (const h of m.children) {
+      if (h.getAttribute("role") === "separator") dentro = h.getAttribute("aria-label") === "Más pestañas";
+      else if (dentro) out.push((h.textContent ?? "").trim());
+    }
+    return out;
+  });
+  await page.keyboard.press("Escape");
+  return nombres;
+};
+const anchoEntrada = (page: Page) => page.locator("#entrada-num").evaluate((e) => e.getBoundingClientRect().width / parseFloat(getComputedStyle(document.documentElement).fontSize));
+
+test.describe("T1b (7f) degradación de la cabecera inferior a 640×400 dsf 2", () => {
+  test.use({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 });
+
+  // Historia: la ficha estimaba Leyenda oculta; una medición con solo la geometría la dejó visible con #entrada-num a 3,98 rem; el criterio de 4 rem prevaleció (decisión del coordinador) y Leyenda pasa al «⋯»
+  test("(a) raíz 24: compacta; Tabla y Mensajes (con error) visibles; Leyenda y Resultados en el «⋯»; todo dentro y Comando >= 4 rem", async ({ page }) => {
+    await cargarConErrorRaiz(page, 24);
+    await expect(cab(page)).toHaveAttribute("data-compacto", "");
+    for (const id of ["leyenda", "resultados"]) await expect(page.locator(`#tab-${id}`)).toBeHidden();
+    for (const id of ["tabla", "mensajes"]) await expect(page.locator(`#tab-${id}`)).toBeVisible();
+    await expect(tab(page).locator("svg.pestana-icono-error")).toHaveCount(1);
+    expect((await masPestanas(page)).sort()).toEqual(["Leyenda", "Resultados"]);
+    await expect(page.locator("#dock-inf-alternar .alternar-texto")).toBeHidden();
+    await expect(page.locator("#dock-inf-alternar")).toHaveAttribute("aria-label", "Panel inferior");
+    const m = await medirCabecera(page);
+    expect(m.map((x) => x.id)).toEqual(expect.arrayContaining(["dock-inf-alternar", "linea-comandos", "entrada-num", "menu-inf", "tab-tabla", "tab-mensajes"]));
+    expect(m.filter((x) => x.cortado || !x.dentro)).toEqual([]);
+    expect(await anchoEntrada(page)).toBeGreaterThanOrEqual(4);
+  });
+
+  test("(b) raíz 24: elegir Leyenda desde el «⋯» la deja activa y visible y desplaza a la última no activa sin error (Tabla) al menú", async ({ page }) => {
+    await cargarConErrorRaiz(page, 24);
+    await page.locator("#menu-inf").click();
+    await page.getByRole("menu").getByRole("menuitem", { name: "Leyenda" }).click();
+    await expect(page.locator("#tab-leyenda")).toBeVisible();
+    await expect(page.locator("#tab-leyenda")).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#tab-tabla")).toBeHidden();
+    await expect(page.locator("#tab-mensajes")).toBeVisible();
+    expect(await masPestanas(page)).toContain("Tabla");
+    const m = await medirCabecera(page);
+    expect(m.filter((x) => x.cortado || !x.dentro)).toEqual([]);
+    expect(await anchoEntrada(page)).toBeGreaterThanOrEqual(4);
+  });
+
+  test("(c) volver de raíz 24 a 16: en 400 ms vuelven las pestañas ocultas (0 ocultas), #entrada-num >= 4 rem y sin errores de consola", async ({ page }) => {
+    const consola: string[] = [];
+    page.on("console", (c) => c.type() === "error" && consola.push(c.text()));
+    page.on("pageerror", (e) => consola.push(`pageerror: ${e.message}`));
+    await page.addInitScript(() => window.addEventListener("error", (e) => console.error(`window.error: ${e.message}`)));
+    await cargarConErrorRaiz(page, 24);
+    await expect(cab(page)).toHaveAttribute("data-compacto", "");
+    await expect(ocultas(page)).not.toHaveCount(0);
+    await page.evaluate(() => (document.documentElement.style.fontSize = "16px"));
+    await page.waitForTimeout(400);
+    await expect(ocultas(page)).toHaveCount(0); // A1: a raíz 16 puede seguir compacta (el campo Comando prevalece), pero no quedan pestañas en el «⋯»
+    expect(await anchoEntrada(page)).toBeGreaterThanOrEqual(4);
+    expect(consola.filter((t) => !/scene-config|404|Failed to load resource/i.test(t))).toEqual([]);
+    expect(consola.some((t) => /ResizeObserver loop/i.test(t))).toBe(false);
+  });
+
+  test("(d) raíz 24 compacta: axe sin violaciones", async ({ page }) => {
+    await cargarConErrorRaiz(page, 24);
+    await expect(cab(page)).toHaveAttribute("data-compacto", "");
+    const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).exclude("#lienzo").exclude("#viewcube").analyze();
+    expect(r.violations.map((v) => v.id)).toEqual([]);
+  });
+
+  test("N1 (negativo): sin compactar ni ocultar a raíz 24 la cabecera SÍ se sale del rect (la prueba prueba algo)", async ({ page }) => {
+    await cargarConErrorRaiz(page, 24);
+    const fuera = await page.evaluate(() => {
+      const c = document.getElementById("dock-inf-cab")!;
+      c.removeAttribute("data-compacto");
+      for (const b of document.querySelectorAll<HTMLButtonElement>("#tabs-inf button.pestana")) b.hidden = false;
+      const r = c.getBoundingClientRect();
+      const els = [document.getElementById("dock-inf-alternar")!, document.getElementById("linea-comandos")!, document.getElementById("entrada-num")!, document.getElementById("menu-inf")!, ...document.querySelectorAll<HTMLElement>("#tabs-inf button.pestana")];
+      return els.filter((e) => {
+        const b = e.getBoundingClientRect();
+        return b.left < r.left - 0.5 || b.right > r.right + 0.5 || e.scrollWidth > e.clientWidth + 1;
+      }).length;
+    });
+    expect(fuera).toBeGreaterThan(0);
+  });
+
+  test("N2a (negativo): a raíz 16 con error de carga puede haber data-compacto, pero 0 pestañas ocultas y #entrada-num >= 4 rem", async ({ page }) => {
+    await cargarConErrorRaiz(page, null);
+    await expect(ocultas(page)).toHaveCount(0);
+    expect(await anchoEntrada(page)).toBeGreaterThanOrEqual(4);
+    const m = await medirCabecera(page);
+    expect(m.filter((x) => x.cortado || !x.dentro)).toEqual([]);
+  });
+});
+
+test.describe("T1b (7f) N2b: a 1024×768 con error de carga no se degrada nada", () => {
+  test.use({ viewport: { width: 1024, height: 768 }, deviceScaleFactor: 1 });
+  test("sin data-compacto y sin pestañas ocultas", async ({ page }) => {
+    await cargarConErrorRaiz(page, null);
+    await expect(cab(page)).not.toHaveAttribute("data-compacto", /.*/);
+    await expect(ocultas(page)).toHaveCount(0);
+  });
+});
 
 // T1 (7e): pestaña «Mensajes (1)» con ícono de error, en los 6 estados «error-carga» (2 temas × 3 configuraciones de las capturas tipo)
 const CONFIGS_T1 = [
@@ -185,7 +303,13 @@ const medirSeparacion = (page: Page) =>
 const medirCabecera = (page: Page) =>
   page.evaluate(() => {
     const cab = document.getElementById("dock-inf-cab")!.getBoundingClientRect();
-    const elementos = [document.getElementById("dock-inf-alternar")!, ...document.querySelectorAll<HTMLElement>("#dock-inf-cab button.pestana")].filter((e) => e.getClientRects().length > 0);
+    const elementos = [
+      document.getElementById("dock-inf-alternar")!,
+      document.getElementById("linea-comandos")!,
+      document.getElementById("entrada-num")!,
+      document.getElementById("menu-inf")!,
+      ...document.querySelectorAll<HTMLElement>("#dock-inf-cab button.pestana"),
+    ].filter((e) => e.getClientRects().length > 0);
     return elementos.map((e) => {
       const r = e.getBoundingClientRect();
       return { id: e.id, cortado: e.scrollWidth > e.clientWidth + 1, dentro: r.left >= cab.left - 0.5 && r.right <= cab.right + 0.5 && r.top >= cab.top - 0.5 && r.bottom <= cab.bottom + 0.5 };
