@@ -1,5 +1,5 @@
 // Visor v3 D-6 (ficha 7b): estado de error de carga centrado en el lienzo, con detalle, «Reintentar» y «Ver mensajes»; se registra en Mensajes.
-import { test } from "@playwright/test";
+import { test, type Page } from "@playwright/test";
 import { expect } from "./util";
 
 const RUTA = "**/datos/scene-config-v1.json";
@@ -94,4 +94,89 @@ test("R-11 negativo: con modelo cargado Propiedades no dice «Sin modelo cargado
   await page.goto("/?linea=FX-L1&v=1");
   await page.waitForFunction(() => (window as any).__jej?.listo === true);
   await expect(page.locator("#propiedades")).not.toContainText("Sin modelo cargado.");
+});
+
+// 7g: a 640×400 (1280×800 a 200 %) con raíz de 24 px la tarjeta no puede quedar cortada: insignia, «Reintentar» y «Ver mensajes»
+// quedan dentro de #carga-error (±1 px) o se alcanzan con scroll (scrollIntoView los deja completamente visibles).
+type Rect = { l: number; t: number; r: number; b: number };
+async function problemasTarjeta(page: Page, alcanzar: boolean): Promise<string[]> {
+  return page.evaluate((alc) => {
+    const R = (e: Element): Rect => {
+      const x = e.getBoundingClientRect();
+      return { l: x.left, t: x.top, r: x.right, b: x.bottom };
+    };
+    const dentro = (a: Rect, c: Rect) => a.l >= c.l - 1 && a.t >= c.t - 1 && a.r <= c.r + 1 && a.b <= c.b + 1;
+    const caja = document.getElementById("carga-error")!;
+    const tarjeta = caja.querySelector(".carga-tarjeta")!;
+    const salida: string[] = [];
+    const piezas: [string, Element | null][] = [
+      ["insignia", tarjeta.querySelector(".estado")],
+      ["reintentar", document.getElementById("carga-reintentar")],
+      ["ver-mensajes", document.getElementById("carga-ver-mensajes")],
+    ];
+    for (const [nombre, e] of piezas) {
+      if (!e) {
+        salida.push(`${nombre}: no existe`);
+        continue;
+      }
+      if (alc) e.scrollIntoView({ block: "nearest", inline: "nearest" });
+      const r = R(e);
+      // visible = dentro del contenedor y del área visible de la tarjeta (su caja sin bordes)
+      const c = R(caja);
+      const k = tarjeta.getBoundingClientRect();
+      const area: Rect = { l: k.left + tarjeta.clientLeft, t: k.top + tarjeta.clientTop, r: k.left + tarjeta.clientLeft + tarjeta.clientWidth, b: k.top + tarjeta.clientTop + tarjeta.clientHeight };
+      if (!dentro(r, c)) salida.push(`${nombre} fuera de #carga-error: ${JSON.stringify(r)} vs ${JSON.stringify(c)}`);
+      if (!dentro(r, area)) salida.push(`${nombre} fuera del área visible de la tarjeta: ${JSON.stringify(r)} vs ${JSON.stringify(area)}`);
+    }
+    return salida;
+  }, alcanzar);
+}
+
+for (const esquema of ["light", "dark"] as const) {
+  test.describe(`7g: error de carga sin corte a 640×400, dsf 2, raíz 24 (${esquema})`, () => {
+    test.use({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 2, colorScheme: esquema });
+    async function abrirError(page: Page) {
+      await page.route(RUTA, (r) => r.fulfill({ status: 404, body: "no" }));
+      await page.goto("/?linea=FX-L1&v=1");
+      await page.locator("#carga-error .carga-tarjeta").waitFor();
+      await page.evaluate(() => (document.documentElement.style.fontSize = "24px"));
+      await page.waitForTimeout(300);
+    }
+    test("insignia, «Reintentar» y «Ver mensajes» quedan dentro de #carga-error o se alcanzan con scroll", async ({ page }) => {
+      await abrirError(page);
+      expect(await problemasTarjeta(page, true)).toEqual([]);
+    });
+    test("foco: Tab hasta «Reintentar» lo deja visible dentro del área de #carga-error", async ({ page }) => {
+      await abrirError(page);
+      for (let i = 0; i < 60; i++) {
+        await page.keyboard.press("Tab");
+        if (await page.evaluate(() => document.activeElement?.id === "carga-reintentar")) break;
+      }
+      expect(await page.evaluate(() => document.activeElement?.id)).toBe("carga-reintentar");
+      // sin llamar a scrollIntoView: lo que dejó el propio foco
+      expect(await problemasTarjeta(page, false).then((p) => p.filter((x) => x.startsWith("reintentar")))).toEqual([]);
+    });
+    test("control negativo: con align-items:center y overflow:visible forzados la medición detecta el corte", async ({ page }) => {
+      await abrirError(page);
+      await page.addStyleTag({
+        content: "#carga-error{align-items:center !important;overflow:visible !important}#carga-error .carga-tarjeta{max-height:none !important;overflow:visible !important}",
+      });
+      await page.waitForTimeout(200);
+      expect((await problemasTarjeta(page, true)).length).toBeGreaterThan(0);
+    });
+  });
+}
+
+test("7g: a 1920×1080 la tarjeta de error sigue centrada en #carga-error (±1 px)", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.route(RUTA, (r) => r.fulfill({ status: 404, body: "no" }));
+  await page.goto("/?linea=FX-L1&v=1");
+  await page.locator("#carga-error .carga-tarjeta").waitFor();
+  const d = await page.evaluate(() => {
+    const t = document.querySelector("#carga-error .carga-tarjeta")!.getBoundingClientRect();
+    const c = document.getElementById("carga-error")!.getBoundingClientRect();
+    return { dx: Math.abs(t.left + t.width / 2 - (c.left + c.width / 2)), dy: Math.abs(t.top + t.height / 2 - (c.top + c.height / 2)) };
+  });
+  expect(d.dx).toBeLessThanOrEqual(1);
+  expect(d.dy).toBeLessThanOrEqual(1);
 });
