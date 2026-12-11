@@ -248,8 +248,9 @@ button.dock-menu { flex: none; }
 /* D-13: fila de capa = casilla | muestra | etiqueta; la etiqueta nunca baja bajo la casilla */
 label.fila-capa { display: grid; grid-template-columns: auto auto 1fr; align-items: center; column-gap: var(--esp-2); min-height: var(--h-fila); }
 label.fila-capa > .trunc { min-width: 0; }
-button.pestana { font-size: var(--fs-12); padding: 3px var(--esp-3); display: inline-flex; flex-direction: column; align-items: center; }
-button.pestana::after { content: attr(data-etiqueta); font-weight: 600; height: 0; overflow: hidden; visibility: hidden; user-select: none; }
+/* T1 (7e): rejilla en lugar de flex-column; ícono y texto en la fila 1, la etiqueta oculta en negrita (ancho reservado) en la fila 2 de alto 0 */
+button.pestana { font-size: var(--fs-12); padding: 3px var(--esp-3); display: inline-grid; grid-auto-flow: column; grid-template-rows: auto 0; justify-content: center; align-items: center; column-gap: var(--esp-1); }
+button.pestana::after { content: attr(data-etiqueta); grid-row: 2; grid-column: 1 / -1; font-weight: 600; height: 0; overflow: hidden; visibility: hidden; user-select: none; }
 
 /* árbol de estructura (filas planas con aria-level) */
 #estructura-arbol { list-style: none; margin: var(--esp-3) 0 0; padding: 0; }

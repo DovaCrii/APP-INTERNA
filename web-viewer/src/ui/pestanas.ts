@@ -117,13 +117,11 @@ export class Pestanas {
     if (t) t.textContent = texto;
     else b.textContent = texto;
     b.dataset.etiqueta = texto;
-    if (conError && !hayIcono) {
-      b.prepend(icono("error", "pestana-icono-error"));
-      b.append(el("span", { class: "solo-lectores pestana-err-sr" }, " (con errores sin leer)"));
-    } else if (!conError && hayIcono) {
-      b.querySelector(".pestana-icono-error")?.remove();
-      b.querySelector(".pestana-err-sr")?.remove();
-    }
+    if (conError && !hayIcono) b.prepend(icono("error", "pestana-icono-error"));
+    else if (!conError && hayIcono) b.querySelector(".pestana-icono-error")?.remove();
+    // T1 (7e): nombre accesible explícito; el ícono es decorativo
+    if (conError) b.setAttribute("aria-label", `${texto}, con errores sin leer`);
+    else b.removeAttribute("aria-label");
     this.ajustar();
   }
 

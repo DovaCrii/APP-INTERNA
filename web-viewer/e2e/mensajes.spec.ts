@@ -117,3 +117,55 @@ test("D-12: «Copiar mensajes» copia el texto visible y el panel pasa axe sin v
   const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).exclude("#lienzo").exclude("#viewcube").analyze();
   expect(r.violations.map((v) => v.id)).toEqual([]);
 });
+
+// T1 (7e): pestaña «Mensajes (1)» con ícono de error, en los 6 estados «error-carga» (2 temas × 3 configuraciones de las capturas tipo)
+const CONFIGS_T1 = [
+  { id: "1920x1080", viewport: { width: 1920, height: 1080 }, dsf: 1 },
+  { id: "1024x768", viewport: { width: 1024, height: 768 }, dsf: 1 },
+  { id: "1280x800-200", viewport: { width: 640, height: 400 }, dsf: 2 },
+] as const;
+
+const medirPestana = (page: Page) =>
+  page.evaluate(() => {
+    const b = document.getElementById("tab-mensajes")!;
+    const tabla = document.getElementById("tab-tabla")!;
+    const t = b.querySelector<HTMLElement>(".pestana-texto")!;
+    const ic = b.querySelector("svg.pestana-icono-error")!.getBoundingClientRect();
+    const rt = t.getBoundingClientRect();
+    const cy = ic.top + ic.height / 2;
+    return {
+      iconoEnLineaDelTexto: cy >= rt.top && cy <= rt.bottom,
+      dAlto: Math.abs(b.getBoundingClientRect().height - tabla.getBoundingClientRect().height),
+      sinCortar: t.scrollHeight <= t.clientHeight + 1 && t.scrollWidth <= t.clientWidth + 1,
+      nombre: b.getAttribute("aria-label"),
+    };
+  });
+
+for (const esquema of ["light", "dark"] as const) {
+  for (const cfg of CONFIGS_T1) {
+    test.describe(`T1 error-carga (${esquema}, ${cfg.id})`, () => {
+      test.use({ colorScheme: esquema, viewport: cfg.viewport, deviceScaleFactor: cfg.dsf });
+      const cargarConError = async (page: Page) => {
+        await page.route("**/datos/scene-config-v1.json", (r) => r.fulfill({ status: 404, body: "no" }));
+        await page.goto("/?linea=FX-L1&v=1");
+        await expect(page.locator("#carga-error .carga-tarjeta")).toBeVisible();
+        await expect(tab(page).locator("svg.pestana-icono-error")).toHaveCount(1);
+      };
+      test("T1: ícono y texto en una línea, alto = «Tabla» ±1 px, texto sin cortar y nombre accesible", async ({ page }) => {
+        await cargarConError(page);
+        const m = await medirPestana(page);
+        expect(m.iconoEnLineaDelTexto).toBe(true);
+        expect(m.dAlto).toBeLessThanOrEqual(1);
+        expect(m.sinCortar).toBe(true);
+        expect(m.nombre).toBe("Mensajes (1), con errores sin leer");
+        await expect(page.getByRole("tab", { name: "Mensajes (1), con errores sin leer" })).toHaveCount(1);
+      });
+      test("T1 negativo: con flex-direction:column la medición falla", async ({ page }) => {
+        await cargarConError(page);
+        await page.addStyleTag({ content: "button.pestana { display: inline-flex !important; flex-direction: column !important; }" });
+        const m = await medirPestana(page);
+        expect(m.iconoEnLineaDelTexto && m.dAlto <= 1 && m.sinCortar).toBe(false);
+      });
+    });
+  }
+}
