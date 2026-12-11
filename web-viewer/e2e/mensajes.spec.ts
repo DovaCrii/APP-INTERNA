@@ -118,6 +118,28 @@ test("D-12: «Copiar mensajes» copia el texto visible y el panel pasa axe sin v
   expect(r.violations.map((v) => v.id)).toEqual([]);
 });
 
+// T1 (7f): cabecera del dock inferior sin cortes con el ícono de error, a 1280×800-200 (640×400, dsf 2) y a 640×400 con raíz de 24 px
+for (const raiz of [null, 24] as const) {
+  test.describe(`T1 (7f) cabecera #dock-inf-cab a 640×400 dsf 2${raiz ? ` con raíz ${raiz}` : ""}`, () => {
+    test.use({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 });
+    test("alternar y pestañas sin cortar y dentro de la cabecera", async ({ page }) => {
+      // BLOQUEO 7f-T1: con raíz 24 a 640×400 «⋯» y «Panel inferior» quedan fuera de la cabecera (x 625-839 > 640) también SIN ícono de error: la ficha manda detenerse; sin decisión de diseño del planificador
+      test.fixme(raiz === 24, "cabecera cortada a raíz 24 / 640×400: pendiente de decisión de Opus");
+      await page.route("**/datos/scene-config-v1.json", (r) => r.fulfill({ status: 404, body: "no" }));
+      await page.goto("/?linea=FX-L1&v=1");
+      await expect(page.locator("#carga-error .carga-tarjeta")).toBeVisible();
+      await expect(tab(page).locator("svg.pestana-icono-error")).toHaveCount(1);
+      if (raiz) {
+        await page.evaluate((px) => (document.documentElement.style.fontSize = `${px}px`), raiz);
+        await page.waitForTimeout(400);
+      }
+      const m = await medirCabecera(page);
+      expect(m.length).toBeGreaterThanOrEqual(2);
+      expect(m.filter((x) => x.cortado || !x.dentro)).toEqual([]);
+    });
+  });
+}
+
 // T1 (7e): pestaña «Mensajes (1)» con ícono de error, en los 6 estados «error-carga» (2 temas × 3 configuraciones de las capturas tipo)
 const CONFIGS_T1 = [
   { id: "1920x1080", viewport: { width: 1920, height: 1080 }, dsf: 1 },
@@ -141,6 +163,35 @@ const medirPestana = (page: Page) =>
     };
   });
 
+// T1 (7f): el ícono queda pegado al texto (separación entre 0 y el column-gap calculado + 1 px) y la pestaña solo crece lo que ocupa el ícono + el gap
+const medirSeparacion = (page: Page) =>
+  page.evaluate(() => {
+    const b = document.getElementById("tab-mensajes")!;
+    const t = b.querySelector<HTMLElement>(".pestana-texto")!;
+    const svg = b.querySelector("svg.pestana-icono-error")!;
+    const ic = svg.getBoundingClientRect();
+    const gap = parseFloat(getComputedStyle(b).columnGap) || 0;
+    const conIcono = b.getBoundingClientRect().width;
+    const sep = t.getBoundingClientRect().left - ic.right;
+    // misma etiqueta sin ícono: se mide quitando el svg del DOM (la pestaña vuelve a la rejilla sin ícono)
+    const marcador = document.createComment("ic");
+    svg.replaceWith(marcador);
+    const sinIcono = b.getBoundingClientRect().width;
+    marcador.replaceWith(svg);
+    return { sep, gap, crece: conIcono - sinIcono, icAncho: ic.width };
+  });
+
+// T1 (7f): la cabecera del dock inferior no corta nada (alternar y cada pestaña: scrollWidth <= clientWidth+1 y rect dentro de #dock-inf-cab)
+const medirCabecera = (page: Page) =>
+  page.evaluate(() => {
+    const cab = document.getElementById("dock-inf-cab")!.getBoundingClientRect();
+    const elementos = [document.getElementById("dock-inf-alternar")!, ...document.querySelectorAll<HTMLElement>("#dock-inf-cab button.pestana")].filter((e) => e.getClientRects().length > 0);
+    return elementos.map((e) => {
+      const r = e.getBoundingClientRect();
+      return { id: e.id, cortado: e.scrollWidth > e.clientWidth + 1, dentro: r.left >= cab.left - 0.5 && r.right <= cab.right + 0.5 && r.top >= cab.top - 0.5 && r.bottom <= cab.bottom + 0.5 };
+    });
+  });
+
 for (const esquema of ["light", "dark"] as const) {
   for (const cfg of CONFIGS_T1) {
     test.describe(`T1 error-carga (${esquema}, ${cfg.id})`, () => {
@@ -159,6 +210,19 @@ for (const esquema of ["light", "dark"] as const) {
         expect(m.sinCortar).toBe(true);
         expect(m.nombre).toBe("Mensajes (1), con errores sin leer");
         await expect(page.getByRole("tab", { name: "Mensajes (1), con errores sin leer" })).toHaveCount(1);
+      });
+      test("T1 (7f): ícono pegado al texto y la pestaña solo crece ícono + gap", async ({ page }) => {
+        await cargarConError(page);
+        const m = await medirSeparacion(page);
+        expect(m.sep).toBeGreaterThanOrEqual(0);
+        expect(m.sep).toBeLessThanOrEqual(m.gap + 1);
+        expect(m.crece).toBeLessThanOrEqual(m.icAncho + m.gap + 1);
+      });
+      test("T1 (7f) negativo: con ::after{grid-column:1 / -1} la separación o el crecimiento fallan", async ({ page }) => {
+        await cargarConError(page);
+        await page.addStyleTag({ content: "button.pestana::after, button.pestana:has(> .pestana-icono-error)::after { grid-column: 1 / -1 !important; }" });
+        const m = await medirSeparacion(page);
+        expect(m.sep <= m.gap + 1 && m.crece <= m.icAncho + m.gap + 1).toBe(false);
       });
       test("T1 negativo: con flex-direction:column la medición falla", async ({ page }) => {
         await cargarConError(page);
