@@ -51,6 +51,7 @@ button.btn-cinta[hidden] { display: none; }
 #barra-estado[data-envolver] #estado-sel, #barra-estado[data-envolver] #estado-modelo { min-width: max-content; }
 #barra-estado .seg-flex .trunc { flex: 0 1 auto; min-width: 0; }
 #barra-estado .seg + .seg { margin-left: var(--esp-3); padding-left: var(--esp-3); border-left: 1px solid var(--on-header-muted); }
+#barra-estado .seg.seg-inicio-linea { margin-left: 0; padding-left: 0; border-left: 0; } /* C-10: sin separador al inicio de una línea envuelta (app.ts lo marca) */
 #barra-estado button.btn-icono { color: var(--on-header); background: transparent; border-color: transparent; height: var(--objetivo-min); min-height: 0; }
 #barra-estado button[aria-disabled="true"] { opacity: 1; color: var(--on-header-muted); cursor: not-allowed; }
 #barra-estado { grid-area: est; background: var(--header); color: var(--on-header); display: flex; flex-wrap: wrap; gap: 0; align-items: center; padding: 0 var(--esp-4); min-height: var(--h-estado); font-variant-numeric: tabular-nums slashed-zero; white-space: nowrap; overflow: hidden; }

@@ -9,7 +9,7 @@ test("T11: los segmentos están en el orden de la ficha y la georreferencia NO v
   expect(ids).toEqual(["estado-modo", "estado-coord", "estado-snap", "estado-epsg", "estado-datum", "estado-georef-lugar", "estado-sel", "estado-modelo"]);
   expect(await page.locator("#barra-estado [role=status]").count()).toBe(1);
   await expect(page.locator("#estado-georef")).toHaveAttribute("role", "status");
-  await expect(page.locator("#estado-sel")).toHaveText("Selección: ninguna");
+  await expect(page.locator("#estado-sel")).toHaveText("Selección: Sin selección"); // a 1280 el nivel sube a 1 (C-3): prefijo oculto y «Sin selección» (C-10)
   await expect(page.locator("#estado-snap")).toHaveText("Snap: Auto");
 });
 
@@ -59,7 +59,7 @@ test("T11: la selección se refleja en la barra (cantidad e ID truncado)", async
   await page.evaluate(() => (window as any).__jej.seleccionar(["FX-L1-S01"]));
   await expect(page.locator("#estado-sel")).toHaveText("Selección: 1 · FX-L1-S01");
   await page.evaluate(() => (window as any).__jej.seleccionar([]));
-  await expect(page.locator("#estado-sel")).toHaveText("Selección: ninguna");
+  await expect(page.locator("#estado-sel")).toHaveText("Selección: Sin selección");
 });
 
 test("T11: la línea de comandos vive en el dock inferior, está deshabilitada fuera del Boceto y se enfoca con Tab en Boceto", async ({ page }) => {

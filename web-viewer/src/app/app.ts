@@ -1765,7 +1765,28 @@ export class App {
     } finally {
       this.ajustandoNivel = false;
     }
+    this.marcarInicioDeLinea();
     this.claveNivel = `${$("barra-estado").clientWidth}|${sg.sel.textContent}|${this.claveModelo}|${$("estado-coord").textContent?.length}`;
+  }
+
+  /** C-10: el primer segmento de cada línea (la barra salta de línea) no lleva separador a su izquierda. Se repite hasta que las marcas se estabilizan (quitar un separador puede mover un segmento). */
+  private marcarInicioDeLinea(): void {
+    const segs = [...$("barra-estado").children].filter((e): e is HTMLElement => e instanceof HTMLElement && e.getClientRects().length > 0);
+    for (let vuelta = 0; vuelta < 4; vuelta++) {
+      let cambio = false;
+      let cyPrev = -Infinity;
+      for (const s of segs) {
+        const r = s.getBoundingClientRect();
+        const cy = r.top + r.height / 2;
+        const primero = cy - cyPrev > 4; // centros alineados en una misma línea; otra línea queda >= 1 alto de segmento más abajo
+        cyPrev = cy;
+        if (s.classList.contains("seg-inicio-linea") !== primero) {
+          s.classList.toggle("seg-inicio-linea", primero);
+          cambio = true;
+        }
+      }
+      if (!cambio) break;
+    }
   }
 
   private dibujarBarraEstado(): void {
@@ -1804,8 +1825,9 @@ export class App {
       else sg["georef-lugar"].replaceChildren(nueva);
     }
     $("viewcube").hidden = sinModelo; // C-8: ViewCube (con su botón Inicio) no se ofrece sin modelo
-    const textoSel = this.seleccion.length ? `${this.seleccion.length} · ${truncarMedio(this.seleccion[0])}` : "ninguna";
     const corta = this.nivelBarra >= 1;
+    // C-10: con el prefijo «Selección: » oculto (nivel >= 1) el texto visible dice «Sin selección» en vez de «ninguna»
+    const textoSel = this.seleccion.length ? `${this.seleccion.length} · ${truncarMedio(this.seleccion[0])}` : corta ? "Sin selección" : "ninguna";
     (sg.sel.children[0] as HTMLElement).hidden = !corta;
     (sg.sel.querySelector(".estado-pref") as HTMLElement).className = corta ? "estado-pref solo-lectores" : "estado-pref";
     if (this.selTexto.data !== textoSel) this.selTexto.data = textoSel;

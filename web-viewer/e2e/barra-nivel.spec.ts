@@ -104,3 +104,46 @@ for (const dens of ["compacta", "comoda"]) {
     });
   });
 }
+
+// C-10 (7c): sin separador al inicio de una línea envuelta; con el prefijo oculto «ninguna» pasa a «Sin selección».
+const lineas = (page: Page) =>
+  page.evaluate(() => {
+    const segs = [...document.querySelectorAll<HTMLElement>("#barra-estado > .seg")].filter((e) => e.getClientRects().length > 0);
+    let cyPrev = -Infinity;
+    return segs.map((s, i) => {
+      const r = s.getBoundingClientRect();
+      const cy = r.top + r.height / 2;
+      const primero = i === 0 || cy - cyPrev > 4;
+      cyPrev = cy;
+      return { id: s.id, primero, borde: getComputedStyle(s).borderLeftWidth };
+    });
+  });
+
+test.describe("C-10 640×400 (la barra salta de línea)", () => {
+  test.use({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 });
+  test("el primer segmento de cada línea no tiene border-left y los demás sí", async ({ page }) => {
+    await abrir(page);
+    const l = await lineas(page);
+    expect(l.filter((x) => x.primero).length, "hay más de una línea").toBeGreaterThan(1);
+    for (const x of l) {
+      if (x.primero) expect(x.borde, `${x.id} abre línea`).toBe("0px");
+      else expect(x.borde, `${x.id} dentro de la línea`).toBe("1px");
+    }
+  });
+  test("negativo: sin las marcas (clase retirada) el primer segmento de una línea envuelta conserva el separador", async ({ page }) => {
+    await abrir(page);
+    await page.evaluate(() => document.querySelectorAll(".seg-inicio-linea").forEach((e) => e.classList.remove("seg-inicio-linea")));
+    const l = await lineas(page);
+    expect(l.some((x, i) => i > 0 && x.primero && x.borde !== "0px")).toBe(true);
+  });
+  test("con el prefijo oculto la selección vacía dice «Sin selección»", async ({ page }) => {
+    await abrir(page);
+    expect(await visibleTexto(page, "#estado-sel")).toBe("Sin selección");
+  });
+});
+
+test("C-10: con el prefijo visible (1920) la selección vacía sigue diciendo «Selección: ninguna»", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await abrir(page);
+  await expect(page.locator("#estado-sel")).toHaveText("Selección: ninguna");
+});
