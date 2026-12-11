@@ -1866,6 +1866,7 @@ export class App {
       delete barra.dataset.ocultaModelo; // R-7: cada evaluación parte con todos los segmentos a la vista
       delete barra.dataset.ocultaSnap;
       delete barra.dataset.ocultaModo;
+      this.marcarModoSoloLectores(barra, false);
       let n = this.nivelFijoPrueba ?? this.nivelMinimoBarra();
       let envolver = false;
       for (;;) {
@@ -1981,6 +1982,12 @@ export class App {
     barra.dataset.ocultaSnap = "";
     if (cabe()) return;
     barra.dataset.ocultaModo = "";
+    this.marcarModoSoloLectores(barra, true);
+  }
+
+  /** T2 (7f): en estado degradado el sufijo «· paneles ocultos» pasa a `.solo-lectores` (fuera de la vista, dentro del árbol de accesibilidad). */
+  private marcarModoSoloLectores(barra: HTMLElement, oculto: boolean): void {
+    barra.querySelector(".modo-paneles")?.classList.toggle("solo-lectores", oculto);
   }
 
   /** C-10: el primer segmento de cada línea (la barra salta de línea) no lleva separador a su izquierda. Se repite hasta que las marcas se estabilizan (quitar un separador puede mover un segmento). */
@@ -2018,7 +2025,7 @@ export class App {
     const poner = (nodo: HTMLElement, t: string) => {
       if (nodo.textContent !== t) nodo.textContent = t;
     };
-    if (sg.modo.textContent !== modoBase + modoPaneles + modoFin) sg.modo.replaceChildren(modoBase, ...(modoPaneles ? [el("span", { class: "modo-paneles" }, modoPaneles)] : []), modoFin);
+    if (sg.modo.textContent !== modoBase + modoPaneles + modoFin) sg.modo.replaceChildren(modoBase, ...(modoPaneles ? [el("span", { class: "modo-paneles" + ("ocultaModo" in $("barra-estado").dataset ? " solo-lectores" : "") }, modoPaneles)] : []), modoFin);
     poner($("estado-coord"), c ? `E ${fmt(c[0])} · N ${fmt(c[1])} · EL ${fmt(c[2])} m` : `E ${SIN_DATO} · N ${SIN_DATO} · EL ${SIN_DATO}`);
     if (this.coordCopia) sg.copiar.removeAttribute("aria-disabled");
     poner(sg.snap, `Snap: ${this.snapModo}`);

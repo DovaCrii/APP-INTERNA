@@ -273,12 +273,45 @@ test.describe("T2 modo lienzo a 1280×800-200 (640×400, dsf 2)", () => {
     // el tercer paso de la degradación acorta el modo; los dos primeros ya se aplicaron (modelo y Snap)
     const r = await page.evaluate(() => {
       const b = document.getElementById("barra-estado")!;
-      return { modelo: "ocultaModelo" in b.dataset, snap: "ocultaSnap" in b.dataset, modo: "ocultaModo" in b.dataset, texto: document.getElementById("estado-modo")!.innerText.replace(/\s+/g, " ").trim() };
-    });
+      return { modelo: "ocultaModelo" in b.dataset, snap: "ocultaSnap" in b.dataset, modo: "ocultaModo" in b.dataset };
+    }).then(async (x) => ({ ...x, texto: await visibleTexto(page, "#estado-modo") })); // T2 (7f): el sufijo degradado sigue en el DOM como solo-lectores; el texto visible lo excluye
     if (r.modo) {
       expect(r.modelo && r.snap, "el modo solo se acorta después de ocultar modelo y Snap").toBe(true);
       expect(r.texto).toBe("Navegación");
     } else expect(r.texto).toBe("Navegación · paneles ocultos");
+  });
+  // T2 (7f): el tercer paso de la degradación deja el sufijo en el árbol de accesibilidad (solo-lectores), no con display:none
+  const medirSufijo = (page: Page) =>
+    page.evaluate(() => {
+      const b = document.getElementById("barra-estado")!;
+      const seg = document.getElementById("estado-modo")!;
+      const suf = seg.querySelector<HTMLElement>(".modo-paneles")!;
+      const r = suf.getBoundingClientRect();
+      return { modo: "ocultaModo" in b.dataset, display: getComputedStyle(suf).display, ancho: r.width, alto: r.height, texto: seg.textContent ?? "", segCortado: seg.scrollWidth > seg.clientWidth + 1 };
+    });
+  test("T2 (7f): degradado, el sufijo «paneles ocultos» sigue en el árbol de accesibilidad (display != none, <= 1 px) y a la vista solo «Navegación»", async ({ page }) => {
+    await abrir(page);
+    await tecla(page, "h");
+    await page.locator("#cinta-salir-lienzo").waitFor({ state: "visible" });
+    await page.waitForTimeout(300);
+    const m = await medirSufijo(page);
+    expect(m.modo, "precondición: a 640×400 el tercer paso de la degradación está activo").toBe(true);
+    expect(m.display).not.toBe("none");
+    expect(m.ancho).toBeLessThanOrEqual(1);
+    expect(m.alto).toBeLessThanOrEqual(1);
+    expect(m.texto).toContain("paneles ocultos");
+    expect(await page.locator("#estado-modo").ariaSnapshot()).toContain("paneles ocultos");
+    expect(await visibleTexto(page, "#estado-modo")).toBe("Navegación");
+    expect(m.segCortado).toBe(false);
+  });
+  test("T2 (7f) negativo: con el sufijo en display:none sale del árbol de accesibilidad y la prueba lo detecta", async ({ page }) => {
+    await abrir(page);
+    await tecla(page, "h");
+    await page.locator("#cinta-salir-lienzo").waitFor({ state: "visible" });
+    await page.waitForTimeout(300);
+    await page.addStyleTag({ content: "#barra-estado #estado-modo .modo-paneles { display: none !important; }" });
+    expect((await medirSufijo(page)).display).toBe("none");
+    expect(await page.locator("#estado-modo").ariaSnapshot()).not.toContain("paneles ocultos");
   });
   test("negativo: con #estado-sel{max-width:40px} la medición de segmentos cortados falla", async ({ page }) => {
     await abrir(page);
