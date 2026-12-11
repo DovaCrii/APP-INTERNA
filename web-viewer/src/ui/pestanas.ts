@@ -26,6 +26,8 @@ export class Pestanas {
     private alCambiar: (id: string) => void = () => {},
     /** Se llama cuando cambia el conjunto de pestañas ocultas por falta de ancho. */
     private alAjustar: () => void = () => {},
+    /** `desborda`: predicado externo; mientras devuelva true se siguen ocultando pestañas (no activas, desde el final). */
+    private opciones?: { desborda?: () => boolean },
   ) {
     this.actualId = inicial;
     for (const d of defs) this.agregar(d, undefined, false);
@@ -50,19 +52,26 @@ export class Pestanas {
       const antes = this.ocultas().map((d) => d.id).join();
       for (const b of this.botones.values()) b.hidden = false;
       if (this.lista.clientWidth > 0) {
-        const c = document.createElement("canvas").getContext("2d")!;
+        let c: CanvasRenderingContext2D | null = null;
         const pocos = (): boolean =>
           [...this.botones.values()].some((b) => {
             const t = b.querySelector<HTMLElement>(".pestana-texto");
             if (b.hidden || !t) return false;
             if (t.scrollWidth <= t.clientWidth) return false; // completa: sin elipsis
+            c ??= document.createElement("canvas").getContext("2d");
+            if (!c) return false;
             const s = getComputedStyle(t);
             c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
             return t.clientWidth < 4 * c.measureText("0").width;
           });
-        const candidatas = this.defs.filter((d) => d.id !== this.actualId).map((d) => d.id).reverse();
+        // candidatas: no activas desde el final; las que llevan ícono de error son las últimas en salir
+        const inactivas = this.defs.filter((d) => d.id !== this.actualId).map((d) => d.id).reverse();
+        const conError = (id: string): boolean => !!this.botones.get(id)?.querySelector(".pestana-icono-error");
+        const candidatas = [...inactivas.filter((id) => !conError(id)), ...inactivas.filter(conError)];
+        // el predicado externo (p. ej. cabecera del dock inferior sin ancho) se evalúa tras cada ocultación
+        const falta = (): boolean => pocos() || (this.opciones?.desborda?.() ?? false);
         for (const id of candidatas) {
-          if (!pocos()) break;
+          if (!falta()) break;
           this.botones.get(id)!.hidden = true;
         }
       }
