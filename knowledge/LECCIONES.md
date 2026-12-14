@@ -12,3 +12,4 @@ Cada una con su fuente. Si pasa a regla con alcance en `.claude/rules/`, se reem
 8. **Un oráculo de prueba puede estar mal**: el centro de S09 es donde está la válvula; el picking acertó y el test fallaba. `docs/INFORME_ENCARGO2.md`.
 9. **`pixi run lint` y `pixi run test` ejecutan `npm ci`** en cada corrida (`depends-on` en `pixi.toml`); es normal que tarden unos segundos.
 10. **`/model <x>` escribe en la configuración GLOBAL del usuario**; para cambiar solo la sesión usar `s` en el selector, `--model` o `--agent`. Fuente: documentación de Claude Code (model-config), 2026-12-10.
+11. **Fusión por squash: `git cherry` no basta** para decidir que una rama ya está en `main` (todos sus commits salen «no aplicados»). Se compara `headRefOid` del PR fusionado con la rama y la lista de archivos contra el commit de fusión. Fuente: ficha E-H2 (2026-12-14); procedimiento en `docs/PROCESO_RAMAS_Y_WORKTREES.md`.
