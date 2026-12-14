@@ -31,4 +31,22 @@
 | Caddy | 2.11.9 | scoop (no usado en el encargo 1) |
 
 Entorno `geo` (GDAL, PDAL, IfcOpenShell 0.8.x, cadquery, trimesh): definido en `pixi.toml`, **no instalado** en el encargo 1.
+
+## Entorno `geo`: sondeo T2 de Topografía (2026-12-14, ADR 0034)
+Instalado con `pixi install -e geo` en ~1 min (sin fallos). Sondeo con `pixi run -e geo ...`; [H] = hecho verificado en esta máquina (win-64).
+
+| Componente | Versión | Resultado |
+|---|---|---|
+| PDAL | 2.10.2 | [H] `pdal --version` |
+| GDAL | 3.13.3 | [H] `gdalinfo --version` |
+| python-pdal | 3.5.5 | [H] `pixi list -e geo` |
+| PROJ / pyproj | 9.8.1 / 3.8.0 | [H] `pixi list -e geo` |
+| IfcOpenShell / cadquery | 0.8.5 / 2.8.0 | [H] `pixi list -e geo` |
+| `writers.copc` | presente | [H] `pdal --drivers`; humo: LAS sintético de 441 puntos → COPC con `pdal translate`, lectura con `readers.copc` |
+| `filters.smrf` | presente | [H] `pdal --drivers` (también `filters.csf`, `filters.pmf`) |
+| `writers.gdal` | presente | [H] `pdal --drivers` |
+| `readers.e57` | presente | [H] solo se informa: listado en `pdal --drivers`; NO se probó con un E57 y su licencia/uso queda NV |
+| `COG` (GDAL) | presente, escritura | [H] `gdalinfo --formats` → `COG -raster- (w+v)`; también `GTiff` |
+
+Límites: que el driver esté listado no demuestra que el job produzca resultados correctos; cada job (T5 en adelante) tendrá su propia prueba. El entorno `geo` no entra en `pixi run test-py` ni en la CI por defecto.
 Las versiones exactas de npm están en `web-viewer/package-lock.json`.
