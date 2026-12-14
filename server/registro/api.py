@@ -1,0 +1,243 @@
+"""API django-ninja del registro de documentos y de la administración de membresías.
+
+Autenticación por sesión de Django (con CSRF en las rutas autenticadas). No hay auto-registro: las
+cuentas las crea un administrador fuera de esta API. Errores de rol -> 403 (igual para «no es miembro»
+y para «no existe el proyecto», para no revelar qué proyectos existen).
+"""
+
+from __future__ import annotations
+
+import re
+
+from accounts import acceso, bloqueo, roles
+from accounts.models import Membership, User
+from core import audit
+from django.contrib.auth import authenticate, login, logout
+from django.core.exceptions import ValidationError
+from django.http import FileResponse, JsonResponse
+from django.middleware.csrf import CsrfViewMiddleware, get_token
+from ninja import File, Form, NinjaAPI, Schema, Status, UploadedFile
+from ninja.security import django_auth
+from projects.models import Project
+
+from registro import almacen, servicios
+from registro.models import Entregable, Revision
+
+api = NinjaAPI(
+    title="APP-INTERNA registro", version="1", auth=django_auth, urls_namespace="registro"
+)
+
+_ESTADO_CARGA = {
+    "demasiado-grande": 413,
+    "extension-no-aceptada": 415,
+    "mime-no-coincide": 415,
+    "firma-no-coincide": 415,
+    "no-es-texto": 415,
+}
+
+
+def _json(request, status: int, detalle: str, **extra):
+    return JsonResponse({"detalle": detalle, **extra}, status=status)
+
+
+@api.exception_handler(acceso.SinPermiso)
+def _sin_permiso(request, exc):
+    return _json(request, 403, "Sin permiso para esta acción.")
+
+
+@api.exception_handler(almacen.CargaRechazada)
+def _carga_rechazada(request, exc):
+    return _json(request, _ESTADO_CARGA.get(exc.codigo, 400), str(exc), codigo=exc.codigo)
+
+
+@api.exception_handler(ValidationError)
+def _invalido(request, exc):
+    return _json(
+        request,
+        422,
+        "Datos inválidos.",
+        errores=exc.message_dict if hasattr(exc, "error_dict") else exc.messages,
+    )
+
+
+@api.exception_handler(servicios.Duplicado)
+def _duplicado(request, exc):
+    return _json(request, 409, str(exc))
+
+
+@api.exception_handler(servicios.IntegridadRota)
+def _integridad(request, exc):
+    return _json(
+        request, 409, "El archivo almacenado no coincide con su SHA-256.", codigo="integridad"
+    )
+
+
+def _proyecto(codigo: str) -> Project:
+    p = Project.objects.filter(codigo=codigo).first()
+    if p is None:
+        raise acceso.SinPermiso("proyecto desconocido")  # mismo 403: no se revela qué existe
+    return p
+
+
+# --- sesión ---------------------------------------------------------------------------------------
+class LoginIn(Schema):
+    username: str
+    password: str
+
+
+@api.get("/auth/csrf", auth=None)
+def obtener_csrf(request):
+    """Entrega la cookie CSRF y el token: el cliente los reenvía en `X-CSRFToken` (login incluido)."""
+    return {"csrf": get_token(request)}
+
+
+def _verificar_csrf(request) -> bool:
+    """El login no tiene sesión previa, pero también exige CSRF (evita iniciar sesión «por otro»)."""
+    mw = CsrfViewMiddleware(lambda r: None)
+    return mw.process_view(request, lambda r: None, (), {}) is None
+
+
+@api.post("/auth/login", auth=None)
+def iniciar_sesion(request, datos: LoginIn):
+    if request.content_type != "application/json":  # estricto: nada de text/plain ni formularios
+        return _json(request, 415, "El inicio de sesión exige Content-Type: application/json.")
+    if not _verificar_csrf(request):
+        return _json(request, 403, "Falta o es inválido el token CSRF.")
+    if bloqueo.esta_bloqueado(datos.username):
+        return _json(request, 429, "Cuenta bloqueada temporalmente por intentos fallidos.")
+    usuario = authenticate(request, username=datos.username, password=datos.password)
+    if usuario is None:
+        return _json(request, 401, "Credenciales inválidas.")  # mismo texto exista o no la cuenta
+    login(request, usuario)
+    return {"ok": True}
+
+
+@api.post("/auth/logout")
+def cerrar_sesion(request):
+    logout(request)
+    return {"ok": True}
+
+
+# --- registro -------------------------------------------------------------------------------------
+class EntregableIn(Schema):
+    codigo: str
+    titulo: str
+
+
+def _entregable_out(e: Entregable) -> dict:
+    v = e.revision_vigente
+    return {
+        "codigo": e.codigo,
+        "titulo": e.titulo,
+        "revision_vigente": v.correlativo if v else None,
+    }
+
+
+def _revision_out(r: Revision) -> dict:
+    return {
+        "correlativo": r.correlativo,
+        "sha256": r.sha256,
+        "tamano_bytes": r.fuente.tamano_bytes,
+        "tipo": r.fuente.tipo_verificado,
+        "nombre_original": r.nombre_original,
+        "emitida_en": r.emitida_en.isoformat(),
+    }
+
+
+@api.get("/proyectos/{codigo}/entregables")
+def listar_entregables(request, codigo: str):
+    p = _proyecto(codigo)
+    acceso.exigir(request.user, p, "registro.ver")
+    return [_entregable_out(e) for e in Entregable.objects.filter(project=p)]
+
+
+@api.post("/proyectos/{codigo}/entregables", response={201: dict})
+def crear_entregable(request, codigo: str, datos: EntregableIn):
+    p = _proyecto(codigo)
+    e = servicios.crear_entregable(p, request.user, datos.codigo, datos.titulo)
+    return Status(201, _entregable_out(e))
+
+
+def _entregable(codigo: str, ecodigo: str) -> Entregable:
+    p = _proyecto(codigo)
+    e = Entregable.objects.filter(project=p, codigo=ecodigo).first()
+    if e is None:
+        raise acceso.SinPermiso("entregable desconocido")
+    return e
+
+
+@api.get("/proyectos/{codigo}/entregables/{ecodigo}/revisiones")
+def listar_revisiones(request, codigo: str, ecodigo: str):
+    e = _entregable(codigo, ecodigo)
+    acceso.exigir(request.user, e.project, "registro.ver")
+    return [_revision_out(r) for r in e.revisiones.select_related("fuente")]
+
+
+@api.post("/proyectos/{codigo}/entregables/{ecodigo}/revisiones", response={201: dict})
+def subir_revision(
+    request,
+    codigo: str,
+    ecodigo: str,
+    correlativo: Form[str],
+    archivo: File[UploadedFile],
+):
+    e = _entregable(codigo, ecodigo)
+    r = servicios.subir_revision(e, request.user, correlativo, archivo)
+    return Status(201, _revision_out(r))
+
+
+@api.get("/proyectos/{codigo}/entregables/{ecodigo}/revisiones/{correlativo}/archivo")
+def descargar(request, codigo: str, ecodigo: str, correlativo: str):
+    e = _entregable(codigo, ecodigo)
+    acceso.exigir(request.user, e.project, "registro.descargar")
+    r = (
+        Revision.objects.select_related("fuente")
+        .filter(entregable=e, correlativo=correlativo)
+        .first()
+    )
+    if r is None:
+        return _json(request, 404, "Revisión no encontrada.")
+    archivo, extension = servicios.abrir_para_descarga(r, request.user)
+    # El nombre de descarga se arma con códigos ya validados; el nombre del cliente nunca se usa.
+    nombre = re.sub(r"[^A-Za-z0-9._-]", "_", f"{e.codigo}_{r.correlativo}.{extension}")
+    resp = FileResponse(
+        archivo, as_attachment=True, filename=nombre, content_type="application/octet-stream"
+    )
+    resp["X-Content-Type-Options"] = "nosniff"
+    resp["X-JEJ-SHA256"] = r.sha256
+    return resp
+
+
+# --- administración -------------------------------------------------------------------------------
+class MembresiaIn(Schema):
+    usuario: str
+    rol: str
+
+
+@api.get("/proyectos/{codigo}/membresias")
+def listar_membresias(request, codigo: str):
+    p = _proyecto(codigo)
+    acceso.exigir(request.user, p, "administracion.membresias")
+    return [
+        {"usuario": m.user.username, "rol": m.rol}
+        for m in Membership.objects.filter(project=p)
+        .select_related("user")
+        .order_by("user__username")
+    ]
+
+
+@api.post("/proyectos/{codigo}/membresias")
+def asignar_membresia(request, codigo: str, datos: MembresiaIn):
+    p = _proyecto(codigo)
+    acceso.exigir(request.user, p, "administracion.membresias")
+    if datos.rol not in roles.ROLES:
+        return _json(request, 422, "Rol desconocido.")
+    u = User.objects.filter(username=datos.usuario).first()
+    if u is None:
+        return _json(request, 404, "Usuario no encontrado.")  # no se crean cuentas aquí
+    m, creada = Membership.objects.update_or_create(user=u, project=p, defaults={"rol": datos.rol})
+    audit.registrar(
+        "MEMBRESIA_ASIGNADA", "Membership", m.pk, actor=request.user, proyecto=p,
+        despues={"usuario": u.username, "rol": datos.rol},
+    )  # fmt: skip
+    return {"usuario": u.username, "rol": m.rol, "creada": creada}

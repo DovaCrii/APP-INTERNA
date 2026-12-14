@@ -1,0 +1,73 @@
+{
+  "schema": "jej.survey-frame/1",
+  "id": "FX-MARCO-6",
+  "levantamiento_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "nombre": "Levantamiento sintético (FIXTURE)",
+  "es_fixture": true,
+  "caso": "A",
+  "unidades_lineales": {
+    "valor": "m",
+    "fuente": "FIXTURE: declaración sintética"
+  },
+  "crs_horizontal": {
+    "epsg": 987654,
+    "wkt": "FIXTURE: CRS sintético",
+    "estado": "VALIDADO",
+    "fuente": "FIXTURE: carta sintética"
+  },
+  "crs_vertical": {
+    "descripcion": "FIXTURE: datum vertical sintético",
+    "epsg": null,
+    "modelo_geoide": null,
+    "estado": "VALIDADO",
+    "fuente": "FIXTURE: carta sintética"
+  },
+  "sistema_local": {
+    "nombre": "",
+    "descripcion": "",
+    "fuente": ""
+  },
+  "declaracion": {
+    "persona": "U-0002",
+    "fecha": "2026-12-10T12:00:00Z",
+    "canal": "ASISTENTE_WEB",
+    "documento": "FIXTURE: carta de declaración sintética"
+  },
+  "puntos_comprobacion": [
+    {
+      "id": "FX-PC-1",
+      "residuo_mm": 1.5,
+      "fuente": "FIXTURE: punto de comprobación independiente"
+    },
+    {
+      "id": "FX-PC-2",
+      "residuo_mm": 2.0,
+      "fuente": "FIXTURE: punto de comprobación independiente"
+    },
+    {
+      "id": "FX-PC-3",
+      "residuo_mm": 0.8,
+      "fuente": "FIXTURE: punto de comprobación independiente"
+    }
+  ],
+  "tolerancias": {
+    "residuo_mm": {
+      "valor": 5.0,
+      "unidad": "mm",
+      "fuente": "FIXTURE: tolerancia sintética"
+    },
+    "puntos_comprobacion_min": {
+      "valor": 3,
+      "unidad": "puntos",
+      "fuente": "FIXTURE: mínimo sintético"
+    }
+  },
+  "validacion": {
+    "validador": "U-0003",
+    "fecha": "2026-12-11T12:00:00Z"
+  },
+  "estado_georreferencia": "EPSG_VALIDADO",
+  "que_no_demuestra": [
+    "Un PTL o un vínculo no es una transformación geodésica rigurosa; la exactitud absoluta no está demostrada."
+  ]
+}

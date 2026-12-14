@@ -7,6 +7,7 @@
     "delimitador": ";",
     "decimal": ".",
     "separador_predecesoras": "|",
+    "consulta_elementos": "Vacío (tarea sin elementos: alerta) o UNA de dos formas: «ids:ID1|ID2|…» (ids de elementos separados por |) o «tramo:<prefijo>Snn..Snn» (rango numérico inclusivo y ascendente, mismo ancho de dígitos; el segundo extremo repite el sufijo no numérico del primero, p. ej. tramo:FX-L1-S01..S04). Cualquier otra forma rechaza todo el CSV.",
     "encabezado": ["id_externo", "wbs", "nombre", "inicio_plan", "fin_plan", "predecesoras", "peso_valor", "peso_unidad", "consulta_elementos", "fuente"]
   },
   "type": "object",
@@ -21,7 +22,7 @@
     "predecesoras": { "type": "array", "items": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" } },
     "peso_valor": { "type": "number", "minimum": 0 },
     "peso_unidad": { "enum": ["m", "kg", "hh"] },
-    "consulta_elementos": { "type": "string" },
+    "consulta_elementos": { "type": "string", "pattern": "^(|ids:[A-Za-z0-9._-]{1,64}(\\|[A-Za-z0-9._-]{1,64})*|tramo:[A-Za-z0-9._-]*[0-9]+\\.\\.[A-Za-z0-9._-]*[0-9]+)$" },
     "fuente": { "type": "string", "minLength": 1 }
   }
 }

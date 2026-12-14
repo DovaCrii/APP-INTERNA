@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:frame-link:1",
+  "title": "Vínculo entre dos marcos: similitud 2D (Helmert de 4 parámetros) más Δh constante (ADR 0032, ficha G1)",
+  "$comment": "H(E, N, EL) = (tx + k·R(θ)·(E, N), EL + Δh), ajustada por mínimos cuadrados con los puntos de AJUSTE de un marco (origen) hacia otro (destino). Los parámetros siguen la forma de Marco (traslación, rotación, escala) pero son una transformación entre coordenadas PROYECTADAS, no escena→proyectado: por eso `traslacion_*` y `delta_h_m`. Se compone con el Marco del levantamiento (jej_kernel.vinculo.componer) sin cambiar geo-core. NO es una transformación geodésica rigurosa: los residuos y la comprobación independiente son obligatorios.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "es_fixture", "marco_origen_id", "marco_destino_id", "modelo", "parametros", "puntos",
+               "residuos", "rms", "maximos", "tolerancias", "estado", "confirmacion", "que_no_demuestra"],
+  "properties": {
+    "schema": { "const": "jej.frame-link/1" },
+    "id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+    "es_fixture": { "type": "boolean" },
+    "marco_origen_id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+    "marco_destino_id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+    "modelo": { "const": "SIMILITUD_2D_MAS_DH" },
+    "parametros": {
+      "type": "object", "additionalProperties": false,
+      "required": ["traslacion_e_m", "traslacion_n_m", "delta_h_m", "rotacion_deg", "factor_escala"],
+      "properties": {
+        "traslacion_e_m": { "type": "number" },
+        "traslacion_n_m": { "type": "number" },
+        "delta_h_m": { "type": "number" },
+        "rotacion_deg": { "type": "number", "minimum": -360, "maximum": 360 },
+        "factor_escala": { "type": "number", "exclusiveMinimum": 0.9, "exclusiveMaximum": 1.1, "description": "Mismo intervalo que georeference/1; fuera de él, revise unidades (¿mm frente a m?)." }
+      }
+    },
+    "puntos": {
+      "type": "array",
+      "contains": { "type": "object", "properties": { "uso": { "const": "AJUSTE" } }, "required": ["uso"] },
+      "minContains": 3,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "uso", "origen_m", "destino_m", "fuente"],
+        "properties": {
+          "id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+          "uso": { "enum": ["AJUSTE", "COMPROBACION"] },
+          "origen_m": { "$ref": "urn:jej:schema:common:1#/$defs/vec3" },
+          "destino_m": { "$ref": "urn:jej:schema:common:1#/$defs/vec3" },
+          "fuente": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "residuos": {
+      "type": "array", "minItems": 3,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "uso", "de_mm", "dn_mm", "dh_mm", "d2d_mm"],
+        "properties": {
+          "id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+          "uso": { "enum": ["AJUSTE", "COMPROBACION"] },
+          "de_mm": { "type": "number" }, "dn_mm": { "type": "number" }, "dh_mm": { "type": "number" },
+          "d2d_mm": { "type": "number", "minimum": 0 }
+        }
+      }
+    },
+    "rms": {
+      "type": "object", "additionalProperties": false, "required": ["ajuste_2d_mm", "ajuste_h_mm"],
+      "properties": { "ajuste_2d_mm": { "type": "number", "minimum": 0 }, "ajuste_h_mm": { "type": "number", "minimum": 0 } }
+    },
+    "maximos": {
+      "type": "object", "additionalProperties": false,
+      "required": ["ajuste_2d_mm", "ajuste_h_mm", "comprobacion_2d_mm", "comprobacion_h_mm"],
+      "properties": {
+        "ajuste_2d_mm": { "type": "number", "minimum": 0 }, "ajuste_h_mm": { "type": "number", "minimum": 0 },
+        "comprobacion_2d_mm": { "type": ["number", "null"], "minimum": 0 }, "comprobacion_h_mm": { "type": ["number", "null"], "minimum": 0 }
+      }
+    },
+    "tolerancias": {
+      "type": "object", "additionalProperties": false, "required": ["residuo_2d_mm", "residuo_h_mm"],
+      "properties": {
+        "residuo_2d_mm": { "$ref": "#/$defs/tolerancia_mm" },
+        "residuo_h_mm": { "$ref": "#/$defs/tolerancia_mm" }
+      }
+    },
+    "estado": { "enum": ["PROPUESTO", "CONFIRMADO", "RECHAZADO"] },
+    "confirmacion": {
+      "type": ["object", "null"], "additionalProperties": false, "required": ["persona", "fecha"],
+      "properties": {
+        "persona": { "type": "string", "pattern": "^U-[0-9]{4,}$", "description": "Una persona; ningún actor de servicio ni la IA confirma." },
+        "fecha": { "type": "string", "format": "date-time" }
+      }
+    },
+    "que_no_demuestra": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+  },
+  "$defs": {
+    "tolerancia_mm": {
+      "type": "object", "additionalProperties": false, "required": ["valor", "unidad", "fuente"],
+      "properties": {
+        "valor": { "type": "number", "exclusiveMinimum": 0 }, "unidad": { "const": "mm" }, "fuente": { "type": "string", "minLength": 1 }
+      }
+    }
+  },
+  "allOf": [
+    { "if": { "properties": { "estado": { "const": "CONFIRMADO" } }, "required": ["estado"] },
+      "then": { "properties": { "confirmacion": { "type": "object" } } },
+      "else": { "properties": { "confirmacion": { "type": "null" } } } }
+  ]
+}

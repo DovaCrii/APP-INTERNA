@@ -1,0 +1,100 @@
+"""Bloqueo de inicio de sesión tras N fallos (sin dependencias nuevas).
+
+Concepto tomado de AeroBim (django-axes: 5 fallos, enfriamiento de 15 min, contador por nombre
+tecleado, reinicio al entrar bien); implementación propia pequeña. Parámetros en settings
+(`LOGIN_MAX_FALLOS`, `LOGIN_BLOQUEO_SEGUNDOS`), con su fuente allí declarada.
+
+- Mientras dure el bloqueo se rechaza TAMBIÉN la contraseña correcta.
+- Pasado el enfriamiento, el contador parte de cero.
+- Un nombre inexistente cuenta igual que uno real: el bloqueo no revela qué cuentas existen.
+- El intento se CUENTA antes de verificar la contraseña (`reservar_intento`, con `select_for_update`).
+
+Riesgos conocidos (aceptados, a revisar con el humano):
+- Bloqueo de cuenta como denegación de servicio: quien conozca un nombre de usuario puede bloquearlo
+  durante `LOGIN_BLOQUEO_SEGUNDOS` tecleando contraseñas malas. Es el costo de este mecanismo (igual que
+  django-axes por usuario); mitigar con límite por IP en el proxy si el piloto lo exige.
+- Cada nombre tecleado crea una fila `IntentoLogin` (hasta 150 caracteres): un atacante puede inflar la
+  tabla. Limpiar filas viejas es una tarea de mantenimiento pendiente; no hay valor de retención decidido.
+- Solo se audita la transición a «bloqueado» (un evento por bloqueo), no cada intento rechazado.
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+from core import audit
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
+
+from accounts.models import IntentoLogin
+
+
+def _ahora():
+    return timezone.now()
+
+
+def clave_de(username: str | None) -> str:
+    return (username or "").strip().casefold()[:150]
+
+
+def esta_bloqueado(username: str | None) -> bool:
+    k = clave_de(username)
+    if not k:
+        return False
+    hasta = IntentoLogin.objects.filter(clave=k).values_list("bloqueado_hasta", flat=True).first()
+    return hasta is not None and hasta > _ahora()
+
+
+def _bloquear(fila: IntentoLogin, ahora) -> None:
+    """Marca el bloqueo y lo audita UNA sola vez (la transición), no por cada intento rechazado."""
+    IntentoLogin.objects.filter(pk=fila.pk).update(
+        bloqueado_hasta=ahora + timedelta(seconds=settings.LOGIN_BLOQUEO_SEGUNDOS)
+    )
+    audit.registrar("LOGIN_BLOQUEADO", "User", fila.clave, origen="SISTEMA")
+
+
+@transaction.atomic
+def reservar_intento(username: str | None) -> bool:
+    """Cuenta el intento ANTES de verificar la contraseña. Devuelve True si se puede verificar.
+
+    La fila se bloquea (`select_for_update`) mientras se incrementa: con N intentos simultáneos solo los
+    primeros `LOGIN_MAX_FALLOS` llegan a verificar la contraseña; el resto se rechaza sin verificarla.
+    (Contar después de verificar permitía que una ráfaga en paralelo probara muchas claves.)
+    """
+    k = clave_de(username)
+    if not k:
+        return True  # sin nombre no hay nada que contar; el backend lo rechaza igual
+    ahora = _ahora()
+    IntentoLogin.objects.get_or_create(clave=k)
+    fila = IntentoLogin.objects.select_for_update().get(clave=k)
+    if fila.bloqueado_hasta is not None:
+        if fila.bloqueado_hasta > ahora:
+            return False
+        fila.fallos, fila.bloqueado_hasta = 0, None  # venció el enfriamiento
+    fila.fallos += 1
+    fila.ultimo_fallo = ahora
+    IntentoLogin.objects.filter(pk=fila.pk).update(
+        fallos=fila.fallos, ultimo_fallo=ahora, bloqueado_hasta=None
+    )
+    if fila.fallos > settings.LOGIN_MAX_FALLOS:  # llegaron intentos en paralelo antes del bloqueo
+        _bloquear(fila, ahora)
+        return False
+    return True
+
+
+@transaction.atomic
+def registrar_fallo(username: str | None) -> bool:
+    """Tras una contraseña mala: si ya se agotaron los intentos, bloquea. True si bloquea ahora."""
+    k = clave_de(username)
+    fila = IntentoLogin.objects.select_for_update().filter(clave=k).first() if k else None
+    if fila is None or fila.bloqueado_hasta is not None:
+        return False
+    if fila.fallos >= settings.LOGIN_MAX_FALLOS:
+        _bloquear(fila, _ahora())
+        return True
+    return False
+
+
+def registrar_exito(username: str | None) -> None:
+    IntentoLogin.objects.filter(clave=clave_de(username)).delete()

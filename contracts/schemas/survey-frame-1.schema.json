@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:survey-frame:1",
+  "title": "Marco de coordenadas de un levantamiento (ADR 0032, ficha G1)",
+  "$comment": "El marco es POR LEVANTAMIENTO. `estado_georreferencia` es una copia DERIVADA (jej_kernel.georref_estado.derivar_estado): un documento cuyo estado difiere del derivado se rechaza (R2); los esquemas solo validan forma. La plataforma no valida EPSG ni datum: exige declararlos. Sin códigos EPSG reales en fixtures: wkt literal «FIXTURE: CRS sintético».",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "levantamiento_sha256", "nombre", "es_fixture", "caso", "unidades_lineales",
+               "crs_horizontal", "crs_vertical", "sistema_local", "declaracion", "puntos_comprobacion",
+               "tolerancias", "validacion", "estado_georreferencia", "que_no_demuestra"],
+  "properties": {
+    "schema": { "const": "jej.survey-frame/1" },
+    "id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+    "levantamiento_sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" },
+    "nombre": { "type": "string", "minLength": 1 },
+    "es_fixture": { "type": "boolean" },
+    "caso": { "enum": ["PENDIENTE", "A", "B", "C"], "description": "A: EPSG declarado · B: sin georreferenciación · C: coordenadas locales de referencia · PENDIENTE: aún sin declarar." },
+    "unidades_lineales": {
+      "type": "object", "additionalProperties": false, "required": ["valor", "fuente"],
+      "properties": {
+        "valor": { "enum": ["m", "mm", "PENDIENTE"] },
+        "fuente": { "type": "string" }
+      }
+    },
+    "crs_horizontal": { "$ref": "urn:jej:schema:georeference:1#/properties/crs_horizontal" },
+    "crs_vertical": { "$ref": "urn:jej:schema:georeference:1#/properties/crs_vertical" },
+    "sistema_local": {
+      "type": "object", "additionalProperties": false, "required": ["nombre", "descripcion", "fuente"],
+      "properties": {
+        "nombre": { "type": "string" },
+        "descripcion": { "type": "string" },
+        "fuente": { "type": "string" },
+        "plano_local_huella_sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256", "description": "Huella del manifiesto plano_local@1 de AeroGeo. La huella NO autentica: solo identifica el archivo." }
+      }
+    },
+    "declaracion": {
+      "type": ["object", "null"], "additionalProperties": false, "required": ["persona", "fecha", "canal", "documento"],
+      "properties": {
+        "persona": { "type": "string", "pattern": "^U-[0-9]{4,}$" },
+        "fecha": { "type": "string", "format": "date-time" },
+        "canal": { "enum": ["ASISTENTE_WEB", "API", "IMPORTACION"] },
+        "documento": { "type": "string", "minLength": 1, "description": "Documento que respalda la declaración (nombre y referencia, no su contenido)." }
+      }
+    },
+    "vinculo_id": { "$ref": "urn:jej:schema:common:1#/$defs/id", "description": "frame-link/1 que vincula este marco (casos B y C)." },
+    "puntos_comprobacion": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "residuo_mm", "fuente"],
+        "properties": {
+          "id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+          "residuo_mm": { "type": "number", "minimum": 0 },
+          "fuente": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "tolerancias": {
+      "type": "object", "additionalProperties": false, "required": ["residuo_mm", "puntos_comprobacion_min"],
+      "properties": {
+        "residuo_mm": { "$ref": "#/$defs/tolerancia_mm" },
+        "puntos_comprobacion_min": {
+          "type": ["object", "null"], "additionalProperties": false, "required": ["valor", "unidad", "fuente"],
+          "properties": {
+            "valor": { "type": "integer", "minimum": 1 }, "unidad": { "const": "puntos" }, "fuente": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "validacion": {
+      "type": "object", "additionalProperties": false, "required": ["validador", "fecha"],
+      "properties": {
+        "validador": { "type": ["string", "null"], "pattern": "^U-[0-9]{4,}$" },
+        "fecha": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "estado_georreferencia": { "$ref": "#/$defs/estado_georreferencia" },
+    "que_no_demuestra": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+  },
+  "$defs": {
+    "estado_georreferencia": {
+      "enum": ["PENDIENTE_DECLARAR", "SIN_GEOREFERENCIA", "LOCAL_DECLARADO", "VINCULADO", "EPSG_DECLARADO", "EPSG_VALIDADO"]
+    },
+    "tolerancia_mm": {
+      "type": ["object", "null"], "additionalProperties": false, "required": ["valor", "unidad", "fuente"],
+      "properties": {
+        "valor": { "type": "number", "exclusiveMinimum": 0 }, "unidad": { "const": "mm" }, "fuente": { "type": "string", "minLength": 1 }
+      }
+    }
+  },
+  "allOf": [
+    { "if": { "properties": { "caso": { "const": "PENDIENTE" } }, "required": ["caso"] },
+      "then": { "properties": { "declaracion": { "type": "null" } } },
+      "else": { "properties": { "declaracion": { "type": "object" } } } },
+    { "if": { "properties": { "caso": { "const": "A" } }, "required": ["caso"] },
+      "then": { "properties": { "crs_horizontal": { "properties": { "epsg": { "type": "integer" }, "fuente": { "minLength": 1 } } },
+                                 "unidades_lineales": { "properties": { "fuente": { "minLength": 1 } } } } } },
+    { "if": { "properties": { "caso": { "const": "B" } }, "required": ["caso"] },
+      "then": { "properties": { "crs_horizontal": { "properties": { "epsg": { "type": "null" } } },
+                                 "crs_vertical": { "properties": { "epsg": { "type": "null" } } } } } },
+    { "if": { "properties": { "caso": { "const": "C" } }, "required": ["caso"] },
+      "then": { "properties": { "sistema_local": { "properties": { "nombre": { "minLength": 1 }, "fuente": { "minLength": 1 } } },
+                                 "crs_horizontal": { "properties": { "epsg": { "type": "null" } } } } } },
+    { "if": { "properties": { "estado_georreferencia": { "const": "EPSG_VALIDADO" } }, "required": ["estado_georreferencia"] },
+      "then": { "properties": {
+        "crs_horizontal": { "properties": { "epsg": { "type": "integer" }, "fuente": { "minLength": 1 } } },
+        "crs_vertical": { "properties": { "fuente": { "minLength": 1 }, "descripcion": { "minLength": 1 } } },
+        "validacion": { "properties": { "validador": { "type": "string" }, "fecha": { "type": "string" } } } } } },
+    { "if": { "properties": { "estado_georreferencia": { "not": { "const": "EPSG_VALIDADO" } } }, "required": ["estado_georreferencia"] },
+      "then": { "properties": { "que_no_demuestra": { "contains": { "type": "string", "pattern": "Georreferencia NO validada" } } } } }
+  ]
+}

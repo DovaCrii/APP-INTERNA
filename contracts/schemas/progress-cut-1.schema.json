@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:progress-cut:1",
+  "title": "Corte de avance físico C3 (plan vs real) JEJ v1",
+  "description": "Avance de tarea = longitud 3D de eje de los tramos completados / longitud vinculada (derivada de la DesignVersion). Peso de tarea = peso_valor del CSV con fuente. desviacion_pct se expresa en puntos porcentuales (real declarado − programado).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "proyecto", "es_fixture", "fecha_corte", "entradas", "parametros", "estado", "global", "tareas", "curva", "alertas", "relojes", "que_no_demuestra"],
+  "properties": {
+    "schema": { "const": "jej.progress-cut/1" },
+    "proyecto": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+    "es_fixture": { "type": "boolean" },
+    "fecha_corte": { "type": "string", "format": "date" },
+    "entradas": {
+      "type": "object", "additionalProperties": false,
+      "required": ["cronograma_sha256", "linea", "design_version_numero", "route_sha256"],
+      "properties": {
+        "cronograma_sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" },
+        "linea": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+        "design_version_numero": { "type": "integer", "minimum": 1 },
+        "route_sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" }
+      }
+    },
+    "parametros": {
+      "type": "object", "additionalProperties": false,
+      "required": ["c3_dia_corte", "c3_distribucion_plan"],
+      "properties": {
+        "c3_dia_corte": { "oneOf": [{ "$ref": "urn:jej:schema:project-parameters:1#/$defs/c3_dia_corte" }, { "type": "null" }] },
+        "c3_distribucion_plan": { "oneOf": [{ "$ref": "urn:jej:schema:project-parameters:1#/$defs/c3_distribucion_plan" }, { "type": "null" }] }
+      }
+    },
+    "estado": { "enum": ["COMPLETO", "PARCIAL", "NO_EVALUADO"] },
+    "global": { "oneOf": [{ "$ref": "#/$defs/global" }, { "type": "null" }] },
+    "tareas": { "type": "array", "items": { "$ref": "#/$defs/tarea" } },
+    "curva": { "type": "array", "items": { "$ref": "#/$defs/punto_curva" } },
+    "alertas": { "type": "array", "items": { "$ref": "#/$defs/alerta" } },
+    "relojes": { "$ref": "urn:jej:schema:common:1#/$defs/relojes" },
+    "que_no_demuestra": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+  },
+  "allOf": [
+    { "if": { "properties": { "estado": { "const": "NO_EVALUADO" } }, "required": ["estado"] },
+      "then": { "properties": { "global": { "type": "null" } } } },
+    { "if": { "properties": { "estado": { "enum": ["COMPLETO", "PARCIAL"] } }, "required": ["estado"] },
+      "then": { "properties": { "global": { "type": "object" } } } }
+  ],
+  "$defs": {
+    "pct": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+    "global": {
+      "type": "object", "additionalProperties": false,
+      "required": ["peso_total_m", "tareas_evaluadas", "tareas_no_evaluadas", "programado_pct", "real_declarado_pct", "real_verificado_pct", "desviacion_pct"],
+      "properties": {
+        "peso_total_m": { "type": "number", "exclusiveMinimum": 0 },
+        "tareas_evaluadas": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "tareas_no_evaluadas": { "type": "array", "items": { "type": "string" } },
+        "programado_pct": { "$ref": "#/$defs/pct" },
+        "real_declarado_pct": { "$ref": "#/$defs/pct" },
+        "real_verificado_pct": { "$ref": "#/$defs/pct" },
+        "desviacion_pct": { "type": ["number", "null"], "minimum": -100, "maximum": 100 }
+      }
+    },
+    "tarea": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id_externo", "wbs", "nombre", "inicio_plan", "fin_plan", "peso_valor", "peso_unidad", "fuente", "longitud_derivada_m", "estado", "motivos", "programado_pct", "real_declarado_pct", "real_verificado_pct", "desviacion_pct", "elementos"],
+      "properties": {
+        "id_externo": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" },
+        "wbs": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+)*$" },
+        "nombre": { "type": "string", "minLength": 1 },
+        "inicio_plan": { "type": "string", "format": "date" },
+        "fin_plan": { "type": "string", "format": "date" },
+        "peso_valor": { "type": "number", "minimum": 0 },
+        "peso_unidad": { "enum": ["m", "kg", "hh"] },
+        "fuente": { "type": "string" },
+        "longitud_derivada_m": { "type": ["number", "null"], "minimum": 0 },
+        "estado": { "enum": ["EVALUADO", "NO_EVALUADO"] },
+        "motivos": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "programado_pct": { "$ref": "#/$defs/pct" },
+        "real_declarado_pct": { "$ref": "#/$defs/pct" },
+        "real_verificado_pct": { "$ref": "#/$defs/pct" },
+        "desviacion_pct": { "type": ["number", "null"], "minimum": -100, "maximum": 100 },
+        "elementos": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["id", "longitud_m", "completado", "verificado"],
+            "properties": {
+              "id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+              "longitud_m": { "type": ["number", "null"], "minimum": 0 },
+              "completado": { "type": "boolean" },
+              "verificado": { "type": "boolean" }
+            }
+          }
+        }
+      },
+      "if": { "properties": { "estado": { "const": "NO_EVALUADO" } }, "required": ["estado"] },
+      "then": { "properties": { "motivos": { "minItems": 1 }, "real_declarado_pct": { "type": "null" }, "real_verificado_pct": { "type": "null" } } }
+    },
+    "punto_curva": {
+      "type": "object", "additionalProperties": false,
+      "required": ["fecha", "programado_pct", "real_declarado_pct", "real_verificado_pct"],
+      "properties": {
+        "fecha": { "type": "string", "format": "date" },
+        "programado_pct": { "$ref": "#/$defs/pct" },
+        "real_declarado_pct": { "$ref": "#/$defs/pct" },
+        "real_verificado_pct": { "$ref": "#/$defs/pct" }
+      }
+    },
+    "alerta": {
+      "type": "object", "additionalProperties": false,
+      "required": ["codigo", "severidad", "ref", "detalle"],
+      "properties": {
+        "codigo": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]+$" },
+        "severidad": { "enum": ["ERROR", "AVISO"] },
+        "ref": { "type": "string" },
+        "detalle": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}
