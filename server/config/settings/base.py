@@ -64,6 +64,9 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = int(
     os.environ.get("JEJ_DATA_UPLOAD_MAX_MEMORY_SIZE", str(4 * 1024 * 1024))
 )
 
+# Inicio de sesión SOLO para el E2E de gestión (ADR 0035, T7). Solo `config.settings.e2e` lo activa; ver `core/e2e.py`.
+E2E_LOGIN = False
+
 ROOT_URLCONF = "config.urls"
 ASGI_APPLICATION = "config.asgi.application"
 TEMPLATES = [
