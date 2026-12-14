@@ -17,3 +17,4 @@ T0 línea base de densidad (`densidad.spec.ts`; neg.: comando sin pestaña ni pa
 Procedencia de ideas (solo conceptos, sin portar código): AeroBim `docs/UX.md` (mostrar todo ≠ salir del aislamiento; fantasma conserva color; máx. 3 herramientas por pestaña; banda de cruces), todo MIT © Cristóbal Muñoz; AeroNexo solo concepto (sin LICENSE).
 
 No afirmar: FPS, paridad con Navisworks/Revit/AeroBim, «sin regresiones»; que el perfil muestre terreno o recubrimiento; que capturas o CSV sean planos oficiales o «a escala»; que el fantasma se vea correcto con transparencias cruzadas; que `BatchedMesh` sea mejor o peor; exactitud de la georreferencia (C-15); WCAG AA global; lector de pantalla; aptitud para daltónicos.
+Nota 2026-12-14: T8 hecha en `encargo-14-perfil` (kernel `perfil.py`, `profile-view-1`, golden y `perfil-v1.json`); el terreno se dibuja en escalones (un valor por celda), no como línea continua.

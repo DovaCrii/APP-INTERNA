@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:qa-control:1",
+  "title": "QA de control vertical de un MDT con puntos de COMPROBACIÓN (ADR 0034, ficha Topo-0 T9)",
+  "$comment": "Informe de un job: compara la cota de un MDT contra puntos de control de rol COMPROBACION y reporta RMSE, sesgo y máximo (método de reporte RMSE; no usa umbrales de ninguna norma). Un punto de AJUSTE (el que sirvió para ajustar o georreferenciar) NUNCA entra como COMPROBACION: el kernel lo rechaza y aquí el rol es la constante COMPROBACION. Si el marco del MDT difiere del de los puntos, o no hay puntos suficientes, el estado es NO_EVALUADO con motivo y sin cifras. La tolerancia y el mínimo de puntos son parámetros con fuente citada o el rótulo FIXTURE (CLAUDE.md §3): un informe FIXTURE solo admite parámetros FIXTURE y uno real nunca admite el rótulo FIXTURE. `comparacion_tolerancia` solo dice si la cifra cae dentro de la tolerancia DECLARADA; no afirma que se cumpla norma alguna. No valida EPSG ni datum.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "es_fixture", "estado", "motivo", "marco_id", "marco_puntos_id", "origen", "metodo",
+               "parametros", "ids_ajuste_declarados", "puntos", "resultado", "que_no_demuestra"],
+  "properties": {
+    "schema": { "const": "jej.qa-control/1" },
+    "id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+    "es_fixture": { "type": "boolean" },
+    "estado": { "enum": ["CALCULADO", "NO_EVALUADO"] },
+    "motivo": {
+      "oneOf": [
+        { "type": "null" },
+        { "enum": ["MARCOS_DISTINTOS", "SIN_PUNTOS_COMPROBACION", "PUNTOS_INSUFICIENTES"] }
+      ]
+    },
+    "marco_id": { "$ref": "urn:jej:schema:common:1#/$defs/id", "description": "Marco del MDT (el del derivado de origen)." },
+    "marco_puntos_id": { "$ref": "urn:jej:schema:common:1#/$defs/id", "description": "Marco declarado de los puntos de control." },
+    "origen": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mdt_sha256", "puntos_sha256"],
+      "properties": {
+        "mdt_sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" },
+        "puntos_sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256", "description": "SHA-256 del JSON canónico de la lista de puntos." }
+      }
+    },
+    "metodo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nombre", "muestreo", "referencia"],
+      "properties": {
+        "nombre": { "const": "RMSE_Z" },
+        "muestreo": { "const": "CELDA_CONTENEDORA", "description": "Cota del MDT = valor de la celda que contiene al punto; sin interpolar." },
+        "referencia": { "type": "string", "minLength": 1, "description": "Cita del método de reporte (solo la forma de calcular y reportar; sin umbrales)." }
+      }
+    },
+    "parametros": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["nombre", "valor", "unidad", "fuente"],
+        "properties": {
+          "nombre": { "type": "string", "minLength": 1 },
+          "valor": { "type": ["number", "string", "boolean"] },
+          "unidad": { "type": "string", "minLength": 1 },
+          "fuente": { "type": "string", "minLength": 1, "description": "Cita de la fuente o el rótulo FIXTURE." }
+        }
+      }
+    },
+    "ids_ajuste_declarados": {
+      "type": "array",
+      "description": "Ids de los puntos usados para ajustar o georreferenciar; ninguno puede figurar en `puntos`. Vacío = no se declararon (la independencia no se pudo contrastar).",
+      "items": { "$ref": "urn:jej:schema:common:1#/$defs/id" }
+    },
+    "puntos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "rol", "e_m", "n_m", "cota_control_m", "estado", "cota_mdt_m", "dz_mm"],
+        "properties": {
+          "id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+          "rol": { "const": "COMPROBACION" },
+          "e_m": { "type": "number" },
+          "n_m": { "type": "number" },
+          "cota_control_m": { "type": "number" },
+          "estado": { "enum": ["EVALUADO", "FUERA_DE_GRILLA", "SIN_DATO", "NO_EVALUADO"] },
+          "cota_mdt_m": { "type": ["number", "null"] },
+          "dz_mm": { "type": ["number", "null"], "description": "Cota del MDT menos cota de control, en mm." }
+        }
+      }
+    },
+    "resultado": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["puntos_evaluados_adim", "rmse_z_mm", "sesgo_z_mm", "max_abs_dz_mm", "comparacion_tolerancia"],
+          "properties": {
+            "puntos_evaluados_adim": { "type": "integer", "minimum": 1 },
+            "rmse_z_mm": { "type": "number", "minimum": 0 },
+            "sesgo_z_mm": { "type": "number" },
+            "max_abs_dz_mm": { "type": "number", "minimum": 0 },
+            "comparacion_tolerancia": { "enum": ["DENTRO_DE_LA_TOLERANCIA_DECLARADA", "FUERA_DE_LA_TOLERANCIA_DECLARADA"] }
+          }
+        }
+      ]
+    },
+    "que_no_demuestra": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "estado": { "const": "CALCULADO" } }, "required": ["estado"] },
+      "then": { "properties": { "motivo": { "type": "null" }, "resultado": { "type": "object" } } },
+      "else": { "properties": { "motivo": { "type": "string" }, "resultado": { "type": "null" } } }
+    },
+    {
+      "if": { "properties": { "es_fixture": { "const": true } }, "required": ["es_fixture"] },
+      "then": { "properties": { "parametros": { "items": { "properties": { "fuente": { "const": "FIXTURE" } } } } } },
+      "else": { "properties": { "parametros": { "items": { "properties": { "fuente": { "not": { "const": "FIXTURE" } } } } } } }
+    }
+  ]
+}

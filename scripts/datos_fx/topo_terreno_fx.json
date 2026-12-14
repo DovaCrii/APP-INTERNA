@@ -1,0 +1,24 @@
+{
+  "es_fixture": true,
+  "nota": "Terreno SINTETICO de forma cerrada para pruebas de Topografia (ADR 0034). Todos los valores son FIXTURE: no provienen de ninguna norma, sitio ni proyecto real y no deben usarse con datos reales.",
+  "semilla": { "valor": 20261214, "unidad": "adim", "fuente": "FIXTURE" },
+  "origen_e": { "valor": 1000.0, "unidad": "m", "fuente": "FIXTURE" },
+  "origen_n": { "valor": 2000.0, "unidad": "m", "fuente": "FIXTURE" },
+  "malla": {
+    "nx": { "valor": 21, "unidad": "adim", "fuente": "FIXTURE" },
+    "ny": { "valor": 21, "unidad": "adim", "fuente": "FIXTURE" },
+    "paso": { "valor": 1.0, "unidad": "m", "fuente": "FIXTURE" },
+    "desfase_max": { "valor": 0.2, "unidad": "m", "fuente": "FIXTURE" }
+  },
+  "plano": {
+    "cota_origen": { "valor": 10.0, "unidad": "m", "fuente": "FIXTURE" },
+    "pendiente_e": { "valor": 0.05, "unidad": "adim", "fuente": "FIXTURE" },
+    "pendiente_n": { "valor": 0.02, "unidad": "adim", "fuente": "FIXTURE" }
+  },
+  "paraboloide": {
+    "cota_vertice": { "valor": 10.0, "unidad": "m", "fuente": "FIXTURE" },
+    "curvatura": { "valor": 0.01, "unidad": "1/m", "fuente": "FIXTURE" },
+    "centro_e": { "valor": 1010.0, "unidad": "m", "fuente": "FIXTURE" },
+    "centro_n": { "valor": 2010.0, "unidad": "m", "fuente": "FIXTURE" }
+  }
+}

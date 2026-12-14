@@ -1,0 +1,396 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:profile-view:1",
+  "title": "Perfil longitudinal derivado del trazado (BORRADOR, NO OFICIAL)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "es_fixture",
+    "linea",
+    "route_sha256",
+    "georeference_id",
+    "nodos",
+    "tramos",
+    "envolvente",
+    "componentes",
+    "soportes",
+    "terreno",
+    "terreno_motivo",
+    "relojes",
+    "que_no_demuestra"
+  ],
+  "properties": {
+    "schema": {
+      "const": "jej.profile-view/1"
+    },
+    "es_fixture": {
+      "type": "boolean"
+    },
+    "linea": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "codigo"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "urn:jej:schema:common:1#/$defs/id"
+        },
+        "codigo": {
+          "type": "string",
+          "pattern": "^[A-Z0-9-]{1,32}$"
+        }
+      }
+    },
+    "route_sha256": {
+      "$ref": "urn:jej:schema:common:1#/$defs/sha256"
+    },
+    "georeference_id": {
+      "$ref": "urn:jej:schema:common:1#/$defs/id"
+    },
+    "nodos": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "$ref": "#/$defs/nodo"
+      }
+    },
+    "tramos": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/tramo"
+      }
+    },
+    "envolvente": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/envolvente"
+      },
+      "minItems": 1
+    },
+    "componentes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/componente"
+      }
+    },
+    "soportes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/soporte"
+      }
+    },
+    "terreno": {
+      "type": "null"
+    },
+    "terreno_motivo": {
+      "enum": [
+        "SIN_DATOS"
+      ]
+    },
+    "relojes": {
+      "$ref": "urn:jej:schema:common:1#/$defs/relojes"
+    },
+    "que_no_demuestra": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "$defs": {
+    "nodo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "tipo",
+        "estacion_m",
+        "e_m",
+        "n_m",
+        "el_m"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "urn:jej:schema:common:1#/$defs/id"
+        },
+        "tipo": {
+          "$ref": "urn:jej:schema:route-model:1#/$defs/nodo/properties/tipo"
+        },
+        "estacion_m": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Longitud 3D acumulada desde el TIE_IN, en m"
+        },
+        "e_m": {
+          "type": "number"
+        },
+        "n_m": {
+          "type": "number"
+        },
+        "el_m": {
+          "type": "number"
+        }
+      }
+    },
+    "tramo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "desde",
+        "hasta",
+        "estacion_desde_m",
+        "estacion_hasta_m",
+        "el_desde_m",
+        "el_hasta_m",
+        "pendiente_pct",
+        "od_mm",
+        "sdr",
+        "material"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "urn:jej:schema:common:1#/$defs/id"
+        },
+        "desde": {
+          "$ref": "urn:jej:schema:common:1#/$defs/id"
+        },
+        "hasta": {
+          "$ref": "urn:jej:schema:common:1#/$defs/id"
+        },
+        "estacion_desde_m": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Longitud 3D acumulada desde el TIE_IN, en m"
+        },
+        "estacion_hasta_m": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Longitud 3D acumulada desde el TIE_IN, en m"
+        },
+        "el_desde_m": {
+          "type": "number"
+        },
+        "el_hasta_m": {
+          "type": "number"
+        },
+        "pendiente_pct": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "100·(EL_hasta − EL_desde)/L_horizontal; positiva = sube de desde a hasta; null si el tramo es vertical"
+        },
+        "od_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "sdr": {
+          "type": "number",
+          "exclusiveMinimum": 1
+        },
+        "material": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "envolvente": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tramo",
+        "estado",
+        "estacion_desde_m",
+        "estacion_hasta_m",
+        "el_sup_desde_m",
+        "el_sup_hasta_m",
+        "el_inf_desde_m",
+        "el_inf_hasta_m"
+      ],
+      "properties": {
+        "tramo": {
+          "$ref": "urn:jej:schema:common:1#/$defs/id"
+        },
+        "estacion_desde_m": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Longitud 3D acumulada desde el TIE_IN, en m"
+        },
+        "estacion_hasta_m": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Longitud 3D acumulada desde el TIE_IN, en m"
+        },
+        "el_sup_desde_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "el_sup_hasta_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "el_inf_desde_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "el_inf_hasta_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "estado": {
+          "enum": [
+            "CALCULADA",
+            "TRAMO_VERTICAL"
+          ]
+        }
+      },
+      "description": "Contorno exterior en la vertical del eje: EL_eje ± (od_mm/2000)/cos θ, en m",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "const": "CALCULADA"
+              }
+            },
+            "required": [
+              "estado"
+            ]
+          },
+          "then": {
+            "properties": {
+              "el_sup_desde_m": {
+                "type": "number"
+              },
+              "el_sup_hasta_m": {
+                "type": "number"
+              },
+              "el_inf_desde_m": {
+                "type": "number"
+              },
+              "el_inf_hasta_m": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "const": "TRAMO_VERTICAL"
+              }
+            },
+            "required": [
+              "estado"
+            ]
+          },
+          "then": {
+            "properties": {
+              "el_sup_desde_m": {
+                "type": "null"
+              },
+              "el_sup_hasta_m": {
+                "type": "null"
+              },
+              "el_inf_desde_m": {
+                "type": "null"
+              },
+              "el_inf_hasta_m": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "componente": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "tipo",
+        "tramo",
+        "estacion_m",
+        "el_m",
+        "od_mm",
+        "tag"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "urn:jej:schema:common:1#/$defs/id"
+        },
+        "tipo": {
+          "$ref": "urn:jej:schema:route-model:1#/$defs/componente/properties/tipo"
+        },
+        "tramo": {
+          "$ref": "urn:jej:schema:common:1#/$defs/id"
+        },
+        "estacion_m": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Longitud 3D acumulada desde el TIE_IN, en m"
+        },
+        "el_m": {
+          "type": "number",
+          "description": "EL del eje en la estación, en m"
+        },
+        "od_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "tag": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "soporte": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "tipo",
+        "tramo",
+        "estacion_m",
+        "el_m"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "urn:jej:schema:common:1#/$defs/id"
+        },
+        "tipo": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tramo": {
+          "$ref": "urn:jej:schema:common:1#/$defs/id"
+        },
+        "estacion_m": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Longitud 3D acumulada desde el TIE_IN, en m"
+        },
+        "el_m": {
+          "type": "number",
+          "description": "EL del eje en la estación, en m"
+        }
+      }
+    }
+  }
+}
