@@ -25,7 +25,11 @@ ICONOS = {
 
 
 def contexto_estado(
-    nivel: str, texto: str = "", detalle: str = "", no_verificado: bool | None = None
+    nivel: str,
+    texto: str = "",
+    detalle: str = "",
+    no_verificado: bool | None = None,
+    mono: bool = False,
 ) -> dict:
     """Contexto de `core/_estado.html`. `fixture` siempre es no verificado; para el resto se declara."""
     if nivel not in PALABRAS:
@@ -37,4 +41,5 @@ def contexto_estado(
         "texto": texto,
         "detalle": detalle,
         "no_verificado": True if nivel == "fixture" else bool(no_verificado),
+        "mono": bool(mono),  # el detalle es un identificador o enum técnico: va en monoespaciada
     }

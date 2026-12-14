@@ -108,6 +108,10 @@ a:hover {
   font-weight: 400;
   overflow-wrap: anywhere;
 }
+.sin-corte {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
 .num {
   text-align: right;
   font-variant-numeric: tabular-nums;

@@ -2,12 +2,12 @@
 <section class="seccion" aria-labelledby="h-georref">
   <header><h2 id="h-georref">Georreferencia</h2></header>
   <dl class="lista-datos">
-    {% for etiqueta, valor in datos_georref %}<dt>{{ etiqueta }}</dt><dd>{{ valor }}</dd>{% endfor %}
+    {% for etiqueta, partes in datos_georref %}<dt>{{ etiqueta }}</dt><dd>{% for texto, clase in partes %}{% if clase %}<span class="{{ clase }}">{{ texto }}</span>{% else %}{{ texto }}{% endif %}{% endfor %}</dd>{% endfor %}
   </dl>
 </section>
 
 <section class="seccion" aria-labelledby="h-historial">
-  <header><h2 id="h-historial">Historial del marco</h2><span class="conteo">{{ historial|length }} versiones</span></header>
+  <header><h2 id="h-historial">Historial del marco</h2><span class="conteo">{{ historial|length }} versión{{ historial|length|pluralize:"es" }}</span></header>
   <div class="tabla-region" role="region" tabindex="0" aria-label="Historial del marco">
     <table>
       <caption class="solo-lectores">Historial del marco</caption>

@@ -336,6 +336,91 @@ def test_t9_10_plural_correcto_con_un_solo_punto():
     assert plantilla.render(Context({"n": 1})) != "1 puntos de ajuste"  # control negativo
 
 
+def _tramos_de_texto(html: str) -> list[tuple[str, bool]]:
+    """(texto, dentro_de_mono) de cada nodo de texto del cuerpo, según la pila de clases de los ancestros."""
+    from html.parser import HTMLParser
+
+    class P(HTMLParser):
+        VACIAS = {"br", "img", "meta", "link", "input", "hr", "use", "path"}
+
+        def __init__(self):
+            super().__init__()
+            self.pila: list[bool] = []
+            self.salida: list[tuple[str, bool]] = []
+            self.omitir = 0
+
+        def handle_starttag(self, tag, attrs):
+            if tag in self.VACIAS:
+                return
+            clases = (dict(attrs).get("class") or "").split()
+            self.pila.append("mono" in clases)
+            if tag in ("script", "style"):
+                self.omitir += 1
+
+        def handle_endtag(self, tag):
+            if tag in self.VACIAS or not self.pila:
+                return
+            self.pila.pop()
+            if tag in ("script", "style"):
+                self.omitir -= 1
+
+        def handle_data(self, data):
+            if data.strip() and not self.omitir:
+                self.salida.append((data, any(self.pila)))
+
+    p = P()
+    p.feed(html)
+    return p.salida
+
+
+def _enums_fuera_de_mono(html: str) -> list[str]:
+    from jej_kernel import georref_estado
+    from topografia.models import DerivadoTopo
+
+    enums = set(georref_estado.ESTADOS) | {"ASISTENTE_WEB", "API", "IMPORTACION"}
+    enums |= {e for e, _ in DerivadoTopo.ESTADOS}
+    ids = re.compile(r"\b(?:VINC|MARCO)-[\w-]+|\bU-\d+")
+    malos = []
+    for texto, mono in _tramos_de_texto(html):
+        if mono:
+            continue
+        malos += [t for t in re.findall(r"\b[A-Z][A-Z0-9_]{2,}\b", texto) if t in enums]
+        malos += ids.findall(texto)
+    return malos
+
+
+@pytest.mark.parametrize("pestana", PESTANAS)
+def test_t9_13_ningun_enum_ni_identificador_tecnico_fuera_de_monoespaciada(client, sembrado, pestana):
+    for lev in sembrado.values():
+        html = _como(client, "fx-topografo").get(_url(lev, pestana=pestana)).content.decode()
+        assert _enums_fuera_de_mono(html) == [], (pestana, lev.nombre)
+
+
+def test_t9_13_canal_legible_con_el_enum_en_mono_y_ids_en_mono_sin_corte(client, sembrado):
+    html = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["origen"], pestana="georreferencia"))
+        .content.decode()
+    )
+    assert "asistente web " in html
+    assert '<span class="mono muted sin-corte">ASISTENTE_WEB</span>' in html
+    assert re.search(r'<span class="mono sin-corte">VINC-[^<]+</span>', html)
+    assert re.search(r'<span class="mono sin-corte">U-\d+</span>', html)
+    assert 'class="detalle mono"' in html  # el enum del estado de georreferencia en el cajetín
+
+
+def test_t9_13_control_negativo_el_detector_ve_un_enum_o_un_id_sueltos():
+    assert _enums_fuera_de_mono("<dd>ASISTENTE_WEB</dd>") == ["ASISTENTE_WEB"]
+    assert _enums_fuera_de_mono("<dd>Vínculo VINC-2-V3 por U-0003</dd>") == ["VINC-2-V3", "U-0003"]
+    assert _enums_fuera_de_mono('<dd><span class="mono">ASISTENTE_WEB VINC-2-V3</span></dd>') == []
+
+
+def test_t9_13_plurales_de_conteos_sin_un_puntos_ni_un_derivados():
+    from topografia.vistas import _cuenta
+
+    assert _cuenta(1, "punto", "puntos") == "1 punto" and _cuenta(4, "punto", "puntos") == "4 puntos"
+
+
 # --- estructura, glosario y reglas de estilo -----------------------------------------------------------
 def test_pestanas_implementadas_solo_y_una_activa(client, sembrado):
     for p in PESTANAS:

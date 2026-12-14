@@ -43,39 +43,56 @@ def _pestana_pedida(request) -> str:
     return "derivados" if "derivados" in request.GET else "resumen"
 
 
-def _datos_georref(marco) -> list[tuple[str, str]]:
-    """Filas «etiqueta, valor» de la declaración del marco vigente; lo que no hay se lee «sin dato»."""
+Partes = list[tuple[str, str]]  # (texto, clases CSS): lo técnico (identificadores, enums) va en monoespaciada
+
+
+def _persona(persona) -> Partes:
+    nombre, ident = presentacion.persona_partes(persona)
+    partes: Partes = [(nombre + " ", "")] if nombre and ident else ([(nombre, "")] if nombre else [])
+    if ident:
+        partes.append((ident, "mono sin-corte"))
+    return partes
+
+
+def _datos_georref(marco) -> list[tuple[str, Partes]]:
+    """Filas «etiqueta, partes» de la declaración del marco vigente; lo que no hay se lee «sin dato»."""
     d = marco.datos if marco else {}
     decl = d.get("declaracion") or {}
     h, v = d.get("crs_horizontal") or {}, d.get("crs_vertical") or {}
     u, sl = d.get("unidades_lineales") or {}, d.get("sistema_local") or {}
     val = d.get("validacion") or {}
 
-    def con_fuente(valor, fuente) -> str:
+    def con_fuente(valor, fuente) -> Partes:
         base = SIN_DATO if valor in (None, "", "PENDIENTE") else str(valor)
-        return f"{base} (fuente: {fuente})" if base != SIN_DATO and fuente else base
+        return [(f"{base} (fuente: {fuente})" if base != SIN_DATO and fuente else base, "")]
 
     caso = {"A": "A · EPSG declarado", "B": "B · sin georreferencia", "C": "C · local de obra"}
+    declaro: Partes = _persona(decl.get("persona"))
+    if decl:
+        declaro.append((f" · {formato.fecha_hora_cl(decl.get('fecha'))}", ""))
+    canal = decl.get("canal")
+    if canal:
+        declaro.append((f" · {presentacion.ETIQUETA_CANAL.get(canal, canal)} ", ""))
+        declaro.append((canal, "mono muted sin-corte"))
+    valido: Partes = _persona(val.get("validador"))
+    if val.get("validador"):
+        valido.append((f" · {formato.fecha_hora_cl(val.get('fecha'))}", ""))
+    vinculo = marco.vinculo.vinculo_id if marco and marco.vinculo else None
     return [
-        ("Caso", caso.get(d.get("caso"), SIN_DATO)),
+        ("Caso", [(caso.get(d.get("caso"), SIN_DATO), "")]),
         ("EPSG horizontal", con_fuente(h.get("epsg"), h.get("fuente"))),
         ("Datum vertical", con_fuente(v.get("descripcion"), v.get("fuente"))),
         ("Unidad", con_fuente(u.get("valor"), u.get("fuente"))),
         ("Sistema local", con_fuente(sl.get("nombre") or None, sl.get("fuente"))),
-        ("Documento", SIN_DATO if not decl.get("documento") else decl["documento"]),
-        (
-            "Declaró",
-            presentacion.persona_legible(decl.get("persona"))
-            + (f" · {formato.fecha_hora_cl(decl.get('fecha'))}" if decl else "")
-            + (f" · {decl['canal']}" if decl.get("canal") else ""),
-        ),
-        (
-            "Validó",
-            presentacion.persona_legible(val.get("validador"))
-            + (f" · {formato.fecha_hora_cl(val.get('fecha'))}" if val.get("validador") else ""),
-        ),
-        ("Vínculo", marco.vinculo.vinculo_id if marco and marco.vinculo else SIN_DATO),
+        ("Documento", [(decl["documento"] if decl.get("documento") else SIN_DATO, "")]),
+        ("Declaró", declaro),
+        ("Validó", valido),
+        ("Vínculo", [(vinculo, "mono sin-corte")] if vinculo else [(SIN_DATO, "")]),
     ]
+
+
+def _cuenta(n: int, singular: str, plural: str) -> str:
+    return f"{n} {singular if n == 1 else plural}"
 
 
 def _etapas(lev, marco, puntos, derivados_total) -> list[dict]:
@@ -107,7 +124,7 @@ def _etapas(lev, marco, puntos, derivados_total) -> list[dict]:
             "etapa": "Control",
             "estado": {
                 "nivel": "informacion",
-                "texto": f"{len(puntos['filas'])} puntos" if puntos else SIN_DATO,
+                "texto": _cuenta(len(puntos["filas"]), "punto", "puntos") if puntos else SIN_DATO,
                 "detalle": "",
                 "no_verificado": False,
             },
@@ -117,7 +134,7 @@ def _etapas(lev, marco, puntos, derivados_total) -> list[dict]:
             "etapa": "Derivados",
             "estado": {
                 "nivel": "informacion",
-                "texto": f"{derivados_total} derivados" if derivados_total else SIN_DATO,
+                "texto": _cuenta(derivados_total, "derivado", "derivados") if derivados_total else SIN_DATO,
                 "detalle": "",
                 "no_verificado": False,
             },

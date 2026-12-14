@@ -9,7 +9,7 @@
       {% for e in etapas %}
         <tr>
           <th scope="row" class="col-id">{{ e.etapa }}</th>
-          <td>{% estado e.estado.nivel texto=e.estado.texto detalle=e.estado.detalle no_verificado=e.estado.no_verificado %}</td>
+          <td>{% estado e.estado.nivel texto=e.estado.texto detalle=e.estado.detalle no_verificado=e.estado.no_verificado mono=e.estado.mono %}</td>
           <td>{% if e.pestana %}<a href="{{ base }}?pestana={{ e.pestana }}">Ir a {{ e.etapa }}</a>{% else %}<span class="muted">Ninguno</span>{% endif %}</td>
         </tr>
       {% endfor %}

@@ -49,6 +49,9 @@ ESTADO_DERIVADO = {
 }
 assert set(ESTADO_DERIVADO) == {e for e, _ in DerivadoTopo.ESTADOS}
 
+#: canal por el que se declaró la georreferencia: texto legible; el enum se muestra aparte en monoespaciada
+ETIQUETA_CANAL = {"ASISTENTE_WEB": "asistente web", "API": "API", "IMPORTACION": "importación"}
+
 ETIQUETA_USO = {"AJUSTE": "Ajuste", "COMPROBACION": "Comprobación"}
 
 NO_APLICA = "No aplica"
@@ -68,12 +71,14 @@ def estado_georref(estado: str | None) -> dict:
             "texto": ETIQUETA_GEORREF[estado],
             "detalle": estado,
             "no_verificado": False,
+            "mono": True,
         }
     return {
         "nivel": "advertencia",
         "texto": georref_estado.FRASE_NO_VALIDADA,
         "detalle": estado,
         "no_verificado": True,
+        "mono": True,
     }
 
 
@@ -96,6 +101,17 @@ def persona_legible(persona: str | None) -> str:
     except ValueError:
         usuario = None
     return f"{usuario.get_username()} ({persona})" if usuario else persona
+
+
+def persona_partes(persona: str | None) -> tuple[str, str]:
+    """«U-0003» -> («nombre», «U-0003»); sin usuario, («», «U-0003»); sin persona, («sin dato», «»)."""
+    if not persona:
+        return SIN_DATO, ""
+    try:
+        usuario = User.objects.filter(pk=int(persona.rsplit("-", 1)[-1])).first()
+    except ValueError:
+        usuario = None
+    return (usuario.get_username() if usuario else ""), persona
 
 
 def _valor(v) -> str:
@@ -142,7 +158,11 @@ def celdas_cajetin(lev: Levantamiento, marco: MarcoLevantamiento | None) -> list
         {"etiqueta": "EPSG declarado", "valor": _valor(h.get("epsg"))},
         {"etiqueta": "Datum vertical", "valor": vertical},
         {"etiqueta": "Unidad", "valor": _valor(unidad)},
-        {"etiqueta": "Declaró", "valor": persona_legible(decl.get("persona"))},
+        {
+            "etiqueta": "Declaró",
+            "valor": persona_partes(decl.get("persona"))[0],
+            "mono_detalle": persona_partes(decl.get("persona"))[1],
+        },
         {"etiqueta": "Declarado el", "valor": formato.fecha_hora_cl(decl.get("fecha"))},
     ]
 
