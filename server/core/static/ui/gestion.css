@@ -333,8 +333,9 @@ button:disabled:hover {
 /* ---- estado: ícono + palabra (+ franja si no está verificado) ---- */
 .estado {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--esp-2);
+  gap: var(--esp-1) var(--esp-2);
   min-block-size: var(--objetivo-min);
   padding: 0 var(--esp-3);
   font-size: var(--fs-13);
@@ -362,6 +363,12 @@ button:disabled:hover {
 }
 .estado .palabra {
   color: var(--text);
+}
+/* ícono, palabra y detalle nunca se parten; solo el texto corta, entre palabras */
+.estado > .ico,
+.estado .palabra,
+.estado .detalle {
+  white-space: nowrap;
 }
 .estado .detalle {
   font-weight: 400;

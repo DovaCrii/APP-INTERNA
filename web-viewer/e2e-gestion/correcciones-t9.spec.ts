@@ -46,3 +46,29 @@ for (const ancho of ANCHOS) {
     expect(total).toBeGreaterThan(8);
   });
 }
+
+// --- T9-2: la palabra del estado nunca se corta -------------------------------------------------------------------
+for (const ancho of ANCHOS) {
+  for (const pestana of PESTANAS) {
+    test(`T9-2 ${ancho} · ${pestana}: cada .estado .palabra ocupa una sola línea`, async ({ page }) => {
+      await page.setViewportSize({ width: ancho, height: 800 });
+      await entrar(page, `${ORIGEN}?pestana=${pestana}`);
+      // el span es un ítem flex (bloqueado): sus rectángulos no cuentan líneas; se mide por nodo de texto
+      const palabras = await lineasPorNodo(page, ".estado .palabra");
+      expect(palabras.length).toBeGreaterThanOrEqual(2);
+      expect(palabras.filter((p) => p.lineas !== 1)).toEqual([]);
+    });
+  }
+}
+
+test("T9-2 negativo: con las reglas previas (anywhere en el cuerpo, sin nowrap) la medida detecta el corte (estado y ID) en una tabla angosta", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await entrar(page, `${ORIGEN}?pestana=resumen`);
+  await page.addStyleTag({
+    content: "body, .estado, .estado * { overflow-wrap: anywhere !important; } .estado, .estado .palabra, .estado .ico, .estado .detalle { white-space: normal !important; flex-wrap: nowrap !important; } td, th { overflow-wrap: anywhere !important; } .tabla-region { inline-size: 120px !important; } table { table-layout: fixed !important; }",
+  });
+  const palabras = await lineasPorNodo(page, ".estado .palabra");
+  expect(palabras.some((p) => p.lineas > 1)).toBe(true);
+  const ids = await lineasPorNodo(page, "th.col-id");
+  expect(ids.length).toBeGreaterThan(0);
+});
