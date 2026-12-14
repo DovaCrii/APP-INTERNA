@@ -336,3 +336,16 @@ def test_sin_dato_de_visibilidad_compartir_y_dejar_de_compartir_se_deniegan():
     assert sg.evaluar("ABIERTA", "COMPARTIR", "CO").permitido is False
     assert sg.evaluar("ABIERTA", "DEJAR_DE_COMPARTIR", "CO").permitido is False
     assert sg.evaluar("ABIERTA", "COMPARTIR", "CO", visibilidad="INTERNA").permitido is True
+
+
+def test_proyeccion_mandante_ignora_estado_georreferencia_del_cliente():
+    """H1: el estado que trae el punto (cliente) no desbloquea coordenadas para el Mandante."""
+    i = _compartida(("COMPARTIR", "U-0004", "CO", {}))
+    i["ancla"]["punto"] = {
+        "e_m": 1.0, "n_m": 2.0, "el_m": 3.0, "marco": "PROYECTADO_ENEL_M",
+        "estado_georreferencia": "EPSG_VALIDADO", "georeference_id": "FX-GEO-1",
+        "georef_validada": True,
+    }  # fmt: skip
+    assert sg.estado_georreferencia_verificado(i["ancla"]) is None
+    assert "punto" not in sg.proyectar_para_mandante(i)["ancla"]
+    assert "punto" in i["ancla"]  # la incidencia original (roles internos) no se altera
