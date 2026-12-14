@@ -14,7 +14,7 @@ Español de Chile, conciso. Este archivo manda sobre `D:\I+D\CLAUDE.md` para est
 
 ## 1. Proyecto y estado
 Plataforma web interna J.E.J. (ingeniería, BIM, geomática, 4D), software abierto, on-premise.
-Estado: encargos 1 a 7 (contratos, kernel, Django, visor v2/v3, motor hidráulico H1/H1b) integrados en `main`; MVP base (`encargo-11-mvp-base`: registro, seguimiento, paquete, topografía) en PR. Estado vivo, línea base de pruebas y decisiones abiertas: `knowledge/ESTADO.md`.
+Estado: encargos 1 a 7 (contratos, kernel, Django, visor v2/v3, motor hidráulico H1/H1b) y el MVP base (registro, seguimiento, paquete, topografía, gestión visual; PR 13 a 19) integrados en `main` (PR 18 y 19 fusionados el 2026-12-14). Estado vivo, línea base de pruebas y decisiones abiertas: `knowledge/ESTADO.md`.
 Pila vigente (no cambiar sin ADR): Django 6.1 + django-ninja + django-tasks-db (BD: PostgreSQL con pool, ADR 0002 aceptado el 2026-12-10); kernel Python puro `server/jej_kernel` (sin Django); visor Vite + TypeScript sin framework + three 0.187 + three-mesh-bvh 0.10; entorno `pixi` (`docs/VERSIONES.md`).
 Carpetas: `contracts/` (esquemas JSON = origen único de formatos; fixtures sintéticos) · `server/jej_kernel/` · `server/{core,accounts,projects,design,registro,seguimiento}/` · `server/jej_{hidraulica,paquete,topo}/` · `worker/jej_worker/` · `web-viewer/src/{geo-core,scene,medir,nav,sketch,…}` · `bench/` · `docs/` · `spikes/` (desechables, no modificar).
 
@@ -40,6 +40,6 @@ Verificar un cambio: skill `/verificar-cambios`.
 
 ## 5. Referencias (no se cargan; leer cuando aplique)
 - `knowledge/INDEX.md` (mapa) · `knowledge/ESTADO.md` · `knowledge/LECCIONES.md`.
-- ADR vigentes: 0002 pila servidor (aceptado 2026-12-10, PostgreSQL con pool) · 0004 marco espacial · 0005 identidad `jej_id` y SHA canónico/2 · 0012 el trazado es la fuente, el 3D es derivado (ChangeSet → DesignVersion) · 0016 intercambio E1 JSON / E2 DXF, sin importación parcial · 0017 plano rápido BORRADOR frente a lámina oficial en CAD · 0018 cuatro relojes con procedencia y C1 · 0023 visor reconstruido por contrato.
+- ADR vigentes: 0002 pila servidor (aceptado 2026-12-10, PostgreSQL con pool) · 0004 marco espacial · 0005 identidad `jej_id` y SHA canónico/2 · 0012 el trazado es la fuente, el 3D es derivado (ChangeSet → DesignVersion) · 0016 intercambio E1 JSON / E2 DXF, sin importación parcial · 0017 plano rápido BORRADOR frente a lámina oficial en CAD · 0018 cuatro relojes con procedencia y C1 · 0023 visor reconstruido por contrato. Propuestos (no vigentes hasta que el usuario los acepte): 0034, 0035 y 0036; números 0006 y 0037–0042 reservados sin archivo (tabla única en `docs/adr/README.md`).
 - ADR PROPUESTOS (no vigentes hasta su aceptación; índice y números reservados en `docs/adr/README.md`): 0010 licencias · 0024 tokens y marca del visor · 0025 motores hidráulicos · 0026 fricción en la banda de transición · 0027 visor v3, interfaz de ingeniería · 0028 MVP Aero/p340 · 0029 seguimiento, incidencias y avance C3 · 0030 visibilidad del Mandante · 0031 fechas de avance, hecho y registro · 0032 marcos por levantamiento · 0033 rescate ampliado de Aero*.
 - Visión de producto, alcance A–D, UX, fases 0–5 y criterios de investigación de pila: `knowledge/archivo/CLAUDE_rector_2026-12-09.md` (copia íntegra del rector original).
