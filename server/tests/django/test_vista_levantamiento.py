@@ -1,0 +1,534 @@
+"""Vista piloto: detalle del levantamiento (T6, ADR 0035). Datos FIXTURE sembrados por `sembrar_topo_fx` (solo servicios)."""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+from accounts.models import Membership, User
+from core.models import AuditEvent
+from django.core.management import call_command
+from projects.models import Project
+from topografia import servicios as svc
+from topografia.management.commands import sembrar_topo_fx as sem
+from topografia.models import Levantamiento, MarcoLevantamiento
+
+from tests.ui.test_parciales import NO_USAR, TERMINOS, _contiene_prohibido, _texto_visible
+
+PESTANAS = ("resumen", "georreferencia", "control", "derivados")
+
+
+@pytest.fixture
+def sembrado(db):
+    call_command("sembrar_topo_fx", verbosity=0)
+    return {
+        "origen": Levantamiento.objects.get(nombre="Nube FX patio norte"),
+        "destino": Levantamiento.objects.get(nombre="Ortomosaico FX acceso"),
+    }
+
+
+def _url(lev, **q):
+    base = f"/proyectos/{lev.project.codigo}/topografia/{lev.pk}/"
+    return base + ("?" + "&".join(f"{k}={v}" for k, v in q.items()) if q else "")
+
+
+def _como(client, nombre):
+    client.force_login(User.objects.get(username=nombre))
+    return client
+
+
+def _foto():
+    return (
+        MarcoLevantamiento.objects.count(),
+        list(MarcoLevantamiento.objects.order_by("pk").values_list("marco_id", "estado")),
+        AuditEvent.objects.count(),
+        list(Levantamiento.objects.order_by("pk").values_list("archivado", "compartido_mandante")),
+    )
+
+
+# --- acceso (G7) ---------------------------------------------------------------------------------------
+@pytest.mark.parametrize("usuario", ["fx-topografo", "fx-revisor", "fx-coordinador"])
+def test_200_para_topografo_revisor_y_coordinacion(client, sembrado, usuario):
+    r = _como(client, usuario).get(_url(sembrado["origen"]))
+    assert r.status_code == 200
+    assert sembrado["origen"].nombre in r.content.decode()
+
+
+def test_403_para_el_mandante_hasta_t13_y_la_pagina_no_revela_nada(client, sembrado):
+    r = _como(client, "fx-mandante").get(_url(sembrado["origen"]))
+    assert r.status_code == 403
+    html = r.content.decode()
+    assert "No tiene acceso a la topografía de este proyecto." in html
+    assert sembrado["origen"].nombre not in html and sembrado["origen"].sha256 not in html
+
+
+def test_403_sin_sesion_y_404_sin_membresia_o_con_ids_ajenos(client, sembrado):
+    assert client.get(_url(sembrado["origen"])).status_code == 403
+    User.objects.create_user("ajeno", password="x")
+    assert (
+        _como(client, "ajeno").get(_url(sembrado["origen"])).status_code == 404
+    )  # no revela proyectos
+    _como(client, "fx-topografo")
+    assert client.get("/proyectos/NO-EXISTE/topografia/1/").status_code == 404
+    assert (
+        client.get(
+            _url(sembrado["origen"]).replace(f"/{sembrado['origen'].pk}/", "/99999/")
+        ).status_code
+        == 404
+    )
+    otro = Project.objects.create(codigo="FX-OTRO", nombre="Otro")
+    Membership.objects.create(
+        user=User.objects.get(username="fx-topografo"), project=otro, rol="TOPOGRAFO"
+    )
+    cruzado = f"/proyectos/{otro.codigo}/topografia/{sembrado['origen'].pk}/"
+    assert client.get(cruzado).status_code == 404  # el levantamiento es de otro proyecto
+
+
+def test_solo_lectura_los_metodos_que_escriben_no_estan_permitidos(client, sembrado):
+    _como(client, "fx-coordinador")
+    for metodo in (client.post, client.put, client.delete, client.patch):
+        assert metodo(_url(sembrado["origen"])).status_code == 405
+
+
+def test_regla_5_tres_get_no_cambian_estado_ni_marcos_ni_auditoria(client, sembrado):
+    _como(client, "fx-coordinador")
+    antes = _foto()
+    for lev in sembrado.values():
+        for p in PESTANAS:
+            for _ in range(3):
+                assert client.get(_url(lev, pestana=p)).status_code == 200
+        client.get(_url(lev, derivados="FALLIDO"))
+        client.get(_url(lev, derivados="basura"))
+    assert _foto() == antes
+    assert all(svc.verificar_integridad(lev) for lev in sembrado.values())
+
+
+# --- D-U1 (b): la cabecera del archivo no se muestra -------------------------------------------------
+def test_el_epsg_de_la_cabecera_no_aparece_en_ninguna_pestana(client, sembrado):
+    _como(client, "fx-coordinador")
+    destino = sembrado["destino"]
+    assert destino.cabecera_archivo["crs_declarado"]["epsg"] == sem.EPSG_CABECERA_FX
+    for p in PESTANAS:
+        html = client.get(_url(destino, pestana=p)).content.decode()
+        assert str(sem.EPSG_CABECERA_FX) not in html, p
+
+
+def test_control_negativo_el_epsg_declarado_si_aparece_asi_el_detector_funciona(client, sembrado):
+    html = _como(client, "fx-coordinador").get(_url(sembrado["destino"])).content.decode()
+    assert str(sem.EPSG_FX) in html and str(sem.EPSG_CABECERA_FX) not in html
+    assert "Cabecera registrada" in client.get(_url(sembrado["destino"])).content.decode()
+
+
+# --- cajetín, SHA y estados ----------------------------------------------------------------------------
+def test_sha_truncado_8_6_y_completo_en_el_dom(client, sembrado):
+    sha = sembrado["origen"].sha256
+    html = _como(client, "fx-topografo").get(_url(sembrado["origen"])).content.decode()
+    assert f'aria-hidden="true">{sha[:8]}…{sha[-6:]}<' in html
+    assert f'<span class="solo-lectores">{sha}</span>' in html
+    assert f'data-copia="{sha}"' in html
+
+
+def test_cajetin_franja_en_vinculado_y_fixture_y_estado_literal(client, sembrado):
+    html = _como(client, "fx-topografo").get(_url(sembrado["origen"])).content.decode()
+    assert html.count("no-verificado") >= 4
+    for esperado in ("Georreferencia NO validada", "VINCULADO", "FIXTURE", "versión 3", "m"):
+        assert esperado in html
+    assert "<th" in html and 'lang="es-CL"' in html
+
+
+def test_marco_del_destino_muestra_el_epsg_declarado_y_la_unidad(client, sembrado):
+    texto = _texto_visible(
+        _como(client, "fx-topografo").get(_url(sembrado["destino"])).content.decode()
+    )
+    assert f"EPSG declarado {sem.EPSG_FX}" in texto and "Unidad m" in texto
+    assert "EPSG_DECLARADO" in texto
+
+
+# T10-2: «Marco vigente» tras «Procedencia»; las dos celdas con estado van contiguas (a 360 px ocupan fila completa)
+ETIQUETAS_CAJETIN = [
+    "Tipo",
+    "SHA-256",
+    "Georreferencia",
+    "Procedencia",
+    "Marco vigente",
+    "EPSG declarado",
+    "Datum vertical",
+    "Unidad",
+    "Declaró",
+    "Declarado el",
+]
+
+
+def test_el_cajetin_tiene_un_multiplo_de_5_celdas_para_la_rejilla_5x2(sembrado):
+    from topografia import presentacion
+
+    for lev in sembrado.values():
+        celdas = presentacion.celdas_cajetin(lev, svc.vigente(lev))
+        assert len(celdas) == 10 and len(celdas) % 5 == 0, len(celdas)  # rejilla 5×2
+        assert [c["etiqueta"] for c in celdas] == ETIQUETAS_CAJETIN
+
+
+def test_t10_2_control_negativo_el_orden_anterior_no_cumple_la_regla_de_pares(sembrado):
+    """Con «Marco vigente» en 3.ª posición (orden previo) las celdas con estado quedan tras una celda suelta."""
+    from topografia import presentacion
+
+    lev = sembrado["origen"]
+    celdas = presentacion.celdas_cajetin(lev, svc.vigente(lev))
+    previo = [celdas[i] for i in (0, 1, 4, 2, 3, 5, 6, 7, 8, 9)]
+    pos = [i for i, c in enumerate(previo) if c.get("estado")]
+    assert pos[0] % 2 == 1  # la primera celda con estado cae en columna 2: deja un hueco a 360 px
+    pos_nuevo = [i for i, c in enumerate(celdas) if c.get("estado")]
+    assert pos_nuevo[0] % 2 == 0 and pos_nuevo[1] == pos_nuevo[0] + 1
+
+
+def test_las_celdas_con_estado_llevan_la_clase_que_las_ensancha_en_pantalla_angosta(
+    client, sembrado
+):
+    html = _como(client, "fx-topografo").get(_url(sembrado["origen"])).content.decode()
+    assert html.count("celda--estado") == 2  # Georreferencia y Procedencia (FIXTURE)
+    assert re.search(r'<div class="celda--estado no-verificado">\s*<dt>Georreferencia<', html)
+
+
+def _dt_y_th_fila(html: str) -> list[str]:
+    return [_texto_visible(m) for m in re.findall(r"<dt\b[^>]*>(.*?)</dt>", html, re.S)]
+
+
+@pytest.mark.parametrize("pestana", PESTANAS)
+def test_t9_4_sin_ficha_tecnica_y_sin_etiquetas_duplicadas_con_el_cajetin(
+    client, sembrado, pestana
+):
+    html = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["origen"], pestana=pestana))
+        .content.decode()
+    )
+    assert "<aside" not in html and "Ficha técnica" not in html
+    dts = _dt_y_th_fila(html)
+    for etiqueta in ("Tipo", "Marco vigente", "Declarado el", "Registrado", "Subido por"):
+        assert dts.count(etiqueta) <= 1, (pestana, etiqueta)
+    # línea .meta bajo el título (el seed registra el levantamiento con el usuario: `creado_por` = fx-coordinador)
+    assert re.search(r'<p class="meta">Subido por fx-coordinador · \d\d-\d\d-\d{4}', html)
+    assert dts.count("Declarado el") == 1 and "Registrado" not in dts
+
+
+def test_t10_3_sin_usuario_creador_la_linea_meta_dice_sin_dato(client, sembrado):
+    lev = sembrado["origen"]
+    Levantamiento.objects.filter(pk=lev.pk).update(creado_por=None)
+    html = _como(client, "fx-topografo").get(_url(lev)).content.decode()
+    assert re.search(r'<p class="meta">Subido por sin dato · \d\d-\d\d-\d{4}', html)
+    # control negativo: con usuario creador no aparece «sin dato» en esa línea (y la regex anterior no lo acepta)
+    otro = sembrado["destino"]
+    html_otro = _como(client, "fx-topografo").get(_url(otro)).content.decode()
+    assert "Subido por sin dato" not in html_otro
+    assert re.search(r'<p class="meta">Subido por fx-coordinador · ', html_otro)
+
+
+def test_t9_4_control_negativo_el_detector_de_duplicados_funciona():
+    assert (
+        _dt_y_th_fila("<dl><dt>Tipo</dt><dd>a</dd><dt>Tipo</dt><dd>b</dd></dl>").count("Tipo") == 2
+    )
+
+
+@pytest.mark.parametrize("pestana", PESTANAS)
+def test_t9_5_que_no_demuestra_es_un_rotulo_visible(client, sembrado, pestana):
+    html = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["origen"], pestana=pestana))
+        .content.decode()
+    )
+    assert re.search(r'<h2 id="h-qnd" class="rotulo">Qué no demuestra</h2>', html)
+    assert not re.search(r'class="solo-lectores">Qué no demuestra<', html)
+
+
+# --- derivados y filtro --------------------------------------------------------------------------------
+def test_filtro_por_estado_anuncia_1_de_4(client, sembrado):
+    html = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["origen"], derivados="FALLIDO"))
+        .content.decode()
+    )
+    assert re.search(r'role="status">1 de 4<', html)
+    assert "FIXTURE: falla sintética del job" in html and "Falló" in html
+    assert html.count("<tbody>") == 1 and len(re.findall(r"<tr>", html.split("<tbody>")[1])) == 1
+
+
+def test_valor_invalido_muestra_todo_y_un_aviso(client, sembrado):
+    html = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["origen"], derivados="BASURA"))
+        .content.decode()
+    )
+    assert re.search(r'role="status">4 de 4<', html)
+    assert "Filtro no reconocido: se muestran todos los derivados." in html
+    sin = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["origen"], pestana="derivados"))
+        .content.decode()
+    )
+    assert "Filtro no reconocido" not in sin and re.search(r'role="status">4 de 4<', sin)
+
+
+def test_derivados_en_los_cuatro_estados_con_palabra(client, sembrado):
+    texto = _texto_visible(
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["origen"], pestana="derivados"))
+        .content.decode()
+    )
+    for palabra in ("Pendiente", "En curso", "Terminado", "Falló"):
+        assert palabra in texto
+
+
+# --- control -------------------------------------------------------------------------------------------
+def test_control_muestra_cuatro_puntos_en_es_cl_y_copia_tecnica_exacta(client, sembrado):
+    html = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["origen"], pestana="control"))
+        .content.decode()
+    )
+    assert re.search(r'class="conteo">4 de 4<', html)
+    v = svc.vigente(sembrado["origen"]).vinculo.datos
+    e = next(p["destino_m"][0] for p in v["puntos"] if p["id"] == "FX-P1")
+    assert (
+        "1099,128" in html and "1.099,128" not in html
+    )  # D-NUM: E/N/EL sin miles, coma y 3 decimales
+    assert (
+        "1099.128494934" in html and e == 1099.128494934
+    )  # copia técnica: punto, sin miles, exacta
+    assert "Este control no afirma cumplimiento de ninguna norma." in html
+    assert "RMS de ajuste" in html and "Comprobación independiente" in html
+
+
+def test_control_sin_puntos_muestra_el_estado_vacio(client, sembrado):
+    html = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["destino"], pestana="control"))
+        .content.decode()
+    )
+    assert "Sin puntos de control" in html and 'data-copia-nombre="puntos de control"' not in html
+
+
+def _resultados_por_uso(html: str) -> dict[str, list[str]]:
+    """Celda «Resultado» (última) de cada fila de la tabla del vínculo, por la columna «Uso» (segunda)."""
+    salida: dict[str, list[str]] = {}
+    for fila in re.findall(r"<tr>(.*?)</tr>", html.split("<tbody>")[1], re.S):
+        celdas = re.findall(r"<t[hd]\b[^>]*>(.*?)</t[hd]>", fila, re.S)
+        salida.setdefault(_texto_visible(celdas[1]), []).append(_texto_visible(celdas[-1]))
+    return salida
+
+
+def test_t9_7_ajuste_dice_no_aplica_y_comprobacion_lleva_ficha_de_estado(client, sembrado):
+    html = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["origen"], pestana="control"))
+        .content.decode()
+    )
+    por_uso = _resultados_por_uso(html)
+    assert set(por_uso) == {"Ajuste", "Comprobación"}
+    assert por_uso["Ajuste"] and all(r == "No aplica" for r in por_uso["Ajuste"])
+    assert all("sin dato" not in r for rs in por_uso.values() for r in rs)
+    assert all("Dentro de la tolerancia" in r and "Correcto" in r for r in por_uso["Comprobación"])
+    # la ficha lleva ícono (aria-hidden) y palabra, no solo color
+    assert 'data-nivel="correcto"' in html
+
+
+def test_t9_7_con_la_tolerancia_superada_aparece_la_ficha_error(sembrado):
+    from django.template.loader import render_to_string
+    from topografia import presentacion
+
+    marco = svc.vigente(sembrado["origen"])
+    datos = marco.vinculo.datos
+    res = {r["id"]: r for r in datos["residuos"]}
+    estrecha = {  # FIXTURE de prueba: tolerancia 0 para forzar «fuera»
+        "residuo_2d_mm": {"valor": 0.0, "fuente": "FIXTURE: prueba"},
+        "residuo_h_mm": {"valor": 0.0, "fuente": "FIXTURE: prueba"},
+    }
+    puntos = presentacion.puntos_control(marco)
+    puntos["filas"] = [
+        presentacion._fila_punto(p, res.get(p["id"]), estrecha) for p in datos["puntos"]
+    ]
+    html = render_to_string("topografia/_control.html", {"puntos": puntos, "sin_norma": ""})
+    comp = _resultados_por_uso(html)["Comprobación"]
+    assert comp and all("Fuera de la tolerancia" in r and "Error" in r for r in comp)
+    assert 'data-nivel="error"' in html and "Dentro de la tolerancia" not in html
+
+
+def test_t9_10_magnitudes_de_control_en_lista_de_datos_sin_textos_mal_formados(client, sembrado):
+    html = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["origen"], pestana="control"))
+        .content.decode()
+    )
+    assert re.search(r"\(\d+ puntos?\b", html) is None  # sin paréntesis de conteo pegados al texto
+    assert not re.search(r"\(1 puntos\)", html)
+    assert not re.search(r"fuente: [^)]*: ", html)
+    assert "fuente:" not in html
+    assert html.count('class="lista-datos lista-datos--fuente"') == 1
+    texto = _texto_visible(html)
+    for dt in ("RMS de ajuste 2D", "RMS de ajuste H", "Tolerancia 2D", "Tolerancia vertical"):
+        assert re.search(
+            rf"<dt>{dt}</dt><dd class=\"num\">[\d.,]+ mm</dd><dd class=\"muted\">\S", html
+        ), dt
+    assert re.search(r"\d+ puntos? de ajuste", texto) and re.search(
+        r"\d+ puntos? de comprobación", texto
+    )
+
+
+def test_t9_10_plural_correcto_con_un_solo_punto():
+    from django.template import Context, Template
+
+    plantilla = Template("{% load gestion %}{{ n }} punto{{ n|pluralize }} de ajuste")
+    assert plantilla.render(Context({"n": 1})) == "1 punto de ajuste"
+    assert plantilla.render(Context({"n": 4})) == "4 puntos de ajuste"
+    assert plantilla.render(Context({"n": 1})) != "1 puntos de ajuste"  # control negativo
+
+
+def _tramos_de_texto(html: str) -> list[tuple[str, bool]]:
+    """(texto, dentro_de_mono) de cada nodo de texto del cuerpo, según la pila de clases de los ancestros."""
+    from html.parser import HTMLParser
+
+    class P(HTMLParser):
+        VACIAS = {"br", "img", "meta", "link", "input", "hr", "use", "path"}
+
+        def __init__(self):
+            super().__init__()
+            self.pila: list[bool] = []
+            self.salida: list[tuple[str, bool]] = []
+            self.omitir = 0
+
+        def handle_starttag(self, tag, attrs):
+            if tag in self.VACIAS:
+                return
+            clases = (dict(attrs).get("class") or "").split()
+            self.pila.append("mono" in clases)
+            if tag in ("script", "style"):
+                self.omitir += 1
+
+        def handle_endtag(self, tag):
+            if tag in self.VACIAS or not self.pila:
+                return
+            self.pila.pop()
+            if tag in ("script", "style"):
+                self.omitir -= 1
+
+        def handle_data(self, data):
+            if data.strip() and not self.omitir:
+                self.salida.append((data, any(self.pila)))
+
+    p = P()
+    p.feed(html)
+    return p.salida
+
+
+def _enums_fuera_de_mono(html: str) -> list[str]:
+    from jej_kernel import georref_estado
+    from topografia.models import DerivadoTopo
+
+    enums = set(georref_estado.ESTADOS) | {"ASISTENTE_WEB", "API", "IMPORTACION"}
+    enums |= {e for e, _ in DerivadoTopo.ESTADOS}
+    ids = re.compile(r"\b(?:VINC|MARCO)-[\w-]+|\bU-\d+")
+    malos = []
+    for texto, mono in _tramos_de_texto(html):
+        if mono:
+            continue
+        malos += [t for t in re.findall(r"\b[A-Z][A-Z0-9_]{2,}\b", texto) if t in enums]
+        malos += ids.findall(texto)
+    return malos
+
+
+@pytest.mark.parametrize("pestana", PESTANAS)
+def test_t9_13_ningun_enum_ni_identificador_tecnico_fuera_de_monoespaciada(
+    client, sembrado, pestana
+):
+    for lev in sembrado.values():
+        html = _como(client, "fx-topografo").get(_url(lev, pestana=pestana)).content.decode()
+        assert _enums_fuera_de_mono(html) == [], (pestana, lev.nombre)
+
+
+def test_t9_13_canal_legible_con_el_enum_en_mono_y_ids_en_mono_sin_corte(client, sembrado):
+    html = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["origen"], pestana="georreferencia"))
+        .content.decode()
+    )
+    assert "asistente web " in html
+    assert '<span class="mono muted sin-corte">ASISTENTE_WEB</span>' in html
+    assert re.search(r'<span class="mono sin-corte">VINC-[^<]+</span>', html)
+    assert re.search(r'<span class="mono sin-corte">U-\d+</span>', html)
+    assert 'class="detalle mono"' in html  # el enum del estado de georreferencia en el cajetín
+
+
+def test_t9_13_control_negativo_el_detector_ve_un_enum_o_un_id_sueltos():
+    assert _enums_fuera_de_mono("<dd>ASISTENTE_WEB</dd>") == ["ASISTENTE_WEB"]
+    assert _enums_fuera_de_mono("<dd>Vínculo VINC-2-V3 por U-0003</dd>") == ["VINC-2-V3", "U-0003"]
+    assert _enums_fuera_de_mono('<dd><span class="mono">ASISTENTE_WEB VINC-2-V3</span></dd>') == []
+
+
+def test_t9_13_plurales_de_conteos_sin_un_puntos_ni_un_derivados():
+    from topografia.vistas import _cuenta
+
+    assert (
+        _cuenta(1, "punto", "puntos") == "1 punto" and _cuenta(4, "punto", "puntos") == "4 puntos"
+    )
+
+
+# --- estructura, glosario y reglas de estilo -----------------------------------------------------------
+def test_pestanas_implementadas_solo_y_una_activa(client, sembrado):
+    for p in PESTANAS:
+        html = (
+            _como(client, "fx-topografo").get(_url(sembrado["origen"], pestana=p)).content.decode()
+        )
+        assert html.count('aria-current="page"') == 2  # miga y pestaña
+        assert re.search(rf'href="[^"]*pestana={p}" aria-current="page"', html)
+    assert "Procesamiento" not in html and "Publicar" not in html
+
+
+def test_abrir_en_el_visor_deshabilitado_con_el_motivo_visible(client, sembrado):
+    html = _como(client, "fx-topografo").get(_url(sembrado["origen"])).content.decode()
+    assert re.search(
+        r'aria-disabled="true" aria-describedby="motivo-visor">Abrir en el visor<', html
+    )
+    assert 'id="motivo-visor"' in html and "Sin derivados para el visor: procese el MDT." in html
+
+
+@pytest.mark.parametrize("pestana", PESTANAS)
+def test_etiquetas_en_el_glosario_y_sin_terminos_no_usar(client, sembrado, pestana):
+    html = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["origen"], pestana=pestana))
+        .content.decode()
+    )
+    etiquetas = set()
+    for tag in (
+        "h1",
+        "h2",
+        "th",
+        "dt",
+        "button",
+        "a",
+    ):  # filas de datos (th scope=row) quedan fuera
+        for m in re.finditer(rf"<{tag}\b[^>]*>(.*?)</{tag}>", html, re.S):
+            texto = _texto_visible(m.group(1))
+            if tag == "h1" or not texto or (tag == "th" and 'scope="row"' in m.group(0)):
+                continue
+            etiquetas.add(texto)
+    dinamicas = re.compile(
+        r"^(Ir a (Resumen|Georreferencia|Control|Derivados)|(Tema|Densidad): .+|Copiar .+)$"
+    )
+    fuera = sorted(e for e in etiquetas if e not in TERMINOS and not dinamicas.match(e))
+    assert fuera == [], (pestana, fuera)
+    assert _contiene_prohibido(_texto_visible(html)) == [], pestana
+
+
+def test_sin_title_ni_urls_remotas_ni_cdn(client, sembrado):
+    for p in PESTANAS:
+        html = (
+            _como(client, "fx-topografo").get(_url(sembrado["origen"], pestana=p)).content.decode()
+        )
+        assert not re.search(r"<[^>]*\stitle\s*=", html)
+        assert "http://" not in html and "https://" not in html
+        assert "/static/ui/tokens.css" in html and "/static/ui/gestion.css" in html
+        assert "style=" not in html  # sin estilos en línea: todo sale de gestion.css
+
+
+def test_la_lista_no_usar_se_cargo():
+    assert {"Info", "Warning", "Demo"} <= set(NO_USAR)

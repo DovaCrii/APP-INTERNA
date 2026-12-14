@@ -68,7 +68,10 @@ test = { depends-on = ["test-py", "test-ts"] }
 e2e = "pytest -m e2e"
 bench = "python bench/run.py"
 migrate = { cmd = "python manage.py migrate", cwd = "server" }
-dev = { cmd = "python scripts/dev.py", depends-on = ["migrate"] }
+sync-estaticos = { cmd = "python scripts/sync_estaticos.py", depends-on = ["npm-ci"] }
+dev = { cmd = "python scripts/dev.py", depends-on = ["migrate", "sync-estaticos"] }
+dev-fx = { cmd = "python scripts/dev_fx.py", depends-on = ["sync-estaticos"] }
+e2e-gestion = { cmd = "npx playwright test -c playwright.gestion.config.ts", cwd = "web-viewer", depends-on = ["npm-ci"] }
 gen-visor-fx = "python scripts/gen_visor_fx.py"
 test-visor = { cmd = "npm run test", cwd = "web-viewer" }
 build-visor = { cmd = "npm run build", cwd = "web-viewer" }

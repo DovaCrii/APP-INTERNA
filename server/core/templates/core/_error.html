@@ -1,0 +1,4 @@
+{% load gestion %}<div class="error-pagina"{% if alerta %} role="alert"{% endif %}>
+  <p class="titulo">{% estado "error" texto=titulo %}</p>
+  {% if detalle %}<p class="prosa">{{ detalle }}</p>{% endif %}
+</div>

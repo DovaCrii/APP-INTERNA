@@ -1,0 +1,37 @@
+{% load gestion formato %}
+<section class="seccion" aria-labelledby="h-derivados">
+  <header>
+    <h2 id="h-derivados">Derivados</h2>
+    <span class="conteo" role="status">{{ der.mostrados }} de {{ der.total }}</span>
+  </header>
+  <form class="filtros" method="get" action="{{ base }}">
+    <input type="hidden" name="pestana" value="derivados">
+    <label>Estado
+      <select name="derivados">
+        {% for valor, etiqueta in der.opciones %}<option value="{{ valor }}"{% if valor == der.elegido %} selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit">Filtrar</button>
+  </form>
+  {% if der.aviso %}<p class="aviso" role="status">{% estado "advertencia" texto=der.aviso %}</p>{% endif %}
+  {% if not der.filas %}
+    {% include "core/_vacio.html" with titulo="Sin derivados" motivo="Ningún derivado coincide con este estado." %}
+  {% else %}
+  <div class="tabla-region" role="region" tabindex="0" aria-label="Tabla de derivados">
+    <table>
+      <caption class="solo-lectores">Derivados del levantamiento</caption>
+      <thead><tr><th scope="col" class="col-id">Tipo</th><th scope="col">Estado</th><th scope="col">SHA de salida</th><th scope="col">Actualizado</th></tr></thead>
+      <tbody>
+      {% for d in der.filas %}
+        <tr>
+          <th scope="row" class="col-id">{{ d.tipo }}</th>
+          <td>{% estado d.estado.nivel texto=d.estado.texto detalle=d.estado.detalle no_verificado=d.estado.no_verificado %}</td>
+          <td>{% if d.sha %}<span class="mono"><span aria-hidden="true">{{ d.sha|truncar_medio }}</span><span class="solo-lectores">{{ d.sha }}</span></span>{% else %}sin dato{% endif %}</td>
+          <td>{{ d.actualizado }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>

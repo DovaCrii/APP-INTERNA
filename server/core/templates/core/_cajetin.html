@@ -1,0 +1,17 @@
+{% load gestion formato %}<dl class="cajetin">
+{% for c in celdas %}
+  <div class="{% if c.estado %}celda--estado{% endif %}{% if c.no_verificado %} no-verificado{% endif %}">
+    <dt>{{ c.etiqueta }}</dt>
+    <dd>
+      {% if c.sha %}
+      <span class="mono"><span aria-hidden="true">{{ c.sha|truncar_medio }}</span><span class="solo-lectores">{{ c.sha }}</span></span>
+      <button type="button" class="boton boton--compacto" data-copia="{{ c.sha }}" data-copia-nombre="SHA-256" hidden>{% icono "copy" %}Copiar<span class="solo-lectores"> SHA-256</span></button>
+      {% elif c.estado %}
+      {% estado c.estado.nivel texto=c.estado.texto detalle=c.estado.detalle no_verificado=c.estado.no_verificado mono=c.estado.mono %}
+      {% else %}
+      {{ c.valor }}{% if c.mono_detalle %} <span class="mono sin-corte">{{ c.mono_detalle }}</span>{% endif %}
+      {% endif %}
+    </dd>
+  </div>
+{% endfor %}
+</dl>

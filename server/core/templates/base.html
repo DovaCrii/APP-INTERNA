@@ -1,0 +1,25 @@
+{% load static %}<!doctype html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Plataforma J.E.J.{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'ui/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'ui/gestion.css' %}">
+  <script src="{% static 'ui/gestion.js' %}"></script>
+</head>
+<body>
+  <a class="saltar" href="#contenido">Ir al contenido</a>
+  <header class="cabecera">
+    <span class="marca">Plataforma J.E.J.</span>
+    <span class="espacio"></span>
+    <button type="button" id="boton-tema" hidden>Tema: automático</button>
+    <button type="button" id="boton-densidad" hidden>Densidad: compacta</button>
+    {% if user.is_authenticated %}<span class="usuario">Usuario: {{ user.get_username }}</span>{% endif %}
+  </header>
+  <main id="contenido" tabindex="-1">
+    {% block contenido %}{% endblock %}
+  </main>
+  <p id="estado-copia" class="solo-lectores" role="status"></p>
+</body>
+</html>
