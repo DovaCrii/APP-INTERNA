@@ -206,9 +206,21 @@ def test_t9_4_sin_ficha_tecnica_y_sin_etiquetas_duplicadas_con_el_cajetin(
     dts = _dt_y_th_fila(html)
     for etiqueta in ("Tipo", "Marco vigente", "Declarado el", "Registrado", "Subido por"):
         assert dts.count(etiqueta) <= 1, (pestana, etiqueta)
-    # línea .meta bajo el título (el seed no fija «creado_por»: se lee «sin dato», no un valor inventado)
-    assert re.search(r'<p class="meta">Subido por (sin dato|fx-\w+) · \d\d-\d\d-\d{4}', html)
+    # línea .meta bajo el título (el seed registra el levantamiento con el usuario: `creado_por` = fx-coordinador)
+    assert re.search(r'<p class="meta">Subido por fx-coordinador · \d\d-\d\d-\d{4}', html)
     assert dts.count("Declarado el") == 1 and "Registrado" not in dts
+
+
+def test_t10_3_sin_usuario_creador_la_linea_meta_dice_sin_dato(client, sembrado):
+    lev = sembrado["origen"]
+    Levantamiento.objects.filter(pk=lev.pk).update(creado_por=None)
+    html = _como(client, "fx-topografo").get(_url(lev)).content.decode()
+    assert re.search(r'<p class="meta">Subido por sin dato · \d\d-\d\d-\d{4}', html)
+    # control negativo: con usuario creador no aparece «sin dato» en esa línea (y la regex anterior no lo acepta)
+    otro = sembrado["destino"]
+    html_otro = _como(client, "fx-topografo").get(_url(otro)).content.decode()
+    assert "Subido por sin dato" not in html_otro
+    assert re.search(r'<p class="meta">Subido por fx-coordinador · ', html_otro)
 
 
 def test_t9_4_control_negativo_el_detector_de_duplicados_funciona():
