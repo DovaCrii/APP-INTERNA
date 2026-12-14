@@ -509,7 +509,7 @@ button:disabled:hover {
 }
 /* magnitud · valor · fuente o base: cada grupo es una fila de la rejilla de tres columnas */
 .lista-datos--fuente {
-  grid-template-columns: max-content max-content minmax(0, 1fr);
+  grid-template-columns: minmax(0, max-content) max-content minmax(0, 1fr);
 }
 .lista-datos--fuente > div {
   display: grid;
@@ -520,6 +520,7 @@ button:disabled:hover {
 
 /* ---- tablas ---- */
 .tabla-region {
+  position: relative; /* contiene los .solo-lectores absolutos de las celdas: sin esto ensanchan la página */
   overflow: auto;
   max-inline-size: 100%;
   border: 1px solid var(--border-strong);
@@ -639,6 +640,13 @@ th.col-id {
     padding: var(--esp-3);
   }
   .cajetin > .celda--estado {
+    grid-column: 1 / -1;
+  }
+  /* magnitud y valor en una fila; la fuente o base debajo, a todo el ancho */
+  .lista-datos--fuente {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+  .lista-datos--fuente > div > dd:last-child {
     grid-column: 1 / -1;
   }
   .secciones a {
