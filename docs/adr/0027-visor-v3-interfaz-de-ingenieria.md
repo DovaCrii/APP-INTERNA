@@ -50,3 +50,6 @@ barra de título, cinta de herramientas por pestañas, docks redimensionables, r
 - Ventanas flotantes y acople por arrastre: complejidad sin evidencia de uso (queda «Mover a…» con menú, alternativa sin arrastre, WCAG 2.5.7).
 - Adoptar un framework o una librería de componentes: contradice ADR 0023 hasta el spike S4.
 - Íconos desde CDN o fuentes de íconos: viola «sin CDN».
+
+## Notas
+- **Nota D-NUM (§9), 2026-12-14:** por la enmienda D-NUM del ADR 0035 §5, las coordenadas E/N/EL se leen sin separador de miles en las pantallas de gestión («489573,214»). El visor (`formato.ts`) conserva todavía la agrupación de miles descrita en §9 y no se ha adaptado; hasta que se adapte, visor y gestión muestran las coordenadas de forma distinta. La copia técnica no cambia.

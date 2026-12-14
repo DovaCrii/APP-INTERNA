@@ -15,7 +15,7 @@ La sección Topografía necesita convertir nubes (LAS/LAZ), terrenos (MDT), curv
 4. **Marcos (ADR 0004 y 0032).** Todo derivado hereda el `marco_id` del levantamiento y los marcos espaciales no cambian: GLB Y-up mm, escena Z-up mm, proyectado E/N/EL m; float64 en CPU, float32 relativo a RTC en GPU. El cliente nunca transforma CRS. El MDT llega al visor como GLB decimado en mm (D-T4); la nube COPC queda para la etapa 2 con spike (D-T5).
 5. **Contrato de derivado.** Cada derivado se describe con `topo-derivative/1`: SHA de origen, `marco_id`, parámetros con fuente o FIXTURE y estado fijo `DERIVADO` (nunca confirmado; solo una persona declara).
 6. **Licencias (ADR 0010).** PDAL y GDAL como motor. `pdal_wrench` (GPL-3), ODM (AGPL) y CloudCompare (GPL) solo como procesos separados y fuera del MVP. LAStools (herramientas cerradas) no se usa. Licencias de COPC y de `readers.e57`: NV (no verificadas).
-7. **Estados de job:** EN_COLA, EN_PROCESO, TERMINADO, FALLIDO, OBSOLETO.
+7. **Estados de job (conciliado con el código, 2026-12-14, D-34 a):** PENDIENTE, EN_CURSO, TERMINADO y FALLIDO, los de `DerivadoTopo.ESTADOS` (`server/topografia/models.py`). OBSOLETO queda pendiente: no existe en el código y se agrega cuando se defina qué lo vuelve obsoleto. (Redacción original, reemplazada: EN_COLA, EN_PROCESO, TERMINADO, FALLIDO, OBSOLETO.)
 
 ## Consecuencias
 - Hasta que el usuario entregue parámetros y tolerancias con fuente (D-T7), todo valor numérico de ingeniería es FIXTURE. Que un RMSE «cumpla ASPRS» o una norma chilena no se afirma sin D-T7.
@@ -28,3 +28,10 @@ La sección Topografía necesita convertir nubes (LAS/LAZ), terrenos (MDT), curv
 - Portar código de AeroGeo: no contiene procesamiento de nubes; trae valores por omisión; y ADR 0028/0032 piden integración por manifiesto.
 - Procesar en el kernel con librerías GIS: rompe el kernel Python puro.
 - WhiteboxTools (MIT, legado) o `pdal_wrench` como motor principal: PDAL + GDAL cubren el MVP con licencias permisivas.
+
+## Estado de implementación
+Verificado el 2026-12-14 leyendo el código (ficha O-5). Hechos [H]; el ADR fija la dirección y esto es lo que existe.
+1. **Los jobs `topo_validar` y `topo_muestreo` no existen.** Ningún archivo de `server/` ni de `worker/` los nombra; tampoco existen `topo_copc`, `topo_mdt`, `topo_curvas` ni `aerogeo_ingerir` como código.
+2. **Ningún job de Topografía está registrado como tarea.** `worker/jej_worker/tasks.py` solo define `qa_changeset`.
+3. **Estados:** el código usa PENDIENTE, EN_CURSO, TERMINADO y FALLIDO (`DerivadoTopo.ESTADOS`), no EN_COLA, EN_PROCESO ni OBSOLETO. La Decisión 7 quedó conciliada arriba.
+4. **Tipos y marco del derivado:** `DerivadoTopo.TIPOS` es COPC, MDT_COG, CURVAS, VOLUMEN y QA, y no coincide con el enum de `contracts/schemas/topo-derivative-1.schema.json` (COPC, MDT_COG, CURVAS, MUESTREO). Además `DerivadoTopo` no guarda `marco_id` (la Decisión 4 pide que todo derivado lo herede del levantamiento). Alinear tipos y marco es una tarea pendiente; tocar el contrato requiere aprobación humana.
