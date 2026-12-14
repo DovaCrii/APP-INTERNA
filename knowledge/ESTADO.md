@@ -34,6 +34,9 @@ El usuario delegó estas decisiones en la recomendación del asistente; quedan r
 
 ## Pendiente del usuario
 - Validar la tolerancia FIXTURE `c1_tol_pos_mm` = 10 mm de la comparación C1 del visor v2 (`scripts/datos_fx/c1_tolerancia_fx.json`); la revisión de diseño del visor v2 por Opus sigue pendiente (se hará sobre v3).
+- Revisión independiente de encargo-11-mvp-base (H7/H8, comentarios en código; valores sin cambiar): `CRONOGRAMA_MAX_VINCULOS` (200000), `DATA_UPLOAD_MAX_MEMORY_SIZE` (4 MiB) y `JEJ_REGISTRO_TAMANO_MAX_BYTES` (200 MiB, fuente AeroBim) son política operativa, decisión pendiente (FIXTURE) del usuario. `ESCALA_MIN/MAX` (0,9 a 1,1; fuente `georeference/1`), degeneración y `tol_abs_mm` de `vinculo.py` son umbrales numéricos, no de ingeniería.
+- Revisión independiente (H1): el Mandante NO ve coordenadas del ancla hasta que el estado de georreferencia se derive de un marco persistido (`seguimiento.estado_georreferencia_verificado`, hoy None; depende de Topografía, `encargo-12-topo-ui`).
+- Revisión independiente (H2): `contracts/fixtures/visor_fx/georef_fx_validada.json` (VALIDADO con epsg null) queda como excepción explícita a R2, fijada por prueba; se corrige con el visor (T10 de la ficha G1).
 - C-15: **modelo por levantamiento definido (ADR 0032); datos por levantamiento pendientes.** Falta, por levantamiento real (incl. L1–L4): caso A/B/C, EPSG horizontal, datum vertical o geoide, documento que lo respalda y tolerancias de residuo con fuente. (Texto previo: EPSG, datum vertical y si los orígenes de L1–L4 son UTM de cuadrícula o plano topográfico local. **No se puede decidir por recomendación** (es un dato del levantamiento): hasta tenerlo, la georreferencia sigue «NO validada» en el visor y los resultados lo declaran en `que_no_demuestra`.)
 - `PARTIR_TRAMO`: aprobación del cambio concreto de contrato (ver «Decisiones por delegación»); política de roles más allá de «revisor ≠ autor».
 - Aceptar o ajustar el ADR 0002 a la luz del S1b (recomendación: PostgreSQL con pool desde el piloto).
@@ -44,3 +47,5 @@ El usuario delegó estas decisiones en la recomendación del asistente; quedan r
 
 ## No implementado
 Ver «Límites y pendiente» en `docs/INFORME_ENCARGO2.md`, «Límites» en `docs/INFORME_ENCARGO3.md` y «Límites conocidos» en `docs/INFORME_ENCARGO1.md`. Pendiente de UX (ESPEC v01 P0/P1): plantillas Django, formato es-CL, atajos con foco en el lienzo, selector de color del lienzo, revisión manual con lectores de pantalla.
+
+- 2026-12-14: el usuario aprobó los esquemas `progress-cut-1`, `project-parameters-1` y `schedule-csv-1` (este último con cambio rompiente en `consulta_elementos`); ver `docs/INFORME_ENCARGO8_MVP_BASE.md`, sección «Aprobación humana de contratos».

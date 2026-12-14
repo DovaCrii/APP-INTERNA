@@ -16,7 +16,10 @@ import math
 
 from jej_kernel import geo
 
-ESCALA_MIN, ESCALA_MAX = 0.9, 1.1  # igual que georeference/1 (factor_escala, exclusivo)
+# Fuente: contracts/schemas/georeference-1.schema.json, factor_escala (exclusiveMinimum 0.9, exclusiveMaximum 1.1).
+# Clasificación: umbral numérico (guarda de coherencia de unidades), no de ingeniería.
+ESCALA_MIN, ESCALA_MAX = 0.9, 1.1
+# Umbrales de degeneración: umbrales numéricos (condicionamiento del ajuste), no de ingeniería.
 _DEGENERADO_ABS = 1e-12  # varianza total de los puntos de origen: todos coincidentes
 _DEGENERADO_REL = 1e-9  # λ2/λ1 de la dispersión: puntos colineales
 MENSAJE_ESCALA = "Escala fuera de rango: revise unidades (¿mm frente a m?)"
@@ -154,6 +157,8 @@ def componer(marco_l: geo.Marco, par: dict) -> geo.Marco:
     )
 
 
+# tol_abs_mm=1e-6: umbral numérico (redondeo al recalcular residuos), no de ingeniería; no es la tolerancia
+# del vínculo (esa viene del marco, con fuente).
 def verificar_vinculo(v: dict, tol_abs_mm: float = 1e-6) -> list[str]:
     """Reglas que el esquema no expresa: residuos, RMS y máximos guardados = los recalculados con sus parámetros."""
     errs = []

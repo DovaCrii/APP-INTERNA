@@ -257,13 +257,25 @@ def proyectar_para_mandante(incidencia: dict) -> dict:
     return vista
 
 
+def estado_georreferencia_verificado(ancla: dict) -> str | None:
+    """PUNTO DE EXTENSION (H1): estado de georreferencia del ancla, derivado en el servidor.
+
+    El estado sale solo de `georref_estado.derivar_estado` sobre un marco persistido (ADR 0032, R2); el valor
+    que trae el punto desde el cliente NO es de fiar y no se lee aqui. Mientras no exista un marco persistido
+    del que derivarlo (pendiente: Topografia, rama encargo-12-topo-ui), devuelve None = NO validado, de modo
+    que el Mandante no recibe coordenadas. Cuando exista el marco, esta funcion es el unico lugar a cambiar.
+    """
+    return None
+
+
 def _sin_coordenadas_no_validadas(vista: dict) -> None:
-    """Mandante: el punto y la cámara (coordenadas) solo con EPSG_VALIDADO (ADR 0032); si no, queda el jej_id."""
+    """Mandante: el punto y la cámara (coordenadas) solo con EPSG_VALIDADO derivado en servidor (ADR 0032);
+    si no, queda el jej_id. El estado declarado por el cliente en el punto se ignora (ver
+    `estado_georreferencia_verificado`)."""
     from jej_kernel import georref_estado
 
     ancla = vista.get("ancla", {})
-    punto = ancla.get("punto")
-    estado = punto.get("estado_georreferencia") if punto else None
+    estado = estado_georreferencia_verificado(ancla)
     if not georref_estado.coordenadas_visibles_para_mandante(estado):
         ancla.pop("punto", None)
         ancla.pop("camara", None)

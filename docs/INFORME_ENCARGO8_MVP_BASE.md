@@ -8,12 +8,14 @@ Modelo ejecutor: `claude-sonnet-5-5`. Rama local `encargo-11-mvp-base` (worktree
 |---|---|---|
 | `pixi run lint` (ruff, formato, `lint_schemas`, `tsc`) | verde, 0 hallazgos | verde, 0 hallazgos |
 | `pixi run test` pytest sin e2e | 341 pasan, 1 omitida | 408 pasan, 2 omitidas |
-| `pixi run test` Vitest | 409 | 409 |
+| `pixi run test` Vitest | 409 | 409 (base anterior; ver Corrección H3) |
 | `pixi run e2e` (Django) | 2 | 2 |
 | `pixi run build-visor` | verde | verde |
-| `pixi run e2e-visor` (Playwright) | no concluyente (nota 1) | 111 pasan, 0 fallan |
+| `pixi run e2e-visor` (Playwright) | no concluyente (nota 1) | 111 pasan, 0 fallan (base anterior; ver Corrección H3) |
 
 Nota 1 (Playwright): la primera corrida de línea base dio 94 pasan y 17 fallan porque el worktree `APP-INTERNA-v3` corría Playwright a la vez en el mismo puerto 5174 (`reuseExistingServer: true`), de modo que parte de las pruebas apuntó al servidor del otro worktree. Esa corrida no sirve como línea base. La corrida final se hizo con el puerto libre: dio 111 pasan y 0 fallan (1,9 min), sobre el mismo `web-viewer/` que la línea base. Como la línea base válida no se pudo medir sin colisión, el «antes» de Playwright es el 111 de `ESTADO.md`.
+
+Corrección H3 (cifras sobre la base actual): las cifras Vitest 409 y Playwright 111 de este informe eran de la base anterior (visor v2). Sobre la base actual (`main` con visor v3, árbol fusionado de esta rama, corrida del coordinador) los conteos son: pytest 880 pasan / 3 omitidos, Vitest 693 pasan, E2E visor (Playwright) 388 pasan, E2E Django 2 pasan / 2 omitidos. Las tablas y el apartado «Conteos» conservan los números históricos de cada etapa.
 
 Conciliación con `ESTADO.md`: cita 168 pytest (línea base del visor v2, sin H1/H1b) y 336 tras H1b; con ambas ramas fusionadas la corrida real da 341 pytest. No se desglosó la diferencia de 5 pruebas respecto de 336 (NV). Vitest 409 y Playwright 111 en total coinciden con `ESTADO.md`.
 
@@ -179,5 +181,8 @@ Ninguno sobre geo-core. Desde el commit previo a este encargo, `git diff` es vac
 El IFC no valida un vínculo (R1/R5 de G1); no hay exactitud absoluta; semántica de `Scale` NV; C-17 (pedir DXF) y C-14 (IA apagada) siguen vigentes; no se afirma «sin regresiones».
 
 ## Conteos
-pytest sin e2e 849 a 880 (3 omitidas; antes 2); Vitest 409 a 409; e2e Django 2 pasan; esquemas 25 a 25 (sin cambios en `contracts/`).
+pytest sin e2e 849 a 880 (3 omitidas; antes 2); Vitest 409 a 409 (693 sobre la base actual con visor v3); e2e Django 2 pasan (2 omitidos sobre la base actual); E2E visor 388 sobre la base actual; esquemas 25 a 25 (sin cambios en `contracts/`).
 
+
+## Aprobación humana de contratos (2026-12-14)
+El usuario aprobó en chat, el 2026-12-14, los cambios en `contracts/schemas/` que el revisor señaló sin aprobación visible: `progress-cut-1`, `project-parameters-1` y `schedule-csv-1`. En `schedule-csv-1`, `consulta_elementos` pasa de texto libre a un patrón cerrado: es un cambio **rompiente** (un CSV anterior con una consulta fuera del patrón deja de validar) y queda aprobado y declarado como tal. Las aprobaciones previas de G1 y `project-package/1` ya constaban. Pendiente de aprobación futura: ninguno de los 10 esquemas cambiados en este PR.

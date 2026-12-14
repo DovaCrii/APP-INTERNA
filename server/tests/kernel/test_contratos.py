@@ -22,8 +22,8 @@ CASOS = [
 ]
 
 
-def test_hay_veintisiete_esquemas():
-    assert len(contratos.nombres()) == 27
+def test_hay_veintiocho_esquemas():
+    assert len(contratos.nombres()) == 28
 
 
 @pytest.mark.parametrize(
