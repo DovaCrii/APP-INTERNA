@@ -1,0 +1,25 @@
+{
+  "esquema": "aerogeo/manifiesto@1",
+  "id_trabajo": "FX-TRABAJO-1",
+  "herramienta": "vuelo-ppk",
+  "version": "0.0.0-fixture",
+  "versiones": { "aerogeo": "0.0.0-fixture" },
+  "inicio": "2026-01-01T00:00:00Z",
+  "fin": "2026-01-01T00:01:00Z",
+  "parametros": {},
+  "entradas": [
+    { "rol": "rover", "ruta": "C:\\Users\\fixture\\rover.obs", "sha256": "2222222222222222222222222222222222222222222222222222222222222222", "huella": "sha256", "detalle": {} }
+  ],
+  "referencia": { "marco": "FIXTURE-MARCO", "realizacion": "FIXTURE realizacion", "epoca": 2000.0, "epsg_geografico": 990002, "origen": "base_declarada", "altura": "elipsoidal" },
+  "escala_tiempo": null,
+  "altura_antena": null,
+  "confirmaciones": [{ "confirmado_por": "Persona FIXTURE", "fecha": "2026-01-01T00:00:00Z" }],
+  "externos": [],
+  "productos": [],
+  "resumen": {},
+  "salidas": ["manifiesto.json"],
+  "archivos_salida": [],
+  "estado": "ok",
+  "motivo": null,
+  "codigo_motivo": null
+}

@@ -1,0 +1,20 @@
+{
+  "esquema": "aerogeo/plano_local@1",
+  "definicion": { "nombre": "FIXTURE plano local sintetico", "base": 990001, "lat0": 0.0, "lon0": 0.0 },
+  "base_2d": 990002,
+  "marco": "FIXTURE-MARCO",
+  "realizacion": "FIXTURE realizacion",
+  "epoca": 2000.0,
+  "epoca_origen": "declarada",
+  "k0": 1.0,
+  "k0_derivado": 1.0,
+  "radio_curvatura_m": 1.0,
+  "radio_validez_m": 1.0,
+  "wkt2": "FIXTURE: CRS sintetico",
+  "projjson": {},
+  "proj": "FIXTURE",
+  "huella_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "estado": "confirmado",
+  "confirmacion": { "confirmado_por": "Persona FIXTURE", "fecha": "2026-01-01T00:00:00Z", "canal": "dialogo" },
+  "versiones": {}
+}
