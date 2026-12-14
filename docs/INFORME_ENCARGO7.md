@@ -298,3 +298,41 @@ U7 coordenadas E/N/EL sin miles en Propiedades; banda que tapa ⌂/ViewCube; fon
 | `pixi run build-visor` | verde |
 | `pixi run e2e-visor` (2 corridas seguidas) | 381 passed; 381 passed |
 Capturas regeneradas con `CAPTURAS=1 CAPTURAS_FASE=despues` (94 pruebas verdes): `web-viewer/capturas/despues/` 11 archivos y `web-viewer/capturas/tipo/` 83 archivos, incluidas `extra-error-carga-raiz-24px-light.png` y `extra-error-carga-raiz-24px-dark.png`; no versionadas. Sin captura revisada por Opus: no se afirma validación visual, forced-colors completo ni «sin regresiones»; el visor no se declara cerrado.
+
+## Revisión 7g (tras la revisión de capturas de 7f)
+
+Ficha: `docs/ux/FICHA_VISOR_V3_REVISION_7G.md` (commit `f03593b`). Defecto: a 640×400, dsf 2, raíz 24, la tarjeta `#carga-error` quedaba cortada arriba y abajo (insignia «Error» tras la cinta; «Reintentar» y «Ver mensajes» cortados).
+
+| Tarea | Commit | Estado | Nota |
+|---|---|---|---|
+| T1 CSS | `04214b3` | hecha | `#carga-error`: `align-items: safe center; overflow: auto`; `.carga-tarjeta`: `max-height: 100%; overflow: auto; flex: 0 1 auto` |
+| T2 pruebas | `3127a8c` | hecha | en `e2e/error-carga.spec.ts` (7 pruebas nuevas; el bloque de `capturas-tipo.spec.ts` es `@capturas` y no corre en el e2e normal) |
+| T3 verificación y docs | este commit | hecha | conteos abajo |
+
+### Pruebas nuevas (`e2e/error-carga.spec.ts`)
+- 640×400, dsf 2, raíz 24, claro y oscuro: insignia, `#carga-reintentar` y `#carga-ver-mensajes` quedan dentro de `#carga-error` (±1 px) y dentro del área visible de la tarjeta tras `scrollIntoView`.
+- Foco: Tab hasta «Reintentar» lo deja visible dentro del área, sin `scrollIntoView` manual.
+- Negativo: con `align-items:center` y `overflow:visible` forzados (y tarjeta sin `max-height`) la medición detecta el corte.
+- 1920×1080: |centro tarjeta − centro `#carga-error`| <= 1 px.
+
+### Resultado visible y límite
+En la captura (`extra-error-carga-raiz-24px-light.png`) la insignia y el título quedan visibles; el detalle y los botones quedan bajo el pliegue de la tarjeta y se alcanzan con scroll interno (o con Tab, que los trae a la vista). No hay degradación adicional (por ejemplo, ocultar el detalle): sería una decisión de diseño para Opus. Sin revisión visual de Opus de esta captura.
+
+### Desviaciones
+1. Las aserciones de T2 van en `error-carga.spec.ts` (spec propio, permitido por la ficha) porque el bloque de `capturas-tipo.spec.ts` solo corre con `CAPTURAS=1`.
+2. Una primera corrida doble de `e2e-visor` fue detenida por el coordinador a mitad; se repitieron las dos corridas completas, una a la vez.
+
+### Backlog v3.1 (no ejecutado; prioridades de Opus)
+- **P1:** coordenadas E/N/EL sin miles en Propiedades; fondo oscuro del lienzo en tema oscuro; resaltado de selección más visible.
+- **P2:** banda que tapa ⌂/ViewCube; placeholder de Comando truncado a 200 %; marca corta «LD · LAB» < 48 rem; E2E con atajos de los 8 comandos sin botón; O1 (`pestanas.ts:81` evaluar siempre el predicado primero: `const d = desborda(); return d || pocos();`).
+- **P3:** popover con flecha; helpers de T5 en `riel-separacion.spec.ts`; O3 (reflows de `desbordaCabInf`); O4 (tooltip redundante «Panel inferior»).
+
+### Conteos 7g
+| Comando | Resultado |
+|---|---|
+| `pixi run lint` | verde (tsc) |
+| pytest (`pixi run test`) | 341 passed, 1 skipped, 2 deselected |
+| Vitest | 693 passed (32 archivos) |
+| `pixi run build-visor` | verde |
+| `pixi run e2e-visor` (2 corridas seguidas) | 388 passed; 388 passed |
+Capturas regeneradas (solo 2, 2 pruebas verdes): `D:\I+D\APP-INTERNA-v3\web-viewer\capturas\tipo\extra-error-carga-raiz-24px-light.png` y `...-dark.png`; no versionadas. No se afirma «sin regresiones», WCAG completo ni cierre del visor.
