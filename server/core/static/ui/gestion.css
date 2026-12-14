@@ -68,7 +68,6 @@ body {
   font-weight: 400;
   background: var(--bg);
   color: var(--text);
-  overflow-wrap: anywhere;
 }
 
 h1,
@@ -120,6 +119,7 @@ a:hover {
 }
 .prosa {
   max-inline-size: var(--w-prosa);
+  overflow-wrap: anywhere;
 }
 .solo-lectores {
   position: absolute;
@@ -510,6 +510,7 @@ caption {
 }
 th,
 td {
+  overflow-wrap: normal;
   padding: var(--esp-1) var(--esp-3);
   min-block-size: var(--h-fila);
   text-align: start;
@@ -546,6 +547,8 @@ thead th.col-id {
 }
 td.col-id,
 th.col-id {
+  overflow-wrap: normal;
+  white-space: nowrap;
   border-inline-end: 1px solid var(--divisor);
   font-weight: 400;
 }
