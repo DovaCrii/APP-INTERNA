@@ -87,6 +87,7 @@ Convenciones: español de Chile; sustantivo para paneles, infinitivo o sustantiv
 | Información | Dato neutro | Info |
 | FIXTURE | Valor sintético sin fuente de ingeniería | Demo, Ejemplo, Mock |
 | sin dato | Atributo ausente; siempre literal y en minúscula | N/A, vacío, —, null |
+| No aplica | La comparación o el atributo no corresponde a ese elemento (no es un dato faltante); siempre literal | N/A, no corresponde |
 
 ## Gestión y Topografía
 

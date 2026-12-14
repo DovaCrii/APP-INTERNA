@@ -267,6 +267,49 @@ def test_control_sin_puntos_muestra_el_estado_vacio(client, sembrado):
     assert "Sin puntos de control" in html and 'data-copia-nombre="puntos de control"' not in html
 
 
+def _resultados_por_uso(html: str) -> dict[str, list[str]]:
+    """Celda «Resultado» (última) de cada fila de la tabla del vínculo, por la columna «Uso» (segunda)."""
+    salida: dict[str, list[str]] = {}
+    for fila in re.findall(r"<tr>(.*?)</tr>", html.split("<tbody>")[1], re.S):
+        celdas = re.findall(r"<t[hd]\b[^>]*>(.*?)</t[hd]>", fila, re.S)
+        salida.setdefault(_texto_visible(celdas[1]), []).append(_texto_visible(celdas[-1]))
+    return salida
+
+
+def test_t9_7_ajuste_dice_no_aplica_y_comprobacion_lleva_ficha_de_estado(client, sembrado):
+    html = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["origen"], pestana="control"))
+        .content.decode()
+    )
+    por_uso = _resultados_por_uso(html)
+    assert set(por_uso) == {"Ajuste", "Comprobación"}
+    assert por_uso["Ajuste"] and all(r == "No aplica" for r in por_uso["Ajuste"])
+    assert all("sin dato" not in r for rs in por_uso.values() for r in rs)
+    assert all("Dentro de la tolerancia" in r and "Correcto" in r for r in por_uso["Comprobación"])
+    # la ficha lleva ícono (aria-hidden) y palabra, no solo color
+    assert 'data-nivel="correcto"' in html
+
+
+def test_t9_7_con_la_tolerancia_superada_aparece_la_ficha_error(sembrado):
+    from django.template.loader import render_to_string
+    from topografia import presentacion
+
+    marco = svc.vigente(sembrado["origen"])
+    datos = marco.vinculo.datos
+    res = {r["id"]: r for r in datos["residuos"]}
+    estrecha = {  # FIXTURE de prueba: tolerancia 0 para forzar «fuera»
+        "residuo_2d_mm": {"valor": 0.0, "fuente": "FIXTURE: prueba"},
+        "residuo_h_mm": {"valor": 0.0, "fuente": "FIXTURE: prueba"},
+    }
+    puntos = presentacion.puntos_control(marco)
+    puntos["filas"] = [presentacion._fila_punto(p, res.get(p["id"]), estrecha) for p in datos["puntos"]]
+    html = render_to_string("topografia/_control.html", {"puntos": puntos, "sin_norma": ""})
+    comp = _resultados_por_uso(html)["Comprobación"]
+    assert comp and all("Fuera de la tolerancia" in r and "Error" in r for r in comp)
+    assert 'data-nivel="error"' in html and "Dentro de la tolerancia" not in html
+
+
 # --- estructura, glosario y reglas de estilo -----------------------------------------------------------
 def test_pestanas_implementadas_solo_y_una_activa(client, sembrado):
     for p in PESTANAS:

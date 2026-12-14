@@ -25,7 +25,7 @@
           <th scope="row" class="col-id mono">{{ f.id }}</th><td>{{ f.uso }}</td>
           <td class="num">{{ f.e|es_cl_coord }}</td><td class="num">{{ f.n|es_cl_coord }}</td><td class="num">{{ f.el|es_cl_coord }}</td>
           <td class="num">{{ f.de|es_cl_mm }}</td><td class="num">{{ f.dn|es_cl_mm }}</td><td class="num">{{ f.dh|es_cl_mm }}</td>
-          <td class="num">{{ f.d2d|es_cl_mm }}</td><td>{{ f.resultado }}</td>
+          <td class="num">{{ f.d2d|es_cl_mm }}</td><td>{% if f.resultado.nivel %}{% estado f.resultado.nivel texto=f.resultado.texto %}{% else %}{{ f.resultado.texto }}{% endif %}</td>
         </tr>
       {% endfor %}
       </tbody>

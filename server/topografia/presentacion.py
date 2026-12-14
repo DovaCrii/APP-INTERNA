@@ -51,6 +51,7 @@ assert set(ESTADO_DERIVADO) == {e for e, _ in DerivadoTopo.ESTADOS}
 
 ETIQUETA_USO = {"AJUSTE": "Ajuste", "COMPROBACION": "Comprobación"}
 
+NO_APLICA = "No aplica"
 MOTIVO_SIN_VISOR = "Sin derivados para el visor: procese el MDT."
 AVISO_FILTRO_INVALIDO = "Filtro no reconocido: se muestran todos los derivados."
 TEXTO_SIN_NORMA = "Este control no afirma cumplimiento de ninguna norma."
@@ -148,13 +149,20 @@ def celdas_cajetin(lev: Levantamiento, marco: MarcoLevantamiento | None) -> list
 
 def _fila_punto(p: dict, r: dict | None, tol: dict) -> dict:
     uso = p.get("uso")
-    resultado = SIN_DATO
-    if r is not None and uso == "COMPROBACION" and tol:
+    resultado = {"nivel": "", "texto": SIN_DATO}
+    if uso == "AJUSTE":
+        # los puntos de ajuste definen el vínculo: la comparación con la tolerancia no se les aplica
+        resultado = {"nivel": "", "texto": NO_APLICA}
+    elif r is not None and uso == "COMPROBACION" and tol:
         ok = (
             r["d2d_mm"] <= tol["residuo_2d_mm"]["valor"]
             and abs(r["dh_mm"]) <= tol["residuo_h_mm"]["valor"]
         )
-        resultado = "Dentro de la tolerancia" if ok else "Fuera de la tolerancia"
+        resultado = (
+            {"nivel": "correcto", "texto": "Dentro de la tolerancia"}
+            if ok
+            else {"nivel": "error", "texto": "Fuera de la tolerancia"}
+        )
     e, n, el = p.get("destino_m") or (None, None, None)
     return {
         "id": p["id"],
