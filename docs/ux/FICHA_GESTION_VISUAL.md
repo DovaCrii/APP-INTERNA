@@ -85,6 +85,7 @@ No hay portafolio, tablero ni mapa implementados.
 
 **Mapeo de los estados de georreferencia:**
 - `EPSG_VALIDADO`: Correcto, «EPSG validado».
+  - Nota del 2026-12-14 (T9-9, enmienda de Opus 5.5): «EPSG validado» → «Georreferencia validada» (término del glosario, `docs/ux/GLOSARIO_UI.md`). El texto original de la línea se conserva.
 - Los otros cinco: Advertencia, «Georreferencia NO validada», más el estado literal.
 - `DerivadoTopo`: Pendiente y En curso como Información (sin spinner infinito), Terminado como Correcto, Fallido como Error con el `detalle` visible.
 
