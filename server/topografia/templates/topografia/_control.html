@@ -1,0 +1,53 @@
+{% load gestion formato %}
+<section class="seccion" aria-labelledby="h-control">
+  <header>
+    <h2 id="h-control">Puntos de control</h2>
+    {% if puntos %}
+    <span class="conteo">{{ puntos.filas|length }} de {{ puntos.filas|length }}</span>
+    <button type="button" class="boton boton--compacto" data-copia="{{ puntos.copia }}" data-copia-nombre="puntos de control" hidden>{% icono "copy" %}Copiar<span class="solo-lectores"> puntos de control</span></button>
+    {% endif %}
+  </header>
+  {% if not puntos %}
+    {% include "core/_vacio.html" with titulo="Sin puntos de control" motivo="Este marco no tiene vínculo ni puntos de comprobación registrados." %}
+  {% elif puntos.tipo == "vinculo" %}
+  <div class="tabla-region" role="region" tabindex="0" aria-label="Puntos de control del vínculo">
+    <table>
+      <caption class="solo-lectores">Puntos de control del vínculo</caption>
+      <thead><tr>
+        <th scope="col" class="col-id">ID</th><th scope="col">Uso</th>
+        <th scope="col" class="num">E (m)</th><th scope="col" class="num">N (m)</th><th scope="col" class="num">EL (m)</th>
+        <th scope="col" class="num">dE (mm)</th><th scope="col" class="num">dN (mm)</th><th scope="col" class="num">dH (mm)</th>
+        <th scope="col" class="num">Residuo 2D (mm)</th><th scope="col">Resultado</th>
+      </tr></thead>
+      <tbody>
+      {% for f in puntos.filas %}
+        <tr>
+          <th scope="row" class="col-id mono">{{ f.id }}</th><td>{{ f.uso }}</td>
+          <td class="num">{{ f.e|es_cl_m }}</td><td class="num">{{ f.n|es_cl_m }}</td><td class="num">{{ f.el|es_cl_m }}</td>
+          <td class="num">{{ f.de|es_cl_mm }}</td><td class="num">{{ f.dn|es_cl_mm }}</td><td class="num">{{ f.dh|es_cl_mm }}</td>
+          <td class="num">{{ f.d2d|es_cl_mm }}</td><td>{{ f.resultado }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p>RMS de ajuste: 2D {{ puntos.rms.ajuste_2d_mm|es_cl_mm }} mm · H {{ puntos.rms.ajuste_h_mm|es_cl_mm }} mm ({{ puntos.n_ajuste }} puntos de ajuste).</p>
+  <p>Comprobación independiente: máx. 2D {{ puntos.maximos.comprobacion_2d_mm|es_cl_mm }} mm ({{ puntos.n_comprobacion }} puntos).</p>
+  <p class="muted">Tolerancia 2D {{ puntos.tolerancias.residuo_2d_mm.valor|es_cl_mm }} mm (fuente: {{ puntos.tolerancias.residuo_2d_mm.fuente }}); vertical {{ puntos.tolerancias.residuo_h_mm.valor|es_cl_mm }} mm (fuente: {{ puntos.tolerancias.residuo_h_mm.fuente }}).</p>
+  {% else %}
+  <div class="tabla-region" role="region" tabindex="0" aria-label="Puntos de comprobación">
+    <table>
+      <caption class="solo-lectores">Puntos de comprobación</caption>
+      <thead><tr><th scope="col" class="col-id">ID</th><th scope="col" class="num">Residuo (mm)</th><th scope="col">Fuente</th></tr></thead>
+      <tbody>
+      {% for f in puntos.filas %}
+        <tr><th scope="row" class="col-id mono">{{ f.id }}</th><td class="num">{{ f.residuo|es_cl_mm }}</td><td>{{ f.fuente }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if puntos.tolerancia %}<p class="muted">Tolerancia {{ puntos.tolerancia.valor|es_cl_mm }} mm (fuente: {{ puntos.tolerancia.fuente }}).</p>{% endif %}
+  {% endif %}
+  {% if puntos.que_no_demuestra %}<ul class="prosa muted">{% for f in puntos.que_no_demuestra %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
+  <p class="muted prosa">{{ sin_norma }}</p>
+</section>

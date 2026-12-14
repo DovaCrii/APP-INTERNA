@@ -136,3 +136,39 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 | Qué no demuestra | Límites de lo que muestra la pantalla | Descargo |
 | Abrir en el visor | Acción hacia el visor; deshabilitada con el motivo a la vista | Visualizar |
 | Copiar | Copia en formato técnico (punto decimal, sin miles) | Exportar al portapapeles |
+
+### Columnas, etapas y controles de las pantallas de gestión
+
+| Término | Uso | No usar |
+|---|---|---|
+| Certezas del levantamiento | Título (oculto a la vista) del cajetín | Resumen de certezas |
+| Etapa | Columna del resumen: paso del flujo del levantamiento | Fase |
+| Siguiente paso | Columna del resumen: enlace a la sección que corresponde | Acción sugerida |
+| Subida | Etapa: registro del archivo | Carga del archivo |
+| Cabecera leída | Etapa: indica si hay cabecera registrada; su contenido no se muestra antes de declarar | Cabecera detectada |
+| Subido por | Persona que registró el levantamiento | Cargado por |
+| Caso | Caso de georreferencia: A, B o C | Escenario |
+| EPSG horizontal | Código declarado por una persona; la plataforma no lo valida | CRS verificado |
+| Sistema local | Nombre del sistema local declarado (caso C) | Sistema propio |
+| Documento | Documento de respaldo de la declaración | Respaldo |
+| Validó | Persona que registró la validación, distinta de quien declaró | Aprobó |
+| Vínculo | Identificador del vínculo confirmado con otro marco | Enlace |
+| Marco | Identificador de la versión del marco | Frame |
+| Versión | Número de versión del marco | Revisión |
+| Estado | Columna con ícono y palabra | Situación |
+| ID | Identificador del punto de control | Código |
+| Uso | Ajuste o Comprobación | Rol del punto |
+| E (m) | Este proyectado, en metros | Coordenada X |
+| N (m) | Norte proyectado, en metros | Coordenada Y |
+| EL (m) | Elevación, en metros | Cota Z |
+| dE (mm) | Residuo en E, en milímetros | Error E |
+| dN (mm) | Residuo en N, en milímetros | Error N |
+| dH (mm) | Residuo vertical, en milímetros | Error H |
+| Residuo 2D (mm) | Residuo horizontal, en milímetros | Error 2D |
+| Resultado | Comparación del punto de comprobación con la tolerancia declarada | Veredicto |
+| SHA de salida | Huella del archivo generado por un derivado | Hash de salida |
+| Actualizado | Fecha y hora de la última actualización (hora de Chile) | Modificado |
+| Filtrar | Aplica el filtro por estado (GET, sin JavaScript) | Buscar |
+| Tema | Alterna automático, claro y oscuro (clave `jej.tema`, como el visor) | Modo |
+| Densidad | Alterna compacta y cómoda (clave `jej.densidad`, como el visor) | Tamaño |
+| Ir al contenido | Enlace para saltar la cabecera | Saltar |

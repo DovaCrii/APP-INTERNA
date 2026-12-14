@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.http import JsonResponse
-from django.urls import path
+from django.urls import include, path
 from registro.api import api
 from seguimiento.api import api as api_seguimiento
 
@@ -14,4 +14,5 @@ urlpatterns = [
     path("health/", health),
     path("api/v1/", api_seguimiento.urls),
     path("api/", api.urls),
+    path("proyectos/<str:codigo>/topografia/", include("topografia.urls")),
 ]

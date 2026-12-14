@@ -53,6 +53,7 @@ ETIQUETA_USO = {"AJUSTE": "Ajuste", "COMPROBACION": "Comprobación"}
 
 MOTIVO_SIN_VISOR = "Sin derivados para el visor: procese el MDT."
 AVISO_FILTRO_INVALIDO = "Filtro no reconocido: se muestran todos los derivados."
+TEXTO_SIN_NORMA = "Este control no afirma cumplimiento de ninguna norma."
 TODOS = "Todos"
 
 
@@ -193,6 +194,7 @@ def puntos_control(marco: MarcoLevantamiento | None) -> dict | None:
             "n_ajuste": sum(1 for f in filas if f["uso"] == ETIQUETA_USO["AJUSTE"]),
             "n_comprobacion": sum(1 for f in filas if f["uso"] == ETIQUETA_USO["COMPROBACION"]),
             "tolerancias": v["tolerancias"],
+            "que_no_demuestra": v.get("que_no_demuestra", []),
         }
     pc = marco.datos.get("puntos_comprobacion") or []
     if not pc:

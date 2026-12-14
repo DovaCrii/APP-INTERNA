@@ -382,6 +382,12 @@ button:disabled:hover {
   background-origin: border-box;
 }
 
+/* un estado dentro de una celda ya achurada no repite la franja (un solo achurado por elemento) */
+.no-verificado .no-verificado {
+  background-image: none;
+  border-inline-start: 1px solid currentColor;
+}
+
 /* ---- cajetín de certezas: rótulo de lámina ---- */
 .cajetin {
   display: grid;
@@ -628,14 +634,18 @@ th.col-id {
 
 /* ---- colores forzados: la franja pasa a borde doble y la palabra sigue visible ---- */
 @media (forced-colors: active) {
+  .estado {
+    border: 1px solid CanvasText;
+    color: CanvasText;
+  }
   .no-verificado {
     background-image: none;
     border-inline-start: 6px double CanvasText;
     border-left: 6px double CanvasText;
   }
-  .estado {
-    border: 1px solid CanvasText;
-    color: CanvasText;
+  .no-verificado .no-verificado {
+    border-inline-start: 1px solid CanvasText;
+    border-left: 1px solid CanvasText;
   }
   .estado .palabra {
     color: CanvasText;

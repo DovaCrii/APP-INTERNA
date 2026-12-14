@@ -1,0 +1,27 @@
+{% load gestion formato %}
+<section class="seccion" aria-labelledby="h-georref">
+  <header><h2 id="h-georref">Georreferencia</h2></header>
+  <dl class="lista-datos">
+    {% for etiqueta, valor in datos_georref %}<dt>{{ etiqueta }}</dt><dd>{{ valor }}</dd>{% endfor %}
+  </dl>
+</section>
+
+<section class="seccion" aria-labelledby="h-historial">
+  <header><h2 id="h-historial">Historial del marco</h2><span class="conteo">{{ historial|length }} versiones</span></header>
+  <div class="tabla-region" role="region" tabindex="0" aria-label="Historial del marco">
+    <table>
+      <caption class="solo-lectores">Historial del marco</caption>
+      <thead><tr><th scope="col" class="col-id num">Versión</th><th scope="col">Marco</th><th scope="col">Estado</th><th scope="col">Registrado</th></tr></thead>
+      <tbody>
+      {% for h in historial %}
+        <tr>
+          <th scope="row" class="col-id num">{{ h.version }}</th>
+          <td><span class="mono">{{ h.marco_id }}</span>{% if h.vigente %} <span class="muted">vigente</span>{% endif %}</td>
+          <td>{{ h.etiqueta }} <span class="mono muted">{{ h.estado }}</span></td>
+          <td>{{ h.creado }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>

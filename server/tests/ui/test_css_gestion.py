@@ -153,3 +153,9 @@ def test_tema_y_densidad_usan_las_claves_del_visor():
     js = JS.read_text(encoding="utf-8")
     assert f'"{clave_tema}"' in js and f'"{clave_dens}"' in js
     assert clave_tema == "jej.tema"
+
+
+def test_en_forced_colors_el_borde_doble_va_despues_del_borde_de_estado():
+    """Orden de cascada: `.estado` (borde 1px) no debe pisar el borde doble de `.no-verificado` con la misma especificidad."""
+    forzados = re.search(r"@media \(forced-colors: active\)\s*\{(.*)\}\s*$", _css(), re.S).group(1)
+    assert forzados.index(".estado {") < forzados.index(".no-verificado {")

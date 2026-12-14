@@ -1,0 +1,272 @@
+"""Vista piloto: detalle del levantamiento (T6, ADR 0035). Datos FIXTURE sembrados por `sembrar_topo_fx` (solo servicios)."""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+from accounts.models import Membership, User
+from core.models import AuditEvent
+from django.core.management import call_command
+from projects.models import Project
+from topografia import servicios as svc
+from topografia.management.commands import sembrar_topo_fx as sem
+from topografia.models import Levantamiento, MarcoLevantamiento
+
+from tests.ui.test_parciales import NO_USAR, TERMINOS, _contiene_prohibido, _texto_visible
+
+PESTANAS = ("resumen", "georreferencia", "control", "derivados")
+
+
+@pytest.fixture
+def sembrado(db):
+    call_command("sembrar_topo_fx", verbosity=0)
+    return {
+        "origen": Levantamiento.objects.get(nombre="Nube FX patio norte"),
+        "destino": Levantamiento.objects.get(nombre="Ortomosaico FX acceso"),
+    }
+
+
+def _url(lev, **q):
+    base = f"/proyectos/{lev.project.codigo}/topografia/{lev.pk}/"
+    return base + ("?" + "&".join(f"{k}={v}" for k, v in q.items()) if q else "")
+
+
+def _como(client, nombre):
+    client.force_login(User.objects.get(username=nombre))
+    return client
+
+
+def _foto():
+    return (
+        MarcoLevantamiento.objects.count(),
+        list(MarcoLevantamiento.objects.order_by("pk").values_list("marco_id", "estado")),
+        AuditEvent.objects.count(),
+        list(Levantamiento.objects.order_by("pk").values_list("archivado", "compartido_mandante")),
+    )
+
+
+# --- acceso (G7) ---------------------------------------------------------------------------------------
+@pytest.mark.parametrize("usuario", ["fx-topografo", "fx-revisor", "fx-coordinador"])
+def test_200_para_topografo_revisor_y_coordinacion(client, sembrado, usuario):
+    r = _como(client, usuario).get(_url(sembrado["origen"]))
+    assert r.status_code == 200
+    assert sembrado["origen"].nombre in r.content.decode()
+
+
+def test_403_para_el_mandante_hasta_t13_y_la_pagina_no_revela_nada(client, sembrado):
+    r = _como(client, "fx-mandante").get(_url(sembrado["origen"]))
+    assert r.status_code == 403
+    html = r.content.decode()
+    assert "No tiene acceso a la topografía de este proyecto." in html
+    assert sembrado["origen"].nombre not in html and sembrado["origen"].sha256 not in html
+
+
+def test_403_sin_sesion_y_404_sin_membresia_o_con_ids_ajenos(client, sembrado):
+    assert client.get(_url(sembrado["origen"])).status_code == 403
+    User.objects.create_user("ajeno", password="x")
+    assert (
+        _como(client, "ajeno").get(_url(sembrado["origen"])).status_code == 404
+    )  # no revela proyectos
+    _como(client, "fx-topografo")
+    assert client.get("/proyectos/NO-EXISTE/topografia/1/").status_code == 404
+    assert (
+        client.get(
+            _url(sembrado["origen"]).replace(f"/{sembrado['origen'].pk}/", "/99999/")
+        ).status_code
+        == 404
+    )
+    otro = Project.objects.create(codigo="FX-OTRO", nombre="Otro")
+    Membership.objects.create(
+        user=User.objects.get(username="fx-topografo"), project=otro, rol="TOPOGRAFO"
+    )
+    cruzado = f"/proyectos/{otro.codigo}/topografia/{sembrado['origen'].pk}/"
+    assert client.get(cruzado).status_code == 404  # el levantamiento es de otro proyecto
+
+
+def test_solo_lectura_los_metodos_que_escriben_no_estan_permitidos(client, sembrado):
+    _como(client, "fx-coordinador")
+    for metodo in (client.post, client.put, client.delete, client.patch):
+        assert metodo(_url(sembrado["origen"])).status_code == 405
+
+
+def test_regla_5_tres_get_no_cambian_estado_ni_marcos_ni_auditoria(client, sembrado):
+    _como(client, "fx-coordinador")
+    antes = _foto()
+    for lev in sembrado.values():
+        for p in PESTANAS:
+            for _ in range(3):
+                assert client.get(_url(lev, pestana=p)).status_code == 200
+        client.get(_url(lev, derivados="FALLIDO"))
+        client.get(_url(lev, derivados="basura"))
+    assert _foto() == antes
+    assert all(svc.verificar_integridad(lev) for lev in sembrado.values())
+
+
+# --- D-U1 (b): la cabecera del archivo no se muestra -------------------------------------------------
+def test_el_epsg_de_la_cabecera_no_aparece_en_ninguna_pestana(client, sembrado):
+    _como(client, "fx-coordinador")
+    destino = sembrado["destino"]
+    assert destino.cabecera_archivo["crs_declarado"]["epsg"] == sem.EPSG_CABECERA_FX
+    for p in PESTANAS:
+        html = client.get(_url(destino, pestana=p)).content.decode()
+        assert str(sem.EPSG_CABECERA_FX) not in html, p
+
+
+def test_control_negativo_el_epsg_declarado_si_aparece_asi_el_detector_funciona(client, sembrado):
+    html = _como(client, "fx-coordinador").get(_url(sembrado["destino"])).content.decode()
+    assert str(sem.EPSG_FX) in html and str(sem.EPSG_CABECERA_FX) not in html
+    assert "Cabecera registrada" in client.get(_url(sembrado["destino"])).content.decode()
+
+
+# --- cajetín, SHA y estados ----------------------------------------------------------------------------
+def test_sha_truncado_8_6_y_completo_en_el_dom(client, sembrado):
+    sha = sembrado["origen"].sha256
+    html = _como(client, "fx-topografo").get(_url(sembrado["origen"])).content.decode()
+    assert f'aria-hidden="true">{sha[:8]}…{sha[-6:]}<' in html
+    assert f'<span class="solo-lectores">{sha}</span>' in html
+    assert f'data-copia="{sha}"' in html
+
+
+def test_cajetin_franja_en_vinculado_y_fixture_y_estado_literal(client, sembrado):
+    html = _como(client, "fx-topografo").get(_url(sembrado["origen"])).content.decode()
+    assert html.count("no-verificado") >= 4
+    for esperado in ("Georreferencia NO validada", "VINCULADO", "FIXTURE", "versión 3", "m"):
+        assert esperado in html
+    assert "<th" in html and 'lang="es-CL"' in html
+
+
+def test_marco_del_destino_muestra_el_epsg_declarado_y_la_unidad(client, sembrado):
+    texto = _texto_visible(
+        _como(client, "fx-topografo").get(_url(sembrado["destino"])).content.decode()
+    )
+    assert f"EPSG declarado {sem.EPSG_FX}" in texto and "Unidad m" in texto
+    assert "EPSG_DECLARADO" in texto
+
+
+# --- derivados y filtro --------------------------------------------------------------------------------
+def test_filtro_por_estado_anuncia_1_de_4(client, sembrado):
+    html = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["origen"], derivados="FALLIDO"))
+        .content.decode()
+    )
+    assert re.search(r'role="status">1 de 4<', html)
+    assert "FIXTURE: falla sintética del job" in html and "Falló" in html
+    assert html.count("<tbody>") == 1 and len(re.findall(r"<tr>", html.split("<tbody>")[1])) == 1
+
+
+def test_valor_invalido_muestra_todo_y_un_aviso(client, sembrado):
+    html = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["origen"], derivados="BASURA"))
+        .content.decode()
+    )
+    assert re.search(r'role="status">4 de 4<', html)
+    assert "Filtro no reconocido: se muestran todos los derivados." in html
+    sin = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["origen"], pestana="derivados"))
+        .content.decode()
+    )
+    assert "Filtro no reconocido" not in sin and re.search(r'role="status">4 de 4<', sin)
+
+
+def test_derivados_en_los_cuatro_estados_con_palabra(client, sembrado):
+    texto = _texto_visible(
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["origen"], pestana="derivados"))
+        .content.decode()
+    )
+    for palabra in ("Pendiente", "En curso", "Terminado", "Falló"):
+        assert palabra in texto
+
+
+# --- control -------------------------------------------------------------------------------------------
+def test_control_muestra_cuatro_puntos_en_es_cl_y_copia_tecnica_exacta(client, sembrado):
+    html = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["origen"], pestana="control"))
+        .content.decode()
+    )
+    assert re.search(r'class="conteo">4 de 4<', html)
+    v = svc.vigente(sembrado["origen"]).vinculo.datos
+    e = next(p["destino_m"][0] for p in v["puntos"] if p["id"] == "FX-P1")
+    assert "1.099,128" in html  # lectura: miles, coma y 3 decimales
+    assert (
+        "1099.128494934" in html and e == 1099.128494934
+    )  # copia técnica: punto, sin miles, exacta
+    assert "Este control no afirma cumplimiento de ninguna norma." in html
+    assert "RMS de ajuste" in html and "Comprobación independiente" in html
+
+
+def test_control_sin_puntos_muestra_el_estado_vacio(client, sembrado):
+    html = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["destino"], pestana="control"))
+        .content.decode()
+    )
+    assert "Sin puntos de control" in html and 'data-copia-nombre="puntos de control"' not in html
+
+
+# --- estructura, glosario y reglas de estilo -----------------------------------------------------------
+def test_pestanas_implementadas_solo_y_una_activa(client, sembrado):
+    for p in PESTANAS:
+        html = (
+            _como(client, "fx-topografo").get(_url(sembrado["origen"], pestana=p)).content.decode()
+        )
+        assert html.count('aria-current="page"') == 2  # miga y pestaña
+        assert re.search(rf'href="[^"]*pestana={p}" aria-current="page"', html)
+    assert "Procesamiento" not in html and "Publicar" not in html
+
+
+def test_abrir_en_el_visor_deshabilitado_con_el_motivo_visible(client, sembrado):
+    html = _como(client, "fx-topografo").get(_url(sembrado["origen"])).content.decode()
+    assert re.search(
+        r'aria-disabled="true" aria-describedby="motivo-visor">Abrir en el visor<', html
+    )
+    assert 'id="motivo-visor"' in html and "Sin derivados para el visor: procese el MDT." in html
+
+
+@pytest.mark.parametrize("pestana", PESTANAS)
+def test_etiquetas_en_el_glosario_y_sin_terminos_no_usar(client, sembrado, pestana):
+    html = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["origen"], pestana=pestana))
+        .content.decode()
+    )
+    etiquetas = set()
+    for tag in (
+        "h1",
+        "h2",
+        "th",
+        "dt",
+        "button",
+        "a",
+    ):  # filas de datos (th scope=row) quedan fuera
+        for m in re.finditer(rf"<{tag}\b[^>]*>(.*?)</{tag}>", html, re.S):
+            texto = _texto_visible(m.group(1))
+            if tag == "h1" or not texto or (tag == "th" and 'scope="row"' in m.group(0)):
+                continue
+            etiquetas.add(texto)
+    dinamicas = re.compile(
+        r"^(Ir a (Resumen|Georreferencia|Control|Derivados)|(Tema|Densidad): .+|Copiar .+)$"
+    )
+    fuera = sorted(e for e in etiquetas if e not in TERMINOS and not dinamicas.match(e))
+    assert fuera == [], (pestana, fuera)
+    assert _contiene_prohibido(_texto_visible(html)) == [], pestana
+
+
+def test_sin_title_ni_urls_remotas_ni_cdn(client, sembrado):
+    for p in PESTANAS:
+        html = (
+            _como(client, "fx-topografo").get(_url(sembrado["origen"], pestana=p)).content.decode()
+        )
+        assert not re.search(r"<[^>]*\stitle\s*=", html)
+        assert "http://" not in html and "https://" not in html
+        assert "/static/ui/tokens.css" in html and "/static/ui/gestion.css" in html
+        assert "style=" not in html  # sin estilos en línea: todo sale de gestion.css
+
+
+def test_la_lista_no_usar_se_cargo():
+    assert {"Info", "Warning", "Demo"} <= set(NO_USAR)

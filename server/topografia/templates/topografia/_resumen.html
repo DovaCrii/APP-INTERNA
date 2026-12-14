@@ -1,0 +1,19 @@
+{% load gestion formato %}
+<section class="seccion" aria-labelledby="h-resumen">
+  <header><h2 id="h-resumen">Resumen</h2></header>
+  <div class="tabla-region" role="region" tabindex="0" aria-label="Etapas del levantamiento">
+    <table>
+      <caption class="solo-lectores">Etapas del levantamiento</caption>
+      <thead><tr><th scope="col" class="col-id">Etapa</th><th scope="col">Estado</th><th scope="col">Siguiente paso</th></tr></thead>
+      <tbody>
+      {% for e in etapas %}
+        <tr>
+          <th scope="row" class="col-id">{{ e.etapa }}</th>
+          <td>{% estado e.estado.nivel texto=e.estado.texto detalle=e.estado.detalle no_verificado=e.estado.no_verificado %}</td>
+          <td>{% if e.pestana %}<a href="{{ base }}?pestana={{ e.pestana }}">Ir a {{ e.etapa }}</a>{% else %}<span class="muted">Ninguno</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
