@@ -2,6 +2,7 @@
 // y comparación C1 (encabezado con tolerancia y fuente, leyenda con símbolos y conteos, tabla vinculada, «qué no demuestra»).
 // Solo renderiza un modelo de vista; el estado vive en App.
 import { el, reemplazar } from "../ui/dom";
+import { mensajeEstado } from "../ui/estado";
 import { formatoNumero, type Clasificacion, type DefAtributo } from "../color/coloreo";
 import { CATEGORIAS, NOMBRE, SIMBOLO, TOKEN, type Categoria, type ComparacionC1, type FilaC1 } from "../comparar/c1";
 
@@ -42,14 +43,19 @@ export interface CallbacksLeyenda {
 
 const COLOR_CAT = (i: number) => `var(--cat-${i + 1})`;
 
-function muestra(color: string): HTMLElement {
-  const m = el("span", { class: "muestra", "aria-hidden": "true" });
-  m.style.setProperty("background", color);
+/** Clase CSS del patrón de una categoría (0..7 → patron-1..8; el resto, «sin dato»): el color nunca es la única señal. */
+export function claseDePatron(indice: number | "sin-dato"): string {
+  return indice === "sin-dato" ? "patron-sin-dato" : `patron-${(indice % 8) + 1}`;
+}
+
+function muestra(color: string, patron?: string): HTMLElement {
+  const m = el("span", { class: `muestra${patron ? " " + patron : ""}`, "aria-hidden": "true" });
+  m.style.setProperty("background-color", color);
   return m;
 }
 
-function fila(color: string, texto: string, n: number | string, extra = ""): HTMLElement {
-  return el("li", { class: "leyenda-fila" }, muestra(color), el("span", { class: "leyenda-texto" }, texto), el("span", { class: "leyenda-n mono" }, `n = ${n}${extra}`));
+function fila(color: string, texto: string, n: number | string, extra = "", patron?: string): HTMLElement {
+  return el("li", { class: "leyenda-fila" }, muestra(color, patron), el("span", { class: "leyenda-texto" }, texto), el("span", { class: "leyenda-n mono" }, `n = ${n}${extra}`));
 }
 
 export class PanelLeyenda {
@@ -60,7 +66,7 @@ export class PanelLeyenda {
 
   render(col: VMColoreo, cmp: VMComparacion): void {
     const previo = document.activeElement instanceof HTMLElement && this.cont.contains(document.activeElement) ? document.activeElement.id : "";
-    reemplazar(this.cont, el("h2", {}, "Leyenda"), this.coloreo(col), this.comparacion(cmp));
+    reemplazar(this.cont, el("h2", { class: "solo-lectores" }, "Leyenda"), this.coloreo(col), this.comparacion(cmp));
     if (previo) document.getElementById(previo)?.focus();
   }
 
@@ -73,7 +79,7 @@ export class PanelLeyenda {
       sel.appendChild(o);
     }
     sel.addEventListener("change", () => this.cb.alElegirAtributo(sel.value === "" ? null : sel.value));
-    const bloque = el("section", { class: "bloque", "aria-label": "Coloreo por atributo" }, el("h3", {}, "Coloreo por atributo"), el("div", { class: "fila" }, el("label", {}, "Colorear por ", sel)));
+    const bloque = el("section", { class: "bloque", "aria-label": "Coloreo por atributo" }, el("h3", { class: "sec-titulo" }, "Coloreo por atributo"), el("div", { class: "fila" }, el("label", {}, "Colorear por ", sel)));
     const k = col.clasif;
     if (!k) {
       bloque.appendChild(el("p", { id: "leyenda-estado" }, "Sin coloreo: cada capa conserva su color."));
@@ -83,8 +89,8 @@ export class PanelLeyenda {
     const titulo = k.tipo === "numerica" ? `Atributo numérico${unidad}: clases por cuantiles de los datos visibles.` : k.tipo === "categorica" ? "Atributo categórico: un color por valor." : "El atributo no existe en este modelo: todo queda «sin dato».";
     bloque.appendChild(el("p", { id: "leyenda-estado", role: "status" }, `Coloreo: ${k.clave}. ${titulo}`));
     const lista = el("ul", { class: "leyenda-lista", id: "leyenda-clases", "aria-label": `Leyenda de ${k.clave}` });
-    for (const c of k.clases) lista.appendChild(fila(COLOR_CAT(c.indice), c.etiqueta, c.n));
-    lista.appendChild(fila("var(--cat-sin-dato)", "sin dato", k.sinDato));
+    for (const c of k.clases) lista.appendChild(fila(COLOR_CAT(c.indice), c.etiqueta, c.n, "", claseDePatron(c.indice)));
+    lista.appendChild(fila("var(--cat-sin-dato)", "sin dato", k.sinDato, "", claseDePatron("sin-dato")));
     bloque.appendChild(lista);
     bloque.appendChild(el("p", { class: "nota" }, `${k.total} elementos visibles considerados.`));
     return bloque;
@@ -93,9 +99,9 @@ export class PanelLeyenda {
   private comparacion(v: VMComparacion): HTMLElement {
     const boton = el("button", { type: "button", id: "btn-comparar", "aria-pressed": String(v.estado === "activa") }, "Comparar A/B");
     boton.addEventListener("click", () => this.cb.alComparar());
-    const bloque = el("section", { class: "bloque", "aria-label": "Comparación C1" }, el("h3", {}, "Comparación C1 (diseño contra diseño)"), el("div", { class: "fila" }, boton));
+    const bloque = el("section", { class: "bloque", "aria-label": "Comparación C1" }, el("h3", { class: "sec-titulo" }, "Comparación C1 (diseño contra diseño)"), el("div", { class: "fila" }, boton));
     if (v.estado === "error") {
-      bloque.appendChild(el("p", { id: "cmp-error", role: "alert", class: "error-texto" }, "Comparación rechazada (no se aplicó nada):"));
+      bloque.appendChild(mensajeEstado("error", "Comparación rechazada (no se aplicó nada):", { id: "cmp-error", role: "alert" }));
       bloque.appendChild(el("ul", { class: "lista" }, ...v.errores.map((e) => el("li", {}, e))));
       return bloque;
     }
@@ -160,7 +166,7 @@ export class PanelLeyenda {
     }
     tabla.appendChild(cuerpo);
     bloque.appendChild(tabla);
-    bloque.appendChild(el("h3", {}, "Qué NO demuestra esta comparación"));
+    bloque.appendChild(el("h3", { class: "sec-titulo" }, "Qué NO demuestra esta comparación"));
     bloque.appendChild(el("ul", { class: "lista", id: "cmp-no-demuestra" }, ...c.que_no_demuestra.map((t) => el("li", {}, t))));
     return bloque;
   }

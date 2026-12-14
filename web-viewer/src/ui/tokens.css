@@ -46,16 +46,37 @@
      Fondo del lienzo 3D (antes literal 0xd5dbe1 en escena.ts), independiente del tema. */
   --lienzo-escena: #d5dbe1;
 
+  /* ---- visor v3 (encargo 10): fuera de ESPEC v01 salvo donde se indica; pares verificados en test/contraste.test.ts ---- */
+  --surface-3: #e3eef7; /* tercera elevación de superficie (cabeceras de tabla y de dock) */
+  --hover-bg: #eef5fb; /* fondo de hover */
+  --sel-bg: #e0ecf6; /* fila o elemento seleccionado (siempre con borde y aria-selected, no solo color); lo bastante claro para que text-subtle llegue a 4,5 */
+  --sel-borde: #1f6fa8;
+  --pulsado-bg: #d3e3f1; /* botón en :active */
+  --tab-activa: #1f6fa8; /* borde inferior de 3 px de la pestaña activa */
+  --divisor: #c8d3de;
+  --divisor-activo: #1f6fa8;
+  --tooltip-bg: #0b3d6e; /* tooltip sobre --header (ficha: tooltip 12 px sobre --header) */
+  --tooltip-fg: #ffffff;
+  --tooltip-borde: #6b7c8f;
+  --zebra: #f1f6fa; /* filas alternas de tabla */
+  --deshabilitado-fg: #6e7c8c; /* control deshabilitado (exento de 1.4.3; siempre con motivo en texto) */
+  --on-header-muted: #b8cde0; /* texto secundario sobre --header */
+
+  /* Paleta categórica derivada de Okabe-Ito (naranja, celeste, verde, amarillo, azul, bermellón, púrpura rojizo; el negro cede a pizarra):
+     se conserva el matiz de cada color y se ajusta la luminancia a la ventana que exige el 3:1 contra los lienzos y superficies de ambos temas.
+     Distancia mínima entre pares ΔE76 >= 10 (FIXTURE) en visión normal y simulada protan/deutan (Machado 2009): test/daltonismo.test.ts.
+     Nunca es la única señal: la leyenda lleva patrón, etiqueta y conteo. */
+  --patron-trazo: #ffffff; /* trazo de los patrones de las muestras de leyenda */
   /* categorías (coloreo por atributo): cada una >= 3:1 contra --lienzo-escena, --lienzo oscuro y las superficies de ambos temas
      (test/contraste.test.ts). Misma luminancia aproximada: la distinción es de matiz; el significado va siempre en la leyenda de texto. */
-  --cat-1: #2f76da;
-  --cat-2: #b66116;
-  --cat-3: #288a41;
-  --cat-4: #c84197;
-  --cat-5: #8a790f;
-  --cat-6: #1c827f;
-  --cat-7: #905ec9;
-  --cat-8: #d1473d;
+  --cat-1: #9c7318;
+  --cat-2: #2e80b6;
+  --cat-3: #1b8450;
+  --cat-4: #817d32;
+  --cat-5: #007fca;
+  --cat-6: #ea2b0d;
+  --cat-7: #a26598;
+  --cat-8: #797b6e;
   --cat-sin-dato: #72787e;
 
   /* comparación C1: +, −, ↔ (desplazado), Δ (modificado) y = (sin cambio); el símbolo y el texto acompañan siempre al color */
@@ -78,6 +99,15 @@
   --escena-snap-plano: #9e9e9e;
   /* caja de sección (nuevo): >= 3:1 contra el lienzo, comprobado en test */
   --escena-corte: #c84197;
+  /* luces de la escena y ViewCube (antes literales en escena.ts y viewcube.ts; mismos valores) */
+  --escena-luz-cielo: #ffffff;
+  --escena-luz-suelo: #667788;
+  --escena-luz-sol: #ffffff;
+  --viewcube-trazo: #0b3d6e;
+  --viewcube-texto: #0b2f57;
+  --viewcube-cara-1: #eaf4fb;
+  --viewcube-cara-2: #dbeaf6;
+  --viewcube-cara-3: #cfe3f2;
 
   /* fuera de ESPEC v01: barra de progreso de #carga sobre fondo --header, igual en ambos temas (contraste >= 3 comprobado en test) */
   --carga-barra: #58b7e6;
@@ -105,13 +135,14 @@
   /* tipografía: escala 12/13/14/16/20/24/32 (ESPEC §2); pila de sistema de respaldo fuera de ESPEC v01: mientras la fuente carga o si falta */
   --font-ui: "Inter", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-marca: "Space Grotesk", "Inter", system-ui, "Segoe UI", Roboto, Arial, sans-serif;
-  --fs-12: 12px;
-  --fs-13: 13px;
-  --fs-14: 14px;
-  --fs-16: 16px;
-  --fs-20: 20px;
-  --fs-24: 24px;
-  --fs-32: 32px;
+  /* v3 T-t1: escala en rem sobre la raíz del navegador (16 px); el mínimo es 0,75 rem = 12 px (ficha D-T3, sin 11 px) */
+  --fs-12: 0.75rem;
+  --fs-13: 0.8125rem;
+  --fs-14: 0.875rem;
+  --fs-16: 1rem;
+  --fs-20: 1.25rem;
+  --fs-24: 1.5rem;
+  --fs-32: 2rem;
   --lh-ui: 1.4;
   --lh-tabla: 1.25;
 
@@ -121,8 +152,33 @@
   --dur-camara: 400ms;
 
   /* densidad: compacta 28 px; objetivo mínimo 24 px (WCAG 2.5.8); 44 px con pointer:coarse (ESPEC §2) */
-  --control-h: 28px;
-  --objetivo-min: 24px;
+  --control-h: 1.75rem;
+  --objetivo-min: 1.5rem;
+
+  /* visor v3 (encargo 10): alturas de región, control, fila, cabecera y banda en rem (base 16 px; compacta). La densidad cómoda las sobrescribe
+     con html[data-densidad="comoda"]; pointer:coarse impone 44 px. Fuera de ESPEC v01: la ESPEC fija solo 28/24/44. */
+  --h-titulo: 2rem;
+  --h-tabs-cinta: 1.75rem;
+  --h-banda: 2.5rem;
+  --h-estado: 1.75rem;
+  --h-cinta: calc(var(--h-tabs-cinta) + var(--h-banda));
+  --h-dock-inf-plegado: 1.75rem;
+  --h-fila: 1.5rem;
+  --w-riel: 1.75rem; /* riel de pestañas del dock lateral oculto (modos «uno» y «hojas»; D-3) */
+  --h-cabecera-tabla: 1.5rem;
+  --divisor-w: 0.25rem;
+  --icono: 1.25rem;
+  --icono-s: 1rem;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --elev-pop: 0 6px 16px rgb(11 26 46 / 32%); /* popover y tooltip */
+}
+
+html[data-densidad="comoda"] {
+  --control-h: 2.25rem;
+  --h-banda: 3.5rem;
+  --h-fila: 2rem;
+  --h-cabecera-tabla: 2rem;
+  --h-dock-inf-plegado: 2.375rem; /* D-7: cabecera del dock inferior = botón cómodo (2.25rem) + 2 px (la ficha dice 2.25rem, pero su criterio «≥ botón + 2 px» exige 38 px) */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -151,6 +207,20 @@
     --ok-bg: #0b2e1f; /* fuera de ESPEC v01: ídem */
     --info-fg: #84caff;
     --info-bg: #0b2a4d; /* fuera de ESPEC v01: ídem */
+    --surface-3: #1c3856; /* v3, fuera de ESPEC v01: tercera elevación de superficie oscura (cabeceras de tabla y de dock) */
+    --hover-bg: #1a3350; /* v3, fuera de ESPEC v01: fondo de hover sobre superficies oscuras */
+    --sel-bg: #1b3f63; /* v3, fuera de ESPEC v01: fila o elemento seleccionado (se acompaña de borde y de aria-selected) */
+    --sel-borde: #84caff;
+    --pulsado-bg: #26527e; /* v3, fuera de ESPEC v01: botón en :active */
+    --tab-activa: #58b7e6; /* v3: borde inferior de 3 px de la pestaña activa */
+    --divisor: #2a4562;
+    --divisor-activo: #58b7e6;
+    --tooltip-bg: #e6edf3; /* v3, fuera de ESPEC v01: tooltip invertido respecto del tema oscuro */
+    --tooltip-fg: #0b1a2e;
+    --tooltip-borde: #6f89a3;
+    --zebra: #112840; /* v3, fuera de ESPEC v01: filas alternas de tabla */
+    --deshabilitado-fg: #8095aa; /* v3: control deshabilitado (exento de 1.4.3; se acompaña de motivo en texto) */
+    --on-header-muted: #b8cde0; /* v3, fuera de ESPEC v01: texto secundario sobre --header */
     --lienzo: #1b1f24;
   }
 }
@@ -180,13 +250,33 @@
   --ok-bg: #0b2e1f; /* fuera de ESPEC v01: ídem */
   --info-fg: #84caff;
   --info-bg: #0b2a4d; /* fuera de ESPEC v01: ídem */
+  --surface-3: #1c3856; /* v3, fuera de ESPEC v01: tercera elevación de superficie oscura (cabeceras de tabla y de dock) */
+  --hover-bg: #1a3350; /* v3, fuera de ESPEC v01: fondo de hover sobre superficies oscuras */
+  --sel-bg: #1b3f63; /* v3, fuera de ESPEC v01: fila o elemento seleccionado (se acompaña de borde y de aria-selected) */
+  --sel-borde: #84caff;
+  --pulsado-bg: #26527e; /* v3, fuera de ESPEC v01: botón en :active */
+  --tab-activa: #58b7e6; /* v3: borde inferior de 3 px de la pestaña activa */
+  --divisor: #2a4562;
+  --divisor-activo: #58b7e6;
+  --tooltip-bg: #e6edf3; /* v3, fuera de ESPEC v01: tooltip invertido respecto del tema oscuro */
+  --tooltip-fg: #0b1a2e;
+  --tooltip-borde: #6f89a3;
+  --zebra: #112840; /* v3, fuera de ESPEC v01: filas alternas de tabla */
+  --deshabilitado-fg: #8095aa; /* v3: control deshabilitado (exento de 1.4.3; se acompaña de motivo en texto) */
+  --on-header-muted: #b8cde0; /* v3, fuera de ESPEC v01: texto secundario sobre --header */
   --lienzo: #1b1f24;
 }
 
 /* táctil: objetivos de 44 px (ESPEC §6); fuera de ESPEC v01: el selector pointer:coarse no se puede emular de forma fiable en el E2E */
 @media (pointer: coarse) {
-  :root {
-    --control-h: 44px;
-    --objetivo-min: 44px;
+  :root, html[data-densidad="comoda"] {
+    --control-h: 2.75rem;
+    --objetivo-min: 2.75rem;
+    --h-fila: 2.75rem;
+    --h-banda: 3.5rem;
+    --h-titulo: 3rem;
+    --h-tabs-cinta: 2.75rem;
+    --h-estado: 2.25rem;
+    --h-dock-inf-plegado: 3rem; /* botón táctil 2.75rem + 2 px redondeado a 3rem */
   }
 }

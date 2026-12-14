@@ -1,5 +1,6 @@
 // Panel «Vistas» (pestaña izquierda): vistas del modelo, vistas del usuario con miniatura y línea de versiones.
 import { el, reemplazar } from "./dom";
+import { mensajeEstado } from "./estado";
 import type { ItemVersion } from "./versiones";
 import { MINIATURA_ALTO, MINIATURA_ANCHO, type VistaUsuario } from "./vistas-usuario";
 
@@ -37,15 +38,15 @@ export class PanelVistas {
       if (e.key === "Enter") this.cb.alGuardar(nombre.value);
     });
 
-    const modelo = el("div", { class: "bloque" }, el("h2", {}, "Vistas guardadas"), ...v.modelo.map((x) => {
+    const modelo = el("div", { class: "bloque" }, el("h2", { class: "solo-lectores" }, "Vistas"), el("h3", { class: "sec-titulo" }, "Vistas guardadas"), ...v.modelo.map((x) => {
       const b = el("button", { type: "button", "data-vista": x.k }, x.label);
       b.addEventListener("click", () => this.cb.alVistaModelo(x.k));
       return el("div", { class: "fila" }, b);
     }));
 
-    const usuario = el("div", { class: "bloque" }, el("h3", {}, "Vistas del usuario"), el("div", { class: "fila" }, nombre, guardar));
-    if (v.aviso) usuario.appendChild(el("p", { id: "vistas-aviso", role: "status", class: "aviso-texto" }, `⚠ ${v.aviso}`));
-    if (v.mensaje) usuario.appendChild(el("p", { id: "vistas-mensaje", role: "status", class: "error-texto" }, v.mensaje));
+    const usuario = el("div", { class: "bloque" }, el("h3", { class: "sec-titulo" }, "Vistas del usuario"), el("div", { class: "fila" }, nombre, guardar));
+    if (v.aviso) usuario.appendChild(mensajeEstado("aviso", v.aviso, { id: "vistas-aviso", role: "status" }));
+    if (v.mensaje) usuario.appendChild(mensajeEstado("error", v.mensaje, { id: "vistas-mensaje", role: "status" }));
     if (!v.usuario.length) usuario.appendChild(el("p", { id: "vistas-vacio", class: "nota" }, "Sin vistas del usuario."));
     const lista = el("ul", { id: "vistas-usuario", class: "lista-vistas" });
     for (const u of v.usuario) {
@@ -59,7 +60,7 @@ export class PanelVistas {
     }
     usuario.appendChild(lista);
 
-    const versiones = el("div", { class: "bloque" }, el("h3", {}, "Línea de versiones"));
+    const versiones = el("div", { class: "bloque" }, el("h3", { class: "sec-titulo" }, "Línea de versiones"));
     const ol = el("ol", { id: "linea-versiones", class: "lista-versiones" });
     for (const it of v.versiones) {
       const actual = it.version === v.versionActual;

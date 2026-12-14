@@ -17,6 +17,8 @@ export class Escena {
   renders = 0;
   /** Se invoca tras cada render real (p. ej. para reubicar rótulos DOM sobre el lienzo). */
   alRender: (() => void) | null = null;
+  /** Se invoca al cambiar el tamaño del lienzo: la cámara ortográfica debe recalcular su frustum con el aspecto nuevo (v3 T5). */
+  alRedimensionar: (() => void) | null = null;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     // iPad: se limita el pixelRatio a 1,5 (README §2.8).
@@ -25,13 +27,15 @@ export class Escena {
     this.renderer.localClippingEnabled = true; // caja de sección (encargo 9); sin planos asignados no cambia nada
     this.scene.background = colorToken("lienzo-escena"); // lienzo neutro (UX §2.1), independiente del tema de la UI
     this.scene.add(this.raiz, this.overlay);
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x667788, 1.6));
-    const sol = new THREE.DirectionalLight(0xffffff, 1.4);
+    this.scene.add(new THREE.HemisphereLight(colorToken("escena-luz-cielo"), colorToken("escena-luz-suelo"), 1.6));
+    const sol = new THREE.DirectionalLight(colorToken("escena-luz-sol"), 1.4);
     sol.position.set(30000, -50000, 100000);
     this.scene.add(sol);
     this.persp.position.set(1e5, -1e5, 1e5);
     this.redimensionar();
-    new ResizeObserver(() => this.redimensionar()).observe(canvas.parentElement ?? canvas);
+    const ro = new ResizeObserver(() => this.redimensionar());
+    ro.observe(canvas);
+    if (canvas.parentElement) ro.observe(canvas.parentElement);
     const bucle = () => {
       if (this.sucio) {
         this.sucio = false;
@@ -74,11 +78,13 @@ export class Escena {
   }
 
   redimensionar(): void {
-    const w = this.canvas.parentElement?.clientWidth ?? this.canvas.clientWidth;
-    const h = this.canvas.parentElement?.clientHeight ?? this.canvas.clientHeight;
+    // tamaño CSS del propio lienzo (v3: los divisores laterales le restan ancho al contenedor)
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
     this.renderer.setSize(w, h, false);
     this.persp.aspect = w / Math.max(1, h);
     this.persp.updateProjectionMatrix();
+    this.alRedimensionar?.();
     this.pedirRender();
   }
 }

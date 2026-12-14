@@ -1,4 +1,6 @@
 // ViewCube (README §2.2): caras, aristas y esquinas (26 zonas) y botón home. Cubo con ejes del mundo; la cámara del cubo copia la orientación.
+import { tokenCss } from "../ui/tokens";
+import { adjuntarTooltip } from "../ui/tooltip";
 import * as THREE from "three";
 import type { Escena } from "../scene/escena";
 import type { CadNav } from "./cadnav";
@@ -10,10 +12,10 @@ function etiqueta(texto: string, fondo: string): THREE.Texture {
   const g = c.getContext("2d")!;
   g.fillStyle = fondo;
   g.fillRect(0, 0, 128, 128);
-  g.strokeStyle = "#0b3d6e";
+  g.strokeStyle = tokenCss("viewcube-trazo");
   g.lineWidth = 6;
   g.strokeRect(3, 3, 122, 122);
-  g.fillStyle = "#0b2f57";
+  g.fillStyle = tokenCss("viewcube-texto");
   g.font = "bold 26px sans-serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
@@ -40,7 +42,7 @@ export class ViewCube {
     this.renderer.domElement.setAttribute("aria-label", "ViewCube: clic en una cara, arista o esquina");
     this.renderer.domElement.style.cursor = "pointer";
     contenedor.appendChild(this.renderer.domElement);
-    const fondos = ["#eaf4fb", "#eaf4fb", "#dbeaf6", "#dbeaf6", "#cfe3f2", "#cfe3f2"];
+    const fondos = [1, 1, 2, 2, 3, 3].map((n) => tokenCss(`viewcube-cara-${n}`));
     const nombres = ["Este", "Oeste", "Norte", "Sur", "Arriba", "Abajo"]; // +X, −X, +Y, −Y, +Z, −Z
     this.cubo = new THREE.Mesh(
       new THREE.BoxGeometry(1, 1, 1),
@@ -49,7 +51,7 @@ export class ViewCube {
     this.scene.add(this.cubo);
     const home = document.createElement("button");
     home.textContent = "⌂";
-    home.title = "Vista isométrica SO (0)";
+    adjuntarTooltip(home, "Isométrica SO (0): Vista isométrica suroeste"); // tooltip propio; sin title nativo (v3 T7)
     home.setAttribute("aria-label", "Home: vista isométrica");
     home.style.cssText = "position:absolute;left:0;top:0;width:24px;height:24px;padding:0;min-height:0";
     home.addEventListener("click", () => this.nav.preset("0"));
