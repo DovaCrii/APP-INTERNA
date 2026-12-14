@@ -114,3 +114,25 @@ def ejecutar(
         sha_origen=h["sha256"],
     )
     return {"derivado": derivado, "salida": salida, "verificacion": verificacion}
+
+
+def leer_mdt(ruta: Path | str) -> dict:
+    """Lee un MDT (COG/GeoTIFF norte-arriba) a matriz y geometría de grilla para el kernel de volúmenes.
+
+    El tamaño de celda va en unidades del CRS del archivo; que sean metros NO se verifica (C-15 abierta).
+    """
+    from osgeo import gdal
+
+    gdal.UseExceptions()
+    ds = gdal.Open(str(ruta))
+    gt = ds.GetGeoTransform()
+    if gt[2] != 0 or gt[4] != 0 or gt[5] >= 0 or gt[1] <= 0:
+        raise EntradaInvalida("el MDT no es una grilla norte-arriba sin rotación")
+    banda = ds.GetRasterBand(1)
+    return {
+        "celdas": banda.ReadAsArray(),
+        "ancho_celda_m": gt[1],
+        "alto_celda_m": -gt[5],
+        "origen": (gt[0], gt[3]),
+        "nodata": banda.GetNoDataValue(),
+    }
