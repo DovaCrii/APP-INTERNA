@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { test } from "@playwright/test";
-import { abrir, aPantalla, estado, expect, tecla } from "./util";
+import { abrir, aPantalla, clicEn, estado, expect, tecla } from "./util";
 import { hook, tab } from "./util-v2";
 
 const ESP = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../contracts/fixtures/visor_fx/esperado_medicion_fx.json"), "utf-8"));
@@ -46,10 +46,8 @@ async function clicEnLienzo(page: any, s: { x: number; y: number }) {
 async function medirS01(page: any) {
   await hook(page, "enfocar", "FX-L1-S01");
   await tecla(page, "M");
-  const a = await aPantalla(page, ESP.a_m);
-  const b = await aPantalla(page, ESP.b_m);
-  await page.mouse.click(a.x, a.y);
-  await page.mouse.click(b.x, b.y);
+  await clicEn(page, ESP.a_m);
+  await clicEn(page, ESP.b_m); // B se recalcula tras el re-layout del lienzo provocado por el clic en A
   return hook<any>(page, "ultimaMedicion");
 }
 

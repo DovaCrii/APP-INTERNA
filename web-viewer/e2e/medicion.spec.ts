@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { test } from "@playwright/test";
-import { abrir, aPantalla, expect, tecla } from "./util";
+import { abrir, clicEn, expect, tecla } from "./util";
 
 const ESP = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../contracts/fixtures/visor_fx/esperado_medicion_fx.json"), "utf-8"));
 
@@ -10,10 +10,8 @@ test("F-2.2-medir A5: snap a vértices (tie-in y tie-out del tramo S01) da L3d, 
   await page.evaluate(() => (window as any).__jej.enfocar("FX-L1-S01"));
   await tecla(page, "M");
   expect((await page.evaluate(() => (window as any).__jej.estado())).modo).toBe("medir");
-  const a = await aPantalla(page, ESP.a_m);
-  const b = await aPantalla(page, ESP.b_m);
-  await page.mouse.click(a.x, a.y);
-  await page.mouse.click(b.x, b.y);
+  await clicEn(page, ESP.a_m);
+  await clicEn(page, ESP.b_m); // B se recalcula tras el re-layout del lienzo provocado por el clic en A
   const m = await page.evaluate(() => (window as any).__jej.ultimaMedicion());
   const tolM = ESP.tolerancia_snap_vertice_mm / 1000;
   expect(m).not.toBeNull();
@@ -31,10 +29,8 @@ test("F-2.2-medir: Esc limpia la medición y M vuelve a navegación", async ({ p
   await abrir(page);
   await page.evaluate(() => (window as any).__jej.enfocar("FX-L1-S01"));
   await tecla(page, "M");
-  const a = await aPantalla(page, ESP.a_m);
-  const b = await aPantalla(page, ESP.b_m);
-  await page.mouse.click(a.x, a.y);
-  await page.mouse.click(b.x, b.y);
+  await clicEn(page, ESP.a_m);
+  await clicEn(page, ESP.b_m); // B se recalcula tras el re-layout del lienzo provocado por el clic en A
   await page.keyboard.press("Escape");
   expect(await page.evaluate(() => (window as any).__jej.ultimaMedicion())).toBeNull();
   await page.keyboard.press("m");
