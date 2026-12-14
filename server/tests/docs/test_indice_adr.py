@@ -68,7 +68,9 @@ def comprobar_indice(adr_dir: Path) -> list[str]:
             if m:
                 sin_archivo.setdefault(m.group(1), []).append(prefijo)
 
-    todos = [n for n, v in existentes.items() for _ in v] + [n for n, v in sin_archivo.items() for _ in v]
+    todos = [n for n, v in existentes.items() for _ in v] + [
+        n for n, v in sin_archivo.items() for _ in v
+    ]
     for num in sorted({n for n in todos if todos.count(n) > 1}):
         errores.append(f"número {num} figura en más de una fila o tabla del índice")
 
@@ -110,7 +112,9 @@ def test_control_negativo_estado_alterado(tmp_path):
     copia = _copia(tmp_path / "adr")
     archivo = copia / "0030-visibilidad-del-mandante.md"
     archivo.write_text(
-        archivo.read_text(encoding="utf-8").replace("- Estado: **propuesto**", "- Estado: **aceptado**", 1),
+        archivo.read_text(encoding="utf-8").replace(
+            "- Estado: **propuesto**", "- Estado: **aceptado**", 1
+        ),
         encoding="utf-8",
     )
     errores = comprobar_indice(copia)
@@ -119,7 +123,9 @@ def test_control_negativo_estado_alterado(tmp_path):
 
 def test_control_negativo_reservado_con_archivo(tmp_path):
     copia = _copia(tmp_path / "adr")
-    (copia / "0037-mandante-en-topografia.md").write_text("# ADR 0037\n\n- Estado: propuesto\n", encoding="utf-8")
+    (copia / "0037-mandante-en-topografia.md").write_text(
+        "# ADR 0037\n\n- Estado: propuesto\n", encoding="utf-8"
+    )
     errores = comprobar_indice(copia)
     assert any("0037" in e and "tiene archivo" in e for e in errores)
 
