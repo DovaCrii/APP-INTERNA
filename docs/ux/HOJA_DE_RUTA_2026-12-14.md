@@ -121,3 +121,12 @@ Las olas son secuenciales; los carriles dentro de una ola van en paralelo.
 - `D:\I+D\APP-INTERNA-mvp\docs\ux\FICHA_MOVIMIENTO_PORTADA_V2.md`
 - `D:\I+D\APP-INTERNA-topo\worker\jej_worker\topo_qa.py`
 - `D:\I+D\APP-INTERNA-topo\server\jej_kernel\topo_qa.py`
+
+---
+
+## Decisiones del usuario registradas el 2026-12-14 (después de esta hoja de ruta)
+- D-T12-1 = (A): crear `profile-view-1` ahora (T12a adelanta la T8 de la v3.1); los dos diffs de `contracts/` los aprueba el usuario en sus gates.
+- D-NUM = E/N/EL sin separador de miles en toda la plataforma (gestión y, después, visor/Propiedades; cierra U7); las demás magnitudes mantienen miles. Enmienda G1=c de G-V1.
+- D-ADR = reservar 0036 perfil y exportaciones · 0037 Mandante en Topografía · 0038 visibilidad y presentación (v3.1) · 0039 movimiento · 0040 entrada y navegación · 0041 IA-1.
+- D-NAV = rehacer con Opus la ficha «Entrada y navegación» (intento previo de recuperar el texto original en las transcripciones).
+- Contratos `progress-cut-1`, `project-parameters-1` y `schedule-csv-1` (cambio rompiente): decisión del usuario pendiente al momento de escribir esto.
