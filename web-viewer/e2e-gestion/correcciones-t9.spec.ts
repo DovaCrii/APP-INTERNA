@@ -166,3 +166,93 @@ test("T9-6 1280: el paso de fila sin ficha de estado es --h-fila (24 px en compa
   const sin = await pasosDeFilaSinEstado(page);
   expect(sin.some((p) => Math.abs(p - 24) > 1)).toBe(true);
 });
+
+// --- T9-8: forced-colors: solo la pestaña activa se subraya; el borde doble se mide por imagen ------------------------
+/** Corridas (oscuro/claro, largo) de una fila de píxeles de 1 px de alto que empieza en x0, medidas sobre la captura real. */
+async function corridasDeFila(page: Page, x0: number, y: number, ancho: number): Promise<{ oscuro: boolean; n: number }[]> {
+  const png = await page.screenshot({ clip: { x: x0, y, width: ancho, height: 1 } });
+  return page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.width;
+    c.height = img.height;
+    const g = c.getContext("2d")!;
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, img.width, 1).data;
+    const corridas: { oscuro: boolean; n: number }[] = [];
+    for (let i = 0; i < img.width; i++) {
+      const lum = 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2];
+      const oscuro = lum < 128;
+      const u = corridas[corridas.length - 1];
+      if (u && u.oscuro === oscuro) u.n++;
+      else corridas.push({ oscuro, n: 1 });
+    }
+    return corridas;
+  }, png.toString("base64"));
+}
+/** Patrón oscuro-claro-oscuro de 2/2/2 px (±1) en algún punto de las corridas. */
+function hayBordeDoble(corridas: { oscuro: boolean; n: number }[]): boolean {
+  for (let i = 0; i + 3 < corridas.length; i++) {
+    const [a, b, c, d] = [corridas[i], corridas[i + 1], corridas[i + 2], corridas[i + 3]];
+    const ok = (n: number) => Math.abs(n - 2) <= 1;
+    if (a.oscuro && !b.oscuro && c.oscuro && !d.oscuro && ok(a.n) && ok(b.n) && ok(c.n)) return true;
+  }
+  return false;
+}
+async function filaDelBorde(page: Page, selector: string): Promise<{ x: number; y: number }> {
+  return page.locator(selector).first().evaluate((e) => {
+    const r = e.getBoundingClientRect();
+    return { x: Math.floor(r.left), y: Math.round(r.top + r.height / 2) };
+  });
+}
+
+test("T9-8 forced-colors: solo la pestaña activa tiene subrayado", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.setViewportSize({ width: 1280, height: 1400 });
+  await entrar(page, `${ORIGEN}?pestana=resumen`);
+  const r = await page.evaluate(() => {
+    const sonda = (css: string) => {
+      const e = document.createElement("span");
+      e.style.borderBottom = `3px solid ${css}`;
+      document.body.append(e);
+      const c = getComputedStyle(e).borderBottomColor;
+      e.remove();
+      return c;
+    };
+    const canvas = sonda("Canvas");
+    const resalte = sonda("Highlight");
+    return {
+      canvas,
+      resalte,
+      pestanas: [...document.querySelectorAll(".secciones a")].map((a) => ({
+        activa: a.getAttribute("aria-current") === "page",
+        color: getComputedStyle(a).borderBottomColor,
+      })),
+    };
+  });
+  expect(r.pestanas.length).toBe(4);
+  expect(r.canvas).not.toBe(r.resalte);
+  for (const p of r.pestanas) expect(p.color, p.activa ? "activa" : "inactiva").toBe(p.activa ? r.resalte : r.canvas);
+  // control negativo: con el borde transparente (regla anterior) la medida ve el color forzado distinto de Canvas
+  await page.addStyleTag({ content: ".secciones a:not([aria-current]) { border-block-end-color: transparent !important; }" });
+  const sin = await page.evaluate(() => [...document.querySelectorAll(".secciones a:not([aria-current])")].map((a) => getComputedStyle(a).borderBottomColor));
+  expect(sin.some((c) => c !== r.canvas)).toBe(true);
+});
+
+test("T9-8 forced-colors: el borde doble de .no-verificado se ve por imagen (oscuro-claro-oscuro 2/2/2 px ±1); con solid falla", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.setViewportSize({ width: 1280, height: 1400 });
+  await entrar(page, `${ORIGEN}?pestana=resumen`);
+  for (const sel of [".cajetin > .no-verificado", ".tabla-region .estado.no-verificado"]) {
+    const { x, y } = await filaDelBorde(page, sel);
+    const corridas = await corridasDeFila(page, x, y, 12);
+    expect(hayBordeDoble(corridas), `${sel}: ${JSON.stringify(corridas)}`).toBe(true);
+  }
+  await page.addStyleTag({ content: ".no-verificado, .no-verificado .no-verificado { border-inline-start-style: solid !important; border-left-style: solid !important; border-left-width: 6px !important; }" });
+  for (const sel of [".cajetin > .no-verificado", ".tabla-region .estado.no-verificado"]) {
+    const { x, y } = await filaDelBorde(page, sel);
+    expect(hayBordeDoble(await corridasDeFila(page, x, y, 12)), `${sel} con solid`).toBe(false);
+  }
+});

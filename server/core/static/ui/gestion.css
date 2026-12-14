@@ -667,6 +667,9 @@ th.col-id {
     color: GrayText;
     border-color: GrayText;
   }
+  .secciones a {
+    border-block-end-color: Canvas; /* el borde transparente se fuerza a un color del sistema: solo la activa se subraya */
+  }
   .secciones a[aria-current="page"] {
     border-block-end-color: Highlight;
     background: transparent;
