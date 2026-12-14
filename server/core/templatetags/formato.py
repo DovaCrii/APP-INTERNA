@@ -28,3 +28,13 @@ def es_cl_mm(valor):
 @register.filter(name="copia_tecnica")
 def copia_tecnica(valor):
     return f.copia_tecnica_o_vacio(valor)
+
+
+@register.filter(name="truncar_medio")
+def truncar_medio(valor):
+    return f.truncar_medio(valor)
+
+
+@register.filter(name="fecha_cl")
+def fecha_cl(valor):
+    return f.fecha_hora_cl(valor)

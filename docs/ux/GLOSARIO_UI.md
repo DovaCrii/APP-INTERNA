@@ -87,3 +87,52 @@ Convenciones: español de Chile; sustantivo para paneles, infinitivo o sustantiv
 | Información | Dato neutro | Info |
 | FIXTURE | Valor sintético sin fuente de ingeniería | Demo, Ejemplo, Mock |
 | sin dato | Atributo ausente; siempre literal y en minúscula | N/A, vacío, —, null |
+
+## Gestión y Topografía
+
+Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los textos de procedencia salen de `server/topografia/textos.py` y del kernel (`georref_estado.FRASE_NO_VALIDADA`); las etiquetas de interfaz, de `server/topografia/presentacion.py`. Las palabras de estado son las de «Estados y datos» (ícono y palabra siempre). **Franja achurada = no verificado**: FIXTURE y todo estado de georreferencia distinto de `EPSG_VALIDADO`; nunca se usa para otra cosa.
+
+### Estados de georreferencia
+
+| Término | Uso | No usar |
+|---|---|---|
+| Georreferencia NO validada | Frase de la advertencia en todo estado distinto de `EPSG_VALIDADO` (literal del kernel) | Georreferencia pendiente, Sin validar |
+| Sin declarar | `PENDIENTE_DECLARAR` | Pendiente de declarar |
+| Sin georreferencia | `SIN_GEOREFERENCIA` (caso B) | Sin CRS |
+| Local declarado | `LOCAL_DECLARADO` (caso C) | Sistema propio |
+| Vinculado | `VINCULADO` (B o C con vínculo confirmado) | Enlazado |
+| EPSG declarado | `EPSG_DECLARADO` (caso A, por verificar) | EPSG confirmado |
+| Georreferencia validada | `EPSG_VALIDADO`: una persona distinta de quien declaró registró la comprobación | Georreferencia certificada |
+
+### Estado de un derivado
+
+| Término | Uso | No usar |
+|---|---|---|
+| Pendiente | Derivado solicitado y aún no iniciado | En espera |
+| En curso | Derivado en ejecución (sin animación infinita) | Cargando |
+| Terminado | Derivado finalizado | Completado |
+| Falló | Derivado con error; el detalle siempre se muestra | Fallido, Crasheó |
+
+### Cajetín y secciones del detalle del levantamiento
+
+| Término | Uso | No usar |
+|---|---|---|
+| Tipo | Formato del archivo | Extensión |
+| SHA-256 | Huella del archivo; truncada 8…6 y completa en el documento | Hash, Checksum |
+| Marco vigente | Última versión del marco de georreferencia | Marco actual |
+| Georreferencia | Estado de georreferencia | Geo |
+| Procedencia | FIXTURE o sin marca FIXTURE | Origen del dato |
+| EPSG declarado | Código escrito por una persona; la plataforma no lo valida | EPSG real |
+| Datum vertical | Cota declarada | Cota base |
+| Unidad | Unidad lineal declarada (m o mm) | Escala |
+| Declaró | Persona que declaró la georreferencia | Autor |
+| Registrado | Fecha y hora de la declaración (hora de Chile) | Creado |
+| Resumen | Sección: etapas y avisos | Inicio |
+| Control | Sección: puntos de control | Verificación |
+| Derivados | Sección: productos de procesamiento, con filtro por estado | Salidas |
+| Ficha técnica | Datos del archivo y de su registro | Metadatos |
+| Puntos de control | Tabla de puntos con coordenadas E, N, EL en m y residuos en mm | Puntos de referencia |
+| Historial del marco | Versiones del marco, la vigente primero | Bitácora |
+| Qué no demuestra | Límites de lo que muestra la pantalla | Descargo |
+| Abrir en el visor | Acción hacia el visor; deshabilitada con el motivo a la vista | Visualizar |
+| Copiar | Copia en formato técnico (punto decimal, sin miles) | Exportar al portapapeles |

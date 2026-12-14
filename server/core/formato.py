@@ -12,8 +12,10 @@ exacta (vuelve al mismo float64).
 from __future__ import annotations
 
 import math
+from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 
+from django.utils import timezone
 from topografia.textos import NumeroInvalido, copia_tecnica, leer_decimal
 
 SIN_DATO = "sin dato"
@@ -31,10 +33,12 @@ __all__ = [
     "NumeroInvalido",
     "con_unidad",
     "copia_tecnica_o_vacio",
+    "fecha_hora_cl",
     "formato_es_cl",
     "leer_decimal",
     "metros",
     "milimetros",
+    "truncar_medio",
 ]
 
 
@@ -74,3 +78,29 @@ def copia_tecnica_o_vacio(v: float | None) -> str:
     if not _valido(v):
         return ""
     return copia_tecnica(0.0 if v == 0 else v)  # sin «-0.0»
+
+
+# Truncado al medio de identificadores largos (SHA, jej_id): 8 + «…» + 6, como `truncarMedio` del visor.
+TRUNCADO_INICIO = 8
+TRUNCADO_FIN = 6
+
+
+def truncar_medio(texto: str, ini: int = TRUNCADO_INICIO, fin: int = TRUNCADO_FIN) -> str:
+    """Un texto que cabe entero se devuelve igual; el completo debe quedar siempre en el DOM (lo hace la plantilla)."""
+    if not isinstance(texto, str):
+        return SIN_DATO
+    return texto if len(texto) <= ini + fin + 1 else f"{texto[:ini]}…{texto[-fin:]}"
+
+
+def fecha_hora_cl(valor: datetime | str | None) -> str:
+    """«dd-mm-aaaa hh:mm» en la hora de Chile (America/Santiago). Acepta datetime o ISO 8601 con «Z»; ausente -> «sin dato»."""
+    if isinstance(valor, str):
+        try:
+            valor = datetime.fromisoformat(valor.replace("Z", "+00:00"))
+        except ValueError:
+            return SIN_DATO
+    if not isinstance(valor, datetime):
+        return SIN_DATO
+    if timezone.is_naive(valor):
+        valor = timezone.make_aware(valor, UTC)
+    return timezone.localtime(valor).strftime("%d-%m-%Y %H:%M")
