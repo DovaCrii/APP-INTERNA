@@ -88,6 +88,8 @@ LANGUAGE_CODE = "es-cl"
 TIME_ZONE = "America/Santiago"
 USE_TZ = True
 STATIC_URL = "static/"
+# Estáticos compartidos con el visor (tokens, fuentes, sprite): los genera `pixi run sync-estaticos` (ADR 0035); no se versionan.
+STATICFILES_DIRS = [BASE_DIR / "static_gen"]
 
 TASKS = {"default": {"BACKEND": "django_tasks_db.DatabaseBackend"}}
 
