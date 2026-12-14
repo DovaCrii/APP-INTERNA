@@ -67,3 +67,5 @@ Archivos clave:
 - `D:\I+D\APP-INTERNA-v3\web-viewer\playwright.config.ts`
 - `D:\I+D\APP-INTERNA-v3\.github\workflows\ci.yml`
 - `D:\I+D\APP-INTERNA-v3\docs\visor\CONTRATO_FUNCIONAL.md`
+
+**Límite declarado (actualización 2026-12-14, tras T3(ii)).** Un escalón espontáneo de V8 de ≈260 KB (≈4 %) puede caer en cualquier bloque; el protocolo no detecta fugas <5 % por bloque ni escalones >10 % repartidos entre dos bloques; la prueba que lo documentaba (T3(ii), «escalón único») se eliminó por medir ruido de V8 y no código del visor.
