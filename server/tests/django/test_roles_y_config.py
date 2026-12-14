@@ -81,6 +81,8 @@ def test_ningun_otro_modulo_define_conjuntos_de_roles():
         raiz / "seguimiento" / "cronograma.py",
         raiz / "seguimiento" / "api.py",
         raiz / "seguimiento" / "contrato.py",
+        raiz / "topografia" / "servicios.py",
+        raiz / "topografia" / "textos.py",
     ):
         for n in ast.walk(ast.parse(ruta.read_text(encoding="utf-8"))):
             if (
@@ -158,3 +160,57 @@ def test_alias_de_perfil_sin_migracion_y_con_kernel():
         roles.nombre_perfil("DIRECCION") == "Coordinador BIM" and roles.nombre_perfil(None) is None
     )
     assert {r for r, _ in Membership.ROLES} == set(roles.ROLES)  # el modelo no cambió
+
+
+# --- topografía y georreferencia (ficha UI Topo/G1, D-U2/D-U3) ----------------------------------
+_COORD = {"COORDINADOR", "DIRECCION"}
+_PROY = {"ESPECIALISTA", "MODELADOR", "TOPOGRAFO"}
+MATRIZ_TOPO = {
+    "topo.ver": {"ADMIN", "REVISOR"} | _COORD | _PROY,
+    "topo.subir": _COORD | {"TOPOGRAFO"},
+    "topo.importar_aerogeo": _COORD | {"TOPOGRAFO"},
+    "topo.procesar": _COORD | {"TOPOGRAFO"},
+    "georref.declarar": _COORD | {"TOPOGRAFO"},
+    "georref.confirmar_vinculo": _COORD | {"TOPOGRAFO"},
+    "georref.validar": _COORD | {"REVISOR"},
+    "topo.publicar": _COORD | {"REVISOR"},
+    "topo.compartir_mandante": _COORD,
+    "topo.archivar": _COORD,
+}
+ESCRITURA_TOPO = [a for a in MATRIZ_TOPO if a != "topo.ver"]
+
+
+@pytest.mark.parametrize("accion", sorted(MATRIZ_TOPO))
+def test_matriz_topo_exacta_por_rol(accion):
+    assert roles.roles_con(accion) == MATRIZ_TOPO[accion]
+    for rol in roles.ROLES:
+        assert roles.puede(rol, accion) == (rol in MATRIZ_TOPO[accion]), (accion, rol)
+
+
+def test_acciones_topo_y_georref_son_exactamente_las_de_la_ficha():
+    reales = {a for a in roles.ACCIONES if a.startswith(("topo.", "georref."))}
+    assert reales == set(MATRIZ_TOPO)
+
+
+def test_topografo_es_proyectista_y_admin_solo_lee_topografia():
+    assert "TOPOGRAFO" in roles.PERFIL_AEROBIM["Proyectista"]
+    assert [a for a in MATRIZ_TOPO if roles.puede(roles.ADMIN, a)] == ["topo.ver"]
+
+
+@pytest.mark.parametrize("accion", sorted(MATRIZ_TOPO))
+def test_mandante_sin_acciones_de_topografia_en_la_matriz(accion):
+    """Lo compartido con el Mandante lo proyecta la vista (T13); la matriz no le da acción alguna."""
+    assert not roles.puede(roles.CLIENTE_OBSERVADOR, accion)
+
+
+@pytest.mark.parametrize("accion", ESCRITURA_TOPO)
+def test_sin_rol_no_escribe_topografia(accion):
+    """Un actor de servicio o IA no tiene membresía (rol None): ninguna acción de escritura."""
+    assert not roles.puede(None, accion)
+    assert not roles.puede("SERVICIO", accion) and not roles.puede("IA", accion)
+
+
+def test_accion_topo_desconocida_se_rechaza():
+    for accion in ("topo.eliminar", "georref.editar_estado"):
+        with pytest.raises(roles.AccionDesconocida):
+            roles.puede(roles.COORDINADOR, accion)
