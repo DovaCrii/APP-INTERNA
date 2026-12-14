@@ -144,6 +144,22 @@ def test_marco_del_destino_muestra_el_epsg_declarado_y_la_unidad(client, sembrad
     assert "EPSG_DECLARADO" in texto
 
 
+def test_el_cajetin_tiene_un_multiplo_de_5_celdas_para_la_rejilla_5x2(sembrado):
+    from topografia import presentacion
+
+    for lev in sembrado.values():
+        celdas = presentacion.celdas_cajetin(lev, svc.vigente(lev))
+        assert len(celdas) % 5 == 0 and len(celdas) == 10, len(celdas)
+
+
+def test_las_celdas_con_estado_llevan_la_clase_que_las_ensancha_en_pantalla_angosta(
+    client, sembrado
+):
+    html = _como(client, "fx-topografo").get(_url(sembrado["origen"])).content.decode()
+    assert html.count("celda--estado") == 2  # Georreferencia y Procedencia (FIXTURE)
+    assert re.search(r'<div class="celda--estado no-verificado">\s*<dt>Georreferencia<', html)
+
+
 # --- derivados y filtro --------------------------------------------------------------------------------
 def test_filtro_por_estado_anuncia_1_de_4(client, sembrado):
     html = (

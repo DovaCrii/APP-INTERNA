@@ -398,7 +398,7 @@ button:disabled:hover {
 /* ---- cajetín de certezas: rótulo de lámina ---- */
 .cajetin {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(var(--w-celda), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   margin: 0;
   border-block-start: 1px solid var(--border-strong);
   border-inline-start: 1px solid var(--border-strong);
@@ -608,6 +608,11 @@ th.col-id {
 }
 
 /* ---- pantallas angostas ---- */
+@media (min-width: 60rem) {
+  .cajetin {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
 @media (max-width: 60rem) {
   .cuerpo {
     grid-template-columns: minmax(0, 1fr);
@@ -623,8 +628,8 @@ th.col-id {
   main {
     padding: var(--esp-3);
   }
-  .cajetin {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .cajetin > .celda--estado {
+    grid-column: 1 / -1;
   }
   .secciones ul {
     flex-direction: column;

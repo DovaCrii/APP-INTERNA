@@ -1,6 +1,6 @@
 {% load gestion formato %}<dl class="cajetin">
 {% for c in celdas %}
-  <div{% if c.no_verificado %} class="no-verificado"{% endif %}>
+  <div class="{% if c.estado %}celda--estado{% endif %}{% if c.no_verificado %} no-verificado{% endif %}">
     <dt>{{ c.etiqueta }}</dt>
     <dd>
       {% if c.sha %}

@@ -72,3 +72,37 @@ test("T9-2 negativo: con las reglas previas (anywhere en el cuerpo, sin nowrap) 
   const ids = await lineasPorNodo(page, "th.col-id");
   expect(ids.length).toBeGreaterThan(0);
 });
+
+// --- T9-3: cajetín 5×2 sin hueco; a 360 las celdas con estado ocupan todo el ancho -----------------------------
+test("T9-3 1280: el cajetín tiene 2 filas × 5 celdas y la décima celda termina en el borde derecho", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await entrar(page, ORIGEN);
+  const m = await page.evaluate(() => {
+    const c = document.querySelector(".cajetin")!;
+    const celdas = [...c.children].map((e) => e.getBoundingClientRect());
+    const filas = new Set(celdas.map((r) => Math.round(r.top)));
+    return { n: celdas.length, filas: filas.size, derechaUltima: celdas[celdas.length - 1].right, derechaCajetin: c.getBoundingClientRect().right };
+  });
+  expect(m.n).toBe(10);
+  expect(m.filas).toBe(2);
+  expect(Math.abs(m.derechaUltima - m.derechaCajetin)).toBeLessThanOrEqual(1);
+});
+
+test("T9-3 360: Georreferencia y Procedencia ocupan todo el ancho del cajetín; las demás celdas, la mitad", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await entrar(page, ORIGEN);
+  const m = await page.evaluate(() => {
+    const c = document.querySelector(".cajetin")!;
+    const ancho = c.getBoundingClientRect().width;
+    return {
+      ancho,
+      celdas: [...c.children].map((e) => ({ et: e.querySelector("dt")!.textContent, w: e.getBoundingClientRect().width, estado: !!e.querySelector(".estado") })),
+    };
+  });
+  const estados = m.celdas.filter((c) => c.estado);
+  expect(estados.map((c) => c.et).sort()).toEqual(["Georreferencia", "Procedencia"]);
+  for (const c of estados) expect(Math.abs(c.w - m.ancho), c.et!).toBeLessThanOrEqual(1);
+  for (const c of m.celdas.filter((c) => !c.estado)) expect(c.w, c.et!).toBeLessThan(m.ancho * 0.6);
+  const d = await desborde(page);
+  expect(d.scrollWidth).toBeLessThanOrEqual(d.innerWidth);
+});
