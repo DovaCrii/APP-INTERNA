@@ -9,37 +9,63 @@
   </head>
   <body>
     <div id="app">
-      <header id="cabecera">
+      <header id="cabecera" aria-label="Título del visor">
         <img class="logo" src="/marca/LD_icono_oscuro.svg" alt="" width="28" height="28" />
-        <h1 class="marca">Levantamiento Digital · LAB</h1>
-        <span id="titulo"></span>
+        <h1 class="marca trunc">Levantamiento Digital · LAB</h1>
+        <span id="titulo" class="trunc"></span>
         <nav id="versiones" aria-label="Versiones del modelo"></nav>
+        <div id="titulo-docks" role="group" aria-label="Paneles"></div>
+        <button id="densidad" type="button">Densidad: compacta</button>
         <button id="tema" type="button">Tema: automático</button>
       </header>
-      <aside id="panel-izq" aria-label="Capas, vistas y estructura">
-        <div id="tabs-izq" class="pestanas" role="tablist" aria-label="Paneles de la izquierda"></div>
+      <div id="cinta" role="region" aria-label="Cinta de herramientas">
+        <div id="cinta-fila"><div id="cinta-tabs"></div><button type="button" id="cinta-salir-lienzo" hidden>Salir del modo lienzo (H)</button></div>
+        <div id="cinta-banda"><div id="barra-cad"></div></div>
+      </div>
+      <nav id="riel-izq" class="riel" aria-label="Paneles de la izquierda plegados" hidden></nav>
+      <aside id="panel-izq" aria-label="Árbol, capas y vistas">
+        <div class="dock-cab"><div id="tabs-izq" class="pestanas" role="tablist" aria-label="Paneles de la izquierda"></div><button type="button" id="menu-izq" class="btn-icono dock-menu" aria-label="Opciones del panel izquierdo"></button><button type="button" id="cerrar-izq" class="cerrar-hoja" data-cerrar-hoja="izq"></button></div>
         <section id="capas"></section>
         <section id="vistas"></section>
         <section id="estructura"></section>
       </aside>
       <main id="lienzo-contenedor">
+        <div id="div-izq"></div>
+        <div id="div-der"></div>
         <canvas id="lienzo" tabindex="0" aria-label="Escena 3D"></canvas>
         <div id="rotulos" aria-hidden="true"></div>
         <div id="carga" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <div id="carga-barra"></div>
           <span id="carga-texto">cargando…</span>
         </div>
+        <div id="carga-error" hidden></div>
         <div id="viewcube" aria-label="ViewCube"></div>
         <div id="ayuda" hidden></div>
       </main>
-      <aside id="panel-der" aria-label="Propiedades, medición, boceto y leyenda">
-        <div id="tabs-der" class="pestanas" role="tablist" aria-label="Paneles de la derecha"></div>
+      <aside id="panel-der" aria-label="Propiedades, medición y boceto">
+        <div class="dock-cab"><div id="tabs-der" class="pestanas" role="tablist" aria-label="Paneles de la derecha"></div><button type="button" id="menu-der" class="btn-icono dock-menu" aria-label="Opciones del panel derecho"></button><button type="button" id="cerrar-der" class="cerrar-hoja" data-cerrar-hoja="der"></button></div>
         <section id="propiedades"></section>
         <section id="medicion"></section>
+        <section id="corte"></section>
         <section id="boceto"></section>
-        <section id="leyenda"></section>
       </aside>
-      <nav id="barra-cad" aria-label="Herramientas CAD"></nav>
+      <nav id="riel-der" class="riel" aria-label="Paneles de la derecha plegados" hidden></nav>
+      <section id="dock-inf" aria-label="Datos, leyenda y mensajes">
+        <div id="div-inf"></div>
+        <div id="dock-inf-cab">
+          <div id="tabs-inf" class="pestanas" role="tablist" aria-label="Paneles inferiores"></div>
+          <div id="linea-comandos"><label for="entrada-num" id="entrada-num-etiqueta">Comando</label><input type="text" id="entrada-num" aria-label="Línea de comandos: entrada numérica del boceto" placeholder="Boceto (D): 3,5 · −1 % · EL 99,9 · dE dN dZ" autocomplete="off" disabled /></div>
+          <button type="button" id="menu-inf" class="btn-icono dock-menu" aria-label="Opciones del panel inferior"></button>
+          <button type="button" id="dock-inf-alternar" aria-controls="dock-inf-cuerpo"></button>
+        </div>
+        <div id="mensajes-vivo" class="solo-lectores" role="status" aria-live="polite"></div>
+        <div id="dock-inf-cuerpo">
+          <section id="tabla"></section>
+          <section id="leyenda"></section>
+          <section id="resultados"></section>
+          <section id="mensajes"></section>
+        </div>
+      </section>
       <footer id="barra-estado"></footer>
     </div>
     <script type="module" src="/src/main.ts"></script>

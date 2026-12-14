@@ -1,5 +1,6 @@
 // Medición múltiple (M1..Mn): lista de mediciones y texto en formato técnico. Lógica pura; medir() no se modifica.
 import type { Vec3 } from "../geo-core/geo";
+import { formatoEsCL } from "../ui/formato";
 import type { Medicion } from "./medicion";
 
 const f3 = (v: number) => v.toFixed(3);
@@ -12,7 +13,7 @@ export function rotuloMedicion(indice: number): string {
 
 /** Rótulo corto para el lienzo: «M2 · 10.000 m». */
 export function rotuloCorto(indice: number, m: Medicion): string {
-  return `${rotuloMedicion(indice)} · ${f3(m.L3d_m)} m`;
+  return `${rotuloMedicion(indice)} · ${formatoEsCL(m.L3d_m, 3)} m`; // pantalla: es-CL; formatoTecnico (copia) conserva punto decimal
 }
 
 /**
