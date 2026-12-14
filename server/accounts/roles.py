@@ -93,6 +93,19 @@ ACCIONES: dict[str, frozenset[str]] = {
     "seguimiento.verificar_avance": frozenset({REVISOR}),
     "seguimiento.anular_avance": frozenset({COORDINADOR, DIRECCION}),
     "seguimiento.ver_avance": frozenset({COORDINADOR, DIRECCION, REVISOR} | _PROYECTISTAS),
+    # Topografía y georreferencia (ficha UI Topo/G1, D-U2/D-U3). ADMIN solo lee (como `diseno.*`).
+    # CLIENTE_OBSERVADOR (Mandante) no figura: lo compartido lo proyecta la vista (T13), no la matriz.
+    # `georref.validar` exige además validador != declarante (regla de servicio, `mismo_actor`).
+    "topo.ver": frozenset({ADMIN, COORDINADOR, DIRECCION, REVISOR} | _PROYECTISTAS),
+    "topo.subir": frozenset({COORDINADOR, DIRECCION, TOPOGRAFO}),
+    "topo.importar_aerogeo": frozenset({COORDINADOR, DIRECCION, TOPOGRAFO}),
+    "topo.procesar": frozenset({COORDINADOR, DIRECCION, TOPOGRAFO}),
+    "georref.declarar": frozenset({COORDINADOR, DIRECCION, TOPOGRAFO}),
+    "georref.confirmar_vinculo": frozenset({COORDINADOR, DIRECCION, TOPOGRAFO}),
+    "georref.validar": frozenset({COORDINADOR, DIRECCION, REVISOR}),
+    "topo.publicar": frozenset({COORDINADOR, DIRECCION, REVISOR}),
+    "topo.compartir_mandante": frozenset({COORDINADOR, DIRECCION}),
+    "topo.archivar": frozenset({COORDINADOR, DIRECCION}),
 }
 
 
