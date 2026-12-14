@@ -130,6 +130,7 @@ def celdas_cajetin(lev: Levantamiento, marco: MarcoLevantamiento | None) -> list
     v = datos.get("crs_vertical") or {}
     unidad = (datos.get("unidades_lineales") or {}).get("valor")
     georref = estado_georref(marco.estado if marco else None)
+    declaro, declaro_id = persona_partes(decl.get("persona"))
     vertical = _valor(v.get("descripcion"))
     if vertical != SIN_DATO and v.get("epsg"):
         vertical = f"{vertical} (EPSG {v['epsg']})"
@@ -164,8 +165,8 @@ def celdas_cajetin(lev: Levantamiento, marco: MarcoLevantamiento | None) -> list
         {"etiqueta": "Unidad", "valor": _valor(unidad)},
         {
             "etiqueta": "Declaró",
-            "valor": persona_partes(decl.get("persona"))[0],
-            "mono_detalle": persona_partes(decl.get("persona"))[1],
+            "valor": declaro,
+            "mono_detalle": declaro_id,
         },
         {"etiqueta": "Declarado el", "valor": formato.fecha_hora_cl(decl.get("fecha"))},
     ]

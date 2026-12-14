@@ -144,15 +144,6 @@ def test_marco_del_destino_muestra_el_epsg_declarado_y_la_unidad(client, sembrad
     assert "EPSG_DECLARADO" in texto
 
 
-def test_el_cajetin_tiene_un_multiplo_de_5_celdas_para_la_rejilla_5x2(sembrado):
-    from topografia import presentacion
-
-    for lev in sembrado.values():
-        celdas = presentacion.celdas_cajetin(lev, svc.vigente(lev))
-        assert len(celdas) % 5 == 0 and len(celdas) == 10, len(celdas)
-        assert [c["etiqueta"] for c in celdas] == ETIQUETAS_CAJETIN
-
-
 # T10-2: «Marco vigente» tras «Procedencia»; las dos celdas con estado van contiguas (a 360 px ocupan fila completa)
 ETIQUETAS_CAJETIN = [
     "Tipo",
@@ -166,6 +157,15 @@ ETIQUETAS_CAJETIN = [
     "Declaró",
     "Declarado el",
 ]
+
+
+def test_el_cajetin_tiene_un_multiplo_de_5_celdas_para_la_rejilla_5x2(sembrado):
+    from topografia import presentacion
+
+    for lev in sembrado.values():
+        celdas = presentacion.celdas_cajetin(lev, svc.vigente(lev))
+        assert len(celdas) == 10 and len(celdas) % 5 == 0, len(celdas)  # rejilla 5×2
+        assert [c["etiqueta"] for c in celdas] == ETIQUETAS_CAJETIN
 
 
 def test_t10_2_control_negativo_el_orden_anterior_no_cumple_la_regla_de_pares(sembrado):
