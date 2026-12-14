@@ -28,3 +28,47 @@ jobs:
         with:
           locked: true
       - run: pixi run e2e-visor
+
+  linux-pg:
+    # Paridad con producción (ADR 0002): PostgreSQL con pool. Ejecuta las pruebas Python (incluye las
+    # marcadas `pg`), los E2E de Django y las migraciones desde cero en PostgreSQL.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: jej
+          POSTGRES_PASSWORD: jej-ci-solo-pruebas
+          POSTGRES_DB: jej
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U jej"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      JEJ_DB_ENGINE: postgresql
+      JEJ_DB_NAME: jej
+      JEJ_DB_USER: jej
+      JEJ_DB_PASSWORD: jej-ci-solo-pruebas
+      JEJ_DB_HOST: 127.0.0.1
+      JEJ_DB_PORT: "5432"
+      # Valores solo de CI (contenedor en loopback, sin TLS): el pool lo fija esta CI, no el código.
+      JEJ_DB_SSLMODE: require
+      JEJ_DB_SSLMODE_TEST: disable
+      JEJ_DB_POOL_MIN: "2"
+      JEJ_DB_POOL_MAX: "10"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: prefix-dev/setup-pixi@v0.8.1
+        with:
+          locked: true
+      - run: pixi run test-py
+      - run: pixi run e2e
+      - name: Migraciones desde cero en PostgreSQL
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.test
+        run: |
+          pixi run python server/manage.py migrate --noinput
+          pixi run python server/manage.py makemigrations --check --dry-run
