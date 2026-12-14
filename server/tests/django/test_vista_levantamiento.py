@@ -150,6 +150,35 @@ def test_el_cajetin_tiene_un_multiplo_de_5_celdas_para_la_rejilla_5x2(sembrado):
     for lev in sembrado.values():
         celdas = presentacion.celdas_cajetin(lev, svc.vigente(lev))
         assert len(celdas) % 5 == 0 and len(celdas) == 10, len(celdas)
+        assert [c["etiqueta"] for c in celdas] == ETIQUETAS_CAJETIN
+
+
+# T10-2: «Marco vigente» tras «Procedencia»; las dos celdas con estado van contiguas (a 360 px ocupan fila completa)
+ETIQUETAS_CAJETIN = [
+    "Tipo",
+    "SHA-256",
+    "Georreferencia",
+    "Procedencia",
+    "Marco vigente",
+    "EPSG declarado",
+    "Datum vertical",
+    "Unidad",
+    "Declaró",
+    "Declarado el",
+]
+
+
+def test_t10_2_control_negativo_el_orden_anterior_no_cumple_la_regla_de_pares(sembrado):
+    """Con «Marco vigente» en 3.ª posición (orden previo) las celdas con estado quedan tras una celda suelta."""
+    from topografia import presentacion
+
+    lev = sembrado["origen"]
+    celdas = presentacion.celdas_cajetin(lev, svc.vigente(lev))
+    previo = [celdas[i] for i in (0, 1, 4, 2, 3, 5, 6, 7, 8, 9)]
+    pos = [i for i, c in enumerate(previo) if c.get("estado")]
+    assert pos[0] % 2 == 1  # la primera celda con estado cae en columna 2: deja un hueco a 360 px
+    pos_nuevo = [i for i, c in enumerate(celdas) if c.get("estado")]
+    assert pos_nuevo[0] % 2 == 0 and pos_nuevo[1] == pos_nuevo[0] + 1
 
 
 def test_las_celdas_con_estado_llevan_la_clase_que_las_ensancha_en_pantalla_angosta(

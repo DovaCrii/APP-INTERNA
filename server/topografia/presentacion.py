@@ -119,7 +119,11 @@ def _valor(v) -> str:
 
 
 def celdas_cajetin(lev: Levantamiento, marco: MarcoLevantamiento | None) -> list[dict]:
-    """Celdas del cajetín de certezas, en orden de lectura. `estado` y `sha` son tipos de celda especiales."""
+    """Celdas del cajetín de certezas, en orden de lectura. `estado` y `sha` son tipos de celda especiales.
+
+    Las dos celdas con estado (Georreferencia, Procedencia) van contiguas y tras un par: a 360 px ocupan fila completa
+    y así no dejan huecos en el borde del cajetín (T10-2). Número de celdas: múltiplo de 5 (rejilla 5×2).
+    """
     datos = marco.datos if marco else {}
     decl = datos.get("declaracion") or {}
     h = datos.get("crs_horizontal") or {}
@@ -132,11 +136,6 @@ def celdas_cajetin(lev: Levantamiento, marco: MarcoLevantamiento | None) -> list
     return [
         {"etiqueta": "Tipo", "valor": ETIQUETA_TIPO.get(lev.tipo, lev.tipo)},
         {"etiqueta": "SHA-256", "sha": lev.sha256},
-        {
-            "etiqueta": "Marco vigente",
-            "valor": f"versión {marco.version}" if marco else SIN_DATO,
-            "mono_detalle": marco.marco_id if marco else "",
-        },
         {
             "etiqueta": "Georreferencia",
             "estado": georref,
@@ -154,6 +153,11 @@ def celdas_cajetin(lev: Levantamiento, marco: MarcoLevantamiento | None) -> list
             else None,
             "valor": "" if lev.es_fixture else "sin marca FIXTURE",
             "no_verificado": lev.es_fixture,
+        },
+        {
+            "etiqueta": "Marco vigente",
+            "valor": f"versión {marco.version}" if marco else SIN_DATO,
+            "mono_detalle": marco.marco_id if marco else "",
         },
         {"etiqueta": "EPSG declarado", "valor": _valor(h.get("epsg"))},
         {"etiqueta": "Datum vertical", "valor": vertical},

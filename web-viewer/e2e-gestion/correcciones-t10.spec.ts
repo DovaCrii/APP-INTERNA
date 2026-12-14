@@ -50,3 +50,62 @@ test("T10-1 360: cada `td .mono` y `th .mono` ocupa una sola línea en todas las
   const roto = await lineasPorNodo(page, "td .mono, th .mono");
   expect(roto.some((n) => n.lineas > 1), `ningún token se partió: ${JSON.stringify(roto)}`).toBe(true);
 });
+
+// --- T10-2: cajetín sin huecos en el borde exterior (360: fila completa o par; 1280: 5×2) -----------------------------------
+/** Filas del cajetín: celdas agrupadas por borde superior, con su extremo derecho y el del cajetín. */
+function filasCajetin(page: Page) {
+  return page.evaluate(() => {
+    const c = document.querySelector(".cajetin")!;
+    const derechaCajetin = c.getBoundingClientRect().right;
+    const filas = new Map<number, { et: string; derecha: number; estado: boolean }[]>();
+    for (const e of c.children) {
+      const r = e.getBoundingClientRect();
+      const fila = filas.get(Math.round(r.top)) ?? [];
+      fila.push({ et: e.querySelector("dt")!.textContent!.trim(), derecha: r.right, estado: e.classList.contains("celda--estado") });
+      filas.set(Math.round(r.top), fila);
+    }
+    return { derechaCajetin, filas: [...filas.values()] };
+  });
+}
+
+test("T10-2 360: ninguna fila del cajetín deja un hueco (todas llegan al borde derecho y solo las celdas con estado van solas)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await entrar(page, ORIGEN);
+  const m = await filasCajetin(page);
+  expect(m.filas.length).toBe(6);
+  for (const fila of m.filas) {
+    const ultima = fila[fila.length - 1];
+    expect(Math.abs(ultima.derecha - m.derechaCajetin), fila.map((c) => c.et).join(" | ")).toBeLessThanOrEqual(1);
+    if (fila.length === 1) expect(fila[0].estado, `«${fila[0].et}» sola en su fila sin ser celda con estado`).toBe(true);
+    else expect(fila.length).toBe(2);
+  }
+  expect(m.filas.map((f) => f.map((c) => c.et).join(" | "))).toEqual([
+    "Tipo | SHA-256",
+    "Georreferencia",
+    "Procedencia",
+    "Marco vigente | EPSG declarado",
+    "Datum vertical | Unidad",
+    "Declaró | Declarado el",
+  ]);
+  const d = await desborde(page);
+  expect(d.scrollWidth).toBeLessThanOrEqual(d.innerWidth);
+  // control negativo: con «Marco vigente» en 3.ª posición (orden previo) aparece una celda sola sin estado
+  await page.evaluate(() => {
+    const c = document.querySelector(".cajetin")!;
+    const marco = [...c.children].find((e) => e.querySelector("dt")!.textContent!.trim() === "Marco vigente")!;
+    c.insertBefore(marco, c.children[2]);
+  });
+  const previo = await filasCajetin(page);
+  expect(previo.filas.some((f) => f.length === 1 && !f[0].estado), "el orden previo debía dejar un hueco").toBe(true);
+});
+
+test("T10-2 1280: el cajetín sigue en 2 filas × 5 celdas, con las certezas en la primera fila", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await entrar(page, ORIGEN);
+  const m = await filasCajetin(page);
+  expect(m.filas.map((f) => f.map((c) => c.et))).toEqual([
+    ["Tipo", "SHA-256", "Georreferencia", "Procedencia", "Marco vigente"],
+    ["EPSG declarado", "Datum vertical", "Unidad", "Declaró", "Declarado el"],
+  ]);
+  for (const fila of m.filas) expect(Math.abs(fila[4].derecha - m.derechaCajetin)).toBeLessThanOrEqual(1);
+});
