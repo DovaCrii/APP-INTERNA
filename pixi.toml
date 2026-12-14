@@ -37,7 +37,7 @@ pyproj = "*"
 ifcopenshell = "0.8.*"
 cadquery = "2.8.*"
 
-# Spike S1b (encargo 6): PostgreSQL local + cliente + perfilador. Entorno aparte; no afecta al por defecto ni a la CI.
+# Spike S1b (encargo 6): PostgreSQL local + cliente + perfilador. Entorno aparte; no afecta al por defecto ni a las CI Windows. El job `linux-pg` de CI usa este entorno (s1b) por psycopg.
 [feature.s1b.dependencies]
 postgresql = "*"
 psycopg = "*"

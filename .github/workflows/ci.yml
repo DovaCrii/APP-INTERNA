@@ -64,11 +64,13 @@ jobs:
       - uses: prefix-dev/setup-pixi@v0.8.1
         with:
           locked: true
-      - run: pixi run test-py
-      - run: pixi run e2e
+          # psycopg y psycopg-pool solo existen en el feature s1b (pixi.toml); el entorno por defecto no los trae.
+          environments: s1b
+      - run: pixi run -e s1b test-py
+      - run: pixi run -e s1b e2e
       - name: Migraciones desde cero en PostgreSQL
         env:
           DJANGO_SETTINGS_MODULE: config.settings.test
         run: |
-          pixi run python server/manage.py migrate --noinput
-          pixi run python server/manage.py makemigrations --check --dry-run
+          pixi run -e s1b python server/manage.py migrate --noinput
+          pixi run -e s1b python server/manage.py makemigrations --check --dry-run
