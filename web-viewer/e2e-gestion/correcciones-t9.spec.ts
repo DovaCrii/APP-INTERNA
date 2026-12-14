@@ -307,3 +307,31 @@ test("T9-12 360: las pestañas ocupan ≤ 2 filas; a 1280, una", async ({ page }
   await entrar(page, ORIGEN);
   expect(await filasDePestanas(page)).toBe(1);
 });
+
+// --- T9-14: «Abrir en el visor» deshabilitado en forced-colors usa GrayText -------------------------------------------------
+test("T9-14 forced-colors: el color y el borde de «Abrir en el visor» son GrayText", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await entrar(page, ORIGEN);
+  const medir = () =>
+    page.evaluate(() => {
+      const sonda = document.createElement("span");
+      sonda.style.color = "GrayText";
+      document.body.append(sonda);
+      const gris = getComputedStyle(sonda).color;
+      const texto = (() => {
+        sonda.style.color = "CanvasText";
+        return getComputedStyle(sonda).color;
+      })();
+      sonda.remove();
+      const b = document.querySelector<HTMLElement>(".boton[aria-disabled='true']")!;
+      const s = getComputedStyle(b);
+      return { gris, texto, color: s.color, borde: s.borderTopColor };
+    });
+  const m = await medir();
+  expect(m.gris).not.toBe(m.texto);
+  expect(m.color).toBe(m.gris);
+  expect(m.borde).toBe(m.gris);
+  // control negativo: un botón habilitado no usa GrayText
+  await page.addStyleTag({ content: ".boton[aria-disabled='true'] { color: ButtonText !important; }" });
+  expect((await medir()).color).not.toBe(m.gris);
+});
