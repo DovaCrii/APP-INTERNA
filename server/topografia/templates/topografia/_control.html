@@ -3,8 +3,10 @@
   <header>
     <h2 id="h-control">Puntos de control</h2>
     {% if puntos %}
-    <span class="conteo">{{ puntos.filas|length }} de {{ puntos.filas|length }}</span>
-    <button type="button" class="boton boton--compacto" data-copia="{{ puntos.copia }}" data-copia-nombre="puntos de control" hidden>{% icono "copy" %}Copiar<span class="solo-lectores"> puntos de control</span></button>
+    <div class="herramientas">
+      <span class="conteo">{{ puntos.filas|length }} de {{ puntos.filas|length }}</span>
+      <button type="button" class="boton boton--compacto" data-copia="{{ puntos.copia }}" data-copia-nombre="puntos de control" hidden>{% icono "copy" %}Copiar<span class="solo-lectores"> puntos de control</span></button>
+    </div>
     {% endif %}
   </header>
   {% if not puntos %}

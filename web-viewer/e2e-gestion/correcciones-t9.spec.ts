@@ -256,3 +256,36 @@ test("T9-8 forced-colors: el borde doble de .no-verificado se ve por imagen (osc
     expect(hayBordeDoble(await corridasDeFila(page, x, y, 12)), `${sel} con solid`).toBe(false);
   }
 });
+
+// --- T9-11: el conteo queda junto al botón Copiar ---------------------------------------------------------------------
+async function huecoConteoBoton(page: Page): Promise<{ hueco: number; maximo: number }> {
+  return page.evaluate(() => {
+    const h = document.querySelector("#h-control")!.closest("header")!;
+    const conteo = h.querySelector(".conteo")!.getBoundingClientRect();
+    const boton = h.querySelector("button[data-copia]")!.getBoundingClientRect();
+    const probe = document.createElement("span");
+    probe.style.inlineSize = "var(--esp-3)";
+    probe.style.display = "inline-block";
+    document.body.append(probe);
+    const maximo = probe.getBoundingClientRect().width;
+    probe.remove();
+    return { hueco: boton.left - conteo.right, maximo };
+  });
+}
+for (const ancho of ANCHOS) {
+  test(`T9-11 ${ancho}: el conteo está a ≤ --esp-3 del botón Copiar`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    await entrar(page, `${ORIGEN}?pestana=control`);
+    await expect(page.locator("button[data-copia]").first()).toBeVisible();
+    const m = await huecoConteoBoton(page);
+    expect(m.maximo).toBeGreaterThan(0);
+    expect(m.hueco).toBeGreaterThanOrEqual(0);
+    expect(m.hueco).toBeLessThanOrEqual(m.maximo + 0.5);
+    if (ancho === 1280) {
+      // control negativo: sin el contenedor (hijos sueltos del encabezado, con space-between) el hueco es mucho mayor
+      await page.addStyleTag({ content: ".herramientas { display: contents !important; }" });
+      const sin = await huecoConteoBoton(page);
+      expect(sin.hueco).toBeGreaterThan(sin.maximo + 0.5);
+    }
+  });
+}
