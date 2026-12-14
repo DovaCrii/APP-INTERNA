@@ -8,7 +8,7 @@ const hojas = (page: any) => page.locator('#estructura-arbol [role="treeitem"][d
 
 test("T2: la estructura lista las 18 hojas (jej_id) bajo 5 capas y 2 grupos", async ({ page }) => {
   await abrir(page);
-  await tab(page, "Estructura").click();
+  await tab(page, "Árbol").click();
   await expect(hojas(page)).toHaveCount(18);
   await expect(page.locator('#estructura-arbol [data-tipo="capa"]')).toHaveCount(5);
   await expect(page.locator('#estructura-arbol [data-tipo="grupo"]')).toHaveCount(2);
@@ -23,7 +23,7 @@ test("T2: la estructura lista las 18 hojas (jej_id) bajo 5 capas y 2 grupos", as
 
 test("T2: la búsqueda filtra por jej_id; «zzz» da 0 filas y el texto lo dice; vaciar la búsqueda restaura", async ({ page }) => {
   await abrir(page);
-  await tab(page, "Estructura").click();
+  await tab(page, "Árbol").click();
   await page.locator("#estructura-buscar").fill("S05");
   await expect(hojas(page)).toHaveCount(1);
   await expect(hojas(page)).toHaveAttribute("data-nodo", "FX-L1-S05");
@@ -37,7 +37,7 @@ test("T2: la búsqueda filtra por jej_id; «zzz» da 0 filas y el texto lo dice;
 
 test("T2: sincronía con el picking: clic en 3D marca la fila; clic en la fila selecciona en 3D (grupo completo)", async ({ page }) => {
   await abrir(page);
-  await tab(page, "Estructura").click();
+  await tab(page, "Árbol").click();
   // 3D → árbol
   await page.evaluate(() => (window as any).__jej.enfocar("FX-L1-S05"));
   const c = await page.evaluate(() => (window as any).__jej.centroElemento("FX-L1-S05"));
@@ -58,7 +58,7 @@ test("T2: sincronía con el picking: clic en 3D marca la fila; clic en la fila s
 
 test("T2: teclado del árbol: flechas recorren, ←/→ colapsan y expanden, Enter selecciona", async ({ page }) => {
   await abrir(page);
-  await tab(page, "Estructura").click();
+  await tab(page, "Árbol").click();
   const primera = page.locator('[data-nodo="capa:hdpe"]');
   await primera.focus();
   await page.keyboard.press("ArrowDown");
@@ -77,7 +77,7 @@ test("T2: teclado del árbol: flechas recorren, ←/→ colapsan y expanden, Ent
 
 test("T2 negativo: jej_id duplicado muestra un error visible (role=alert) y ninguna fila", async ({ page }) => {
   await abrir(page);
-  await tab(page, "Estructura").click();
+  await tab(page, "Árbol").click();
   const r = await page.evaluate(() => {
     const e = (id: string) => ({ jej_id: id, capa: "hdpe", grupo: null, tipo: "TUBO", desc: "" });
     return (window as any).__jej.mostrarEstructura([e("DUP-1"), e("OK-2"), e("DUP-1")]);

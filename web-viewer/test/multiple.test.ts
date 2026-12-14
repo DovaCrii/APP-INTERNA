@@ -12,7 +12,7 @@ describe("medicion múltiple", () => {
     expect([0, 1, 9].map(rotuloMedicion)).toEqual(["M1", "M2", "M10"]);
   });
   it("rótulo corto con 3 decimales", () => {
-    expect(rotuloCorto(1, medir(A, B))).toBe("M2 · 10.012 m");
+    expect(rotuloCorto(1, medir(A, B))).toBe("M2 · 10,012 m");
   });
   it("formato técnico exacto de una medición", () => {
     expect(formatoTecnico([medir(A, B)])).toBe(

@@ -12,8 +12,10 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@fontsource/inter": "5.3.1",
+    "@fontsource/jetbrains-mono": "5.3.1",
     "@fontsource/space-grotesk": "5.3.1",
     "@playwright/test": "1.65.2",
+    "@tabler/icons": "3.57.0",
     "@types/node": "^22.0.0",
     "@types/three": "0.187.0",
     "@vitest/coverage-v8": "5.1.2",

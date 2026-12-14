@@ -1,5 +1,6 @@
 // Panel «Estructura»: árbol ARIA (role=tree, filas planas con aria-level) con búsqueda y sincronía con la selección 3D.
 import { el, reemplazar } from "../ui/dom";
+import { rellenarMensaje } from "../ui/estado";
 import {
   ancestrosDe,
   construirArbol,
@@ -41,14 +42,14 @@ export class PanelEstructura {
       this.pintarLista();
     });
     this.estado = el("p", { id: "estructura-estado", role: "status" });
-    this.error = el("p", { id: "estructura-error", role: "alert", class: "error-texto" });
+    this.error = el("p", { id: "estructura-error", role: "alert", class: "estado-msg estado-error" });
     this.lista = el("ul", { id: "estructura-arbol", role: "tree", "aria-label": "Estructura por capa, grupo y elemento" });
-    reemplazar(this.contenedor, el("h2", {}, "Estructura"), this.buscador, this.estado, this.error, this.lista);
+    reemplazar(this.contenedor, el("h2", { class: "solo-lectores" }, "Árbol"), this.buscador, this.estado, this.error, this.lista);
     const r = construirArbol(elementos, capas);
     if (!r.ok) {
       this.raiz = [];
       this.buscador.disabled = true;
-      this.error.textContent = `Error de datos: ${r.error}. No se muestra la estructura.`;
+      rellenarMensaje(this.error, "error", `Datos inválidos: ${r.error}. No se muestra la estructura.`);
       this.estado.textContent = "Estructura no disponible (0 filas).";
       return { ok: false, filas: 0, error: r.error };
     }

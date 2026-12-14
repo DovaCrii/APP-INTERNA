@@ -5,6 +5,9 @@ export default defineConfig({
   testDir: "e2e",
   timeout: 60_000,
   expect: { timeout: 10_000 },
+  // Las capturas de revisión (@capturas) no corren en el e2e normal; la tarea pixi `capturas-visor` fija CAPTURAS=1.
+  grep: process.env.CAPTURAS ? /@capturas/ : undefined,
+  grepInvert: process.env.CAPTURAS ? undefined : /@capturas/,
   fullyParallel: false,
   workers: 1,
   reporter: [["list"]],

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { glbAEscena, type Vec3 } from "../src/geo-core/geo";
 import { medir } from "../src/medir/medicion";
-import { aplicarEntrada, parsearEntrada } from "../src/sketch/entrada-numerica";
+import { aplicarEntrada, parsearEntrada, parsearNumero } from "../src/sketch/entrada-numerica";
 import { aplicarRestriccion, intersectarPlano } from "../src/sketch/restricciones";
 import { bboxDe, centroBBox, dirDesdeCubo, dirPreset, distanciaEncuadre, radioBBox } from "../src/nav/vistas";
 import { buscarRango, fusionar, type Pieza } from "../src/models/fusion";
@@ -28,13 +28,48 @@ describe("entrada numérica (README §2.7)", () => {
     ["300010.5 6000000 99.9", { tipo: "absoluto", p: [300010.5, 6000000, 99.9] }],
     ["@5 6 7", { tipo: "absoluto", p: [5, 6, 7] }],
     ["@ 5 6 7", { tipo: "absoluto", p: [5, 6, 7] }],
+    ["−1 %", { tipo: "pendiente", pct: -1 }],
+    ["3,5", { tipo: "largo", valor_m: 3.5 }],
+    ["EL 99,9", { tipo: "cota", el_m: 99.9 }],
+    ["−0,5 1 2", { tipo: "incremento", d: [-0.5, 1, 2] }],
   ];
   for (const [txt, esperado] of validas) {
     it(`válida: «${txt}»`, () => expect(parsearEntrada(txt)).toEqual(esperado));
   }
-  const invalidas = ["", "abc", "1 2", "1 2 3 4", "EL", "12 %%", "EL 1 2"];
+  const invalidas = ["", "abc", "1 2", "1 2 3 4", "EL", "12 %%", "EL 1 2", "1.234,5", "1,234.5", "1.234.567", "1.234,5 2 3", "EL 2.242,1"];
   for (const txt of invalidas) {
     it(`inválida: «${txt}»`, () => expect(parsearEntrada(txt).tipo).toBe("invalida"));
+  }
+
+  // U6 acotada (7e): un solo punto + exactamente 3 dígitos y sin coma es ambiguo solo si la parte entera puede ser un grupo de miles (1 a 3 dígitos, sin cero inicial).
+  for (const txt of ["300.010", "1.234", "-1.234", "−1.234", "1.234 2 3", "1 2 3.000", "@5 6 1.500"]) {
+    it(`ambigua (U6): «${txt}»`, () => {
+      const r = parsearEntrada(txt);
+      expect(r.tipo).toBe("invalida");
+      expect((r as any).motivo).toMatch(/ambiguo/i);
+    });
+  }
+  for (const [txt, esperado] of [
+    ["299990.5", { tipo: "largo", valor_m: 299990.5 }],
+    ["3.5", { tipo: "largo", valor_m: 3.5 }],
+    ["−1,5", { tipo: "largo", valor_m: -1.5 }],
+    ["300,010", { tipo: "largo", valor_m: 300.01 }],
+    ["1.2345", { tipo: "largo", valor_m: 1.2345 }],
+    ["1.23", { tipo: "largo", valor_m: 1.23 }],
+    ["0.125", { tipo: "largo", valor_m: 0.125 }],
+    ["EL 2242.123", { tipo: "cota", el_m: 2242.123 }],
+    ["299990.500", { tipo: "largo", valor_m: 299990.5 }],
+    ["1234.567", { tipo: "largo", valor_m: 1234.567 }],
+  ] as Array<[string, any]>) {
+    it(`no ambigua (U6): «${txt}»`, () => expect(parsearEntrada(txt)).toEqual(esperado));
+  }
+
+  // R-6: el panel Corte usa la misma gramática (un solo número)
+  for (const [txt, v] of [["299990.5", 299990.5], ["299990.123", 299990.123], ["299990,500", 299990.5], ["−1,5", -1.5], ["0", 0]] as Array<[string, number]>) {
+    it(`parsearNumero válido: «${txt}»`, () => expect(parsearNumero(txt)).toEqual({ ok: true, valor: v }));
+  }
+  for (const txt of ["299.990,5", "300.010", "1,234.5", "abc", "", "1 2", "5 %", "EL 3"]) {
+    it(`parsearNumero rechaza: «${txt}»`, () => expect(parsearNumero(txt).ok).toBe(false));
   }
 
   const ctx = { prev: [0, 0, 0] as Vec3, cursor: [3, 4, 0] as Vec3 };
