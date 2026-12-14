@@ -1,6 +1,6 @@
 """Genera los datos locales del visor (FIXTURE) en datos_locales/visor_fx/{v1,v2}/ (fuera de Git).
 
-Uso: pixi run gen-visor-fx. Determinista: 3 corridas dan el mismo SHA de las 4 salidas.
+Uso: pixi run gen-visor-fx. Determinista: 3 corridas dan el mismo SHA de todas las salidas (incluye perfil-v1.json).
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "server"))
 
-from jej_kernel import comparar, contratos, reglas  # noqa: E402
+from jej_kernel import comparar, contratos, perfil, reglas  # noqa: E402
 from jej_kernel.modelo import generar  # noqa: E402
 
 FX = contratos.DIR_FIXTURES
@@ -76,6 +76,12 @@ def main() -> int:
     texto_c1 = json.dumps(c1, indent=2, ensure_ascii=False) + "\n"
     (SALIDA / "comparacion-v1-v2.json").write_text(texto_c1, encoding="utf-8")
     resumen["comparacion-v1-v2.json"] = hashlib.sha256(texto_c1.encode("utf-8")).hexdigest()
+    # Perfil longitudinal de v1 (kernel `perfil.py`, profile-view-1); determinista.
+    p1 = perfil.calcular(v1)
+    contratos.validar("profile-view-1", p1)
+    texto_p1 = perfil.serializar(p1)
+    (SALIDA / "perfil-v1.json").write_text(texto_p1, encoding="utf-8", newline="\n")
+    resumen["perfil-v1.json"] = hashlib.sha256(texto_p1.encode("utf-8")).hexdigest()
     (SALIDA / "versiones.json").write_text(
         json.dumps({"versiones": [1, 2, 3, 4]}) + "\n", encoding="utf-8"
     )
