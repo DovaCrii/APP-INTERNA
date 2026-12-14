@@ -47,6 +47,20 @@ FRASE_MARCOS = (
 )
 
 
+# Topografía FIXTURE (ADR 0034, T11): archivos generados por scripts/gen_topo_paquete_fx.py (entorno `geo`) y versionados.
+DIR_TOPO_FX = contratos.DIR_FIXTURES / "topo" / "paquete_topo_fx"
+DERIVADOS_TOPO_FX = (
+    ("derivado_mdt.json", "MDT_COG", "mdt_fx.tif"),
+    ("derivado_curvas.json", "CURVAS", "curvas_fx.geojson"),
+)
+QA_TOPO_FX = "qa_control.json"
+ROL_SALIDA_TOPO = {"MDT_COG": "MDT_COG", "CURVAS": "CURVAS_GEOJSON"}
+FRASE_TOPO = (
+    "Los derivados de Topografía son FIXTURE (DERIVADO, nunca una declaración) y el QA de control no afirma que se cumpla "
+    "norma alguna: la tolerancia es FIXTURE; AeroGeo no procesa nubes ni terreno."
+)
+
+
 class ErrorPaquete(ValueError):
     """No se pudo armar el paquete."""
 
@@ -91,11 +105,13 @@ def armar_fx(
     hidraulica: bool = True,
     ruta_hidraulica: Path | None = None,
     marcos: bool = False,
+    topografia: bool = False,
 ) -> dict:
     """Arma un paquete FIXTURE en `salida` (carpeta nueva o vacía) y devuelve el `paquete.json`.
 
     `marcos=True` suma los marcos de levantamiento y el vínculo FIXTURE (roles MARCO_LEVANTAMIENTO y VINCULO_MARCOS);
-    por defecto el paquete no cambia."""
+    por defecto el paquete no cambia. `topografia=True` suma derivados de Topografía y un QA de control FIXTURE
+    (roles DERIVADO_TOPO, MDT_COG, CURVAS_GEOJSON y QA_CONTROL; ADR 0034)."""
     salida = Path(salida)
     if salida.exists() and any(salida.iterdir()):
         raise ErrorPaquete(f"{salida} no está vacía: no se sobrescribe un paquete")
@@ -154,7 +170,26 @@ def armar_fx(
             )
             rutas_vinculos.append(destino)
             archivos.append(_archivo(salida, destino, "VINCULO_MARCOS"))
-    fuentes = {v["route_sha256"] for v in versiones}
+    derivados_topo: list[dict] = []
+    qa_topo: list[dict] = []
+    fuentes_topo: set[str] = set()
+    if topografia:
+        (salida / "topografia").mkdir(exist_ok=True)
+
+        def _copiar(nombre: str, rol: str) -> str:
+            destino = f"topografia/{nombre}"
+            (salida / destino).write_bytes((DIR_TOPO_FX / nombre).read_bytes())
+            archivos.append(_archivo(salida, destino, rol))
+            return destino
+
+        for doc_nombre, tipo, producto in DERIVADOS_TOPO_FX:
+            r_doc = _copiar(doc_nombre, "DERIVADO_TOPO")
+            r_prod = _copiar(producto, ROL_SALIDA_TOPO[tipo])
+            derivados_topo.append({"archivo": r_doc, "tipo": tipo, "salida": r_prod})
+            fuentes_topo.add(contratos.cargar_json(DIR_TOPO_FX / doc_nombre)["origen"]["sha256"])
+        qa_doc = contratos.cargar_json(DIR_TOPO_FX / QA_TOPO_FX)
+        qa_topo.append({"archivo": _copiar(QA_TOPO_FX, "QA_CONTROL"), "estado": qa_doc["estado"]})
+    fuentes = {v["route_sha256"] for v in versiones} | fuentes_topo
     fuentes.add(sha_bytes(TOLERANCIA_C1.read_bytes()))
     paquete: dict = {
         "schema": "jej.project-package/1",
@@ -170,6 +205,8 @@ def armar_fx(
     }
     if marcos:
         paquete["marcos"], paquete["vinculos"] = rutas_marcos, rutas_vinculos
+    if topografia:
+        paquete["derivados_topo"], paquete["qa_control"] = derivados_topo, qa_topo
     if hidraulica:
         entrada, archivo = _resultado_hidraulico(salida, ruta_hidraulica or RUTA_HID_FX)
         paquete["resultados_hidraulicos"] = [entrada]
@@ -185,7 +222,11 @@ def armar_fx(
                 "generador_version": VERSION,
                 "fuentes_sha256": sorted(fuentes),
             },
-            "que_no_demuestra": [*QUE_NO_DEMUESTRA, *([FRASE_MARCOS] if marcos else [])],
+            "que_no_demuestra": [
+                *QUE_NO_DEMUESTRA,
+                *([FRASE_MARCOS] if marcos else []),
+                *([FRASE_TOPO] if topografia else []),
+            ],
             "relojes": copy.deepcopy(
                 contratos.cargar_json(salida / f"scene-config-v{max(rutas)}.json")["relojes"]
             ),
@@ -223,6 +264,11 @@ def _referencias(p: dict) -> dict[str, str]:
         ref[m] = "MARCO_LEVANTAMIENTO"
     for v in p.get("vinculos", []):
         ref[v] = "VINCULO_MARCOS"
+    for d in p.get("derivados_topo", []):
+        ref[d["archivo"]] = "DERIVADO_TOPO"
+        ref[d["salida"]] = ROL_SALIDA_TOPO[d["tipo"]]
+    for q in p.get("qa_control", []):
+        ref[q["archivo"]] = "QA_CONTROL"
     return ref
 
 
@@ -308,8 +354,55 @@ def _validar_marcos(carpeta: Path, p: dict) -> list[str]:
     return out
 
 
+def _validar_topografia(carpeta: Path, p: dict) -> list[str]:
+    """Derivados y QA de Topografía: contrato, coherencia de SHA/tipo/marco/es_fixture con el índice del paquete."""
+    out: list[str] = []
+    indice = {a["ruta"]: a for a in p["archivos"]}
+    ids_marcos = {contratos.cargar_json(carpeta / r).get("id") for r in p.get("marcos", [])}
+    mdt: dict[str, str] = {}  # sha256 del MDT -> marco_id de su derivado
+    for d in p.get("derivados_topo", []):
+        doc = contratos.cargar_json(carpeta / d["archivo"])
+        errs = contratos.errores("topo-derivative-1", doc)
+        out += [f"{d['archivo']}: {e}" for e in errs]
+        if errs:
+            continue
+        if doc["tipo"] != d["tipo"]:
+            out.append(f"{d['archivo']}: tipo {doc['tipo']} != {d['tipo']} declarado")
+        if doc["es_fixture"] != p["es_fixture"]:
+            out.append(f"{d['archivo']}: es_fixture del derivado difiere del del paquete")
+        if doc["salida"]["sha256"] != indice[d["salida"]]["sha256"]:
+            out.append(f"{d['archivo']}: salida.sha256 no coincide con {d['salida']} del índice")
+        if doc["salida"]["archivo"] != d["salida"].rsplit("/", 1)[-1]:
+            out.append(f"{d['archivo']}: salida.archivo no coincide con {d['salida']}")
+        if ids_marcos and doc["marco_id"] not in ids_marcos:
+            out.append(
+                f"{d['archivo']}: marco_id {doc['marco_id']} no está entre los marcos del paquete"
+            )
+        if doc["tipo"] == "MDT_COG":
+            mdt[doc["salida"]["sha256"]] = doc["marco_id"]
+    for q in p.get("qa_control", []):
+        doc = contratos.cargar_json(carpeta / q["archivo"])
+        errs = contratos.errores("qa-control-1", doc)
+        out += [f"{q['archivo']}: {e}" for e in errs]
+        if errs:
+            continue
+        if doc["estado"] != q["estado"]:
+            out.append(f"{q['archivo']}: estado {doc['estado']} != {q['estado']} declarado")
+        if doc["es_fixture"] != p["es_fixture"]:
+            out.append(f"{q['archivo']}: es_fixture del QA difiere del del paquete")
+        sha = doc["origen"]["mdt_sha256"]
+        if sha not in mdt:
+            out.append(
+                f"{q['archivo']}: su MDT (sha256 {sha[:12]}…) no está entre los derivados del paquete"
+            )
+        elif mdt[sha] != doc["marco_id"]:
+            out.append(f"{q['archivo']}: marco_id difiere del del derivado del MDT")
+    return out
+
+
 def _validar_contenido(carpeta: Path, p: dict) -> list[str]:
     out: list[str] = _validar_marcos(carpeta, p)
+    out += _validar_topografia(carpeta, p)
     numeros = [v["numero"] for v in p["versiones"]]
     if contratos.cargar_json(carpeta / p["versiones_json"]) != {"versiones": numeros}:
         out.append("versiones.json no coincide con `versiones`")

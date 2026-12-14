@@ -6,7 +6,11 @@ librería bajo prueba. Las coordenadas son valores FIXTURE arbitrarios; no repre
 
 from __future__ import annotations
 
+import json
 import struct
+from pathlib import Path
+
+import numpy as np
 
 # Bytes por registro de punto por formato (ASPRS LAS 1.4, tabla de formatos de punto).
 LONGITUD_REGISTRO = {0: 20, 1: 28, 2: 26, 3: 34, 6: 30, 7: 36, 8: 38}
@@ -176,3 +180,87 @@ def tiff_bytes(
     else:
         cab = marca + struct.pack(f"{o}HI", 42, inicio_ifd)
     return cab + n + cuerpo + siguiente + extras
+
+
+# --- Terreno sintético de forma cerrada (ADR 0034, T3) ---
+
+RUTA_TERRENO_FX = (
+    Path(__file__).resolve().parents[3] / "scripts" / "datos_fx" / "topo_terreno_fx.json"
+)
+
+
+def cargar_terreno_fx(ruta: Path | str = RUTA_TERRENO_FX) -> dict:
+    """Lee el terreno FIXTURE y exige que TODO parámetro `{valor, unidad, fuente}` esté rotulado FIXTURE.
+
+    Un parámetro numérico sin el rótulo FIXTURE (o sin fuente) levanta ValueError: nada de valores por defecto.
+    """
+    datos = json.loads(Path(ruta).read_text(encoding="utf-8"))
+    if datos.get("es_fixture") is not True:
+        raise ValueError("terreno: falta es_fixture=true")
+
+    def revisar(nodo, ruta_nodo):
+        if isinstance(nodo, dict):
+            if "valor" in nodo:
+                if nodo.get("fuente") != "FIXTURE":
+                    raise ValueError(f"terreno: parámetro sin rótulo FIXTURE en {ruta_nodo}")
+                if not nodo.get("unidad"):
+                    raise ValueError(f"terreno: parámetro sin unidad en {ruta_nodo}")
+                return
+            for k, v in nodo.items():
+                revisar(v, f"{ruta_nodo}/{k}")
+
+    for clave in ("semilla", "origen_e", "origen_n", "malla", "plano", "paraboloide"):
+        if clave not in datos:
+            raise ValueError(f"terreno: falta {clave}")
+        revisar(datos[clave], clave)
+    return datos
+
+
+def _v(bloque: dict, nombre: str) -> float:
+    return bloque[nombre]["valor"]
+
+
+def cota_plano(fx: dict, e: float, n: float) -> float:
+    """Cota exacta del plano (forma cerrada): z = z0 + sE·(E−E0) + sN·(N−N0)."""
+    p = fx["plano"]
+    return (
+        _v(p, "cota_origen")
+        + _v(p, "pendiente_e") * (e - fx["origen_e"]["valor"])
+        + _v(p, "pendiente_n") * (n - fx["origen_n"]["valor"])
+    )
+
+
+def cota_paraboloide(fx: dict, e: float, n: float) -> float:
+    """Cota exacta del paraboloide de revolución: z = zv + c·((E−Ec)² + (N−Nc)²)."""
+    p = fx["paraboloide"]
+    return _v(p, "cota_vertice") + _v(p, "curvatura") * (
+        (e - _v(p, "centro_e")) ** 2 + (n - _v(p, "centro_n")) ** 2
+    )
+
+
+def puntos_terreno(fx: dict, forma: str) -> list[tuple[float, float, float]]:
+    """Malla regular con desfase horizontal pseudoaleatorio (semilla FIXTURE) sobre la superficie exacta.
+
+    La cota es EXACTA en la posición desfasada: no hay ruido vertical. Misma semilla → mismos puntos.
+    """
+    if forma not in ("plano", "paraboloide"):
+        raise ValueError(f"forma desconocida: {forma}")
+    cota = cota_plano if forma == "plano" else cota_paraboloide
+    m = fx["malla"]
+    nx, ny = int(_v(m, "nx")), int(_v(m, "ny"))
+    paso, desfase = _v(m, "paso"), _v(m, "desfase_max")
+    rng = np.random.default_rng(int(fx["semilla"]["valor"]))
+    e0, n0 = fx["origen_e"]["valor"], fx["origen_n"]["valor"]
+    pts = []
+    for j in range(ny):
+        for i in range(nx):
+            de, dn = (rng.random(2) * 2.0 - 1.0) * desfase
+            e, n = e0 + i * paso + de, n0 + j * paso + dn
+            pts.append((e, n, cota(fx, e, n)))
+    return pts
+
+
+def las_terreno_bytes(fx: dict, forma: str, **kw) -> bytes:
+    """LAS 1.2 formato 2 con el terreno sintético. Determinista: misma semilla → mismos bytes."""
+    kw.setdefault("desplazamiento", (fx["origen_e"]["valor"], fx["origen_n"]["valor"], 0.0))
+    return las_bytes(puntos=puntos_terreno(fx, forma), **kw)

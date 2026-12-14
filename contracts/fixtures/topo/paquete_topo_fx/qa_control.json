@@ -1,0 +1,99 @@
+{
+  "schema": "jej.qa-control/1",
+  "id": "QA-38A8B417-A2369FD0",
+  "es_fixture": true,
+  "estado": "CALCULADO",
+  "motivo": null,
+  "marco_id": "FX-MARCO-4",
+  "marco_puntos_id": "FX-MARCO-4",
+  "origen": {
+    "mdt_sha256": "38a8b41754bcb22f0d319d77420d29ff737923adba2275a137c8a743ae9c368e",
+    "puntos_sha256": "a2369fd074fcb31107f83f3c63326687f49ee6ab2e00afb0d9c62298eb4e6236"
+  },
+  "metodo": {
+    "nombre": "RMSE_Z",
+    "muestreo": "CELDA_CONTENEDORA",
+    "referencia": "RMSE vertical de (cota MDT − cota de control) sobre puntos de comprobación independientes del ajuste; método de reporte según ASPRS Positional Accuracy Standards for Digital Geospatial Data, Ed. 2 v2 (solo la forma de calcular y reportar; sin sus umbrales) y estructura de informe de ISO 19157-1"
+  },
+  "parametros": [
+    {
+      "nombre": "tolerancia_rmse_mm",
+      "valor": 20.0,
+      "unidad": "mm",
+      "fuente": "FIXTURE"
+    },
+    {
+      "nombre": "puntos_comprobacion_min",
+      "valor": 4,
+      "unidad": "puntos",
+      "fuente": "FIXTURE"
+    }
+  ],
+  "ids_ajuste_declarados": [
+    "FX-A1"
+  ],
+  "puntos": [
+    {
+      "id": "FX-C0",
+      "rol": "COMPROBACION",
+      "e_m": 1004.3,
+      "n_m": 2005.2,
+      "cota_control_m": 10.318999999999999,
+      "estado": "EVALUADO",
+      "cota_mdt_m": 10.32829837499797,
+      "dz_mm": 9.298374997971592
+    },
+    {
+      "id": "FX-C1",
+      "rol": "COMPROBACION",
+      "e_m": 1008.7,
+      "n_m": 2011.1,
+      "cota_control_m": 10.657,
+      "estado": "EVALUADO",
+      "cota_mdt_m": 10.646154464987182,
+      "dz_mm": -10.84553501281782
+    },
+    {
+      "id": "FX-C2",
+      "rol": "COMPROBACION",
+      "e_m": 1012.4,
+      "n_m": 2006.6,
+      "cota_control_m": 10.751999999999997,
+      "estado": "EVALUADO",
+      "cota_mdt_m": 10.747807691448344,
+      "dz_mm": -4.192308551653312
+    },
+    {
+      "id": "FX-C3",
+      "rol": "COMPROBACION",
+      "e_m": 1015.1,
+      "n_m": 2015.9,
+      "cota_control_m": 11.073000000000002,
+      "estado": "EVALUADO",
+      "cota_mdt_m": 11.094814386283353,
+      "dz_mm": 21.814386283351084
+    },
+    {
+      "id": "FX-C4",
+      "rol": "COMPROBACION",
+      "e_m": 1006.0,
+      "n_m": 2014.4,
+      "cota_control_m": 10.588000000000003,
+      "estado": "EVALUADO",
+      "cota_mdt_m": 10.60195358941044,
+      "dz_mm": 13.953589410437672
+    }
+  ],
+  "resultado": {
+    "puntos_evaluados_adim": 5,
+    "rmse_z_mm": 13.358375385231247,
+    "sesgo_z_mm": 6.005701425457843,
+    "max_abs_dz_mm": 21.814386283351084,
+    "comparacion_tolerancia": "DENTRO_DE_LA_TOLERANCIA_DECLARADA"
+  },
+  "que_no_demuestra": [
+    "No demuestra que el control «cumpla» norma alguna: la tolerancia es la declarada con fuente o FIXTURE.",
+    "No demuestra exactitud absoluta ni que el marco esté validado ni que las cotas estén en el mismo datum vertical.",
+    "El RMSE solo describe los puntos de comprobación entregados; no se extrapola a todo el MDT."
+  ]
+}
