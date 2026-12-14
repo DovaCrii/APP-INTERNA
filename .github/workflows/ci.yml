@@ -69,8 +69,7 @@ jobs:
       - run: pixi run -e s1b test-py
       - run: pixi run -e s1b e2e
       - name: Migraciones desde cero en PostgreSQL
-        env:
-          DJANGO_SETTINGS_MODULE: config.settings.test
+        # `[activation.env]` de pixi fija DJANGO_SETTINGS_MODULE y pisaría un `env:` del paso: se pasa explícito.
         run: |
-          pixi run -e s1b python server/manage.py migrate --noinput
-          pixi run -e s1b python server/manage.py makemigrations --check --dry-run
+          pixi run -e s1b python server/manage.py migrate --noinput --settings=config.settings.test
+          pixi run -e s1b python server/manage.py makemigrations --check --dry-run --settings=config.settings.test
