@@ -1,3 +1,4 @@
+# Portado de AeroBim b7ded835434255c1bff86dbffa71ec873d92495e services/api/apps/documents/ifc.py (lectura de IfcMapConversion, IfcSite y _del_tipo tolerante a IFC2X3) — MIT © 2026 Cristóbal Muñoz — DovaCrii
 """Adaptador ifcopenshell: lee SOLO la georreferencia de un IFC (ADR 0033). Solo lectura de cabecera.
 
 ifcopenshell (LGPL) se importa aquí, en el worker, enlazado dinámicamente y nunca copiado (ADR 0010);
