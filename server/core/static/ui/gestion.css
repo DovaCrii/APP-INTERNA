@@ -637,8 +637,8 @@ th.col-id {
   .cajetin > .celda--estado {
     grid-column: 1 / -1;
   }
-  .secciones ul {
-    flex-direction: column;
+  .secciones a {
+    padding-inline: var(--esp-3);
   }
 }
 

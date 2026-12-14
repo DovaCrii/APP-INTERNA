@@ -289,3 +289,21 @@ for (const ancho of ANCHOS) {
     }
   });
 }
+
+// --- T9-12: a 360 px las pestañas ocupan a lo más 2 filas ---------------------------------------------------------------
+function filasDePestanas(page: Page): Promise<number> {
+  return page.evaluate(() => new Set([...document.querySelectorAll(".secciones a")].map((a) => Math.round(a.getBoundingClientRect().top))).size);
+}
+test("T9-12 360: las pestañas ocupan ≤ 2 filas; a 1280, una", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await entrar(page, ORIGEN);
+  expect(await filasDePestanas(page)).toBeLessThanOrEqual(2);
+  const d = await desborde(page);
+  expect(d.scrollWidth).toBeLessThanOrEqual(d.innerWidth);
+  // control negativo: con la columna de antes (flex-direction: column) ocupan 4 filas
+  await page.addStyleTag({ content: ".secciones ul { flex-direction: column !important; }" });
+  expect(await filasDePestanas(page)).toBe(4);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await entrar(page, ORIGEN);
+  expect(await filasDePestanas(page)).toBe(1);
+});
