@@ -31,7 +31,7 @@ La sección Topografía necesita convertir nubes (LAS/LAZ), terrenos (MDT), curv
 
 ## Estado de implementación
 Verificado el 2026-12-14 leyendo el código (ficha O-5). Hechos [H]; el ADR fija la dirección y esto es lo que existe.
-1. **Los jobs `topo_validar` y `topo_muestreo` no existen.** Ningún archivo de `server/` ni de `worker/` los nombra; tampoco existen `topo_copc`, `topo_mdt`, `topo_curvas` ni `aerogeo_ingerir` como código.
-2. **Ningún job de Topografía está registrado como tarea.** `worker/jej_worker/tasks.py` solo define `qa_changeset`.
+1. **Los jobs `topo_validar` y `topo_muestreo` no existen.** Ningún archivo de `server/` ni de `worker/` los nombra. Sí existen como módulos del worker `topo_copc`, `topo_mdt`, `topo_curvas`, `topo_volumen`, `topo_qa` y `aerogeo_ingerir` (`worker/jej_worker/`), con pruebas en `server/tests/topo/`; `topo_volumen` y `topo_qa` no figuraban en la Decisión 1.
+2. **Ningún job de Topografía está registrado como tarea.** `worker/jej_worker/tasks.py` solo define `qa_changeset` (`@task`, diseño); los módulos de Topografía no se encolan con `django.tasks`.
 3. **Estados:** el código usa PENDIENTE, EN_CURSO, TERMINADO y FALLIDO (`DerivadoTopo.ESTADOS`), no EN_COLA, EN_PROCESO ni OBSOLETO. La Decisión 7 quedó conciliada arriba.
 4. **Tipos y marco del derivado:** `DerivadoTopo.TIPOS` es COPC, MDT_COG, CURVAS, VOLUMEN y QA, y no coincide con el enum de `contracts/schemas/topo-derivative-1.schema.json` (COPC, MDT_COG, CURVAS, MUESTREO). Además `DerivadoTopo` no guarda `marco_id` (la Decisión 4 pide que todo derivado lo herede del levantamiento). Alinear tipos y marco es una tarea pendiente; tocar el contrato requiere aprobación humana.
