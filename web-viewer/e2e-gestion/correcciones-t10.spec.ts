@@ -109,3 +109,39 @@ test("T10-2 1280: el cajetín sigue en 2 filas × 5 celdas, con las certezas en 
   ]);
   for (const fila of m.filas) expect(Math.abs(fila[4].derecha - m.derechaCajetin)).toBeLessThanOrEqual(1);
 });
+
+// --- T10-4: GrayText del botón deshabilitado, comparado con una sonda en la misma página (sin RGB fijo) ---------------------
+// (T9-14 ya compara con la sonda; aquí el control negativo es el pedido por la revisión: servir gestion.css sin `color: GrayText`.)
+async function medirGrayText(page: Page) {
+  return page.evaluate(() => {
+    const sonda = document.createElement("span");
+    sonda.style.color = "GrayText";
+    document.body.append(sonda);
+    const gris = getComputedStyle(sonda).color;
+    sonda.remove();
+    const b = document.querySelector<HTMLElement>(".boton[aria-disabled='true']")!;
+    return { gris, color: getComputedStyle(b).color };
+  });
+}
+
+test("T10-4 forced-colors: el color de «Abrir en el visor» deshabilitado es el de la sonda GrayText; sin `color: GrayText` en la hoja deja de serlo", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await entrar(page, ORIGEN);
+  const m = await medirGrayText(page);
+  expect(m.color).toBe(m.gris);
+
+  // control negativo: la misma hoja servida sin la declaración `color: GrayText`
+  let quitadas = 0;
+  await page.route("**/static/ui/gestion.css*", async (route) => {
+    const resp = await route.fetch();
+    const css = (await resp.text()).replace(/(\[aria-disabled="true"\],\s*button:disabled\s*\{\s*)color:\s*GrayText;/g, () => {
+      quitadas++;
+      return "$1";
+    });
+    await route.fulfill({ response: resp, body: css });
+  });
+  await entrar(page, ORIGEN);
+  expect(quitadas, "la hoja debía contener la declaración").toBe(1);
+  const sin = await medirGrayText(page);
+  expect(sin.color).not.toBe(sin.gris);
+});
