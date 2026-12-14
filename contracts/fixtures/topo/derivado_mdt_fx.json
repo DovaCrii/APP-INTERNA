@@ -1,0 +1,39 @@
+{
+  "schema": "jej.topo-derivative/1",
+  "id": "FX-DER-MDT-1",
+  "es_fixture": true,
+  "tipo": "MDT_COG",
+  "origen": {
+    "sha256": "aa58d899daecfb3a57f33b058422e2aeeb89b1a1b1860436a43aec57d88be41f",
+    "nombre": "terreno_paraboloide_fx.las"
+  },
+  "marco_id": "FX-MARCO-1",
+  "estado": "DERIVADO",
+  "herramienta": {
+    "nombre": "FIXTURE-gdal",
+    "version": "FIXTURE-0"
+  },
+  "parametros": [
+    {
+      "nombre": "resolucion",
+      "valor": 1.0,
+      "unidad": "m",
+      "fuente": "FIXTURE"
+    },
+    {
+      "nombre": "metodo_interpolacion",
+      "valor": "FIXTURE-metodo",
+      "unidad": "adim",
+      "fuente": "FIXTURE"
+    }
+  ],
+  "salida": {
+    "archivo": "mdt_fx.tif",
+    "sha256": "2162a95e8a5693b9e85f18b3c1eff8931677c28acf23fd040754f0a357b40b4b",
+    "formato": "COG"
+  },
+  "que_no_demuestra": [
+    "No demuestra exactitud absoluta ni que el marco esté validado.",
+    "No es una declaración: solo una persona declara."
+  ]
+}
