@@ -148,7 +148,7 @@ def test_coordenada_ida_y_vuelta_exacta_con_la_copia_tecnica():
         )  # la copia exacta no depende de la lectura
         lectura = __import__("core.formato", fromlist=["x"]).coordenada(x)
         assert (
-            abs(leer_decimal(lectura) - x) <= 0.0005 + 1e-9
+            abs(leer_decimal(lectura.replace("−", "-")) - x) <= 0.0005 + 1e-9
         )  # redondeo a 3 decimales; sin miles se lee de vuelta
 
 
