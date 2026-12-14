@@ -167,6 +167,12 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 | dN (mm) | Residuo en N, en milímetros | Error N |
 | dH (mm) | Residuo vertical, en milímetros | Error H |
 | Residuo 2D (mm) | Residuo horizontal, en milímetros | Error 2D |
+| RMS de ajuste 2D | Raíz del error cuadrático medio horizontal de los puntos de ajuste, en milímetros | Error medio 2D |
+| RMS de ajuste H | Raíz del error cuadrático medio vertical de los puntos de ajuste, en milímetros | Error medio H |
+| Comprobación independiente, máx. 2D | Mayor residuo horizontal entre los puntos de comprobación, en milímetros | Peor caso |
+| Tolerancia 2D | Tolerancia horizontal declarada, con su fuente | Límite 2D |
+| Tolerancia vertical | Tolerancia vertical declarada, con su fuente | Límite vertical |
+| Tolerancia | Tolerancia de la comprobación declarada, con su fuente | Límite |
 | Resultado | Comparación del punto de comprobación con la tolerancia declarada | Veredicto |
 | SHA de salida | Huella del archivo generado por un derivado | Hash de salida |
 | Actualizado | Fecha y hora de la última actualización (hora de Chile) | Modificado |

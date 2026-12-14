@@ -497,6 +497,16 @@ button:disabled:hover {
   margin: 0;
   min-inline-size: 0;
 }
+/* magnitud · valor · fuente o base: cada grupo es una fila de la rejilla de tres columnas */
+.lista-datos--fuente {
+  grid-template-columns: max-content max-content minmax(0, 1fr);
+}
+.lista-datos--fuente > div {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
 
 /* ---- tablas ---- */
 .tabla-region {

@@ -310,6 +310,32 @@ def test_t9_7_con_la_tolerancia_superada_aparece_la_ficha_error(sembrado):
     assert 'data-nivel="error"' in html and "Dentro de la tolerancia" not in html
 
 
+def test_t9_10_magnitudes_de_control_en_lista_de_datos_sin_textos_mal_formados(client, sembrado):
+    html = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["origen"], pestana="control"))
+        .content.decode()
+    )
+    assert re.search(r"\(\d+ puntos?\b", html) is None  # sin paréntesis de conteo pegados al texto
+    assert not re.search(r"\(1 puntos\)", html)
+    assert not re.search(r"fuente: [^)]*: ", html)
+    assert "fuente:" not in html
+    assert html.count('class="lista-datos lista-datos--fuente"') == 1
+    texto = _texto_visible(html)
+    for dt in ("RMS de ajuste 2D", "RMS de ajuste H", "Tolerancia 2D", "Tolerancia vertical"):
+        assert re.search(rf"<dt>{dt}</dt><dd class=\"num\">[\d.,]+ mm</dd><dd class=\"muted\">\S", html), dt
+    assert re.search(r"\d+ puntos? de ajuste", texto) and re.search(r"\d+ puntos? de comprobación", texto)
+
+
+def test_t9_10_plural_correcto_con_un_solo_punto():
+    from django.template import Context, Template
+
+    plantilla = Template("{% load gestion %}{{ n }} punto{{ n|pluralize }} de ajuste")
+    assert plantilla.render(Context({"n": 1})) == "1 punto de ajuste"
+    assert plantilla.render(Context({"n": 4})) == "4 puntos de ajuste"
+    assert plantilla.render(Context({"n": 1})) != "1 puntos de ajuste"  # control negativo
+
+
 # --- estructura, glosario y reglas de estilo -----------------------------------------------------------
 def test_pestanas_implementadas_solo_y_una_activa(client, sembrado):
     for p in PESTANAS:
