@@ -45,6 +45,13 @@ El usuario delegó estas decisiones en la recomendación del asistente; quedan r
 - **Variante de OpenFOAM para el spike H7:** openfoam.org v14 en WSL2 (GPLv3, proceso separado). Se reevalúa la variante ESI solo si se consigue licencia para betaSigmaSlurryFoam (que apunta a ESI).
 - **`PARTIR_TRAMO`:** se recomienda aprobarlo como operación de `changeset/1`, pero no se toca el contrato todavía: Opus redacta su ficha después de la revisión integral (ola A) y el usuario aprueba el cambio concreto.
 
+## Decisiones del usuario sobre AeroBim y despliegue (2026-12-10)
+- D2: permiso concedido para reutilizar código de los repos Aero* (MIT a nombre del usuario) cuando se necesite, con nota de procedencia.
+- D3: pruebas primero en local con datos sintéticos; solo al final se mueve al servidor.
+- D6: aprobado el contrato `project-package/1` (se crea en el encargo del MVP).
+- D1: el servidor es la VM p340 donde corre AeroBim hoy; al terminar todo, AeroBim se retira de ahí y esta app queda en línea desde ese equipo. El retiro es destructivo: requiere respaldo, ventana, plan de reversa y confirmación explícita del usuario en ese momento. Ficha revisada de Opus pendiente.
+(Rescatado el 2026-12-14 desde un cambio sin commit en la raíz; no estaba en `main`. Las etiquetas D1/D2/D3/D6 son las de esa fecha y no coinciden con las D1–D9 aprobadas el 2026-12-14.)
+
 ## Pendiente del usuario
 - Validar la tolerancia FIXTURE `c1_tol_pos_mm` = 10 mm de la comparación C1 del visor v2 (`scripts/datos_fx/c1_tolerancia_fx.json`); la revisión de diseño del visor v2 por Opus sigue pendiente (se hará sobre v3).
 - Revisión independiente de encargo-11-mvp-base (H7/H8, comentarios en código; valores sin cambiar): `CRONOGRAMA_MAX_VINCULOS` (200000), `DATA_UPLOAD_MAX_MEMORY_SIZE` (4 MiB) y `JEJ_REGISTRO_TAMANO_MAX_BYTES` (200 MiB, fuente AeroBim) son política operativa, decisión pendiente (FIXTURE) del usuario. `ESCALA_MIN/MAX` (0,9 a 1,1; fuente `georeference/1`), degeneración y `tol_abs_mm` de `vinculo.py` son umbrales numéricos, no de ingeniería.
