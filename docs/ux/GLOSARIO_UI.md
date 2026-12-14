@@ -126,11 +126,12 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 | Datum vertical | Cota declarada | Cota base |
 | Unidad | Unidad lineal declarada (m o mm) | Escala |
 | Declaró | Persona que declaró la georreferencia | Autor |
-| Registrado | Fecha y hora de la declaración (hora de Chile) | Creado |
+| Declarado el | Fecha y hora de la declaración de la georreferencia (hora de Chile); etiqueta del cajetín | Creado |
+| Registrado | Fecha y hora en que se registró una versión del marco (columna del historial; hora de Chile) | Creado |
 | Resumen | Sección: etapas y avisos | Inicio |
 | Control | Sección: puntos de control | Verificación |
 | Derivados | Sección: productos de procesamiento, con filtro por estado | Salidas |
-| Ficha técnica | Datos del archivo y de su registro | Metadatos |
+| Ficha técnica | Retirada del detalle del levantamiento en T9 (duplicaba el cajetín); el término se conserva por compatibilidad | Metadatos |
 | Puntos de control | Tabla de puntos con coordenadas E, N, EL en m y residuos en mm | Puntos de referencia |
 | Historial del marco | Versiones del marco, la vigente primero | Bitácora |
 | Qué no demuestra | Límites de lo que muestra la pantalla | Descargo |

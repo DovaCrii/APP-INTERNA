@@ -241,7 +241,7 @@ def test_cajetin_muestra_sha_truncado_y_completo_en_el_documento():
 
 def test_cajetin_sin_dato_literal_cuando_el_marco_no_trae_el_valor():
     html = _texto_visible(_cajetin(_lev(), _marco()))
-    for etiqueta in ("EPSG declarado", "Datum vertical", "Unidad", "Declaró", "Registrado"):
+    for etiqueta in ("EPSG declarado", "Datum vertical", "Unidad", "Declaró", "Declarado el"):
         assert re.search(rf"{etiqueta} sin dato", html), etiqueta
     assert "nan" not in html.lower().split()
 
@@ -263,7 +263,7 @@ def test_cajetin_declaracion_y_unidad_salen_del_marco():
     )
     html = _texto_visible(_cajetin(_lev(), marco))
     assert "EPSG declarado 987654" in html and "Unidad m" in html
-    assert "Registrado 12-12-2026 10:41" in html  # 13:41Z -> hora de Chile en verano (UTC-3)
+    assert "Declarado el 12-12-2026 10:41" in html  # 13:41Z -> hora de Chile en verano (UTC-3)
 
 
 def test_vacio_y_error_son_parciales_simples():

@@ -37,7 +37,6 @@
 :root {
   /* medidas de composición de gestión (no son tokens de color ni valores de ingeniería) */
   --w-pagina: 80rem;
-  --w-aside: 20rem;
   --w-prosa: 72ch;
   --w-franja: 6px;
   --w-celda: 12rem;
@@ -256,6 +255,10 @@ main {
   gap: var(--esp-2);
   justify-items: start;
 }
+.meta {
+  font-size: var(--fs-12);
+  color: var(--text-muted);
+}
 .motivo {
   font-size: var(--fs-12);
   color: var(--text-muted);
@@ -451,12 +454,16 @@ button:disabled:hover {
   border-block-end-color: var(--tab-activa);
 }
 
-/* ---- cuerpo: principal + ficha técnica ---- */
+/* rótulo visible de una sección secundaria: igual que el dt del cajetín */
+.rotulo {
+  font-size: var(--fs-12);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+/* ---- cuerpo: una sola columna (la ficha técnica se eliminó: duplicaba el cajetín) ---- */
 .cuerpo {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--w-aside);
-  gap: var(--esp-6);
-  align-items: start;
+  min-inline-size: 0;
 }
 .cuerpo > * {
   min-inline-size: 0;
@@ -475,12 +482,6 @@ button:disabled:hover {
   gap: var(--esp-2) var(--esp-5);
   padding-block-end: var(--esp-2);
   border-block-end: 1px solid var(--divisor);
-}
-.ficha {
-  display: grid;
-  gap: var(--esp-3);
-  padding-inline-start: var(--esp-4);
-  border-inline-start: 1px solid var(--divisor);
 }
 .lista-datos {
   display: grid;
@@ -611,17 +612,6 @@ th.col-id {
 @media (min-width: 60rem) {
   .cajetin {
     grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-}
-@media (max-width: 60rem) {
-  .cuerpo {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .ficha {
-    padding-inline-start: 0;
-    padding-block-start: var(--esp-4);
-    border-inline-start: 0;
-    border-block-start: 1px solid var(--divisor);
   }
 }
 @media (max-width: 40rem) {

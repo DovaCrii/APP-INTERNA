@@ -106,3 +106,36 @@ test("T9-3 360: Georreferencia y Procedencia ocupan todo el ancho del cajetín; 
   const d = await desborde(page);
   expect(d.scrollWidth).toBeLessThanOrEqual(d.innerWidth);
 });
+
+// --- T9-4 y T9-5: sin aside; «Qué no demuestra» visible ------------------------------------------------------------
+test("T9-4 1280: la tabla de control mide al menos 1240 px (sin columna lateral)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await entrar(page, `${ORIGEN}?pestana=control`);
+  const w = await page.locator(".tabla-region").first().evaluate((e) => e.getBoundingClientRect().width);
+  expect(w).toBeGreaterThanOrEqual(1240);
+  expect(await page.locator("aside").count()).toBe(0);
+  // control negativo: con una columna lateral de 20rem (la rejilla anterior) la tabla mediría menos de 1240
+  await page.addStyleTag({ content: ".cuerpo { display: grid !important; grid-template-columns: minmax(0, 1fr) 20rem !important; }" });
+  expect(await page.locator(".tabla-region").first().evaluate((e) => e.getBoundingClientRect().width)).toBeLessThan(1240);
+});
+
+for (const ancho of ANCHOS) {
+  test(`T9-5 ${ancho}: «Qué no demuestra» es un rótulo visible (no solo para lectores de pantalla)`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    await entrar(page, ORIGEN);
+    const h = page.locator("#h-qnd");
+    await expect(h).toBeVisible();
+    const r = await h.evaluate((e) => {
+      const b = e.getBoundingClientRect();
+      const s = getComputedStyle(e);
+      return { w: b.width, h: b.height, pos: s.position, size: s.fontSize };
+    });
+    expect(r.pos).toBe("static");
+    expect(r.w).toBeGreaterThan(40);
+    expect(r.h).toBeGreaterThan(10);
+    expect(r.size).toBe("12px");
+    // control negativo: la clase de solo lectores lo deja en 1×1 px
+    await h.evaluate((e) => e.classList.add("solo-lectores"));
+    expect((await h.boundingBox())!.width).toBeLessThanOrEqual(1);
+  });
+}

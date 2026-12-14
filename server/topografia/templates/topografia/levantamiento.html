@@ -14,6 +14,7 @@
   <div class="encabezado">
     <div class="titulo">
       <h1>Levantamiento: {{ lev.nombre }}</h1>
+      <p class="meta">Subido por {{ creado_por }} · {{ lev.creado_en|fecha_cl }}</p>
       {% if lev.archivado %}<p class="aviso">Archivado el {{ lev.archivado_en|fecha_cl }}. Motivo: {{ lev.motivo_archivo }}</p>{% endif %}
     </div>
     <div class="acciones">
@@ -28,7 +29,7 @@
   </section>
 
   <section aria-labelledby="h-qnd" class="seccion">
-    <h2 id="h-qnd" class="solo-lectores">Qué no demuestra</h2>
+    <h2 id="h-qnd" class="rotulo">Qué no demuestra</h2>
     <ul class="prosa muted">
       {% for frase in que_no_demuestra %}<li>{{ frase }}</li>{% endfor %}
     </ul>
@@ -54,16 +55,6 @@
         {% include "topografia/_derivados.html" %}
       {% endif %}
     </div>
-
-    <aside class="ficha" aria-labelledby="h-ficha">
-      <h2 id="h-ficha">Ficha técnica</h2>
-      <dl class="lista-datos">
-        <dt>Tipo</dt><dd>{{ celdas.0.valor }}</dd>
-        <dt>Marco vigente</dt><dd>{% if marco %}versión {{ marco.version }} <span class="mono">{{ marco.marco_id }}</span>{% else %}sin dato{% endif %}</dd>
-        <dt>Subido por</dt><dd>{{ creado_por }}</dd>
-        <dt>Registrado</dt><dd>{{ lev.creado_en|fecha_cl }}</dd>
-      </dl>
-    </aside>
   </div>
 </div>
 {% endblock %}

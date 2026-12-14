@@ -160,6 +160,46 @@ def test_las_celdas_con_estado_llevan_la_clase_que_las_ensancha_en_pantalla_ango
     assert re.search(r'<div class="celda--estado no-verificado">\s*<dt>Georreferencia<', html)
 
 
+def _dt_y_th_fila(html: str) -> list[str]:
+    return [
+        _texto_visible(m)
+        for m in re.findall(r"<dt\b[^>]*>(.*?)</dt>", html, re.S)
+    ]
+
+
+@pytest.mark.parametrize("pestana", PESTANAS)
+def test_t9_4_sin_ficha_tecnica_y_sin_etiquetas_duplicadas_con_el_cajetin(
+    client, sembrado, pestana
+):
+    html = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["origen"], pestana=pestana))
+        .content.decode()
+    )
+    assert "<aside" not in html and "Ficha técnica" not in html
+    dts = _dt_y_th_fila(html)
+    for etiqueta in ("Tipo", "Marco vigente", "Declarado el", "Registrado", "Subido por"):
+        assert dts.count(etiqueta) <= 1, (pestana, etiqueta)
+    # línea .meta bajo el título (el seed no fija «creado_por»: se lee «sin dato», no un valor inventado)
+    assert re.search(r'<p class="meta">Subido por (sin dato|fx-\w+) · \d\d-\d\d-\d{4}', html)
+    assert dts.count("Declarado el") == 1 and "Registrado" not in dts
+
+
+def test_t9_4_control_negativo_el_detector_de_duplicados_funciona():
+    assert _dt_y_th_fila("<dl><dt>Tipo</dt><dd>a</dd><dt>Tipo</dt><dd>b</dd></dl>").count("Tipo") == 2
+
+
+@pytest.mark.parametrize("pestana", PESTANAS)
+def test_t9_5_que_no_demuestra_es_un_rotulo_visible(client, sembrado, pestana):
+    html = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["origen"], pestana=pestana))
+        .content.decode()
+    )
+    assert re.search(r'<h2 id="h-qnd" class="rotulo">Qué no demuestra</h2>', html)
+    assert not re.search(r'class="solo-lectores">Qué no demuestra<', html)
+
+
 # --- derivados y filtro --------------------------------------------------------------------------------
 def test_filtro_por_estado_anuncia_1_de_4(client, sembrado):
     html = (

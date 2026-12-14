@@ -142,7 +142,7 @@ def celdas_cajetin(lev: Levantamiento, marco: MarcoLevantamiento | None) -> list
         {"etiqueta": "Datum vertical", "valor": vertical},
         {"etiqueta": "Unidad", "valor": _valor(unidad)},
         {"etiqueta": "Declaró", "valor": persona_legible(decl.get("persona"))},
-        {"etiqueta": "Registrado", "valor": formato.fecha_hora_cl(decl.get("fecha"))},
+        {"etiqueta": "Declarado el", "valor": formato.fecha_hora_cl(decl.get("fecha"))},
     ]
 
 
