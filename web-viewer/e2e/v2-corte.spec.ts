@@ -25,6 +25,24 @@ async function pickear6(page: any): Promise<number> {
   return n;
 }
 
+/** Clic de usuario sobre el lienzo (ficha flaky 2026-12-14, T4): antes de pulsar comprueba que en (x,y) el elemento superior sea `#lienzo`; si no, falla diciendo qué lo tapa. */
+async function clicEnLienzo(page: any, s: { x: number; y: number }) {
+  const encima = () =>
+    page.evaluate(([x, y]: number[]) => {
+      const e = document.elementFromPoint(x, y);
+      return e ? `${e.tagName.toLowerCase()}${e.id ? "#" + e.id : ""}${e.className && typeof e.className === "string" ? "." + e.className.trim().split(/\s+/).join(".") : ""}` : "(nada)";
+    }, [s.x, s.y]);
+  await expect
+    .poll(async () => (await encima()).includes("#lienzo"), {
+      message: `en (${s.x.toFixed(0)}, ${s.y.toFixed(0)}) el clic no llega al lienzo`,
+    })
+    .toBe(true)
+    .catch(async (e: Error) => {
+      throw new Error(`${e.message}; elemento encima del lienzo: ${await encima()}`);
+    });
+  await page.mouse.click(s.x, s.y);
+}
+
 async function medirS01(page: any) {
   await hook(page, "enfocar", "FX-L1-S01");
   await tecla(page, "M");
@@ -65,21 +83,23 @@ test("T4 D7: con el corte activo el picking y el snap ignoran lo que queda fuera
   await abrir(page, "linea=FX-L1&v=1&pieza=FX-L1-S01");
   await tab(page, "Corte").click();
   await page.locator("#corte-ajustar").click();
+  await expect.poll(async () => (await hook<any>(page, "corte")).planos).toBe(6);
   // dentro: S01 sigue pickeable
-  await page.keyboard.press("Escape");
+  await tecla(page, "Escape"); // con el foco en #lienzo, como lo haría un usuario
+  expect((await estado(page)).seleccion).toEqual([]);
   await hook(page, "enfocar", "FX-L1-S01");
   const dentro = await aPantalla(page, await hook<number[]>(page, "centroElemento", "FX-L1-S01"));
-  await page.mouse.click(dentro.x, dentro.y);
+  await clicEnLienzo(page, dentro);
   expect((await estado(page)).seleccion).toEqual(["FX-L1-S01"]);
   // fuera: S05 (no está en la caja) no se selecciona
   await hook(page, "enfocar", "FX-L1-S05");
   const fuera = await aPantalla(page, await hook<number[]>(page, "centroElemento", "FX-L1-S05"));
-  await page.mouse.click(fuera.x, fuera.y);
+  await clicEnLienzo(page, fuera);
   expect((await estado(page)).seleccion).toEqual([]);
   // snap/medición: un clic sobre la zona recortada no crea medición
   await tecla(page, "M");
-  await page.mouse.click(fuera.x, fuera.y);
-  await page.mouse.click(fuera.x + 20, fuera.y);
+  await clicEnLienzo(page, fuera);
+  await clicEnLienzo(page, { x: fuera.x + 20, y: fuera.y });
   expect((await hook<any>(page, "mediciones")).lista).toHaveLength(0);
   await tecla(page, "M");
   // apagar: vuelve a pickearse S05 (medir llevó el inspector a Medición: se vuelve a la pestaña Corte)
@@ -88,7 +108,7 @@ test("T4 D7: con el corte activo el picking y el snap ignoran lo que queda fuera
   expect((await hook<any>(page, "corte")).planos).toBe(0);
   await hook(page, "enfocar", "FX-L1-S05");
   const s5 = await aPantalla(page, await hook<number[]>(page, "centroElemento", "FX-L1-S05"));
-  await page.mouse.click(s5.x, s5.y);
+  await clicEnLienzo(page, s5);
   expect((await estado(page)).seleccion).toEqual(["FX-L1-S05"]);
 });
 
