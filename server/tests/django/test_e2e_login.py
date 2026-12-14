@@ -40,12 +40,33 @@ def test_produccion_no_lee_el_flag_ni_con_la_variable_de_entorno(monkeypatch):
     assert "E2E_LOGIN" not in fuente and "JEJ_E2E_LOGIN" not in fuente
 
 
+_MODULOS_AJUSTES = ("config.settings.base", "config.settings.local", "config.settings.e2e")
+
+
 def _cargar_e2e():
-    sys.modules.pop("config.settings.e2e", None)
+    # `e2e` hace `from .local import *` y `local` hereda de `base`, que construye DATABASES desde el entorno:
+    # se recargan los tres para que lean el motor del entorno actual de la prueba.
+    for nombre in _MODULOS_AJUSTES:
+        sys.modules.pop(nombre, None)
     return importlib.import_module("config.settings.e2e")
 
 
-def test_e2e_py_exige_la_variable_y_fuerza_debug_y_base_propia(monkeypatch):
+@pytest.fixture
+def limpiar_modulos_e2e():
+    """Restaura los módulos de ajustes originales al terminar, para no arrastrar el motor fijado por la prueba."""
+    previos = {n: sys.modules.get(n) for n in _MODULOS_AJUSTES}
+    yield
+    for nombre, modulo in previos.items():
+        if modulo is None:
+            sys.modules.pop(nombre, None)
+        else:
+            sys.modules[nombre] = modulo
+
+
+def test_e2e_py_exige_la_variable_y_fuerza_debug_y_base_propia(monkeypatch, limpiar_modulos_e2e):
+    monkeypatch.setenv(
+        "JEJ_DB_ENGINE", "sqlite"
+    )  # independiente del motor del entorno (p. ej. job linux-pg)
     monkeypatch.delenv("JEJ_E2E_LOGIN", raising=False)
     with pytest.raises(ImproperlyConfigured):
         _cargar_e2e()
@@ -56,6 +77,27 @@ def test_e2e_py_exige_la_variable_y_fuerza_debug_y_base_propia(monkeypatch):
         assert str(m.DATABASES["default"]["NAME"]).endswith("e2e.sqlite3")
     finally:
         sys.modules.pop("config.settings.e2e", None)
+
+
+def test_e2e_py_se_niega_con_postgresql_aunque_la_variable_este_activa(
+    monkeypatch, limpiar_modulos_e2e
+):
+    """Control negativo del candado: el servidor E2E nunca corre sobre una base compartida."""
+    monkeypatch.setenv("JEJ_E2E_LOGIN", "1")
+    monkeypatch.setenv("JEJ_DB_ENGINE", "postgresql")
+    # Configuración PostgreSQL completa (valores de prueba): el rechazo debe venir del candado de e2e.py, no de db.py.
+    for k, v in {
+        "JEJ_DB_NAME": "x",
+        "JEJ_DB_USER": "x",
+        "JEJ_DB_HOST": "127.0.0.1",
+        "JEJ_DB_PASSWORD": "x-solo-prueba",
+        "JEJ_DB_SSLMODE": "require",
+        "JEJ_DB_POOL_MIN": "1",
+        "JEJ_DB_POOL_MAX": "2",
+    }.items():
+        monkeypatch.setenv(k, v)
+    with pytest.raises(ImproperlyConfigured, match="solo usa SQLite propio"):
+        _cargar_e2e()
 
 
 @pytest.fixture

@@ -3,6 +3,7 @@ pythonpath = ["server", "worker"]
 DJANGO_SETTINGS_MODULE = "config.settings.test"
 markers = [
   "e2e: pruebas de flujo completo en proceso",
+  "pg: requiere PostgreSQL (JEJ_DB_ENGINE=postgresql); se omite si el motor es SQLite",
   "on_commit_real: conserva transaction.on_commit real (no ejecuta de inmediato)",
 ]
 filterwarnings = [

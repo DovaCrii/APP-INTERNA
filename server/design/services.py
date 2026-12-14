@@ -15,7 +15,7 @@ from __future__ import annotations
 from accounts import roles as matriz
 from accounts.models import Membership
 from core import audit
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.utils import timezone
 from jej_kernel import canonico
@@ -210,6 +210,12 @@ def rechazar(cs, revisor, motivo, version_esperada):
     return cs
 
 
+def _bloquear_linea(line_id):
+    """Serializa las publicaciones de una línea (SELECT ... FOR UPDATE). En SQLite no hace nada
+    (el bloqueo de escritura de la BD ya serializa); en PostgreSQL evita el IntegrityError (S1b)."""
+    Line.objects.select_for_update().get(pk=line_id)
+
+
 @transaction.atomic
 def publicar(cs, usuario, version_esperada):
     cs.refresh_from_db()
@@ -220,24 +226,30 @@ def publicar(cs, usuario, version_esperada):
     else:
         _exigir_rol(usuario, cs.line.project, PERMISOS["publicar"], "publicar")
     _qa_vigente(cs)
+    _bloquear_linea(cs.line_id)
     vigente = DesignVersion.objects.filter(line=cs.line, estado="VIGENTE").first()
     if cs.base_version_id != (vigente.pk if vigente else None):
         raise BaseDesactualizada("la base ya no es la versión vigente (sin rebase en el encargo 1)")
     _transicionar(cs, version_esperada, "APROBADO", "PUBLICADO")
     ultimo = DesignVersion.objects.filter(line=cs.line).order_by("-numero").first()
-    if vigente:
-        vigente.estado = "OBSOLETA"
-        vigente.save(update_fields=["estado"])
-    dv = DesignVersion.objects.create(
-        line=cs.line,
-        numero=(ultimo.numero + 1) if ultimo else 1,
-        estado="VIGENTE",
-        route_model=cs.route_model_resultante,
-        route_sha256=cs.route_sha256,
-        canonico_version=cs.canonico_version,
-        changeset=cs,
-        publicada_por=usuario,
-    )
+    try:
+        # Savepoint propio: un IntegrityError residual no deja rota la transacción envolvente.
+        with transaction.atomic():
+            if vigente:
+                vigente.estado = "OBSOLETA"
+                vigente.save(update_fields=["estado"])
+            dv = DesignVersion.objects.create(
+                line=cs.line,
+                numero=(ultimo.numero + 1) if ultimo else 1,
+                estado="VIGENTE",
+                route_model=cs.route_model_resultante,
+                route_sha256=cs.route_sha256,
+                canonico_version=cs.canonico_version,
+                changeset=cs,
+                publicada_por=usuario,
+            )
+    except IntegrityError as e:
+        raise BaseDesactualizada("otra publicación simultánea ganó sobre la misma línea") from e
     audit.registrar(
         "DESIGNVERSION_PUBLICADA",
         "DesignVersion",

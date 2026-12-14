@@ -36,3 +36,48 @@ jobs:
           path: web-viewer/test-results/
           retention-days: 14 # FIXTURE operativo (ficha flaky 2026-12-14)
           if-no-files-found: ignore
+
+  linux-pg:
+    # Paridad con producción (ADR 0002): PostgreSQL con pool. Ejecuta las pruebas Python (incluye las
+    # marcadas `pg`), los E2E de Django y las migraciones desde cero en PostgreSQL.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: jej
+          POSTGRES_PASSWORD: jej-ci-solo-pruebas
+          POSTGRES_DB: jej
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U jej"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      JEJ_DB_ENGINE: postgresql
+      JEJ_DB_NAME: jej
+      JEJ_DB_USER: jej
+      JEJ_DB_PASSWORD: jej-ci-solo-pruebas
+      JEJ_DB_HOST: 127.0.0.1
+      JEJ_DB_PORT: "5432"
+      # Valores solo de CI (contenedor en loopback, sin TLS): el pool lo fija esta CI, no el código.
+      JEJ_DB_SSLMODE: require
+      JEJ_DB_SSLMODE_TEST: disable
+      JEJ_DB_POOL_MIN: "2"
+      JEJ_DB_POOL_MAX: "10"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: prefix-dev/setup-pixi@v0.8.1
+        with:
+          locked: true
+          # psycopg y psycopg-pool solo existen en el feature s1b (pixi.toml); el entorno por defecto no los trae.
+          environments: s1b
+      - run: pixi run -e s1b test-py
+      - run: pixi run -e s1b e2e
+      - name: Migraciones desde cero en PostgreSQL
+        # `[activation.env]` de pixi fija DJANGO_SETTINGS_MODULE y pisaría un `env:` del paso: se pasa explícito.
+        run: |
+          pixi run -e s1b python server/manage.py migrate --noinput --settings=config.settings.test
+          pixi run -e s1b python server/manage.py makemigrations --check --dry-run --settings=config.settings.test

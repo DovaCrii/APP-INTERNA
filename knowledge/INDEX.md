@@ -7,7 +7,10 @@ Mapa de dónde está cada cosa. No se copia contenido de `docs/`: se enlaza. La 
 | Estado vivo: qué está confirmado, propuesto y pendiente; línea base de pruebas | `knowledge/ESTADO.md` |
 | Errores ya resueltos que no deben repetirse | `knowledge/LECCIONES.md` |
 | Por qué se decidió algo (pila, marcos, identidad, trazado, intercambio, planos, relojes, visor) | `docs/adr/` |
-| Qué entregó cada encargo y sus límites | `docs/INFORME_ENCARGO1.md`, `docs/INFORME_ENCARGO2.md`, `docs/INFORME_GATE_S0_S2.md` |
+| Qué entregó cada encargo y sus límites (informes) | `docs/INFORME_ENCARGO1.md`, `docs/INFORME_ENCARGO2.md`, `docs/INFORME_ENCARGO3.md`, `docs/INFORME_ENCARGO4.md`, `docs/INFORME_ENCARGO5.md` (H1), `docs/INFORME_ENCARGO6.md` (visor v2), `docs/INFORME_ENCARGO7.md` (visor v3), `docs/INFORME_ENCARGO8_MVP_BASE.md` (MVP base), `docs/INFORME_H1B.md`, `docs/INFORME_SPIKE_S1B.md`, `docs/INFORME_GATE_S0_S2.md` |
+| Fichas de diseño y flujo de Opus (UX) | `docs/ux/FICHA_VISOR_V3.md`, `docs/ux/FICHA_VISOR_V3_1.md`, `docs/ux/FICHA_VISOR_V3_CORRECCIONES.md`, `docs/ux/FICHA_VISOR_V3_REVISION_7C.md`, `docs/ux/FICHA_VISOR_V3_REVISION_7D.md`, `docs/ux/FICHA_VISOR_V3_REVISION_7E.md`, `docs/ux/FICHA_VISOR_V3_REVISION_7F.md`, `docs/ux/FICHA_VISOR_V3_REVISION_7G.md`, `docs/ux/FICHA_MOVIMIENTO_PORTADA_V2.md`, `docs/ux/FICHA_GEORREF_G1.md`, `docs/ux/FICHA_RESCATE_AERO.md`, `docs/ux/FICHA_SEGUIMIENTO_11B.md`, `docs/ux/FICHA_SEGUIMIENTO_C4D.md`, `docs/ux/FICHA_TOPO0_AEROGEO.md`, `docs/ux/FICHA_IA1_METODOLOGIA_PENDIENTE.md` |
+| Revisión de brechas de Opus (2026-12-14) y backlog E-H a E-I | `docs/ux/REVISION_BRECHAS_2026-12-14.md` |
+| Índice de ADR: estado, planificados inexistentes y números reservados | `docs/adr/README.md` |
 | Qué hace y qué no hace el visor (estado por función) | `docs/visor/CONTRATO_FUNCIONAL.md` |
 | Diseño de interfaz | `docs/ux/ESPEC_UX_UI_v01.md` |
 | Versiones de dependencias | `docs/VERSIONES.md` |
