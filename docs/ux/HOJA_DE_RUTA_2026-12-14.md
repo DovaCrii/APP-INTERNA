@@ -130,3 +130,16 @@ Las olas son secuenciales; los carriles dentro de una ola van en paralelo.
 - D-ADR = reservar 0036 perfil y exportaciones · 0037 Mandante en Topografía · 0038 visibilidad y presentación (v3.1) · 0039 movimiento · 0040 entrada y navegación · 0041 IA-1.
 - D-NAV = rehacer con Opus la ficha «Entrada y navegación» (intento previo de recuperar el texto original en las transcripciones).
 - Contratos `progress-cut-1`, `project-parameters-1` y `schedule-csv-1` (cambio rompiente): decisión del usuario pendiente al momento de escribir esto.
+
+## Decisiones adicionales 2026-12-14 (tarde)
+- Contratos `progress-cut-1`, `project-parameters-1` y `schedule-csv-1` (rompiente): aprobados.
+- Contrato `profile-view-1`: aprobado con los cambios C1–C10.
+- Navegación v2 aprobada: D-RUTA (a) prefijo /proyectos/<codigo>/ con rutas con nombre; D-N1 404 para el Mandante (enmienda G7 de G-V1); D-N2 ocultar lo que no existe; D-N3 portada Django con escena v2 incrustada; D-N4 Topografía visible tras su lista; D-N5 trato de usted; ADR 0040.
+- D1: 404 uniforme para no miembro.
+- D2: solo superusuario o Dirección global otorga ADMIN, con protección del último ADMIN.
+- D3: el usuario externo solo recibe CLIENTE_OBSERVADOR.
+- D5: almacén global con procedencia por proyecto (ADR 0006).
+- D6: piloto LAN con registro y seguimiento sin visor integrado (C-12 parcial).
+- D8: un PR por ficha (≈20 commits máx.) y fichas versionadas antes de implementar.
+- D9: revisar los ADR propuestos en bloque (aceptar al menos 0030 y 0032 antes del piloto).
+- Autorización de actualizar CLAUDE.md en las líneas desactualizadas.
