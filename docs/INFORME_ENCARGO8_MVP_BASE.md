@@ -183,3 +183,6 @@ El IFC no valida un vínculo (R1/R5 de G1); no hay exactitud absoluta; semántic
 ## Conteos
 pytest sin e2e 849 a 880 (3 omitidas; antes 2); Vitest 409 a 409 (693 sobre la base actual con visor v3); e2e Django 2 pasan (2 omitidos sobre la base actual); E2E visor 388 sobre la base actual; esquemas 25 a 25 (sin cambios en `contracts/`).
 
+
+## Aprobación humana de contratos (2026-12-14)
+El usuario aprobó en chat, el 2026-12-14, los cambios en `contracts/schemas/` que el revisor señaló sin aprobación visible: `progress-cut-1`, `project-parameters-1` y `schedule-csv-1`. En `schedule-csv-1`, `consulta_elementos` pasa de texto libre a un patrón cerrado: es un cambio **rompiente** (un CSV anterior con una consulta fuera del patrón deja de validar) y queda aprobado y declarado como tal. Las aprobaciones previas de G1 y `project-package/1` ya constaban. Pendiente de aprobación futura: ninguno de los 10 esquemas cambiados en este PR.

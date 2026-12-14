@@ -46,3 +46,5 @@ El usuario delegó estas decisiones en la recomendación del asistente; quedan r
 
 ## No implementado
 Ver «Límites y pendiente» en `docs/INFORME_ENCARGO2.md`, «Límites» en `docs/INFORME_ENCARGO3.md` y «Límites conocidos» en `docs/INFORME_ENCARGO1.md`. Pendiente de UX (ESPEC v01 P0/P1): plantillas Django, formato es-CL, atajos con foco en el lienzo, selector de color del lienzo, revisión manual con lectores de pantalla.
+
+- 2026-12-14: el usuario aprobó los esquemas `progress-cut-1`, `project-parameters-1` y `schedule-csv-1` (este último con cambio rompiente en `consulta_elementos`); ver `docs/INFORME_ENCARGO8_MVP_BASE.md`, sección «Aprobación humana de contratos».
