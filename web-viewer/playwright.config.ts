@@ -15,6 +15,7 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:5174",
     channel: "chrome",
     headless: true,
+    trace: "retain-on-failure", // ficha flaky 2026-12-14 (T1): traza solo de las pruebas que fallan, para diagnosticar D6/T4 D7 en CI
     viewport: { width: 1280, height: 800 },
     launchOptions: { args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] },
   },
