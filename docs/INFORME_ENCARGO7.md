@@ -336,3 +336,18 @@ En la captura (`extra-error-carga-raiz-24px-light.png`) la insignia y el título
 | `pixi run build-visor` | verde |
 | `pixi run e2e-visor` (2 corridas seguidas) | 388 passed; 388 passed |
 Capturas regeneradas (solo 2, 2 pruebas verdes): `D:\I+D\APP-INTERNA-v3\web-viewer\capturas\tipo\extra-error-carga-raiz-24px-light.png` y `...-dark.png`; no versionadas. No se afirma «sin regresiones», WCAG completo ni cierre del visor.
+
+## Cierre v3
+
+Revisado por Opus el 2026-12-14; se acepta D-6 con botones bajo el pliegue a 640×400, raíz 24. El cierre queda condicionado al E2E independiente del coordinador (en curso al escribir esta sección) y a la fusión de la rama; no se afirma «sin regresiones» ni accesibilidad completa.
+
+### Backlog v3.1: degradación P2 del error de carga (definida por Opus; no ejecutada)
+- En `estilos.css`: `#carga-error { container-type: size }` y
+  `@container (max-height: 14rem) { .carga-tarjeta { padding: var(--esp-2); gap: var(--esp-2) } .carga-detalle { display: none } }`.
+- En el DOM (`app.ts`), los botones van justo tras el título y antes del detalle.
+- Criterio: a 1280×800, dsf 1, raíz 16, la tarjeta completa con los dos botones queda dentro de `#carga-error` (±1 px) sin scroll.
+- Negativo: a 1920×1080 `#carga-detalle` sigue visible con el texto exacto `FX-L1 v1 · HTTP 404 · scene-config-v1.json`.
+
+### Pendientes no bloqueantes
+- Prueba de foco también para «Ver mensajes» (hoy solo «Reintentar»).
+- Verificación manual en Chrome con ventana: 1280×800, zoom 200 %, raíz 24, forzando 404 de `scene-config-v1.json`. Si no aparece una barra de scroll visible, la mejora P2 sube a P1.
