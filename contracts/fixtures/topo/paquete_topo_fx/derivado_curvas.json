@@ -1,0 +1,39 @@
+{
+  "schema": "jej.topo-derivative/1",
+  "id": "DER-CURVAS-38A8B417-75CB4804",
+  "es_fixture": true,
+  "tipo": "CURVAS",
+  "origen": {
+    "sha256": "38a8b41754bcb22f0d319d77420d29ff737923adba2275a137c8a743ae9c368e",
+    "nombre": "terreno_plano_fx.mdt.tif"
+  },
+  "marco_id": "FX-MARCO-4",
+  "estado": "DERIVADO",
+  "herramienta": {
+    "nombre": "GDAL ContourGenerateEx",
+    "version": "GDAL 3.13.3"
+  },
+  "parametros": [
+    {
+      "nombre": "equidistancia",
+      "valor": 0.5,
+      "unidad": "m",
+      "fuente": "FIXTURE"
+    },
+    {
+      "nombre": "cota_base",
+      "valor": 0.0,
+      "unidad": "m",
+      "fuente": "FIXTURE"
+    }
+  ],
+  "salida": {
+    "archivo": "curvas_fx.geojson",
+    "sha256": "75cb4804e2e204555e568ed0b3707da53c3eb93d8a9963ac1bfc34618373f0c3",
+    "formato": "GeoJSON"
+  },
+  "que_no_demuestra": [
+    "No demuestra exactitud absoluta ni que el marco esté validado.",
+    "No es una declaración: solo una persona declara."
+  ]
+}

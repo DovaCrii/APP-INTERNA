@@ -1,0 +1,45 @@
+{
+  "schema": "jej.topo-derivative/1",
+  "id": "DER-MDT_COG-5E15C472-38A8B417",
+  "es_fixture": true,
+  "tipo": "MDT_COG",
+  "origen": {
+    "sha256": "5e15c472ee371524d89916031fd9d948d2b4cc7902c4f56ad2cb8ddd9408ba9d",
+    "nombre": "terreno_plano_fx.las"
+  },
+  "marco_id": "FX-MARCO-4",
+  "estado": "DERIVADO",
+  "herramienta": {
+    "nombre": "PDAL writers.gdal + GDAL COG",
+    "version": "PDAL 2.10.2; GDAL 3.13.3"
+  },
+  "parametros": [
+    {
+      "nombre": "resolucion",
+      "valor": 1.0,
+      "unidad": "m",
+      "fuente": "FIXTURE"
+    },
+    {
+      "nombre": "metodo_interpolacion",
+      "valor": "idw",
+      "unidad": "adim",
+      "fuente": "FIXTURE"
+    },
+    {
+      "nombre": "radio_busqueda",
+      "valor": 2.0,
+      "unidad": "m",
+      "fuente": "FIXTURE"
+    }
+  ],
+  "salida": {
+    "archivo": "mdt_fx.tif",
+    "sha256": "38a8b41754bcb22f0d319d77420d29ff737923adba2275a137c8a743ae9c368e",
+    "formato": "COG"
+  },
+  "que_no_demuestra": [
+    "No demuestra exactitud absoluta ni que el marco esté validado.",
+    "No es una declaración: solo una persona declara."
+  ]
+}

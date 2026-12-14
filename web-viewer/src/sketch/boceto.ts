@@ -105,6 +105,7 @@ export class Boceto {
     this.activo = { puntos: [], piezas: [], snap: [], diametro_mm };
   }
 
+  /** `diametro_mm = 110` es un valor FIXTURE de ejemplo (C-11, ficha 7c): sin fuente citada; no es un dato de ingeniería. */
   agregarPunto(p: Vec3, pieza: string, snap: string, diametro_mm = 110): void {
     if (!this.activo) this.iniciarRuta(diametro_mm);
     const a = this.activo!;
