@@ -1,0 +1,421 @@
+{
+  "componentes": [
+    {
+      "el_m": 99.25000249981251,
+      "estacion_m": 85.00324992344127,
+      "id": "FX-L1-V1",
+      "od_mm": 100.0,
+      "tag": "FX-V1",
+      "tipo": "VALVULA",
+      "tramo": "FX-L1-S09"
+    }
+  ],
+  "envolvente": [
+    {
+      "el_inf_desde_m": 99.9499975000625,
+      "el_inf_hasta_m": 99.8499975000625,
+      "el_sup_desde_m": 100.0500024999375,
+      "el_sup_hasta_m": 99.95000249993751,
+      "estacion_desde_m": 0.0,
+      "estacion_hasta_m": 10.000499987500625,
+      "estado": "CALCULADA",
+      "tramo": "FX-L1-S01"
+    },
+    {
+      "el_inf_desde_m": 99.8499975000625,
+      "el_inf_hasta_m": 99.74999750006249,
+      "el_sup_desde_m": 99.95000249993751,
+      "el_sup_hasta_m": 99.8500024999375,
+      "estacion_desde_m": 10.000499987500625,
+      "estacion_hasta_m": 20.00099997500125,
+      "estado": "CALCULADA",
+      "tramo": "FX-L1-S02"
+    },
+    {
+      "el_inf_desde_m": 99.74999750006249,
+      "el_inf_hasta_m": 99.6499975000625,
+      "el_sup_desde_m": 99.8500024999375,
+      "el_sup_hasta_m": 99.75000249993751,
+      "estacion_desde_m": 20.00099997500125,
+      "estacion_hasta_m": 30.001499962501875,
+      "estado": "CALCULADA",
+      "tramo": "FX-L1-S03"
+    },
+    {
+      "el_inf_desde_m": 99.64999937500392,
+      "el_inf_hasta_m": 99.59999937500392,
+      "el_sup_desde_m": 99.75000062499609,
+      "el_sup_hasta_m": 99.7000006249961,
+      "estacion_desde_m": 30.001499962501875,
+      "estacion_hasta_m": 40.00162496172064,
+      "estado": "CALCULADA",
+      "tramo": "FX-L1-S04"
+    },
+    {
+      "el_inf_desde_m": 99.59999937500392,
+      "el_inf_hasta_m": 99.5499993750039,
+      "el_sup_desde_m": 99.7000006249961,
+      "el_sup_hasta_m": 99.65000062499608,
+      "estacion_desde_m": 40.00162496172064,
+      "estacion_hasta_m": 50.00174996093939,
+      "estado": "CALCULADA",
+      "tramo": "FX-L1-S05"
+    },
+    {
+      "el_inf_desde_m": 99.54999750006249,
+      "el_inf_hasta_m": 99.4499975000625,
+      "el_sup_desde_m": 99.6500024999375,
+      "el_sup_hasta_m": 99.5500024999375,
+      "estacion_desde_m": 50.00174996093939,
+      "estacion_hasta_m": 60.00224994844002,
+      "estado": "CALCULADA",
+      "tramo": "FX-L1-S06"
+    },
+    {
+      "el_inf_desde_m": 99.4499975000625,
+      "el_inf_hasta_m": 99.3499975000625,
+      "el_sup_desde_m": 99.5500024999375,
+      "el_sup_hasta_m": 99.45000249993751,
+      "estacion_desde_m": 60.00224994844002,
+      "estacion_hasta_m": 70.00274993594064,
+      "estado": "CALCULADA",
+      "tramo": "FX-L1-S07"
+    },
+    {
+      "el_inf_desde_m": 99.3499975000625,
+      "el_inf_hasta_m": 99.24999750006249,
+      "el_sup_desde_m": 99.45000249993751,
+      "el_sup_hasta_m": 99.3500024999375,
+      "estacion_desde_m": 70.00274993594064,
+      "estacion_hasta_m": 80.00324992344127,
+      "estado": "CALCULADA",
+      "tramo": "FX-L1-S08"
+    },
+    {
+      "el_inf_desde_m": 99.24999750006249,
+      "el_inf_hasta_m": 99.1499975000625,
+      "el_sup_desde_m": 99.3500024999375,
+      "el_sup_hasta_m": 99.25000249993751,
+      "estacion_desde_m": 80.00324992344127,
+      "estacion_hasta_m": 90.0037499109419,
+      "estado": "CALCULADA",
+      "tramo": "FX-L1-S09"
+    },
+    {
+      "el_inf_desde_m": 99.1499975000625,
+      "el_inf_hasta_m": 99.04999750006249,
+      "el_sup_desde_m": 99.25000249993751,
+      "el_sup_hasta_m": 99.1500024999375,
+      "estacion_desde_m": 90.0037499109419,
+      "estacion_hasta_m": 100.00424989844254,
+      "estado": "CALCULADA",
+      "tramo": "FX-L1-S10"
+    },
+    {
+      "el_inf_desde_m": 99.04999750006249,
+      "el_inf_hasta_m": 98.9499975000625,
+      "el_sup_desde_m": 99.1500024999375,
+      "el_sup_hasta_m": 99.0500024999375,
+      "estacion_desde_m": 100.00424989844254,
+      "estacion_hasta_m": 110.00474988594317,
+      "estado": "CALCULADA",
+      "tramo": "FX-L1-S11"
+    }
+  ],
+  "es_fixture": true,
+  "georeference_id": "FX-GEO-1",
+  "linea": {
+    "codigo": "FX-L1",
+    "id": "FX-L1"
+  },
+  "nodos": [
+    {
+      "e_m": 300000.0,
+      "el_m": 100.0,
+      "estacion_m": 0.0,
+      "id": "FX-L1-N01",
+      "n_m": 6000000.0,
+      "tipo": "TIE_IN"
+    },
+    {
+      "e_m": 300010.0,
+      "el_m": 99.9,
+      "estacion_m": 10.000499987500625,
+      "id": "FX-L1-N02",
+      "n_m": 6000000.0,
+      "tipo": "LIBRE"
+    },
+    {
+      "e_m": 300020.0,
+      "el_m": 99.8,
+      "estacion_m": 20.00099997500125,
+      "id": "FX-L1-N03",
+      "n_m": 6000000.0,
+      "tipo": "LIBRE"
+    },
+    {
+      "e_m": 300030.0,
+      "el_m": 99.7,
+      "estacion_m": 30.001499962501875,
+      "id": "FX-L1-N04",
+      "n_m": 6000000.0,
+      "tipo": "CODO"
+    },
+    {
+      "e_m": 300030.0,
+      "el_m": 99.65,
+      "estacion_m": 40.00162496172064,
+      "id": "FX-L1-N05",
+      "n_m": 6000010.0,
+      "tipo": "LIBRE"
+    },
+    {
+      "e_m": 300030.0,
+      "el_m": 99.6,
+      "estacion_m": 50.00174996093939,
+      "id": "FX-L1-N06",
+      "n_m": 6000020.0,
+      "tipo": "CODO"
+    },
+    {
+      "e_m": 300040.0,
+      "el_m": 99.5,
+      "estacion_m": 60.00224994844002,
+      "id": "FX-L1-N07",
+      "n_m": 6000020.0,
+      "tipo": "LIBRE"
+    },
+    {
+      "e_m": 300050.0,
+      "el_m": 99.4,
+      "estacion_m": 70.00274993594064,
+      "id": "FX-L1-N08",
+      "n_m": 6000020.0,
+      "tipo": "LIBRE"
+    },
+    {
+      "e_m": 300060.0,
+      "el_m": 99.3,
+      "estacion_m": 80.00324992344127,
+      "id": "FX-L1-N09",
+      "n_m": 6000020.0,
+      "tipo": "LIBRE"
+    },
+    {
+      "e_m": 300070.0,
+      "el_m": 99.2,
+      "estacion_m": 90.0037499109419,
+      "id": "FX-L1-N10",
+      "n_m": 6000020.0,
+      "tipo": "LIBRE"
+    },
+    {
+      "e_m": 300080.0,
+      "el_m": 99.1,
+      "estacion_m": 100.00424989844254,
+      "id": "FX-L1-N11",
+      "n_m": 6000020.0,
+      "tipo": "LIBRE"
+    },
+    {
+      "e_m": 300090.0,
+      "el_m": 99.0,
+      "estacion_m": 110.00474988594317,
+      "id": "FX-L1-N12",
+      "n_m": 6000020.0,
+      "tipo": "TIE_OUT"
+    }
+  ],
+  "que_no_demuestra": [
+    "Es un perfil derivado del trazado: no incluye terreno ni recubrimiento.",
+    "La envolvente es el contorno exterior en la vertical del eje; no es holgura ni cruce con otras instalaciones.",
+    "BORRADOR: no es un plano ni una lámina oficial."
+  ],
+  "relojes": {
+    "captura": {
+      "fuente": "",
+      "procedencia": "NO_APLICA",
+      "valor": null
+    },
+    "diseno": {
+      "fuente": "fixture sintético",
+      "procedencia": "FIXTURE",
+      "valor": "2026-12-09T00:00:00Z"
+    },
+    "ejecucion": {
+      "fuente": "",
+      "procedencia": "NO_APLICA",
+      "valor": null
+    },
+    "planificacion": {
+      "fuente": "",
+      "procedencia": "NO_APLICA",
+      "valor": null
+    }
+  },
+  "route_sha256": "d1d9ed77b4554fd5fa8224f7f1f2b01742f2b26d53c54df39ffb7590dbf3eaef",
+  "schema": "jej.profile-view/1",
+  "soportes": [
+    {
+      "el_m": 99.7,
+      "estacion_m": 30.001499962501875,
+      "id": "FX-L1-SP1",
+      "tipo": "FX-SOP-TIPO-A",
+      "tramo": "FX-L1-S04"
+    },
+    {
+      "el_m": 99.4,
+      "estacion_m": 70.00274993594064,
+      "id": "FX-L1-SP2",
+      "tipo": "FX-SOP-TIPO-A",
+      "tramo": "FX-L1-S08"
+    }
+  ],
+  "terreno": null,
+  "terreno_motivo": "SIN_DATOS",
+  "tramos": [
+    {
+      "desde": "FX-L1-N01",
+      "el_desde_m": 100.0,
+      "el_hasta_m": 99.9,
+      "estacion_desde_m": 0.0,
+      "estacion_hasta_m": 10.000499987500625,
+      "hasta": "FX-L1-N02",
+      "id": "FX-L1-S01",
+      "material": "FX-MAT-A",
+      "od_mm": 100.0,
+      "pendiente_pct": -0.9999999999999432,
+      "sdr": 10.0
+    },
+    {
+      "desde": "FX-L1-N02",
+      "el_desde_m": 99.9,
+      "el_hasta_m": 99.8,
+      "estacion_desde_m": 10.000499987500625,
+      "estacion_hasta_m": 20.00099997500125,
+      "hasta": "FX-L1-N03",
+      "id": "FX-L1-S02",
+      "material": "FX-MAT-A",
+      "od_mm": 100.0,
+      "pendiente_pct": -1.0000000000000853,
+      "sdr": 10.0
+    },
+    {
+      "desde": "FX-L1-N03",
+      "el_desde_m": 99.8,
+      "el_hasta_m": 99.7,
+      "estacion_desde_m": 20.00099997500125,
+      "estacion_hasta_m": 30.001499962501875,
+      "hasta": "FX-L1-N04",
+      "id": "FX-L1-S03",
+      "material": "FX-MAT-A",
+      "od_mm": 100.0,
+      "pendiente_pct": -0.9999999999999432,
+      "sdr": 10.0
+    },
+    {
+      "desde": "FX-L1-N04",
+      "el_desde_m": 99.7,
+      "el_hasta_m": 99.65,
+      "estacion_desde_m": 30.001499962501875,
+      "estacion_hasta_m": 40.00162496172064,
+      "hasta": "FX-L1-N05",
+      "id": "FX-L1-S04",
+      "material": "FX-MAT-A",
+      "od_mm": 100.0,
+      "pendiente_pct": -0.4999999999999716,
+      "sdr": 10.0
+    },
+    {
+      "desde": "FX-L1-N05",
+      "el_desde_m": 99.65,
+      "el_hasta_m": 99.6,
+      "estacion_desde_m": 40.00162496172064,
+      "estacion_hasta_m": 50.00174996093939,
+      "hasta": "FX-L1-N06",
+      "id": "FX-L1-S05",
+      "material": "FX-MAT-A",
+      "od_mm": 100.0,
+      "pendiente_pct": -0.5000000000001137,
+      "sdr": 10.0
+    },
+    {
+      "desde": "FX-L1-N06",
+      "el_desde_m": 99.6,
+      "el_hasta_m": 99.5,
+      "estacion_desde_m": 50.00174996093939,
+      "estacion_hasta_m": 60.00224994844002,
+      "hasta": "FX-L1-N07",
+      "id": "FX-L1-S06",
+      "material": "FX-MAT-A",
+      "od_mm": 100.0,
+      "pendiente_pct": -0.9999999999999432,
+      "sdr": 10.0
+    },
+    {
+      "desde": "FX-L1-N07",
+      "el_desde_m": 99.5,
+      "el_hasta_m": 99.4,
+      "estacion_desde_m": 60.00224994844002,
+      "estacion_hasta_m": 70.00274993594064,
+      "hasta": "FX-L1-N08",
+      "id": "FX-L1-S07",
+      "material": "FX-MAT-A",
+      "od_mm": 100.0,
+      "pendiente_pct": -0.9999999999999432,
+      "sdr": 10.0
+    },
+    {
+      "desde": "FX-L1-N08",
+      "el_desde_m": 99.4,
+      "el_hasta_m": 99.3,
+      "estacion_desde_m": 70.00274993594064,
+      "estacion_hasta_m": 80.00324992344127,
+      "hasta": "FX-L1-N09",
+      "id": "FX-L1-S08",
+      "material": "FX-MAT-A",
+      "od_mm": 100.0,
+      "pendiente_pct": -1.0000000000000853,
+      "sdr": 10.0
+    },
+    {
+      "desde": "FX-L1-N09",
+      "el_desde_m": 99.3,
+      "el_hasta_m": 99.2,
+      "estacion_desde_m": 80.00324992344127,
+      "estacion_hasta_m": 90.0037499109419,
+      "hasta": "FX-L1-N10",
+      "id": "FX-L1-S09",
+      "material": "FX-MAT-A",
+      "od_mm": 100.0,
+      "pendiente_pct": -0.9999999999999432,
+      "sdr": 10.0
+    },
+    {
+      "desde": "FX-L1-N10",
+      "el_desde_m": 99.2,
+      "el_hasta_m": 99.1,
+      "estacion_desde_m": 90.0037499109419,
+      "estacion_hasta_m": 100.00424989844254,
+      "hasta": "FX-L1-N11",
+      "id": "FX-L1-S10",
+      "material": "FX-MAT-A",
+      "od_mm": 100.0,
+      "pendiente_pct": -1.0000000000000853,
+      "sdr": 10.0
+    },
+    {
+      "desde": "FX-L1-N11",
+      "el_desde_m": 99.1,
+      "el_hasta_m": 99.0,
+      "estacion_desde_m": 100.00424989844254,
+      "estacion_hasta_m": 110.00474988594317,
+      "hasta": "FX-L1-N12",
+      "id": "FX-L1-S11",
+      "material": "FX-MAT-A",
+      "od_mm": 100.0,
+      "pendiente_pct": -0.9999999999999432,
+      "sdr": 10.0
+    }
+  ]
+}
