@@ -581,6 +581,12 @@ th.col-id {
   border-inline-end: 1px solid var(--divisor);
   font-weight: 400;
 }
+/* los identificadores en mono no se parten dentro del token en celdas (gana a .mono{anywhere}) */
+td .mono,
+th .mono {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
 .tabla-region:focus-visible {
   outline-offset: -2px;
 }
