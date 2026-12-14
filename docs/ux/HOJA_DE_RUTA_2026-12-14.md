@@ -143,3 +143,11 @@ Las olas son secuenciales; los carriles dentro de una ola van en paralelo.
 - D8: un PR por ficha (≈20 commits máx.) y fichas versionadas antes de implementar.
 - D9: revisar los ADR propuestos en bloque (aceptar al menos 0030 y 0032 antes del piloto).
 - Autorización de actualizar CLAUDE.md en las líneas desactualizadas.
+
+## Requisito nuevo 2026-12-14: vistas de cámara E57
+- Requisito: ver desde los E57 las vistas de cámara (panorama/pinhole) en el visor de topografía.
+- Ficha: `docs/ux/FICHA_VISTAS_CAMARA_E57.md` (Opus 5.5, guardada textualmente).
+- Orden: tras la fusión de topo; T0–T5 (worker/contrato) no dependen del visor; T7–T11 esperan el wireframe de Opus (T6) y la ficha v3.1; T12 (superposición) diferida a la nube COPC.
+- Gate de contrato: `camera-views-1` y el valor aditivo VISTAS_CAMARA en `topo-derivative-1` requieren aprobación humana del diff al llegar a T1.
+- D-E4 pendiente del usuario: escáneres y E57 reales de J.E.J. (muestra fuera del repo).
+- Límites D-E5 como FIXTURE rotulados: textura 8192 px, miniatura 256 px, |q| 1e-6, superposición 200.000 puntos.
