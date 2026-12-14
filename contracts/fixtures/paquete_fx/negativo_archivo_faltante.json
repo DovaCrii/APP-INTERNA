@@ -1,0 +1,181 @@
+{
+  "schema": "jej.project-package/1",
+  "es_fixture": true,
+  "proyecto": "FX-PROY",
+  "linea": "FX-L1",
+  "versiones_json": "versiones.json",
+  "versiones": [
+    {
+      "numero": 1,
+      "escena": "scene-config-v1.json",
+      "modelo": {
+        "glb": "v1/modelo.glb",
+        "meta": "v1/meta.json",
+        "manifiesto": "v1/manifiesto.json",
+        "bom": "v1/bom.json"
+      },
+      "route_sha256": "28851f664993be77e690ac6e7fc9ce2561017a73dc40392a45b2b72eea125957"
+    },
+    {
+      "numero": 2,
+      "escena": "scene-config-v2.json",
+      "modelo": {
+        "meta": "v2/meta.json",
+        "manifiesto": "v2/manifiesto.json",
+        "bom": "v2/bom.json"
+      },
+      "route_sha256": "fa3e7f2d0a2e925de4316a2221322ac1c1dc73d343d472ff9ef821d73a587d24"
+    }
+  ],
+  "georeferencia": {
+    "actual": "georef.json",
+    "validada": "georef-validada.json"
+  },
+  "comparaciones": [
+    {
+      "tipo": "C1",
+      "a": "v1",
+      "b": "v2",
+      "archivo": "comparacion-v1-v2.json"
+    }
+  ],
+  "resultados_hidraulicos": [
+    {
+      "archivo": "hidraulica/fx-caso-linea.resultado.json",
+      "caso_id": "FX-CASO-LINEA",
+      "estado": "CALCULADO",
+      "lineas": [
+        {
+          "id": "FX-L1",
+          "route_sha256": "28851f664993be77e690ac6e7fc9ce2561017a73dc40392a45b2b72eea125957"
+        }
+      ],
+      "resultado_sha256": "a57621d04c7869a835739d3f6cacd24d9338bb3d2b46f00410eea988911c35df"
+    }
+  ],
+  "archivos": [
+    {
+      "ruta": "comparacion-v1-v2.json",
+      "rol": "COMPARACION",
+      "sha256": "0dc7b30d30f1cbcee241b5287c355ce682beacfedf4a267b7033c5ad78ab6c77",
+      "tamano_bytes": 7000
+    },
+    {
+      "ruta": "georef-validada.json",
+      "rol": "GEORREFERENCIA",
+      "sha256": "cdbbec8b2d4be1e065ac64e52b6d26d719ed682db5339e2569a8cafe0bda4cdf",
+      "tamano_bytes": 950
+    },
+    {
+      "ruta": "georef.json",
+      "rol": "GEORREFERENCIA",
+      "sha256": "5fa485b59153a85935bda72338964caf77bb9f246b27726e67c632dfd21941ae",
+      "tamano_bytes": 900
+    },
+    {
+      "ruta": "hidraulica/fx-caso-linea.resultado.json",
+      "rol": "RESULTADO_HIDRAULICO",
+      "sha256": "49773b5f2bbb0d02bfd2a0ae741d032178b14d906e71e98c06d9149e1f26c441",
+      "tamano_bytes": 20000
+    },
+    {
+      "ruta": "scene-config-v1.json",
+      "rol": "ESCENA",
+      "sha256": "2e1d930d12d3c35b17649772a34264479cb57ab7a557d9c608b4682ac2f209c7",
+      "tamano_bytes": 1201
+    },
+    {
+      "ruta": "scene-config-v2.json",
+      "rol": "ESCENA",
+      "sha256": "391c1e49a9a05646454fa591c53e8460cd83787c7a7d37e0393a2c2a15a728f1",
+      "tamano_bytes": 1202
+    },
+    {
+      "ruta": "v1/bom.json",
+      "rol": "BOM",
+      "sha256": "77ea2996c88648b87d721617d653d79edf8268377458578bbe5476703a90ccf2",
+      "tamano_bytes": 801
+    },
+    {
+      "ruta": "v1/manifiesto.json",
+      "rol": "MANIFIESTO",
+      "sha256": "e1dc6a5b8c3aeff745ec5cf873539d2a9295fda808e19ecc9f55ad55622fc2fe",
+      "tamano_bytes": 5001
+    },
+    {
+      "ruta": "v1/meta.json",
+      "rol": "MODELO_META",
+      "sha256": "aec320cf9da0df2cff93d2a90c447aecb5c1552c3c5751d85252a6097083ec2d",
+      "tamano_bytes": 3001
+    },
+    {
+      "ruta": "v1/modelo.glb",
+      "rol": "MODELO_GLB",
+      "sha256": "670e83e26f218d085fb1b91400a4a90f055950916422a35cd7f419118f67a533",
+      "tamano_bytes": 40001
+    },
+    {
+      "ruta": "v2/bom.json",
+      "rol": "BOM",
+      "sha256": "431f1c70b35f0a2649e4a837abf32e8330fdb9dfc77112ef80c645f5f06f54a2",
+      "tamano_bytes": 802
+    },
+    {
+      "ruta": "v2/manifiesto.json",
+      "rol": "MANIFIESTO",
+      "sha256": "f9dbab4f3a036710dec76a64475f8f317c05fc32c72907c0ac6b36646840d466",
+      "tamano_bytes": 5002
+    },
+    {
+      "ruta": "v2/meta.json",
+      "rol": "MODELO_META",
+      "sha256": "be3661aed8014b49293d63f7548c40136d891ad7922ff096aa4a90423e900933",
+      "tamano_bytes": 3002
+    },
+    {
+      "ruta": "v2/modelo.glb",
+      "rol": "MODELO_GLB",
+      "sha256": "9772853155ce0c7fe9f7a6cbbe715c9c60921b93f21cc515ec44ab4532b9fef3",
+      "tamano_bytes": 40002
+    },
+    {
+      "ruta": "versiones.json",
+      "rol": "VERSIONES",
+      "sha256": "c41e766b256d06e31808a74567efae5126c99731b2cc4f0583b5a5c54777c68f",
+      "tamano_bytes": 24
+    }
+  ],
+  "indice_sha256": "24e7a70431b1519c067d42885315dafb592c5f60f722639483c5eb29e29fbbf1",
+  "procedencia": {
+    "generador": "fixture-a-mano",
+    "generador_version": "0",
+    "fuentes_sha256": [
+      "28851f664993be77e690ac6e7fc9ce2561017a73dc40392a45b2b72eea125957"
+    ]
+  },
+  "que_no_demuestra": [
+    "FIXTURE sintético: los SHA son de texto, no de archivos reales; solo prueba la forma del contrato."
+  ],
+  "relojes": {
+    "diseno": {
+      "valor": "2026-12-09T00:00:00Z",
+      "procedencia": "FIXTURE",
+      "fuente": "fixture sintético"
+    },
+    "captura": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "planificacion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "ejecucion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    }
+  }
+}

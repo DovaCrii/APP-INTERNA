@@ -69,3 +69,14 @@ def op_importar(route=None):
             "import_ref": "fixture:v1",
         }
     ]
+
+
+@pytest.fixture
+def dv1(linea, autor, revisor):
+    """Versión de diseño VIGENTE v1 de la línea fixture (importada, aprobada y publicada)."""
+    from design import services as svc
+
+    cs = svc.crear_changeset(linea, autor, "IMPORTADO", op_importar())
+    cs = svc.enviar_a_revision(cs, 1)
+    cs = svc.aprobar(cs, revisor, cs.version)
+    return svc.publicar(cs, revisor, cs.version)

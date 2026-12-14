@@ -3,24 +3,17 @@
 import os
 from pathlib import Path
 
+from django.utils.csp import CSP
+
+from .db import construir_databases
+
 BASE_DIR = Path(__file__).resolve().parents[2]
 LOCAL_DIR = BASE_DIR / ".local"
 
 
-def _secret_key() -> str:
-    if os.environ.get("JEJ_SECRET_KEY"):
-        return os.environ["JEJ_SECRET_KEY"]
-    LOCAL_DIR.mkdir(exist_ok=True)
-    ruta = LOCAL_DIR / "secret_key"
-    if not ruta.exists():
-        import secrets
-
-        ruta.write_text(secrets.token_urlsafe(64), encoding="utf-8")
-    return ruta.read_text(encoding="utf-8").strip()
-
-
 DEBUG = False
-ALLOWED_HOSTS = ["127.0.0.1", "localhost", "testserver"]
+# Solo bucle local; en producción los declara quien despliega (prod.py). "testserver" vive en test.py.
+ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -34,6 +27,8 @@ INSTALLED_APPS = [
     "accounts",
     "projects",
     "design",
+    "registro",
+    "seguimiento",
     "jej_worker",
 ]
 AUTH_USER_MODEL = "accounts.User"
@@ -45,7 +40,30 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
 ]
+# Anti-clickjacking: la API y el admin no se incrustan en marcos (cabecera X-Frame-Options y CSP).
+X_FRAME_OPTIONS = "DENY"
+SECURE_CSP = {"frame-ancestors": [CSP.NONE]}
+# Contraseñas: validadores estándar de Django (longitud mínima 8 por defecto de Django, comunes, numéricas, similitud).
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+# Cuerpos: Django limita en memoria el cuerpo NO-archivo (JSON de la API, campos de formulario) con
+# DATA_UPLOAD_MAX_MEMORY_SIZE; superarlo da 400. Los archivos subidos (multipart) NO cuentan en ese límite: se
+# copian por tramos a disco y su tope es REGISTRO_TAMANO_MAX_BYTES (se comprueba al leer, no antes). El tope
+# del cuerpo completo de la petición debe fijarse también en el proxy del despliegue (client_max_body_size o
+# equivalente) para no llenar disco temporal con un cuerpo enorme. 4 MiB: política de tamaño, no valor de
+# ingeniería. Clasificación H8: política operativa, decisión pendiente (FIXTURE). Cabe un CSV de cronograma
+# (va dentro de JSON) y se ajusta por entorno si la fuente lo exige.
+DATA_UPLOAD_MAX_MEMORY_SIZE = int(
+    os.environ.get("JEJ_DATA_UPLOAD_MAX_MEMORY_SIZE", str(4 * 1024 * 1024))
+)
+
 ROOT_URLCONF = "config.urls"
 ASGI_APPLICATION = "config.asgi.application"
 TEMPLATES = [
@@ -63,19 +81,8 @@ TEMPLATES = [
     }
 ]
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": LOCAL_DIR / "db.sqlite3",
-        "OPTIONS": {
-            "transaction_mode": "IMMEDIATE",
-            "timeout": 5,
-            "init_command": (
-                "PRAGMA journal_mode=WAL;PRAGMA synchronous=NORMAL;PRAGMA busy_timeout=5000;"
-            ),
-        },
-    }
-}
+# SQLite por defecto; PostgreSQL con pool por entorno (config/settings/db.py).
+DATABASES = construir_databases(os.environ, LOCAL_DIR)
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LANGUAGE_CODE = "es-cl"
 TIME_ZONE = "America/Santiago"
@@ -83,3 +90,28 @@ USE_TZ = True
 STATIC_URL = "static/"
 
 TASKS = {"default": {"BACKEND": "django_tasks_db.DatabaseBackend"}}
+
+# --- Autenticación y bloqueo (portado en concepto de AeroBim: AXES_FAILURE_LIMIT=5, COOLOFF 15 min).
+AUTHENTICATION_BACKENDS = ["accounts.backends.BackendConBloqueo"]
+LOGIN_MAX_FALLOS = int(
+    os.environ.get("JEJ_LOGIN_MAX_FALLOS", "5")
+)  # decisión del usuario 2026-12-10
+LOGIN_BLOQUEO_SEGUNDOS = int(os.environ.get("JEJ_LOGIN_BLOQUEO_SEGUNDOS", "900"))  # AeroBim: 15 min
+
+# --- Registro de documentos (Entregable -> Revision). Archivos fuera del repositorio.
+ALMACEN_DIR = Path(os.environ.get("JEJ_ALMACEN_DIR") or (LOCAL_DIR / "almacen"))
+# Tope por archivo: el de AeroBim (storage.TAMANO_MAXIMO_BYTES, 200 MiB). Política de tamaño, no valor de ingeniería.
+# Clasificación H8: política operativa, decisión pendiente (FIXTURE); la fuente citada es AeroBim, no una norma.
+REGISTRO_TAMANO_MAX_BYTES = int(
+    os.environ.get("JEJ_REGISTRO_TAMANO_MAX_BYTES", str(200 * 1024 * 1024))
+)
+
+# --- Seguimiento: tope TOTAL de vínculos tarea-elemento por cronograma (además del tope por rango del kernel).
+# Clasificación H8: política operativa, decisión pendiente (FIXTURE). Valor: DECISIÓN PENDIENTE, sin fuente
+# (FIXTURE para pruebas y desarrollo). Evita que un CSV pequeño en texto
+# (p. ej. varias tareas con rangos enormes) genere millones de filas. Quien despliega lo fija con
+# JEJ_CRONOGRAMA_MAX_VINCULOS; este valor por defecto solo existe para no dejar la ruta sin tope.
+CRONOGRAMA_MAX_VINCULOS = int(os.environ.get("JEJ_CRONOGRAMA_MAX_VINCULOS", "200000"))
+
+# --- Seguimiento: paginación de la bandeja (política de interfaz, no valor de ingeniería).
+BANDEJA_PAGINA_MAX = int(os.environ.get("JEJ_BANDEJA_PAGINA_MAX", "200"))

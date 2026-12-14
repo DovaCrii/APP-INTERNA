@@ -1,0 +1,571 @@
+[
+  {
+    "nombre": "VALIDADO_sin_CRS",
+    "instancia": {
+      "schema": "jej.survey-frame/1",
+      "id": "FX-MARCO-6",
+      "levantamiento_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "nombre": "Levantamiento sintético (FIXTURE)",
+      "es_fixture": true,
+      "caso": "A",
+      "unidades_lineales": {
+        "valor": "m",
+        "fuente": "FIXTURE: declaración sintética"
+      },
+      "crs_horizontal": {
+        "epsg": null,
+        "wkt": null,
+        "estado": "VALIDADO",
+        "fuente": "FIXTURE: carta sintética"
+      },
+      "crs_vertical": {
+        "descripcion": "FIXTURE: datum vertical sintético",
+        "epsg": null,
+        "modelo_geoide": null,
+        "estado": "VALIDADO",
+        "fuente": "FIXTURE: carta sintética"
+      },
+      "sistema_local": {
+        "nombre": "",
+        "descripcion": "",
+        "fuente": ""
+      },
+      "declaracion": {
+        "persona": "U-0002",
+        "fecha": "2026-12-10T12:00:00Z",
+        "canal": "ASISTENTE_WEB",
+        "documento": "FIXTURE: carta de declaración sintética"
+      },
+      "puntos_comprobacion": [
+        {
+          "id": "FX-PC-1",
+          "residuo_mm": 1.5,
+          "fuente": "FIXTURE: punto de comprobación independiente"
+        },
+        {
+          "id": "FX-PC-2",
+          "residuo_mm": 2.0,
+          "fuente": "FIXTURE: punto de comprobación independiente"
+        },
+        {
+          "id": "FX-PC-3",
+          "residuo_mm": 0.8,
+          "fuente": "FIXTURE: punto de comprobación independiente"
+        }
+      ],
+      "tolerancias": {
+        "residuo_mm": {
+          "valor": 5.0,
+          "unidad": "mm",
+          "fuente": "FIXTURE: tolerancia sintética"
+        },
+        "puntos_comprobacion_min": {
+          "valor": 3,
+          "unidad": "puntos",
+          "fuente": "FIXTURE: mínimo sintético"
+        }
+      },
+      "validacion": {
+        "validador": "U-0003",
+        "fecha": "2026-12-11T12:00:00Z"
+      },
+      "estado_georreferencia": "EPSG_VALIDADO",
+      "que_no_demuestra": [
+        "Un PTL o un vínculo no es una transformación geodésica rigurosa; la exactitud absoluta no está demostrada."
+      ]
+    }
+  },
+  {
+    "nombre": "LOCAL_sin_nombre",
+    "instancia": {
+      "schema": "jej.survey-frame/1",
+      "id": "FX-MARCO-3",
+      "levantamiento_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "nombre": "Levantamiento sintético (FIXTURE)",
+      "es_fixture": true,
+      "caso": "C",
+      "unidades_lineales": {
+        "valor": "m",
+        "fuente": "FIXTURE: declaración sintética"
+      },
+      "crs_horizontal": {
+        "epsg": null,
+        "wkt": null,
+        "estado": "INFORMADO",
+        "fuente": "FIXTURE: sistema local"
+      },
+      "crs_vertical": {
+        "descripcion": "Cota local declarada (FIXTURE)",
+        "epsg": null,
+        "modelo_geoide": null,
+        "estado": "INFORMADO",
+        "fuente": "FIXTURE: sistema local"
+      },
+      "sistema_local": {
+        "nombre": "",
+        "descripcion": "Sistema local sintético de referencia",
+        "fuente": "FIXTURE: plano local sintético"
+      },
+      "declaracion": {
+        "persona": "U-0002",
+        "fecha": "2026-12-10T12:00:00Z",
+        "canal": "ASISTENTE_WEB",
+        "documento": "FIXTURE: carta de declaración sintética"
+      },
+      "puntos_comprobacion": [],
+      "tolerancias": {
+        "residuo_mm": null,
+        "puntos_comprobacion_min": null
+      },
+      "validacion": {
+        "validador": null,
+        "fecha": null
+      },
+      "estado_georreferencia": "LOCAL_DECLARADO",
+      "que_no_demuestra": [
+        "Georreferencia NO validada: la plataforma no valida EPSG ni datum, solo exige declararlos y los compara por igualdad.",
+        "Un PTL o un vínculo no es una transformación geodésica rigurosa; la exactitud absoluta no está demostrada."
+      ]
+    }
+  },
+  {
+    "nombre": "EPSG_sin_fuente",
+    "instancia": {
+      "schema": "jej.survey-frame/1",
+      "id": "FX-MARCO-5",
+      "levantamiento_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "nombre": "Levantamiento sintético (FIXTURE)",
+      "es_fixture": true,
+      "caso": "A",
+      "unidades_lineales": {
+        "valor": "m",
+        "fuente": "FIXTURE: declaración sintética"
+      },
+      "crs_horizontal": {
+        "epsg": 987654,
+        "wkt": "FIXTURE: CRS sintético",
+        "estado": "INFORMADO",
+        "fuente": ""
+      },
+      "crs_vertical": {
+        "descripcion": "FIXTURE: datum vertical sintético",
+        "epsg": null,
+        "modelo_geoide": null,
+        "estado": "INFORMADO",
+        "fuente": "FIXTURE: carta sintética"
+      },
+      "sistema_local": {
+        "nombre": "",
+        "descripcion": "",
+        "fuente": ""
+      },
+      "declaracion": {
+        "persona": "U-0002",
+        "fecha": "2026-12-10T12:00:00Z",
+        "canal": "ASISTENTE_WEB",
+        "documento": "FIXTURE: carta de declaración sintética"
+      },
+      "puntos_comprobacion": [],
+      "tolerancias": {
+        "residuo_mm": null,
+        "puntos_comprobacion_min": null
+      },
+      "validacion": {
+        "validador": null,
+        "fecha": null
+      },
+      "estado_georreferencia": "EPSG_DECLARADO",
+      "que_no_demuestra": [
+        "Georreferencia NO validada: la plataforma no valida EPSG ni datum, solo exige declararlos y los compara por igualdad.",
+        "Un PTL o un vínculo no es una transformación geodésica rigurosa; la exactitud absoluta no está demostrada."
+      ]
+    }
+  },
+  {
+    "nombre": "SIN_GEO_con_epsg",
+    "instancia": {
+      "schema": "jej.survey-frame/1",
+      "id": "FX-MARCO-2",
+      "levantamiento_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "nombre": "Levantamiento sintético (FIXTURE)",
+      "es_fixture": true,
+      "caso": "B",
+      "unidades_lineales": {
+        "valor": "m",
+        "fuente": "FIXTURE: declaración sintética"
+      },
+      "crs_horizontal": {
+        "epsg": 987654,
+        "wkt": null,
+        "estado": "INFORMADO",
+        "fuente": "FIXTURE: sin georreferenciación"
+      },
+      "crs_vertical": {
+        "descripcion": "Cota relativa (FIXTURE)",
+        "epsg": null,
+        "modelo_geoide": null,
+        "estado": "INFORMADO",
+        "fuente": "FIXTURE: sin georreferenciación"
+      },
+      "sistema_local": {
+        "nombre": "",
+        "descripcion": "",
+        "fuente": ""
+      },
+      "declaracion": {
+        "persona": "U-0002",
+        "fecha": "2026-12-10T12:00:00Z",
+        "canal": "ASISTENTE_WEB",
+        "documento": "FIXTURE: carta de declaración sintética"
+      },
+      "puntos_comprobacion": [],
+      "tolerancias": {
+        "residuo_mm": null,
+        "puntos_comprobacion_min": null
+      },
+      "validacion": {
+        "validador": null,
+        "fecha": null
+      },
+      "estado_georreferencia": "SIN_GEOREFERENCIA",
+      "que_no_demuestra": [
+        "Georreferencia NO validada: la plataforma no valida EPSG ni datum, solo exige declararlos y los compara por igualdad.",
+        "Un PTL o un vínculo no es una transformación geodésica rigurosa; la exactitud absoluta no está demostrada."
+      ]
+    }
+  },
+  {
+    "nombre": "sin_frase_obligatoria_fuera_de_validado",
+    "instancia": {
+      "schema": "jej.survey-frame/1",
+      "id": "FX-MARCO-5",
+      "levantamiento_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "nombre": "Levantamiento sintético (FIXTURE)",
+      "es_fixture": true,
+      "caso": "A",
+      "unidades_lineales": {
+        "valor": "m",
+        "fuente": "FIXTURE: declaración sintética"
+      },
+      "crs_horizontal": {
+        "epsg": 987654,
+        "wkt": "FIXTURE: CRS sintético",
+        "estado": "INFORMADO",
+        "fuente": "FIXTURE: carta sintética"
+      },
+      "crs_vertical": {
+        "descripcion": "FIXTURE: datum vertical sintético",
+        "epsg": null,
+        "modelo_geoide": null,
+        "estado": "INFORMADO",
+        "fuente": "FIXTURE: carta sintética"
+      },
+      "sistema_local": {
+        "nombre": "",
+        "descripcion": "",
+        "fuente": ""
+      },
+      "declaracion": {
+        "persona": "U-0002",
+        "fecha": "2026-12-10T12:00:00Z",
+        "canal": "ASISTENTE_WEB",
+        "documento": "FIXTURE: carta de declaración sintética"
+      },
+      "puntos_comprobacion": [],
+      "tolerancias": {
+        "residuo_mm": null,
+        "puntos_comprobacion_min": null
+      },
+      "validacion": {
+        "validador": null,
+        "fecha": null
+      },
+      "estado_georreferencia": "EPSG_DECLARADO",
+      "que_no_demuestra": [
+        "otra cosa"
+      ]
+    }
+  },
+  {
+    "nombre": "PENDIENTE_con_declaracion",
+    "instancia": {
+      "schema": "jej.survey-frame/1",
+      "id": "FX-MARCO-1",
+      "levantamiento_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "nombre": "Levantamiento sintético (FIXTURE)",
+      "es_fixture": true,
+      "caso": "PENDIENTE",
+      "unidades_lineales": {
+        "valor": "PENDIENTE",
+        "fuente": ""
+      },
+      "crs_horizontal": {
+        "epsg": null,
+        "wkt": null,
+        "estado": "PENDIENTE",
+        "fuente": ""
+      },
+      "crs_vertical": {
+        "descripcion": "PENDIENTE",
+        "epsg": null,
+        "modelo_geoide": null,
+        "estado": "PENDIENTE",
+        "fuente": ""
+      },
+      "sistema_local": {
+        "nombre": "",
+        "descripcion": "",
+        "fuente": ""
+      },
+      "declaracion": {
+        "persona": "U-0002",
+        "fecha": "2026-12-10T12:00:00Z",
+        "canal": "ASISTENTE_WEB",
+        "documento": "FIXTURE: carta de declaración sintética"
+      },
+      "puntos_comprobacion": [],
+      "tolerancias": {
+        "residuo_mm": null,
+        "puntos_comprobacion_min": null
+      },
+      "validacion": {
+        "validador": null,
+        "fecha": null
+      },
+      "estado_georreferencia": "PENDIENTE_DECLARAR",
+      "que_no_demuestra": [
+        "Georreferencia NO validada: la plataforma no valida EPSG ni datum, solo exige declararlos y los compara por igualdad.",
+        "Un PTL o un vínculo no es una transformación geodésica rigurosa; la exactitud absoluta no está demostrada."
+      ]
+    }
+  },
+  {
+    "nombre": "estado_fuera_de_enum",
+    "instancia": {
+      "schema": "jej.survey-frame/1",
+      "id": "FX-MARCO-5",
+      "levantamiento_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "nombre": "Levantamiento sintético (FIXTURE)",
+      "es_fixture": true,
+      "caso": "A",
+      "unidades_lineales": {
+        "valor": "m",
+        "fuente": "FIXTURE: declaración sintética"
+      },
+      "crs_horizontal": {
+        "epsg": 987654,
+        "wkt": "FIXTURE: CRS sintético",
+        "estado": "INFORMADO",
+        "fuente": "FIXTURE: carta sintética"
+      },
+      "crs_vertical": {
+        "descripcion": "FIXTURE: datum vertical sintético",
+        "epsg": null,
+        "modelo_geoide": null,
+        "estado": "INFORMADO",
+        "fuente": "FIXTURE: carta sintética"
+      },
+      "sistema_local": {
+        "nombre": "",
+        "descripcion": "",
+        "fuente": ""
+      },
+      "declaracion": {
+        "persona": "U-0002",
+        "fecha": "2026-12-10T12:00:00Z",
+        "canal": "ASISTENTE_WEB",
+        "documento": "FIXTURE: carta de declaración sintética"
+      },
+      "puntos_comprobacion": [],
+      "tolerancias": {
+        "residuo_mm": null,
+        "puntos_comprobacion_min": null
+      },
+      "validacion": {
+        "validador": null,
+        "fecha": null
+      },
+      "estado_georreferencia": "VALIDADO",
+      "que_no_demuestra": [
+        "Georreferencia NO validada: la plataforma no valida EPSG ni datum, solo exige declararlos y los compara por igualdad.",
+        "Un PTL o un vínculo no es una transformación geodésica rigurosa; la exactitud absoluta no está demostrada."
+      ]
+    }
+  },
+  {
+    "nombre": "VALIDADO_sin_validador",
+    "instancia": {
+      "schema": "jej.survey-frame/1",
+      "id": "FX-MARCO-6",
+      "levantamiento_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "nombre": "Levantamiento sintético (FIXTURE)",
+      "es_fixture": true,
+      "caso": "A",
+      "unidades_lineales": {
+        "valor": "m",
+        "fuente": "FIXTURE: declaración sintética"
+      },
+      "crs_horizontal": {
+        "epsg": 987654,
+        "wkt": "FIXTURE: CRS sintético",
+        "estado": "VALIDADO",
+        "fuente": "FIXTURE: carta sintética"
+      },
+      "crs_vertical": {
+        "descripcion": "FIXTURE: datum vertical sintético",
+        "epsg": null,
+        "modelo_geoide": null,
+        "estado": "VALIDADO",
+        "fuente": "FIXTURE: carta sintética"
+      },
+      "sistema_local": {
+        "nombre": "",
+        "descripcion": "",
+        "fuente": ""
+      },
+      "declaracion": {
+        "persona": "U-0002",
+        "fecha": "2026-12-10T12:00:00Z",
+        "canal": "ASISTENTE_WEB",
+        "documento": "FIXTURE: carta de declaración sintética"
+      },
+      "puntos_comprobacion": [
+        {
+          "id": "FX-PC-1",
+          "residuo_mm": 1.5,
+          "fuente": "FIXTURE: punto de comprobación independiente"
+        },
+        {
+          "id": "FX-PC-2",
+          "residuo_mm": 2.0,
+          "fuente": "FIXTURE: punto de comprobación independiente"
+        },
+        {
+          "id": "FX-PC-3",
+          "residuo_mm": 0.8,
+          "fuente": "FIXTURE: punto de comprobación independiente"
+        }
+      ],
+      "tolerancias": {
+        "residuo_mm": {
+          "valor": 5.0,
+          "unidad": "mm",
+          "fuente": "FIXTURE: tolerancia sintética"
+        },
+        "puntos_comprobacion_min": {
+          "valor": 3,
+          "unidad": "puntos",
+          "fuente": "FIXTURE: mínimo sintético"
+        }
+      },
+      "validacion": {
+        "validador": null,
+        "fecha": "2026-12-11T12:00:00Z"
+      },
+      "estado_georreferencia": "EPSG_VALIDADO",
+      "que_no_demuestra": [
+        "Un PTL o un vínculo no es una transformación geodésica rigurosa; la exactitud absoluta no está demostrada."
+      ]
+    }
+  },
+  {
+    "nombre": "sha_mal_formado",
+    "instancia": {
+      "schema": "jej.survey-frame/1",
+      "id": "FX-MARCO-5",
+      "levantamiento_sha256": "xyz",
+      "nombre": "Levantamiento sintético (FIXTURE)",
+      "es_fixture": true,
+      "caso": "A",
+      "unidades_lineales": {
+        "valor": "m",
+        "fuente": "FIXTURE: declaración sintética"
+      },
+      "crs_horizontal": {
+        "epsg": 987654,
+        "wkt": "FIXTURE: CRS sintético",
+        "estado": "INFORMADO",
+        "fuente": "FIXTURE: carta sintética"
+      },
+      "crs_vertical": {
+        "descripcion": "FIXTURE: datum vertical sintético",
+        "epsg": null,
+        "modelo_geoide": null,
+        "estado": "INFORMADO",
+        "fuente": "FIXTURE: carta sintética"
+      },
+      "sistema_local": {
+        "nombre": "",
+        "descripcion": "",
+        "fuente": ""
+      },
+      "declaracion": {
+        "persona": "U-0002",
+        "fecha": "2026-12-10T12:00:00Z",
+        "canal": "ASISTENTE_WEB",
+        "documento": "FIXTURE: carta de declaración sintética"
+      },
+      "puntos_comprobacion": [],
+      "tolerancias": {
+        "residuo_mm": null,
+        "puntos_comprobacion_min": null
+      },
+      "validacion": {
+        "validador": null,
+        "fecha": null
+      },
+      "estado_georreferencia": "EPSG_DECLARADO",
+      "que_no_demuestra": [
+        "Georreferencia NO validada: la plataforma no valida EPSG ni datum, solo exige declararlos y los compara por igualdad.",
+        "Un PTL o un vínculo no es una transformación geodésica rigurosa; la exactitud absoluta no está demostrada."
+      ]
+    }
+  },
+  {
+    "nombre": "sin_declaracion_clave",
+    "instancia": {
+      "schema": "jej.survey-frame/1",
+      "id": "FX-MARCO-5",
+      "levantamiento_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "nombre": "Levantamiento sintético (FIXTURE)",
+      "es_fixture": true,
+      "caso": "A",
+      "unidades_lineales": {
+        "valor": "m",
+        "fuente": "FIXTURE: declaración sintética"
+      },
+      "crs_horizontal": {
+        "epsg": 987654,
+        "wkt": "FIXTURE: CRS sintético",
+        "estado": "INFORMADO",
+        "fuente": "FIXTURE: carta sintética"
+      },
+      "crs_vertical": {
+        "descripcion": "FIXTURE: datum vertical sintético",
+        "epsg": null,
+        "modelo_geoide": null,
+        "estado": "INFORMADO",
+        "fuente": "FIXTURE: carta sintética"
+      },
+      "sistema_local": {
+        "nombre": "",
+        "descripcion": "",
+        "fuente": ""
+      },
+      "puntos_comprobacion": [],
+      "tolerancias": {
+        "residuo_mm": null,
+        "puntos_comprobacion_min": null
+      },
+      "validacion": {
+        "validador": null,
+        "fecha": null
+      },
+      "estado_georreferencia": "EPSG_DECLARADO",
+      "que_no_demuestra": [
+        "Georreferencia NO validada: la plataforma no valida EPSG ni datum, solo exige declararlos y los compara por igualdad.",
+        "Un PTL o un vínculo no es una transformación geodésica rigurosa; la exactitud absoluta no está demostrada."
+      ]
+    }
+  }
+]

@@ -1,0 +1,1129 @@
+[
+  {
+    "nombre": "solo_2_puntos_de_ajuste",
+    "instancia": {
+      "schema": "jej.frame-link/1",
+      "id": "FX-VINC-1",
+      "es_fixture": true,
+      "marco_origen_id": "FX-MARCO-4",
+      "marco_destino_id": "FX-MARCO-5",
+      "modelo": "SIMILITUD_2D_MAS_DH",
+      "parametros": {
+        "traslacion_e_m": 1000.0,
+        "traslacion_n_m": -1999.999999999,
+        "delta_h_m": 0.25,
+        "rotacion_deg": 0.5,
+        "factor_escala": 1.00005
+      },
+      "puntos": [
+        {
+          "id": "FX-P1",
+          "uso": "AJUSTE",
+          "origen_m": [
+            100.0,
+            100.0,
+            10.0
+          ],
+          "destino_m": [
+            1099.128494934,
+            -1899.126110701,
+            10.25
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-P2",
+          "uso": "AJUSTE",
+          "origen_m": [
+            200.0,
+            150.0,
+            12.0
+          ],
+          "destino_m": [
+            1198.693338458,
+            -1848.252817461,
+            12.25
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-C1",
+          "uso": "COMPROBACION",
+          "origen_m": [
+            180.0,
+            220.0,
+            11.5
+          ],
+          "destino_m": [
+            1178.082712007,
+            -1778.426522416,
+            11.75
+          ],
+          "fuente": "FIXTURE: punto sintético independiente"
+        }
+      ],
+      "residuos": [
+        {
+          "id": "FX-P1",
+          "uso": "AJUSTE",
+          "de_mm": 0.0,
+          "dn_mm": 0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-P2",
+          "uso": "AJUSTE",
+          "de_mm": -0.0,
+          "dn_mm": -0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-P3",
+          "uso": "AJUSTE",
+          "de_mm": 0.0,
+          "dn_mm": 0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        }
+      ],
+      "rms": {
+        "ajuste_2d_mm": 0.0,
+        "ajuste_h_mm": 0.0
+      },
+      "maximos": {
+        "ajuste_2d_mm": 0.0,
+        "ajuste_h_mm": 0.0,
+        "comprobacion_2d_mm": 0.499999,
+        "comprobacion_h_mm": 0.0
+      },
+      "tolerancias": {
+        "residuo_2d_mm": {
+          "valor": 5.0,
+          "unidad": "mm",
+          "fuente": "FIXTURE: tolerancia sintética"
+        },
+        "residuo_h_mm": {
+          "valor": 5.0,
+          "unidad": "mm",
+          "fuente": "FIXTURE: tolerancia sintética"
+        }
+      },
+      "estado": "CONFIRMADO",
+      "confirmacion": {
+        "persona": "U-0003",
+        "fecha": "2026-12-11T12:00:00Z"
+      },
+      "que_no_demuestra": [
+        "Un vínculo no es una transformación geodésica rigurosa: un PTL no es una similitud exacta.",
+        "Que los residuos sean pequeños no prueba la exactitud absoluta de ningún levantamiento."
+      ]
+    }
+  },
+  {
+    "nombre": "tolerancia_sin_fuente",
+    "instancia": {
+      "schema": "jej.frame-link/1",
+      "id": "FX-VINC-1",
+      "es_fixture": true,
+      "marco_origen_id": "FX-MARCO-4",
+      "marco_destino_id": "FX-MARCO-5",
+      "modelo": "SIMILITUD_2D_MAS_DH",
+      "parametros": {
+        "traslacion_e_m": 1000.0,
+        "traslacion_n_m": -1999.999999999,
+        "delta_h_m": 0.25,
+        "rotacion_deg": 0.5,
+        "factor_escala": 1.00005
+      },
+      "puntos": [
+        {
+          "id": "FX-P1",
+          "uso": "AJUSTE",
+          "origen_m": [
+            100.0,
+            100.0,
+            10.0
+          ],
+          "destino_m": [
+            1099.128494934,
+            -1899.126110701,
+            10.25
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-P2",
+          "uso": "AJUSTE",
+          "origen_m": [
+            200.0,
+            150.0,
+            12.0
+          ],
+          "destino_m": [
+            1198.693338458,
+            -1848.252817461,
+            12.25
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-P3",
+          "uso": "AJUSTE",
+          "origen_m": [
+            150.0,
+            300.0,
+            11.0
+          ],
+          "destino_m": [
+            1147.383696627,
+            -1698.687377878,
+            11.25
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-P4",
+          "uso": "AJUSTE",
+          "origen_m": [
+            80.0,
+            250.0,
+            10.5
+          ],
+          "destino_m": [
+            1077.819210737,
+            -1749.298861964,
+            10.75
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-C1",
+          "uso": "COMPROBACION",
+          "origen_m": [
+            180.0,
+            220.0,
+            11.5
+          ],
+          "destino_m": [
+            1178.082712007,
+            -1778.426522416,
+            11.75
+          ],
+          "fuente": "FIXTURE: punto sintético independiente"
+        }
+      ],
+      "residuos": [
+        {
+          "id": "FX-P1",
+          "uso": "AJUSTE",
+          "de_mm": 0.0,
+          "dn_mm": 0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-P2",
+          "uso": "AJUSTE",
+          "de_mm": -0.0,
+          "dn_mm": -0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-P3",
+          "uso": "AJUSTE",
+          "de_mm": 0.0,
+          "dn_mm": 0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-P4",
+          "uso": "AJUSTE",
+          "de_mm": -0.0,
+          "dn_mm": -0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-C1",
+          "uso": "COMPROBACION",
+          "de_mm": 0.499999,
+          "dn_mm": 0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.499999
+        }
+      ],
+      "rms": {
+        "ajuste_2d_mm": 0.0,
+        "ajuste_h_mm": 0.0
+      },
+      "maximos": {
+        "ajuste_2d_mm": 0.0,
+        "ajuste_h_mm": 0.0,
+        "comprobacion_2d_mm": 0.499999,
+        "comprobacion_h_mm": 0.0
+      },
+      "tolerancias": {
+        "residuo_2d_mm": {
+          "valor": 5.0,
+          "unidad": "mm",
+          "fuente": ""
+        },
+        "residuo_h_mm": {
+          "valor": 5.0,
+          "unidad": "mm",
+          "fuente": "FIXTURE: tolerancia sintética"
+        }
+      },
+      "estado": "CONFIRMADO",
+      "confirmacion": {
+        "persona": "U-0003",
+        "fecha": "2026-12-11T12:00:00Z"
+      },
+      "que_no_demuestra": [
+        "Un vínculo no es una transformación geodésica rigurosa: un PTL no es una similitud exacta.",
+        "Que los residuos sean pequeños no prueba la exactitud absoluta de ningún levantamiento."
+      ]
+    }
+  },
+  {
+    "nombre": "CONFIRMADO_sin_confirmacion",
+    "instancia": {
+      "schema": "jej.frame-link/1",
+      "id": "FX-VINC-1",
+      "es_fixture": true,
+      "marco_origen_id": "FX-MARCO-4",
+      "marco_destino_id": "FX-MARCO-5",
+      "modelo": "SIMILITUD_2D_MAS_DH",
+      "parametros": {
+        "traslacion_e_m": 1000.0,
+        "traslacion_n_m": -1999.999999999,
+        "delta_h_m": 0.25,
+        "rotacion_deg": 0.5,
+        "factor_escala": 1.00005
+      },
+      "puntos": [
+        {
+          "id": "FX-P1",
+          "uso": "AJUSTE",
+          "origen_m": [
+            100.0,
+            100.0,
+            10.0
+          ],
+          "destino_m": [
+            1099.128494934,
+            -1899.126110701,
+            10.25
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-P2",
+          "uso": "AJUSTE",
+          "origen_m": [
+            200.0,
+            150.0,
+            12.0
+          ],
+          "destino_m": [
+            1198.693338458,
+            -1848.252817461,
+            12.25
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-P3",
+          "uso": "AJUSTE",
+          "origen_m": [
+            150.0,
+            300.0,
+            11.0
+          ],
+          "destino_m": [
+            1147.383696627,
+            -1698.687377878,
+            11.25
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-P4",
+          "uso": "AJUSTE",
+          "origen_m": [
+            80.0,
+            250.0,
+            10.5
+          ],
+          "destino_m": [
+            1077.819210737,
+            -1749.298861964,
+            10.75
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-C1",
+          "uso": "COMPROBACION",
+          "origen_m": [
+            180.0,
+            220.0,
+            11.5
+          ],
+          "destino_m": [
+            1178.082712007,
+            -1778.426522416,
+            11.75
+          ],
+          "fuente": "FIXTURE: punto sintético independiente"
+        }
+      ],
+      "residuos": [
+        {
+          "id": "FX-P1",
+          "uso": "AJUSTE",
+          "de_mm": 0.0,
+          "dn_mm": 0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-P2",
+          "uso": "AJUSTE",
+          "de_mm": -0.0,
+          "dn_mm": -0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-P3",
+          "uso": "AJUSTE",
+          "de_mm": 0.0,
+          "dn_mm": 0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-P4",
+          "uso": "AJUSTE",
+          "de_mm": -0.0,
+          "dn_mm": -0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-C1",
+          "uso": "COMPROBACION",
+          "de_mm": 0.499999,
+          "dn_mm": 0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.499999
+        }
+      ],
+      "rms": {
+        "ajuste_2d_mm": 0.0,
+        "ajuste_h_mm": 0.0
+      },
+      "maximos": {
+        "ajuste_2d_mm": 0.0,
+        "ajuste_h_mm": 0.0,
+        "comprobacion_2d_mm": 0.499999,
+        "comprobacion_h_mm": 0.0
+      },
+      "tolerancias": {
+        "residuo_2d_mm": {
+          "valor": 5.0,
+          "unidad": "mm",
+          "fuente": "FIXTURE: tolerancia sintética"
+        },
+        "residuo_h_mm": {
+          "valor": 5.0,
+          "unidad": "mm",
+          "fuente": "FIXTURE: tolerancia sintética"
+        }
+      },
+      "estado": "CONFIRMADO",
+      "confirmacion": null,
+      "que_no_demuestra": [
+        "Un vínculo no es una transformación geodésica rigurosa: un PTL no es una similitud exacta.",
+        "Que los residuos sean pequeños no prueba la exactitud absoluta de ningún levantamiento."
+      ]
+    }
+  },
+  {
+    "nombre": "PROPUESTO_con_confirmacion",
+    "instancia": {
+      "schema": "jej.frame-link/1",
+      "id": "FX-VINC-1",
+      "es_fixture": true,
+      "marco_origen_id": "FX-MARCO-4",
+      "marco_destino_id": "FX-MARCO-5",
+      "modelo": "SIMILITUD_2D_MAS_DH",
+      "parametros": {
+        "traslacion_e_m": 1000.0,
+        "traslacion_n_m": -1999.999999999,
+        "delta_h_m": 0.25,
+        "rotacion_deg": 0.5,
+        "factor_escala": 1.00005
+      },
+      "puntos": [
+        {
+          "id": "FX-P1",
+          "uso": "AJUSTE",
+          "origen_m": [
+            100.0,
+            100.0,
+            10.0
+          ],
+          "destino_m": [
+            1099.128494934,
+            -1899.126110701,
+            10.25
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-P2",
+          "uso": "AJUSTE",
+          "origen_m": [
+            200.0,
+            150.0,
+            12.0
+          ],
+          "destino_m": [
+            1198.693338458,
+            -1848.252817461,
+            12.25
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-P3",
+          "uso": "AJUSTE",
+          "origen_m": [
+            150.0,
+            300.0,
+            11.0
+          ],
+          "destino_m": [
+            1147.383696627,
+            -1698.687377878,
+            11.25
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-P4",
+          "uso": "AJUSTE",
+          "origen_m": [
+            80.0,
+            250.0,
+            10.5
+          ],
+          "destino_m": [
+            1077.819210737,
+            -1749.298861964,
+            10.75
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-C1",
+          "uso": "COMPROBACION",
+          "origen_m": [
+            180.0,
+            220.0,
+            11.5
+          ],
+          "destino_m": [
+            1178.082712007,
+            -1778.426522416,
+            11.75
+          ],
+          "fuente": "FIXTURE: punto sintético independiente"
+        }
+      ],
+      "residuos": [
+        {
+          "id": "FX-P1",
+          "uso": "AJUSTE",
+          "de_mm": 0.0,
+          "dn_mm": 0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-P2",
+          "uso": "AJUSTE",
+          "de_mm": -0.0,
+          "dn_mm": -0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-P3",
+          "uso": "AJUSTE",
+          "de_mm": 0.0,
+          "dn_mm": 0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-P4",
+          "uso": "AJUSTE",
+          "de_mm": -0.0,
+          "dn_mm": -0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-C1",
+          "uso": "COMPROBACION",
+          "de_mm": 0.499999,
+          "dn_mm": 0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.499999
+        }
+      ],
+      "rms": {
+        "ajuste_2d_mm": 0.0,
+        "ajuste_h_mm": 0.0
+      },
+      "maximos": {
+        "ajuste_2d_mm": 0.0,
+        "ajuste_h_mm": 0.0,
+        "comprobacion_2d_mm": 0.499999,
+        "comprobacion_h_mm": 0.0
+      },
+      "tolerancias": {
+        "residuo_2d_mm": {
+          "valor": 5.0,
+          "unidad": "mm",
+          "fuente": "FIXTURE: tolerancia sintética"
+        },
+        "residuo_h_mm": {
+          "valor": 5.0,
+          "unidad": "mm",
+          "fuente": "FIXTURE: tolerancia sintética"
+        }
+      },
+      "estado": "PROPUESTO",
+      "confirmacion": {
+        "persona": "U-0003",
+        "fecha": "2026-12-11T12:00:00Z"
+      },
+      "que_no_demuestra": [
+        "Un vínculo no es una transformación geodésica rigurosa: un PTL no es una similitud exacta.",
+        "Que los residuos sean pequeños no prueba la exactitud absoluta de ningún levantamiento."
+      ]
+    }
+  },
+  {
+    "nombre": "escala_1000",
+    "instancia": {
+      "schema": "jej.frame-link/1",
+      "id": "FX-VINC-1",
+      "es_fixture": true,
+      "marco_origen_id": "FX-MARCO-4",
+      "marco_destino_id": "FX-MARCO-5",
+      "modelo": "SIMILITUD_2D_MAS_DH",
+      "parametros": {
+        "traslacion_e_m": 1000.0,
+        "traslacion_n_m": -1999.999999999,
+        "delta_h_m": 0.25,
+        "rotacion_deg": 0.5,
+        "factor_escala": 1000.0
+      },
+      "puntos": [
+        {
+          "id": "FX-P1",
+          "uso": "AJUSTE",
+          "origen_m": [
+            100.0,
+            100.0,
+            10.0
+          ],
+          "destino_m": [
+            1099.128494934,
+            -1899.126110701,
+            10.25
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-P2",
+          "uso": "AJUSTE",
+          "origen_m": [
+            200.0,
+            150.0,
+            12.0
+          ],
+          "destino_m": [
+            1198.693338458,
+            -1848.252817461,
+            12.25
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-P3",
+          "uso": "AJUSTE",
+          "origen_m": [
+            150.0,
+            300.0,
+            11.0
+          ],
+          "destino_m": [
+            1147.383696627,
+            -1698.687377878,
+            11.25
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-P4",
+          "uso": "AJUSTE",
+          "origen_m": [
+            80.0,
+            250.0,
+            10.5
+          ],
+          "destino_m": [
+            1077.819210737,
+            -1749.298861964,
+            10.75
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-C1",
+          "uso": "COMPROBACION",
+          "origen_m": [
+            180.0,
+            220.0,
+            11.5
+          ],
+          "destino_m": [
+            1178.082712007,
+            -1778.426522416,
+            11.75
+          ],
+          "fuente": "FIXTURE: punto sintético independiente"
+        }
+      ],
+      "residuos": [
+        {
+          "id": "FX-P1",
+          "uso": "AJUSTE",
+          "de_mm": 0.0,
+          "dn_mm": 0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-P2",
+          "uso": "AJUSTE",
+          "de_mm": -0.0,
+          "dn_mm": -0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-P3",
+          "uso": "AJUSTE",
+          "de_mm": 0.0,
+          "dn_mm": 0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-P4",
+          "uso": "AJUSTE",
+          "de_mm": -0.0,
+          "dn_mm": -0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-C1",
+          "uso": "COMPROBACION",
+          "de_mm": 0.499999,
+          "dn_mm": 0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.499999
+        }
+      ],
+      "rms": {
+        "ajuste_2d_mm": 0.0,
+        "ajuste_h_mm": 0.0
+      },
+      "maximos": {
+        "ajuste_2d_mm": 0.0,
+        "ajuste_h_mm": 0.0,
+        "comprobacion_2d_mm": 0.499999,
+        "comprobacion_h_mm": 0.0
+      },
+      "tolerancias": {
+        "residuo_2d_mm": {
+          "valor": 5.0,
+          "unidad": "mm",
+          "fuente": "FIXTURE: tolerancia sintética"
+        },
+        "residuo_h_mm": {
+          "valor": 5.0,
+          "unidad": "mm",
+          "fuente": "FIXTURE: tolerancia sintética"
+        }
+      },
+      "estado": "CONFIRMADO",
+      "confirmacion": {
+        "persona": "U-0003",
+        "fecha": "2026-12-11T12:00:00Z"
+      },
+      "que_no_demuestra": [
+        "Un vínculo no es una transformación geodésica rigurosa: un PTL no es una similitud exacta.",
+        "Que los residuos sean pequeños no prueba la exactitud absoluta de ningún levantamiento."
+      ]
+    }
+  },
+  {
+    "nombre": "confirma_actor_de_servicio",
+    "instancia": {
+      "schema": "jej.frame-link/1",
+      "id": "FX-VINC-1",
+      "es_fixture": true,
+      "marco_origen_id": "FX-MARCO-4",
+      "marco_destino_id": "FX-MARCO-5",
+      "modelo": "SIMILITUD_2D_MAS_DH",
+      "parametros": {
+        "traslacion_e_m": 1000.0,
+        "traslacion_n_m": -1999.999999999,
+        "delta_h_m": 0.25,
+        "rotacion_deg": 0.5,
+        "factor_escala": 1.00005
+      },
+      "puntos": [
+        {
+          "id": "FX-P1",
+          "uso": "AJUSTE",
+          "origen_m": [
+            100.0,
+            100.0,
+            10.0
+          ],
+          "destino_m": [
+            1099.128494934,
+            -1899.126110701,
+            10.25
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-P2",
+          "uso": "AJUSTE",
+          "origen_m": [
+            200.0,
+            150.0,
+            12.0
+          ],
+          "destino_m": [
+            1198.693338458,
+            -1848.252817461,
+            12.25
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-P3",
+          "uso": "AJUSTE",
+          "origen_m": [
+            150.0,
+            300.0,
+            11.0
+          ],
+          "destino_m": [
+            1147.383696627,
+            -1698.687377878,
+            11.25
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-P4",
+          "uso": "AJUSTE",
+          "origen_m": [
+            80.0,
+            250.0,
+            10.5
+          ],
+          "destino_m": [
+            1077.819210737,
+            -1749.298861964,
+            10.75
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-C1",
+          "uso": "COMPROBACION",
+          "origen_m": [
+            180.0,
+            220.0,
+            11.5
+          ],
+          "destino_m": [
+            1178.082712007,
+            -1778.426522416,
+            11.75
+          ],
+          "fuente": "FIXTURE: punto sintético independiente"
+        }
+      ],
+      "residuos": [
+        {
+          "id": "FX-P1",
+          "uso": "AJUSTE",
+          "de_mm": 0.0,
+          "dn_mm": 0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-P2",
+          "uso": "AJUSTE",
+          "de_mm": -0.0,
+          "dn_mm": -0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-P3",
+          "uso": "AJUSTE",
+          "de_mm": 0.0,
+          "dn_mm": 0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-P4",
+          "uso": "AJUSTE",
+          "de_mm": -0.0,
+          "dn_mm": -0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-C1",
+          "uso": "COMPROBACION",
+          "de_mm": 0.499999,
+          "dn_mm": 0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.499999
+        }
+      ],
+      "rms": {
+        "ajuste_2d_mm": 0.0,
+        "ajuste_h_mm": 0.0
+      },
+      "maximos": {
+        "ajuste_2d_mm": 0.0,
+        "ajuste_h_mm": 0.0,
+        "comprobacion_2d_mm": 0.499999,
+        "comprobacion_h_mm": 0.0
+      },
+      "tolerancias": {
+        "residuo_2d_mm": {
+          "valor": 5.0,
+          "unidad": "mm",
+          "fuente": "FIXTURE: tolerancia sintética"
+        },
+        "residuo_h_mm": {
+          "valor": 5.0,
+          "unidad": "mm",
+          "fuente": "FIXTURE: tolerancia sintética"
+        }
+      },
+      "estado": "CONFIRMADO",
+      "confirmacion": {
+        "persona": "servicio-ia",
+        "fecha": "2026-12-11T12:00:00Z"
+      },
+      "que_no_demuestra": [
+        "Un vínculo no es una transformación geodésica rigurosa: un PTL no es una similitud exacta.",
+        "Que los residuos sean pequeños no prueba la exactitud absoluta de ningún levantamiento."
+      ]
+    }
+  },
+  {
+    "nombre": "tolerancia_cero",
+    "instancia": {
+      "schema": "jej.frame-link/1",
+      "id": "FX-VINC-1",
+      "es_fixture": true,
+      "marco_origen_id": "FX-MARCO-4",
+      "marco_destino_id": "FX-MARCO-5",
+      "modelo": "SIMILITUD_2D_MAS_DH",
+      "parametros": {
+        "traslacion_e_m": 1000.0,
+        "traslacion_n_m": -1999.999999999,
+        "delta_h_m": 0.25,
+        "rotacion_deg": 0.5,
+        "factor_escala": 1.00005
+      },
+      "puntos": [
+        {
+          "id": "FX-P1",
+          "uso": "AJUSTE",
+          "origen_m": [
+            100.0,
+            100.0,
+            10.0
+          ],
+          "destino_m": [
+            1099.128494934,
+            -1899.126110701,
+            10.25
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-P2",
+          "uso": "AJUSTE",
+          "origen_m": [
+            200.0,
+            150.0,
+            12.0
+          ],
+          "destino_m": [
+            1198.693338458,
+            -1848.252817461,
+            12.25
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-P3",
+          "uso": "AJUSTE",
+          "origen_m": [
+            150.0,
+            300.0,
+            11.0
+          ],
+          "destino_m": [
+            1147.383696627,
+            -1698.687377878,
+            11.25
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-P4",
+          "uso": "AJUSTE",
+          "origen_m": [
+            80.0,
+            250.0,
+            10.5
+          ],
+          "destino_m": [
+            1077.819210737,
+            -1749.298861964,
+            10.75
+          ],
+          "fuente": "FIXTURE: punto sintético de ajuste"
+        },
+        {
+          "id": "FX-C1",
+          "uso": "COMPROBACION",
+          "origen_m": [
+            180.0,
+            220.0,
+            11.5
+          ],
+          "destino_m": [
+            1178.082712007,
+            -1778.426522416,
+            11.75
+          ],
+          "fuente": "FIXTURE: punto sintético independiente"
+        }
+      ],
+      "residuos": [
+        {
+          "id": "FX-P1",
+          "uso": "AJUSTE",
+          "de_mm": 0.0,
+          "dn_mm": 0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-P2",
+          "uso": "AJUSTE",
+          "de_mm": -0.0,
+          "dn_mm": -0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-P3",
+          "uso": "AJUSTE",
+          "de_mm": 0.0,
+          "dn_mm": 0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-P4",
+          "uso": "AJUSTE",
+          "de_mm": -0.0,
+          "dn_mm": -0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.0
+        },
+        {
+          "id": "FX-C1",
+          "uso": "COMPROBACION",
+          "de_mm": 0.499999,
+          "dn_mm": 0.0,
+          "dh_mm": 0.0,
+          "d2d_mm": 0.499999
+        }
+      ],
+      "rms": {
+        "ajuste_2d_mm": 0.0,
+        "ajuste_h_mm": 0.0
+      },
+      "maximos": {
+        "ajuste_2d_mm": 0.0,
+        "ajuste_h_mm": 0.0,
+        "comprobacion_2d_mm": 0.499999,
+        "comprobacion_h_mm": 0.0
+      },
+      "tolerancias": {
+        "residuo_2d_mm": {
+          "valor": 5.0,
+          "unidad": "mm",
+          "fuente": "FIXTURE: tolerancia sintética"
+        },
+        "residuo_h_mm": {
+          "valor": 0,
+          "unidad": "mm",
+          "fuente": "FIXTURE: tolerancia sintética"
+        }
+      },
+      "estado": "CONFIRMADO",
+      "confirmacion": {
+        "persona": "U-0003",
+        "fecha": "2026-12-11T12:00:00Z"
+      },
+      "que_no_demuestra": [
+        "Un vínculo no es una transformación geodésica rigurosa: un PTL no es una similitud exacta.",
+        "Que los residuos sean pequeños no prueba la exactitud absoluta de ningún levantamiento."
+      ]
+    }
+  }
+]

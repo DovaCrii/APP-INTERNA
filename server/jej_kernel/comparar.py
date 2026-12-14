@@ -9,9 +9,11 @@ Algoritmo (ficha §4.5): se empareja por `id`.
 
 from __future__ import annotations
 
+import copy
 import math
 
 from jej_kernel import canonico, ruta
+from jej_kernel import vinculo as _vinculo
 
 CLASES = {"nodos": "NODO", "tramos": "TRAMO", "componentes": "COMPONENTE", "soportes": "SOPORTE"}
 ATRIBUTOS = {
@@ -106,3 +108,66 @@ def _fila(id_, clase, categoria, desp, cambios):
         "desplazamiento_mm": desp,
         "cambios_atributos": cambios,
     }
+
+
+MOTIVO_MARCOS_DISTINTOS = "marcos distintos"
+
+
+def guardia_marcos(georef_a: str, georef_b: str, vinculos: list[dict] | None = None) -> dict:
+    """Guardia de marcos (ADR 0032, R4) para C1 y C2: mismo `georeference_id`, o un vínculo CONFIRMADO entre ambos.
+    Devuelve {comparable, via, motivo, vinculo}. Sin ninguna de las dos, NO_EVALUADO «marcos distintos»."""
+    if georef_a == georef_b:
+        return {"comparable": True, "via": "MISMO_MARCO", "motivo": "", "vinculo": None}
+    for v in vinculos or []:
+        if v.get("estado") == "CONFIRMADO" and {v["marco_origen_id"], v["marco_destino_id"]} == {
+            georef_a,
+            georef_b,
+        }:
+            return {"comparable": True, "via": "VINCULO", "motivo": "", "vinculo": v}
+    return {"comparable": False, "via": None, "motivo": MOTIVO_MARCOS_DISTINTOS, "vinculo": None}
+
+
+def _route_en_marco_de_a(route_b: dict, georef_a: str, v: dict) -> dict:
+    """Lleva los nodos de B al marco de A con el vínculo (en su sentido o invertido)."""
+    par = (
+        v["parametros"] if v["marco_destino_id"] == georef_a else _vinculo.invertir(v["parametros"])
+    )
+    out = copy.deepcopy(route_b)
+    for n in out["nodos"]:
+        n["e_m"], n["n_m"], n["el_m"] = _vinculo.aplicar(par, (n["e_m"], n["n_m"], n["el_m"]))
+    return out
+
+
+def comparar_c1_con_marcos(
+    route_a: dict, route_b: dict, georef_a: str, georef_b: str, tol_pos_mm: float, fuente_tol: str,
+    etiqueta_a: str = "A", etiqueta_b: str = "B", vinculos: list[dict] | None = None,
+) -> dict:  # fmt: skip
+    """C1 con guardia de marcos. Mismo marco: resultado IDÉNTICO a `comparar_c1` (sin campos nuevos).
+    Con vínculo: B se lleva al marco de A y las entradas registran su `georeference_id`. Si no: NO_EVALUADO."""
+    g = guardia_marcos(georef_a, georef_b, vinculos)
+    if not g["comparable"]:
+        return {
+            "estado": "NO_EVALUADO",
+            "motivo": g["motivo"],
+            "entradas": {
+                "a": {"etiqueta": etiqueta_a, "georeference_id": georef_a},
+                "b": {"etiqueta": etiqueta_b, "georeference_id": georef_b},
+            },
+            "que_no_demuestra": [
+                "Comparación no disponible: los levantamientos están en marcos distintos"
+            ],
+        }
+    if g["via"] == "MISMO_MARCO":
+        return comparar_c1(route_a, route_b, tol_pos_mm, fuente_tol, etiqueta_a, etiqueta_b)
+    c = comparar_c1(route_a, _route_en_marco_de_a(route_b, georef_a, g["vinculo"]), tol_pos_mm, fuente_tol,
+                    etiqueta_a, etiqueta_b)  # fmt: skip
+    c["entradas"]["a"]["georeference_id"] = georef_a
+    c["entradas"]["b"]["georeference_id"] = georef_b
+    c["entradas"]["b"]["route_sha256"] = canonico.sha256_route(
+        route_b
+    )  # la huella es la de B original
+    c["que_no_demuestra"].append(
+        f"B se llevó al marco de A con el vínculo {g['vinculo']['id']} (similitud 2D + Δh): no es una "
+        "transformación geodésica rigurosa"
+    )
+    return c

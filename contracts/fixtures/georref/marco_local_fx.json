@@ -1,0 +1,50 @@
+{
+  "schema": "jej.survey-frame/1",
+  "id": "FX-MARCO-3",
+  "levantamiento_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "nombre": "Levantamiento sintético (FIXTURE)",
+  "es_fixture": true,
+  "caso": "C",
+  "unidades_lineales": {
+    "valor": "m",
+    "fuente": "FIXTURE: declaración sintética"
+  },
+  "crs_horizontal": {
+    "epsg": null,
+    "wkt": null,
+    "estado": "INFORMADO",
+    "fuente": "FIXTURE: sistema local"
+  },
+  "crs_vertical": {
+    "descripcion": "Cota local declarada (FIXTURE)",
+    "epsg": null,
+    "modelo_geoide": null,
+    "estado": "INFORMADO",
+    "fuente": "FIXTURE: sistema local"
+  },
+  "sistema_local": {
+    "nombre": "Local de obra FX (FIXTURE)",
+    "descripcion": "Sistema local sintético de referencia",
+    "fuente": "FIXTURE: plano local sintético"
+  },
+  "declaracion": {
+    "persona": "U-0002",
+    "fecha": "2026-12-10T12:00:00Z",
+    "canal": "ASISTENTE_WEB",
+    "documento": "FIXTURE: carta de declaración sintética"
+  },
+  "puntos_comprobacion": [],
+  "tolerancias": {
+    "residuo_mm": null,
+    "puntos_comprobacion_min": null
+  },
+  "validacion": {
+    "validador": null,
+    "fecha": null
+  },
+  "estado_georreferencia": "LOCAL_DECLARADO",
+  "que_no_demuestra": [
+    "Georreferencia NO validada: la plataforma no valida EPSG ni datum, solo exige declararlos y los compara por igualdad.",
+    "Un PTL o un vínculo no es una transformación geodésica rigurosa; la exactitud absoluta no está demostrada."
+  ]
+}

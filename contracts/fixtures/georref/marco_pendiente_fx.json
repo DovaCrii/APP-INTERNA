@@ -1,0 +1,45 @@
+{
+  "schema": "jej.survey-frame/1",
+  "id": "FX-MARCO-1",
+  "levantamiento_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "nombre": "Levantamiento sintético (FIXTURE)",
+  "es_fixture": true,
+  "caso": "PENDIENTE",
+  "unidades_lineales": {
+    "valor": "PENDIENTE",
+    "fuente": ""
+  },
+  "crs_horizontal": {
+    "epsg": null,
+    "wkt": null,
+    "estado": "PENDIENTE",
+    "fuente": ""
+  },
+  "crs_vertical": {
+    "descripcion": "PENDIENTE",
+    "epsg": null,
+    "modelo_geoide": null,
+    "estado": "PENDIENTE",
+    "fuente": ""
+  },
+  "sistema_local": {
+    "nombre": "",
+    "descripcion": "",
+    "fuente": ""
+  },
+  "declaracion": null,
+  "puntos_comprobacion": [],
+  "tolerancias": {
+    "residuo_mm": null,
+    "puntos_comprobacion_min": null
+  },
+  "validacion": {
+    "validador": null,
+    "fecha": null
+  },
+  "estado_georreferencia": "PENDIENTE_DECLARAR",
+  "que_no_demuestra": [
+    "Georreferencia NO validada: la plataforma no valida EPSG ni datum, solo exige declararlos y los compara por igualdad.",
+    "Un PTL o un vínculo no es una transformación geodésica rigurosa; la exactitud absoluta no está demostrada."
+  ]
+}

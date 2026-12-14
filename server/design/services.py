@@ -12,6 +12,7 @@ La QA queda atada al modelo (route_sha256) y a la versión de parámetros vigent
 
 from __future__ import annotations
 
+from accounts import roles as matriz
 from accounts.models import Membership
 from core import audit
 from django.db import transaction
@@ -23,11 +24,10 @@ from projects.models import ProjectParameters
 
 from design.models import ChangeSet, DesignVersion, Line, ToolElementRef
 
+# Una sola matriz de roles: `accounts.roles.ACCIONES` (acciones `diseno.*`).
 PERMISOS = {
-    "crear_editado": {"MODELADOR", "ESPECIALISTA", "COORDINADOR"},
-    "crear_importado": {"MODELADOR", "ESPECIALISTA", "COORDINADOR", "TOPOGRAFO"},
-    "revisar": {"REVISOR", "COORDINADOR", "DIRECCION"},
-    "publicar": {"COORDINADOR", "DIRECCION", "REVISOR"},
+    a: set(matriz.roles_con(f"diseno.{a}"))
+    for a in ("crear_editado", "crear_importado", "revisar", "publicar")
 }
 ROLES_DISENO = PERMISOS["crear_editado"] | PERMISOS["crear_importado"]
 
@@ -182,7 +182,7 @@ def aprobar(cs, revisor, version_esperada):
     _verificar_version(cs, version_esperada)
     _estado(cs, "EN_REVISION")
     _exigir_rol(revisor, cs.line.project, PERMISOS["revisar"], "revisar")
-    if revisor.pk == cs.autor_id:
+    if matriz.mismo_actor(revisor.pk, cs.autor_id):
         raise AutoAprobacionProhibida("el revisor no puede ser el autor")
     _qa_vigente(cs)
     _transicionar(cs, version_esperada, "EN_REVISION", "APROBADO")
