@@ -139,3 +139,30 @@ for (const ancho of ANCHOS) {
     expect((await h.boundingBox())!.width).toBeLessThanOrEqual(1);
   });
 }
+
+// --- T9-6: paso de fila = --h-fila en las filas sin ficha de estado ---------------------------------------------------
+async function pasosDeFilaSinEstado(page: Page): Promise<number[]> {
+  return page.evaluate(() => {
+    const filas = [...document.querySelectorAll(".tabla-region tbody tr")].filter((f) => !f.querySelector(".estado"));
+    const pasos: number[] = [];
+    for (let i = 0; i + 1 < filas.length; i++) {
+      if (filas[i].nextElementSibling === filas[i + 1]) pasos.push(filas[i + 1].getBoundingClientRect().top - filas[i].getBoundingClientRect().top);
+    }
+    return pasos;
+  });
+}
+test("T9-6 1280: el paso de fila sin ficha de estado es --h-fila (24 px en compacta, 32 px en cómoda)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await entrar(page, `${ORIGEN}?pestana=control`);
+  const compacta = await pasosDeFilaSinEstado(page);
+  expect(compacta.length).toBeGreaterThanOrEqual(1);
+  for (const p of compacta) expect(Math.abs(p - 24), `paso ${p}`).toBeLessThanOrEqual(1);
+  await page.evaluate(() => (document.documentElement.dataset.densidad = "comoda"));
+  const comoda = await pasosDeFilaSinEstado(page);
+  for (const p of comoda) expect(Math.abs(p - 32), `paso ${p}`).toBeLessThanOrEqual(1);
+  // control negativo: con block-size automático (regla anterior) el paso queda cerca de 21 px y la medida lo detecta
+  await page.evaluate(() => (document.documentElement.dataset.densidad = "compacta"));
+  await page.addStyleTag({ content: "th, td { block-size: auto !important; }" });
+  const sin = await pasosDeFilaSinEstado(page);
+  expect(sin.some((p) => Math.abs(p - 24) > 1)).toBe(true);
+});

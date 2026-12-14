@@ -520,7 +520,7 @@ th,
 td {
   overflow-wrap: normal;
   padding: var(--esp-1) var(--esp-3);
-  min-block-size: var(--h-fila);
+  block-size: var(--h-fila); /* en celdas de tabla actúa como mínimo (min-block-size no se aplica a las celdas) */
   text-align: start;
   vertical-align: middle;
   border-block-end: 1px solid var(--divisor);
