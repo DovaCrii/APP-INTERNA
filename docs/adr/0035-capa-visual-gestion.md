@@ -14,7 +14,7 @@ No existe ninguna pantalla de gestión: `server/config/urls.py` solo expone admi
 3. **Cajetín de certezas** (G5) como único elemento distintivo: rótulo de lámina al tope de la pantalla, con el estado de cada certeza (procedencia, marco, georreferencia).
 4. **Franja achurada = «no verificado», con significado único.** Se usa para FIXTURE y para los estados de georreferencia no validados, y para nada más. Va siempre junto a ícono y palabra, de modo que no dependa del color. `EPSG_VALIDADO` no la lleva.
 5. **Formato numérico es-CL (G1=c, G2).**
-   - Lectura (tablas y cajetín): coma decimal, punto de miles, signo menos U+2212, decimales fijos: metros con 3 y milímetros con 1, igual que el visor. Ausente, `None` o `NaN`: «sin dato», nunca «nan».
+   - Lectura (tablas y cajetín): coma decimal, punto de miles, signo menos U+2212, decimales fijos: metros con 3 y milímetros con 1. **Enmienda D-NUM (2026-12-14, usuario):** las coordenadas E/N/EL se leen SIN separador de miles ("489573,214"; 3 decimales en m) en toda la plataforma, incluido el visor cuando se adapte; las demás magnitudes conservan miles. Implementado en `core.formato.coordenada` y el filtro `es_cl_coord`; el visor (`formato.ts`) aún no cambia. Ausente, `None` o `NaN`: «sin dato», nunca «nan».
    - Ingreso: un solo separador decimal, sin separador de miles. `1.234,5,6` y `1.234.567` se rechazan con «Use un solo separador decimal, sin separador de miles.»
    - Copia técnica: punto decimal, sin miles, valor exacto que vuelve al mismo float64 (diferencia 0).
    - La implementación Python reutiliza `server/topografia/textos.py` (lectura de ingreso y copia exacta) y reproduce los casos de `web-viewer/src/ui/formato.ts`.

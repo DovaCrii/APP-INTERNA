@@ -32,6 +32,7 @@ __all__ = [
     "SIN_DATO",
     "NumeroInvalido",
     "con_unidad",
+    "coordenada",
     "copia_tecnica_o_vacio",
     "fecha_hora_cl",
     "formato_es_cl",
@@ -46,15 +47,15 @@ def _valido(v: object) -> bool:
     return isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v)
 
 
-def formato_es_cl(v: float | None, decimales: int) -> str:
-    """489573.2143 con 3 decimales -> «489.573,214». Ausente, NaN o infinito -> «sin dato»."""
+def formato_es_cl(v: float | None, decimales: int, miles: bool = True) -> str:
+    """489573.2143 con 3 decimales -> «489.573,214» (con `miles=False`: «489573,214»). Ausente, NaN o infinito -> «sin dato»."""
     if not _valido(v):
         return SIN_DATO
     exacto = Decimal(abs(v))  # valor binario exacto; redondeo half-up como `toFixed` del visor
     paso = Decimal(1).scaleb(-decimales)
     redondeado = exacto.quantize(paso, rounding=ROUND_HALF_UP)
     entera, _, frac = format(redondeado, "f").partition(".")
-    agrupada = f"{int(entera):,}".replace(",", ".")
+    agrupada = f"{int(entera):,}".replace(",", ".") if miles else str(int(entera))
     cuerpo = f"{agrupada},{frac}" if frac else agrupada
     es_cero = redondeado == 0
     return f"{MENOS}{cuerpo}" if v < 0 and not es_cero else cuerpo
@@ -62,6 +63,11 @@ def formato_es_cl(v: float | None, decimales: int) -> str:
 
 def metros(v: float | None) -> str:
     return formato_es_cl(v, DECIMALES_M)
+
+
+def coordenada(v: float | None) -> str:
+    """E/N/EL en metros (D-NUM): coma decimal, 3 decimales y SIN separador de miles: 489573.2143 -> «489573,214»."""
+    return formato_es_cl(v, DECIMALES_M, miles=False)
 
 
 def milimetros(v: float | None) -> str:

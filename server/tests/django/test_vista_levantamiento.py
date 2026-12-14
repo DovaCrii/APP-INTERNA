@@ -192,7 +192,9 @@ def test_control_muestra_cuatro_puntos_en_es_cl_y_copia_tecnica_exacta(client, s
     assert re.search(r'class="conteo">4 de 4<', html)
     v = svc.vigente(sembrado["origen"]).vinculo.datos
     e = next(p["destino_m"][0] for p in v["puntos"] if p["id"] == "FX-P1")
-    assert "1.099,128" in html  # lectura: miles, coma y 3 decimales
+    assert (
+        "1099,128" in html and "1.099,128" not in html
+    )  # D-NUM: E/N/EL sin miles, coma y 3 decimales
     assert (
         "1099.128494934" in html and e == 1099.128494934
     )  # copia técnica: punto, sin miles, exacta

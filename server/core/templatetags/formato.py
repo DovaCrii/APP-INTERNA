@@ -20,6 +20,12 @@ def es_cl_m(valor):
     return f.metros(valor)
 
 
+@register.filter(name="es_cl_coord")
+def es_cl_coord(valor):
+    """E/N/EL en m sin separador de miles (D-NUM)."""
+    return f.coordenada(valor)
+
+
 @register.filter(name="es_cl_mm")
 def es_cl_mm(valor):
     return f.milimetros(valor)

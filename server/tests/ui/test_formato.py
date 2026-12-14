@@ -118,3 +118,40 @@ def test_filtros_de_plantilla():
     )
     s = t.render(Context({"a": 489573.2143, "n": None}))
     assert s == "489.573,214|489.573,214|489.573,2|489573.2143|sin dato"
+
+
+# --- D-NUM: E/N/EL sin separador de miles; las demás magnitudes conservan miles -------------------------
+def test_coordenada_sin_miles_con_coma_y_tres_decimales():
+    from core.formato import coordenada
+
+    assert coordenada(489573.2143) == "489573,214"
+    assert coordenada(6300000.5) == "6300000,500"
+    assert coordenada(-1234.5) == "−1234,500"  # signo U+2212
+    assert coordenada(-0.0004) == "0,000"
+    assert coordenada(None) == SIN_DATO and coordenada(float("nan")) == SIN_DATO
+
+
+def test_control_negativo_otras_magnitudes_conservan_miles():
+    assert formato_es_cl(489573.2143, 3) == "489.573,214"
+    assert milimetros(12345.6) == "12.345,6"
+    assert (
+        "." not in __import__("core.formato", fromlist=["x"]).coordenada(1234567.891).split(",")[0]
+    )
+
+
+def test_coordenada_ida_y_vuelta_exacta_con_la_copia_tecnica():
+    rng = random.Random(20261214)  # FIXTURE: semilla fija
+    for _ in range(2000):
+        x = rng.uniform(-1e7, 1e7)
+        assert (
+            leer_decimal(copia_tecnica_o_vacio(x)) == x
+        )  # la copia exacta no depende de la lectura
+        lectura = __import__("core.formato", fromlist=["x"]).coordenada(x)
+        assert (
+            abs(leer_decimal(lectura) - x) <= 0.0005 + 1e-9
+        )  # redondeo a 3 decimales; sin miles se lee de vuelta
+
+
+def test_filtro_es_cl_coord_en_plantilla():
+    t = Template("{% load formato %}{{ x|es_cl_coord }}|{{ x|es_cl_m }}")
+    assert t.render(Context({"x": 489573.2143})) == "489573,214|489.573,214"

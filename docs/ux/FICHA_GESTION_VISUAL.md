@@ -1,4 +1,5 @@
 > Ficha G-V1 de Opus 5.5 del 2026-12-14, guardada textualmente; aprobada por el usuario con estas decisiones: dirección Blue Marble sin hex nuevos; Inter y JetBrains Mono solo en SHA/IDs; cajetín de certezas con franja achurada = único elemento distintivo; pantalla piloto = detalle del levantamiento.
+> Enmienda D-NUM (2026-12-14, decisión del usuario): las coordenadas E/N/EL se leen SIN separador de miles (coma decimal, 3 decimales en m) en toda la plataforma; las demás magnitudes mantienen miles. Enmienda G1=c.
 > G1=c (lectura con miles y decimales fijos como el visor; ingreso sin separador de miles; copia técnica exacta) · G2 = m=3 y mm=1 · G3=a (construcción de la pantalla espera la fusión del PR 12 del visor v3) · G4 detalle · G5 cajetín con franja · G6 Blue Marble · G7 Mandante 403 hasta T13.
 > Origen: agente planner ad8f2494e76b831f7 (texto íntegro, sin edición). Hoy solo T0 (ADR) y T2 (formato es-CL); T1 y T3–T7 esperan el PR 12.
 
