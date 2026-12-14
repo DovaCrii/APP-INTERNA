@@ -167,7 +167,9 @@ def test_t9_9_cada_etiqueta_de_georreferencia_es_el_termino_del_glosario_de_su_e
     por_estado = {
         f[1].split("`")[1]: f[0]
         for f in _filas_glosario()
-        if len(f) == 3 and f[1].startswith("`") and f[1].split("`")[1] in presentacion.ETIQUETA_GEORREF
+        if len(f) == 3
+        and f[1].startswith("`")
+        and f[1].split("`")[1] in presentacion.ETIQUETA_GEORREF
     }
     assert set(por_estado) == set(presentacion.ETIQUETA_GEORREF)
     assert presentacion.ETIQUETA_GEORREF["EPSG_VALIDADO"] == "Georreferencia validada"

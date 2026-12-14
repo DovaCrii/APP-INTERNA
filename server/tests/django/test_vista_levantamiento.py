@@ -161,10 +161,7 @@ def test_las_celdas_con_estado_llevan_la_clase_que_las_ensancha_en_pantalla_ango
 
 
 def _dt_y_th_fila(html: str) -> list[str]:
-    return [
-        _texto_visible(m)
-        for m in re.findall(r"<dt\b[^>]*>(.*?)</dt>", html, re.S)
-    ]
+    return [_texto_visible(m) for m in re.findall(r"<dt\b[^>]*>(.*?)</dt>", html, re.S)]
 
 
 @pytest.mark.parametrize("pestana", PESTANAS)
@@ -186,7 +183,9 @@ def test_t9_4_sin_ficha_tecnica_y_sin_etiquetas_duplicadas_con_el_cajetin(
 
 
 def test_t9_4_control_negativo_el_detector_de_duplicados_funciona():
-    assert _dt_y_th_fila("<dl><dt>Tipo</dt><dd>a</dd><dt>Tipo</dt><dd>b</dd></dl>").count("Tipo") == 2
+    assert (
+        _dt_y_th_fila("<dl><dt>Tipo</dt><dd>a</dd><dt>Tipo</dt><dd>b</dd></dl>").count("Tipo") == 2
+    )
 
 
 @pytest.mark.parametrize("pestana", PESTANAS)
@@ -303,7 +302,9 @@ def test_t9_7_con_la_tolerancia_superada_aparece_la_ficha_error(sembrado):
         "residuo_h_mm": {"valor": 0.0, "fuente": "FIXTURE: prueba"},
     }
     puntos = presentacion.puntos_control(marco)
-    puntos["filas"] = [presentacion._fila_punto(p, res.get(p["id"]), estrecha) for p in datos["puntos"]]
+    puntos["filas"] = [
+        presentacion._fila_punto(p, res.get(p["id"]), estrecha) for p in datos["puntos"]
+    ]
     html = render_to_string("topografia/_control.html", {"puntos": puntos, "sin_norma": ""})
     comp = _resultados_por_uso(html)["Comprobación"]
     assert comp and all("Fuera de la tolerancia" in r and "Error" in r for r in comp)
@@ -323,8 +324,12 @@ def test_t9_10_magnitudes_de_control_en_lista_de_datos_sin_textos_mal_formados(c
     assert html.count('class="lista-datos lista-datos--fuente"') == 1
     texto = _texto_visible(html)
     for dt in ("RMS de ajuste 2D", "RMS de ajuste H", "Tolerancia 2D", "Tolerancia vertical"):
-        assert re.search(rf"<dt>{dt}</dt><dd class=\"num\">[\d.,]+ mm</dd><dd class=\"muted\">\S", html), dt
-    assert re.search(r"\d+ puntos? de ajuste", texto) and re.search(r"\d+ puntos? de comprobación", texto)
+        assert re.search(
+            rf"<dt>{dt}</dt><dd class=\"num\">[\d.,]+ mm</dd><dd class=\"muted\">\S", html
+        ), dt
+    assert re.search(r"\d+ puntos? de ajuste", texto) and re.search(
+        r"\d+ puntos? de comprobación", texto
+    )
 
 
 def test_t9_10_plural_correcto_con_un_solo_punto():
@@ -390,7 +395,9 @@ def _enums_fuera_de_mono(html: str) -> list[str]:
 
 
 @pytest.mark.parametrize("pestana", PESTANAS)
-def test_t9_13_ningun_enum_ni_identificador_tecnico_fuera_de_monoespaciada(client, sembrado, pestana):
+def test_t9_13_ningun_enum_ni_identificador_tecnico_fuera_de_monoespaciada(
+    client, sembrado, pestana
+):
     for lev in sembrado.values():
         html = _como(client, "fx-topografo").get(_url(lev, pestana=pestana)).content.decode()
         assert _enums_fuera_de_mono(html) == [], (pestana, lev.nombre)
@@ -418,7 +425,9 @@ def test_t9_13_control_negativo_el_detector_ve_un_enum_o_un_id_sueltos():
 def test_t9_13_plurales_de_conteos_sin_un_puntos_ni_un_derivados():
     from topografia.vistas import _cuenta
 
-    assert _cuenta(1, "punto", "puntos") == "1 punto" and _cuenta(4, "punto", "puntos") == "4 puntos"
+    assert (
+        _cuenta(1, "punto", "puntos") == "1 punto" and _cuenta(4, "punto", "puntos") == "4 puntos"
+    )
 
 
 # --- estructura, glosario y reglas de estilo -----------------------------------------------------------

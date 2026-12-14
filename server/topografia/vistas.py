@@ -43,12 +43,16 @@ def _pestana_pedida(request) -> str:
     return "derivados" if "derivados" in request.GET else "resumen"
 
 
-Partes = list[tuple[str, str]]  # (texto, clases CSS): lo técnico (identificadores, enums) va en monoespaciada
+Partes = list[
+    tuple[str, str]
+]  # (texto, clases CSS): lo técnico (identificadores, enums) va en monoespaciada
 
 
 def _persona(persona) -> Partes:
     nombre, ident = presentacion.persona_partes(persona)
-    partes: Partes = [(nombre + " ", "")] if nombre and ident else ([(nombre, "")] if nombre else [])
+    partes: Partes = (
+        [(nombre + " ", "")] if nombre and ident else ([(nombre, "")] if nombre else [])
+    )
     if ident:
         partes.append((ident, "mono sin-corte"))
     return partes
@@ -134,7 +138,9 @@ def _etapas(lev, marco, puntos, derivados_total) -> list[dict]:
             "etapa": "Derivados",
             "estado": {
                 "nivel": "informacion",
-                "texto": _cuenta(derivados_total, "derivado", "derivados") if derivados_total else SIN_DATO,
+                "texto": _cuenta(derivados_total, "derivado", "derivados")
+                if derivados_total
+                else SIN_DATO,
                 "detalle": "",
                 "no_verificado": False,
             },
