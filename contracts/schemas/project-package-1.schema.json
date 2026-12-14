@@ -49,6 +49,27 @@
       "type": "array", "description": "Aditivo (ADR 0032): rutas de frame-link/1 (rol VINCULO_MARCOS).",
       "items": { "$ref": "#/$defs/ruta" }
     },
+    "derivados_topo": {
+      "type": "array", "description": "Aditivo (ADR 0034, Topo-0 T11): derivados de Topografía. `archivo` = topo-derivative/1 (rol DERIVADO_TOPO); `salida` = el producto (rol MDT_COG o CURVAS_GEOJSON según `tipo`). Un derivado nunca es una declaración.",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["archivo", "tipo", "salida"],
+        "properties": {
+          "archivo": { "$ref": "#/$defs/ruta" },
+          "tipo": { "enum": ["MDT_COG", "CURVAS"] },
+          "salida": { "$ref": "#/$defs/ruta" }
+        }
+      }
+    },
+    "qa_control": {
+      "type": "array", "description": "Aditivo (ADR 0034, Topo-0 T11): informes qa-control/1 (rol QA_CONTROL). Un informe no afirma que se cumpla norma alguna.",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["archivo", "estado"],
+        "properties": {
+          "archivo": { "$ref": "#/$defs/ruta" },
+          "estado": { "enum": ["CALCULADO", "NO_EVALUADO"] }
+        }
+      }
+    },
     "comparaciones": {
       "type": "array",
       "items": {
@@ -92,7 +113,8 @@
           "ruta": { "$ref": "#/$defs/ruta" },
           "rol": { "enum": ["VERSIONES", "ESCENA", "MODELO_GLB", "MODELO_META", "MANIFIESTO", "BOM",
                             "GEORREFERENCIA", "COMPARACION", "RESULTADO_HIDRAULICO",
-                            "MARCO_LEVANTAMIENTO", "VINCULO_MARCOS"] },
+                            "MARCO_LEVANTAMIENTO", "VINCULO_MARCOS",
+                            "DERIVADO_TOPO", "QA_CONTROL", "MDT_COG", "CURVAS_GEOJSON"] },
           "sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" },
           "tamano_bytes": { "type": "integer", "minimum": 0 }
         }

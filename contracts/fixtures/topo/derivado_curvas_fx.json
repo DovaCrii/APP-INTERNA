@@ -1,0 +1,32 @@
+{
+  "schema": "jej.topo-derivative/1",
+  "id": "FX-DER-CUR-1",
+  "es_fixture": true,
+  "tipo": "CURVAS",
+  "origen": {
+    "sha256": "aa58d899daecfb3a57f33b058422e2aeeb89b1a1b1860436a43aec57d88be41f",
+    "nombre": "terreno_paraboloide_fx.las"
+  },
+  "marco_id": "FX-MARCO-1",
+  "estado": "DERIVADO",
+  "herramienta": {
+    "nombre": "FIXTURE-gdal",
+    "version": "FIXTURE-0"
+  },
+  "parametros": [
+    {
+      "nombre": "equidistancia",
+      "valor": 0.5,
+      "unidad": "m",
+      "fuente": "FIXTURE"
+    }
+  ],
+  "salida": {
+    "archivo": "curvas_fx.geojson",
+    "sha256": "96335ca8c7e5e8b55b934dbc5d3dd3a6c6fc395d73b588681c8f83c058ddd837"
+  },
+  "que_no_demuestra": [
+    "No demuestra exactitud absoluta ni que el marco esté validado.",
+    "No es una declaración: solo una persona declara."
+  ]
+}
