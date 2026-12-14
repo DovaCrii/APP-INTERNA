@@ -1,0 +1,1 @@
+{% load gestion %}<span class="estado estado--{{ nivel }}{% if no_verificado %} no-verificado{% endif %}" data-nivel="{{ nivel }}">{% icono icono %}<span class="palabra">{{ palabra }}</span>{% if texto %}<span class="texto">{{ texto }}</span>{% endif %}{% if detalle %}<span class="detalle{% if mono %} mono{% endif %}">{{ detalle }}</span>{% endif %}</span>

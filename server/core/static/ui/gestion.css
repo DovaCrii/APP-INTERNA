@@ -1,0 +1,716 @@
+/*
+  Capa visual de las pantallas de gestión (ADR 0035, ficha G-V1).
+  SIN literales de color: todo sale de los tokens del visor (`tokens.css`, copiado por `pixi run sync-estaticos`).
+  Los tamaños de letra salen solo de la escala --fs-* y las alturas de fila/control de los tokens de densidad.
+  Significado único: franja achurada = «no verificado» (FIXTURE o georreferencia sin validar), siempre junto a ícono y palabra.
+*/
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/inter-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/inter-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Space Grotesk";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/space-grotesk-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2");
+}
+
+:root {
+  /* medidas de composición de gestión (no son tokens de color ni valores de ingeniería) */
+  --w-pagina: 80rem;
+  --w-prosa: 72ch;
+  --w-franja: 6px;
+  --w-celda: 12rem;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--font-ui);
+  font-synthesis: none;
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
+  background: var(--bg);
+  color: var(--text);
+}
+
+body {
+  margin: 0;
+  min-block-size: 100vh;
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-14);
+  line-height: var(--lh-ui);
+  font-weight: 400;
+  background: var(--bg);
+  color: var(--text);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 600;
+  line-height: var(--lh-ui);
+}
+h1 {
+  font-size: var(--fs-20);
+}
+h2 {
+  font-size: var(--fs-16);
+}
+h3 {
+  font-size: var(--fs-14);
+}
+p {
+  margin: 0;
+}
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+a {
+  color: var(--primary);
+  text-underline-offset: 0.15em;
+}
+a:hover {
+  background: var(--hover-bg);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-13);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.sin-corte {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.muted {
+  color: var(--text-muted);
+}
+.prosa {
+  max-inline-size: var(--w-prosa);
+  overflow-wrap: anywhere;
+}
+.solo-lectores {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---- foco: anillo de 2 px con halo de 2 px (WCAG 2.4.7) ---- */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px var(--focus-halo);
+}
+main:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+/* ---- saltar al contenido ---- */
+.saltar {
+  position: absolute;
+  inset-inline-start: var(--esp-3);
+  inset-block-start: calc(-1 * var(--h-titulo) - var(--esp-8));
+  z-index: 2;
+  padding: var(--esp-2) var(--esp-4);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radio-2);
+}
+.saltar:focus {
+  inset-block-start: var(--esp-3);
+}
+
+/* ---- cabecera ---- */
+.cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-5);
+  min-block-size: var(--h-titulo);
+  padding: var(--esp-2) var(--esp-5);
+  background: var(--header);
+  color: var(--on-header);
+}
+.cabecera .marca {
+  font-family: var(--font-marca);
+  font-weight: 700;
+  font-size: var(--fs-16);
+  color: var(--on-header);
+  text-decoration: none;
+}
+.cabecera .espacio {
+  flex: 1 1 auto;
+}
+.cabecera .usuario {
+  font-size: var(--fs-13);
+  color: var(--on-header-muted);
+}
+.cabecera button {
+  min-block-size: var(--objetivo-min);
+  padding: 0 var(--esp-3);
+  font: inherit;
+  font-size: var(--fs-13);
+  color: var(--on-header);
+  background: transparent;
+  border: 1px solid var(--on-header-muted);
+  border-radius: var(--radio-2);
+  cursor: pointer;
+}
+.cabecera button:hover {
+  background: var(--header);
+  border-color: var(--on-header);
+}
+.cabecera :focus-visible {
+  outline-color: var(--on-header);
+  box-shadow: 0 0 0 4px var(--header);
+}
+
+/* ---- página ---- */
+main {
+  flex: 1 1 auto;
+  inline-size: 100%;
+  max-inline-size: var(--w-pagina);
+  margin-inline: auto;
+  padding: var(--esp-5);
+  min-inline-size: 0;
+}
+.pagina > * + * {
+  margin-block-start: var(--esp-5);
+}
+
+.migas ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+  font-size: var(--fs-12);
+  color: var(--text-muted);
+}
+.migas li + li::before {
+  content: "/";
+  margin-inline-end: var(--esp-2);
+}
+.migas [aria-current="page"] {
+  color: var(--text);
+}
+
+.encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--esp-3) var(--esp-5);
+}
+.encabezado .titulo {
+  display: grid;
+  gap: var(--esp-2);
+  min-inline-size: 0;
+}
+.encabezado .insignias {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-3);
+}
+.acciones {
+  display: grid;
+  gap: var(--esp-2);
+  justify-items: start;
+}
+.meta {
+  font-size: var(--fs-12);
+  color: var(--text-muted);
+}
+.motivo {
+  font-size: var(--fs-12);
+  color: var(--text-muted);
+  max-inline-size: var(--w-prosa);
+}
+
+/* ---- botones y controles ---- */
+.boton,
+button,
+select,
+input[type="text"],
+input[type="search"] {
+  min-block-size: var(--control-h);
+  padding: 0 var(--esp-4);
+  font: inherit;
+  font-size: var(--fs-13);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radio-2);
+}
+.boton,
+button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  cursor: pointer;
+  text-decoration: none;
+  font-weight: 600;
+  transition: background-color var(--dur-hover);
+}
+.boton:hover,
+button:hover {
+  background: var(--hover-bg);
+}
+.boton:active,
+button:active {
+  background: var(--pulsado-bg);
+}
+.boton--primario {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+.boton--primario:hover {
+  background: var(--primary);
+}
+.boton--compacto {
+  min-block-size: var(--objetivo-min);
+  padding: 0 var(--esp-3);
+}
+[aria-disabled="true"],
+button:disabled {
+  color: var(--deshabilitado-fg);
+  cursor: not-allowed;
+  background: var(--surface);
+}
+[aria-disabled="true"]:hover,
+button:disabled:hover {
+  background: var(--surface);
+}
+
+/* ---- íconos del sprite ---- */
+.ico {
+  inline-size: var(--icono-s);
+  block-size: var(--icono-s);
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- estado: ícono + palabra (+ franja si no está verificado) ---- */
+.estado {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-1) var(--esp-2);
+  min-block-size: var(--objetivo-min);
+  padding: 0 var(--esp-3);
+  font-size: var(--fs-13);
+  font-weight: 600;
+  line-height: var(--lh-tabla);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid currentColor;
+  border-radius: var(--radio-2);
+}
+.estado--error {
+  color: var(--error-fg);
+}
+.estado--advertencia {
+  color: var(--aviso-fg);
+}
+.estado--correcto {
+  color: var(--ok-fg);
+}
+.estado--informacion {
+  color: var(--info-fg);
+}
+.estado--fixture {
+  color: var(--text);
+}
+.estado .palabra {
+  color: var(--text);
+}
+/* ícono, palabra y detalle nunca se parten; solo el texto corta, entre palabras */
+.estado > .ico,
+.estado .palabra,
+.estado .detalle {
+  white-space: nowrap;
+}
+.estado .detalle {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+/* franja achurada de 6 px a 45° en el borde izquierdo: nunca bajo el texto; trazo = --aviso-fg (≥ 3:1 sobre la superficie) */
+.no-verificado {
+  border-inline-start: var(--w-franja) solid transparent;
+  background-image: repeating-linear-gradient(
+    45deg,
+    var(--aviso-fg) 0 2px,
+    transparent 2px 4px
+  );
+  background-size: var(--w-franja) 100%;
+  background-repeat: no-repeat;
+  background-position: left top;
+  background-origin: border-box;
+}
+
+/* un estado dentro de una celda ya achurada no repite la franja (un solo achurado por elemento) */
+.no-verificado .no-verificado {
+  background-image: none;
+  border-inline-start: 1px solid currentColor;
+}
+
+/* ---- cajetín de certezas: rótulo de lámina ---- */
+.cajetin {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  border-block-start: 1px solid var(--border-strong);
+  border-inline-start: 1px solid var(--border-strong);
+  background: var(--surface);
+}
+.cajetin > div {
+  display: grid;
+  align-content: start;
+  gap: var(--esp-1);
+  min-inline-size: 0;
+  padding: var(--esp-3) var(--esp-4);
+  border-inline-end: 1px solid var(--border-strong);
+  border-block-end: 1px solid var(--border-strong);
+}
+.cajetin > div.no-verificado {
+  padding-inline-start: var(--esp-3);
+}
+.cajetin dt {
+  font-size: var(--fs-12);
+  color: var(--text-muted);
+}
+.cajetin dd {
+  margin: 0;
+  font-size: var(--fs-14);
+  font-variant-numeric: tabular-nums;
+}
+.cajetin dd .estado {
+  margin-block-start: var(--esp-1);
+}
+
+/* ---- secciones (navegación por ?pestana=) ---- */
+.secciones ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-1);
+  border-block-end: 1px solid var(--divisor);
+}
+.secciones a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--control-h);
+  padding: 0 var(--esp-4);
+  color: var(--text);
+  text-decoration: none;
+  border-block-end: 3px solid transparent;
+}
+.secciones a[aria-current="page"] {
+  font-weight: 600;
+  background: var(--sel-bg);
+  border-block-end-color: var(--tab-activa);
+}
+
+/* rótulo visible de una sección secundaria: igual que el dt del cajetín */
+.rotulo {
+  font-size: var(--fs-12);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+/* ---- cuerpo: una sola columna (la ficha técnica se eliminó: duplicaba el cajetín) ---- */
+.cuerpo {
+  min-inline-size: 0;
+}
+.cuerpo > * {
+  min-inline-size: 0;
+}
+.principal > * + * {
+  margin-block-start: var(--esp-6);
+}
+.seccion > * + * {
+  margin-block-start: var(--esp-3);
+}
+.seccion > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--esp-2) var(--esp-5);
+  padding-block-end: var(--esp-2);
+  border-block-end: 1px solid var(--divisor);
+}
+.herramientas {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  margin-inline-start: auto;
+}
+.lista-datos {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--esp-2) var(--esp-4);
+  margin: 0;
+  font-size: var(--fs-13);
+}
+.lista-datos dt {
+  color: var(--text-muted);
+}
+.lista-datos dd {
+  margin: 0;
+  min-inline-size: 0;
+}
+/* magnitud · valor · fuente o base: cada grupo es una fila de la rejilla de tres columnas */
+.lista-datos--fuente {
+  grid-template-columns: minmax(0, max-content) max-content minmax(0, 1fr);
+}
+.lista-datos--fuente > div {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+
+/* ---- tablas ---- */
+.tabla-region {
+  position: relative; /* contiene los .solo-lectores absolutos de las celdas: sin esto ensanchan la página */
+  overflow: auto;
+  max-inline-size: 100%;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+}
+table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-13);
+  line-height: var(--lh-tabla);
+}
+caption {
+  text-align: start;
+  padding: var(--esp-2) var(--esp-3);
+  color: var(--text-muted);
+}
+th,
+td {
+  overflow-wrap: normal;
+  padding: var(--esp-1) var(--esp-3);
+  block-size: var(--h-fila); /* en celdas de tabla actúa como mínimo (min-block-size no se aplica a las celdas) */
+  text-align: start;
+  vertical-align: middle;
+  border-block-end: 1px solid var(--divisor);
+}
+thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  min-block-size: var(--h-cabecera-tabla);
+  background: var(--surface-3);
+  font-weight: 600;
+  white-space: nowrap;
+}
+th.num,
+td.num {
+  text-align: right;
+}
+tbody tr:nth-child(even) {
+  background: var(--zebra);
+}
+.col-id {
+  position: sticky;
+  inset-inline-start: 0;
+  background: var(--surface);
+}
+tbody tr:nth-child(even) .col-id {
+  background: var(--zebra);
+}
+thead th.col-id {
+  z-index: 2;
+  background: var(--surface-3);
+}
+td.col-id,
+th.col-id {
+  overflow-wrap: normal;
+  white-space: nowrap;
+  border-inline-end: 1px solid var(--divisor);
+  font-weight: 400;
+}
+/* los identificadores en mono no se parten dentro del token en celdas (gana a .mono{anywhere}) */
+td .mono,
+th .mono {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+.tabla-region:focus-visible {
+  outline-offset: -2px;
+}
+.aviso-tabla {
+  font-size: var(--fs-12);
+  color: var(--text-muted);
+}
+
+/* ---- filtros por GET ---- */
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--esp-3) var(--esp-4);
+}
+.filtros label {
+  display: grid;
+  gap: var(--esp-1);
+  font-size: var(--fs-12);
+  color: var(--text-muted);
+}
+.filtros select {
+  min-inline-size: var(--w-celda);
+}
+.conteo {
+  font-size: var(--fs-13);
+  color: var(--text-muted);
+}
+
+/* ---- mensajes: vacío, error, aviso ---- */
+.vacio,
+.error-pagina,
+.aviso {
+  display: grid;
+  gap: var(--esp-2);
+  padding: var(--esp-4);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  max-inline-size: var(--w-prosa);
+}
+.vacio .titulo,
+.error-pagina .titulo {
+  font-weight: 600;
+}
+.aviso {
+  border-color: var(--aviso-fg);
+}
+
+/* ---- pantallas angostas ---- */
+@media (min-width: 60rem) {
+  .cajetin {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (max-width: 40rem) {
+  main {
+    padding: var(--esp-3);
+  }
+  .cajetin > .celda--estado {
+    grid-column: 1 / -1;
+  }
+  /* magnitud y valor en una fila; la fuente o base debajo, a todo el ancho */
+  .lista-datos--fuente {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+  .lista-datos--fuente > div > dd:last-child {
+    grid-column: 1 / -1;
+  }
+  .secciones a {
+    padding-inline: var(--esp-3);
+  }
+}
+
+/* ---- movimiento reducido: nada se anima ---- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---- colores forzados: la franja pasa a borde doble y la palabra sigue visible ---- */
+@media (forced-colors: active) {
+  .estado {
+    border: 1px solid CanvasText;
+    color: CanvasText;
+  }
+  .no-verificado {
+    background-image: none;
+    border-inline-start: 6px double CanvasText;
+    border-left: 6px double CanvasText;
+  }
+  .no-verificado .no-verificado {
+    border-inline-start: 1px solid CanvasText;
+    border-left: 1px solid CanvasText;
+  }
+  .estado .palabra {
+    color: CanvasText;
+  }
+  .ico {
+    stroke: currentColor;
+  }
+  :focus-visible {
+    outline: 2px solid Highlight;
+    box-shadow: none;
+  }
+  [aria-disabled="true"],
+  button:disabled {
+    color: GrayText;
+    border-color: GrayText;
+  }
+  .secciones a {
+    border-block-end-color: Canvas; /* el borde transparente se fuerza a un color del sistema: solo la activa se subraya */
+  }
+  .secciones a[aria-current="page"] {
+    border-block-end-color: Highlight;
+    background: transparent;
+  }
+  .tabla-region,
+  .cajetin,
+  .cajetin > div {
+    border-color: CanvasText;
+  }
+}

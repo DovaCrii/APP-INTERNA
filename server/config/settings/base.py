@@ -65,6 +65,9 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = int(
     os.environ.get("JEJ_DATA_UPLOAD_MAX_MEMORY_SIZE", str(4 * 1024 * 1024))
 )
 
+# Inicio de sesión SOLO para el E2E de gestión (ADR 0035, T7). Solo `config.settings.e2e` lo activa; ver `core/e2e.py`.
+E2E_LOGIN = False
+
 ROOT_URLCONF = "config.urls"
 ASGI_APPLICATION = "config.asgi.application"
 TEMPLATES = [
@@ -89,6 +92,8 @@ LANGUAGE_CODE = "es-cl"
 TIME_ZONE = "America/Santiago"
 USE_TZ = True
 STATIC_URL = "static/"
+# Estáticos compartidos con el visor (tokens, fuentes, sprite): los genera `pixi run sync-estaticos` (ADR 0035); no se versionan.
+STATICFILES_DIRS = [BASE_DIR / "static_gen"]
 
 TASKS = {"default": {"BACKEND": "django_tasks_db.DatabaseBackend"}}
 
