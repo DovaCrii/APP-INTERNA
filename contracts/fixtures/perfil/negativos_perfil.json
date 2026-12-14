@@ -1,0 +1,155 @@
+{
+  "_nota": "FIXTURE sintético. `base` es un documento mínimo VÁLIDO; cada caso lo modifica (`quitar`: claves de primer nivel; `fijar`: claves de primer nivel reemplazadas) y debe ser rechazado por profile-view-1. Calculado por script: L3D del tramo = sqrt(10^2+0,1^2) = 10.000499987500625 m; r/cos θ = (od_mm/2000)/(10/L3D) = 0.05000249993750312 m (envolvente = EL_eje ± ese valor).",
+  "base": {
+    "schema": "jej.profile-view/1",
+    "es_fixture": true,
+    "linea": {
+      "id": "FX-L1",
+      "codigo": "FX-L1"
+    },
+    "route_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "georeference_id": "FX-GEO-1",
+    "nodos": [
+      {
+        "id": "FX-L1-N01",
+        "tipo": "TIE_IN",
+        "estacion_m": 0.0,
+        "e_m": 300000.0,
+        "n_m": 6000000.0,
+        "el_m": 100.0
+      },
+      {
+        "id": "FX-L1-N02",
+        "tipo": "TIE_OUT",
+        "estacion_m": 10.000499987500625,
+        "e_m": 300010.0,
+        "n_m": 6000000.0,
+        "el_m": 99.9
+      }
+    ],
+    "tramos": [
+      {
+        "id": "FX-L1-S01",
+        "desde": "FX-L1-N01",
+        "hasta": "FX-L1-N02",
+        "estacion_desde_m": 0.0,
+        "estacion_hasta_m": 10.000499987500625,
+        "el_desde_m": 100.0,
+        "el_hasta_m": 99.9,
+        "pendiente_pct": -1.0,
+        "od_mm": 100.0,
+        "sdr": 10.0,
+        "material": "FX-MAT-A"
+      }
+    ],
+    "envolvente": [
+      {
+        "tramo": "FX-L1-S01",
+        "estado": "CALCULADA",
+        "estacion_desde_m": 0.0,
+        "estacion_hasta_m": 10.000499987500625,
+        "el_sup_desde_m": 100.0500024999375,
+        "el_sup_hasta_m": 99.95000249993751,
+        "el_inf_desde_m": 99.9499975000625,
+        "el_inf_hasta_m": 99.8499975000625
+      }
+    ],
+    "componentes": [],
+    "soportes": [],
+    "terreno": null,
+    "terreno_motivo": "SIN_DATOS",
+    "relojes": {
+      "diseno": {
+        "valor": "2026-12-09T00:00:00Z",
+        "procedencia": "FIXTURE",
+        "fuente": "fixture sintético"
+      },
+      "captura": {
+        "valor": null,
+        "procedencia": "NO_APLICA",
+        "fuente": ""
+      },
+      "planificacion": {
+        "valor": null,
+        "procedencia": "NO_APLICA",
+        "fuente": ""
+      },
+      "ejecucion": {
+        "valor": null,
+        "procedencia": "NO_APLICA",
+        "fuente": ""
+      }
+    },
+    "que_no_demuestra": [
+      "FIXTURE sintético: no es un perfil de ningún proyecto real"
+    ]
+  },
+  "casos": {
+    "SIN_ROUTE_SHA256": {
+      "quitar": [
+        "route_sha256"
+      ],
+      "fijar": {}
+    },
+    "MOTIVO_FUERA_DEL_ENUM": {
+      "quitar": [],
+      "fijar": {
+        "terreno_motivo": "MARCOS_DISTINTOS"
+      }
+    },
+    "CAMPO_EXTRA": {
+      "quitar": [],
+      "fijar": {
+        "terreno_extra": 1
+      }
+    },
+    "TERRENO_NO_NULO": {
+      "quitar": [],
+      "fijar": {
+        "terreno": {
+          "intervalos": []
+        }
+      }
+    },
+    "ENVOLVENTE_VERTICAL_CON_COTA": {
+      "quitar": [],
+      "fijar": {
+        "envolvente": [
+          {
+            "tramo": "FX-L1-S01",
+            "estado": "TRAMO_VERTICAL",
+            "estacion_desde_m": 0.0,
+            "estacion_hasta_m": 10.000499987500625,
+            "el_sup_desde_m": 100.0500024999375,
+            "el_sup_hasta_m": 99.95000249993751,
+            "el_inf_desde_m": 99.9499975000625,
+            "el_inf_hasta_m": 99.8499975000625
+          }
+        ]
+      }
+    },
+    "ENVOLVENTE_VACIA": {
+      "quitar": [],
+      "fijar": {
+        "envolvente": []
+      }
+    },
+    "ENVOLVENTE_CALCULADA_CON_NULL": {
+      "quitar": [],
+      "fijar": {
+        "envolvente": [
+          {
+            "tramo": "FX-L1-S01",
+            "estado": "CALCULADA",
+            "estacion_desde_m": 0.0,
+            "estacion_hasta_m": 10.000499987500625,
+            "el_sup_desde_m": null,
+            "el_sup_hasta_m": 99.95000249993751,
+            "el_inf_desde_m": 99.9499975000625,
+            "el_inf_hasta_m": 99.8499975000625
+          }
+        ]
+      }
+    }
+  }
+}

@@ -135,6 +135,16 @@ def test_georef_fx_validada_es_incoherente_r2():
         ge.verificar_georeference(geo)
 
 
+def test_georef_fx_validada_es_excepcion_explicita_del_paquete():
+    """H2: el fixture por defecto del visor (georef-validada.json del paquete) es una excepcion conocida a R2:
+    validacion VALIDADO con epsg null. Esta prueba la fija; si alguien corrige el fixture (EPSG_DECLARADO) o lo
+    empeora, debe actualizar este test y la nota de jej_paquete/visor_fx.py a proposito."""
+    geo = contratos.cargar_json(contratos.DIR_FIXTURES / "visor_fx" / "georef_fx_validada.json")
+    assert geo["validacion"]["estado"] == "VALIDADO" and geo["crs_horizontal"]["epsg"] is None
+    with pytest.raises(ge.ErrorIncoherente):
+        ge.verificar_georeference(geo)
+
+
 def test_permisos_por_estado_y_matriz_completa():
     assert list(MATRIZ["permisos"]) == list(ge.ESTADOS)
     for e in ge.ESTADOS:

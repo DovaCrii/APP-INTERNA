@@ -99,26 +99,23 @@ def _compartir(ctx, P, n):
     )
 
 
-@pytest.mark.parametrize(
-    "estado,visible",
-    [("VINCULADO", False), ("EPSG_DECLARADO", False), (None, False), ("EPSG_VALIDADO", True)],
-)
-def test_vista_del_mandante_solo_lleva_coordenadas_con_epsg_validado(ctx, P, estado, visible):
+@pytest.mark.parametrize("estado", ["VINCULADO", "EPSG_DECLARADO", None, "EPSG_VALIDADO"])
+def test_mandante_no_ve_coordenadas_aunque_el_cliente_declare_estado(ctx, P, estado):
+    """H1: el estado enviado por el cliente NO desbloquea coordenadas para el Mandante (control negativo,
+    incluido EPSG_VALIDADO). Mientras no haya marco persistido del que derivar el estado (Topografia,
+    encargo-12), el Mandante nunca ve coordenadas; los roles internos siguen viendo lo que veian."""
     punto = {
         **COORD,
         **({"marco": "PROYECTADO_ENEL_M", "estado_georreferencia": estado} if estado else {}),
     }
     assert _crear(ctx, P, punto=punto, camara=CAMARA).status_code == 201
     assert _compartir(ctx, P, 1).status_code == 200
-    # el equipo interno sí conserva las coordenadas (control negativo del recorte)
+    # positivo: el equipo interno sí conserva las coordenadas (control del recorte)
     interno = ctx["co"].get(f"{P}/incidencias/INC-000001").json()["incidencia"]["ancla"]
     assert interno["punto"]["e_m"] == 300010.0 and "camara" in interno
     r = ctx["ma"].get(f"{P}/incidencias/INC-000001")
     cuerpo, ancla = r.content.decode(), r.json()["incidencia"]["ancla"]
     lista = json.dumps(ctx["ma"].get(f"{P}/incidencias").json())
-    if visible:
-        assert ancla["punto"]["e_m"] == 300010.0 and "camara" in ancla
-    else:
-        assert "punto" not in ancla and "camara" not in ancla and ancla["jej_id"] == "FX-L1-S04"
-        for texto in (cuerpo, lista):
-            assert "300010" not in texto and "6000002" not in texto and "e_m" not in texto
+    assert "punto" not in ancla and "camara" not in ancla and ancla["jej_id"] == "FX-L1-S04"
+    for texto in (cuerpo, lista):
+        assert "300010" not in texto and "6000002" not in texto and "e_m" not in texto

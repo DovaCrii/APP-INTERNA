@@ -82,6 +82,11 @@ def generar_datos_visor(salida: Path) -> tuple[dict, dict[int, dict]]:
     (salida / "versiones.json").write_text(
         json.dumps({"versiones": [n for n, _ in VERSIONES]}) + "\n", encoding="utf-8"
     )
+    # EXCEPCION EXPLICITA (H2): georef_fx_validada.json afirma validacion VALIDADO con epsg null, incoherente
+    # con R2 (georref_estado.verificar_georeference lo rechaza). Se mantiene tal cual porque el visor y sus E2E
+    # dependen de este fixture y cambiarlo altera contracts/ y el indice_sha256 del paquete; no se aplica R2 a
+    # este archivo en armar.validar. Pendiente con el visor (T10 de la ficha G1). Fijado por
+    # test_georef_fx_validada_es_excepcion_explicita_del_paquete.
     for nombre, origen in (("georef.json", "georef_fx.json"), ("georef-validada.json", None)):
         fuente = lfx / "georef_fx.json" if origen else FX / "visor_fx" / "georef_fx_validada.json"
         (salida / nombre).write_text(fuente.read_text(encoding="utf-8"), encoding="utf-8")
