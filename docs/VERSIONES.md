@@ -24,6 +24,9 @@
 | @types/three | 0.187.0 | npm |
 | @fontsource/inter | 5.3.1 | npm (devDependency, OFL-1.1; solo `latin-400` y `latin-600`; autoalojada en el build, sin CDN) |
 | @fontsource/space-grotesk | 5.3.1 | npm (devDependency, OFL-1.1; solo `latin-700`; marca y títulos) |
+| @tabler/icons | 3.57.0 | npm (devDependency, MIT, LICENSE del paquete comprobado; visor v3: solo SVG de trazo importados con `?raw` e incrustados en el build, sin fuente de íconos ni CDN; 
+pm audit 0 vulnerabilidades) |
+| @fontsource/jetbrains-mono | 5.3.1 | npm (devDependency, OFL-1.1, LICENSE comprobado; visor v3: solo `latin-400`, para IDs y SHA; autoalojada) |
 | @axe-core/playwright | 4.14.1 | npm (devDependency; arrastra axe-core 4.14.1, MPL-2.0; solo pruebas) |
 | vitest | 5.1.2 | npm (devDependency; E5: sube desde 2.1.9, compatible con vite 8.4.2, 0 vulnerabilidades en npm audit) |
 | @vitest/coverage-v8 | 5.1.2 | npm (devDependency; E7; tarea `cov-ts`, misma versión que vitest) |

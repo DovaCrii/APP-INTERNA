@@ -2,7 +2,8 @@
 import { test, type Page } from "@playwright/test";
 import { abrir, expect, tecla } from "./util";
 
-const LIENZO_T0 = { width: 760, height: 692 }; // línea base del encargo 2 a 1280×800 (medida en T0)
+// Línea base del encargo 2 (760×692 a 1280×800, 3 columnas fijas 220/300). Visor v3 (ficha, D8): el lienzo por defecto es menor porque la cinta, el título y los docks 260/320 con dock inferior plegado ocupan más; medido: 692×644.
+const LIENZO_T0 = { width: 692, height: 644 };
 
 interface Medida {
   sel: string;
@@ -56,7 +57,7 @@ function exigir(medidas: Medida[], sels: string[], minimo = 4.5) {
   expect(malos).toEqual([]);
 }
 
-test("UX-1: el lienzo mide lo mismo que la línea base del encargo 2 (760×692 a 1280×800)", async ({ page }) => {
+test("UX-1 (actualizado en v3 por la ficha): el lienzo por defecto mide 692×644 a 1280×800 (v2: 760×692)", async ({ page }) => {
   await abrir(page);
   const b = await page.locator("#lienzo").boundingBox();
   expect(b?.width).toBe(LIENZO_T0.width);
@@ -86,6 +87,23 @@ for (const esquema of ["light", "dark"] as const) {
   });
 }
 
+for (const esquema of ["light", "dark"] as const) {
+  test(`R-4 (${esquema}): «sin dato» en la barra de estado cumple >= 4,5:1 contra --header (y con --text-muted falla)`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: esquema });
+    // el «sin dato» con clase vive en «Georreferencia: sin dato» (sin modelo); se provoca con un 404 de scene-config
+    await page.route("**/datos/scene-config-v1.json", (r) => r.fulfill({ status: 404, body: "no" }));
+    await page.goto("/?linea=FX-L1&v=1");
+    await expect(page.locator("#estado-georef.georef-sin-dato .sin-dato")).toBeVisible();
+    expect(await page.locator("#barra-estado .sin-dato").count()).toBeGreaterThan(0);
+    exigir(await contrastes(page, ["#barra-estado .sin-dato"]), ["#barra-estado .sin-dato"]);
+    // control negativo (solo en claro: en oscuro --text-muted ya pasa): con el color anterior (--text-muted) la medición falla
+    if (esquema === "dark") return;
+    await page.addStyleTag({ content: "#barra-estado .sin-dato { color: var(--text-muted) !important; }" });
+    const malos = (await contrastes(page, ["#barra-estado .sin-dato"])).filter((m) => m.ratio < 4.5);
+    expect(malos.length, "con --text-muted el contraste debe quedar bajo 4,5:1").toBeGreaterThan(0);
+  });
+}
+
 test("UX-2c control negativo: un nodo #58B7E6 sobre #FFF debe fallar la medición", async ({ page }) => {
   await abrir(page);
   await page.evaluate(() => {
@@ -108,7 +126,9 @@ test("UX-4: todos los controles visibles miden al menos 24×24 px (WCAG 2.5.8), 
   const chicos = await page.evaluate(() => {
     const out: string[] = [];
     for (const el of document.querySelectorAll<HTMLElement>("button, select, input")) {
-      const r = el.getBoundingClientRect();
+      // D-15: la casilla mide 1 rem; su objetivo de puntero es la fila (label) que la contiene, que debe medir >= 24 px; una casilla sin fila se mide a sí misma
+      const objetivo = el instanceof HTMLInputElement && el.type === "checkbox" ? (el.closest("label") ?? el) : el;
+      const r = objetivo.getBoundingClientRect();
       if (r.width === 0 && r.height === 0) continue;
       if (r.width < 24 || r.height < 24) out.push(`${el.tagName}#${el.id || el.dataset.cad || el.dataset.bt || el.dataset.capa || ""} ${r.width}×${r.height}`);
     }
@@ -121,12 +141,12 @@ test("UX-4: todos los controles visibles miden al menos 24×24 px (WCAG 2.5.8), 
 
 test.describe("UX-4b: pointer:coarse", () => {
   test.use({ hasTouch: true, isMobile: true });
-  test("con puntero grueso los botones miden >= 44 px (solo si la emulación activa pointer:coarse)", async ({ page }) => {
+  test("con puntero grueso los botones VISIBLES miden >= 44 px (v3: los que pasan a «Más ▾» van ocultos; solo si la emulación activa pointer:coarse)", async ({ page }) => {
     await page.goto("/?linea=FX-L1&v=1");
     const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
     test.skip(!coarse, "la emulación no activa pointer:coarse en este Chrome: queda sin verificar (límite documentado)");
     await page.waitForFunction(() => (window as any).__jej?.listo === true, undefined, { timeout: 30_000 });
-    const chicos = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("#barra-cad button")].filter((b) => b.getBoundingClientRect().height < 44).length);
+    const chicos = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("#barra-cad button")].filter((b) => b.getClientRects().length > 0 && b.getBoundingClientRect().height < 44).length);
     expect(chicos).toBe(0);
   });
 });
@@ -144,25 +164,24 @@ test("UX-5: con prefers-reduced-motion ninguna transición dura >= 50 ms (contro
   expect(await maxMs()).toBeLessThan(50);
 });
 
-test("UX-6: el botón activo se distingue del inactivo sin depender del color (box-shadow distinto) y aria-pressed es correcto", async ({ page }) => {
+test("UX-6 (actualizado en v3, T-t3): el botón activo se distingue del inactivo sin depender del color (borde inferior de 3 px, no box-shadow) y aria-pressed es correcto", async ({ page }) => {
   await abrir(page);
   const x = page.locator('#barra-cad button[data-cad="X"]');
-  const sombra = () => x.evaluate((e) => getComputedStyle(e).boxShadow);
+  const borde = () => x.evaluate((e) => getComputedStyle(e).borderBottomWidth);
   await expect(x).toHaveAttribute("aria-pressed", "false");
-  const inactivo = await sombra();
+  const inactivo = await borde();
+  expect(inactivo).toBe("1px");
   await tecla(page, "x");
   await expect(x).toHaveAttribute("aria-pressed", "true");
-  const activo = await sombra();
-  expect(activo).not.toBe(inactivo);
-  expect(activo).not.toBe("none");
+  expect(await borde()).toBe("3px");
+  expect(await x.evaluate((e) => getComputedStyle(e).boxShadow)).toBe("none"); // la señal NO es una sombra (forced-colors la anula)
   await expect(page.locator("#estado-modo")).toContainText("Rayos X");
   await tecla(page, "x");
   await expect(x).toHaveAttribute("aria-pressed", "false");
-  expect(await sombra()).toBe(inactivo);
+  expect(await borde()).toBe(inactivo);
   await expect(page.locator("#estado-modo")).not.toContainText("Rayos X");
 });
-
-test("UX-6b: H marca «paneles ocultos» en texto y la grilla vuelve a 220/300 al mostrarlos", async ({ page }) => {
+test("UX-6b (actualizado en v3 por la ficha): H marca «paneles ocultos» en texto y los docks vuelven a 260/320 al mostrarlos (v2: 220/300)", async ({ page }) => {
   await abrir(page);
   await tecla(page, "h");
   await expect(page.locator("#estado-modo")).toContainText("paneles ocultos");
@@ -170,8 +189,8 @@ test("UX-6b: H marca «paneles ocultos» en texto y la grilla vuelve a 220/300 a
   await expect(page.locator("#panel-izq")).toHaveAttribute("hidden", "");
   await tecla(page, "h");
   await expect(page.locator("#app")).not.toHaveAttribute("data-paneles", /.*/);
-  expect((await page.locator("#panel-izq").boundingBox())?.width).toBe(220);
-  expect((await page.locator("#panel-der").boundingBox())?.width).toBe(300);
+  expect((await page.locator("#panel-izq").boundingBox())?.width).toBe(260);
+  expect((await page.locator("#panel-der").boundingBox())?.width).toBe(320);
 });
 
 test("UX-7: la marca y el favicon cargan y no hay peticiones fuera del origen", async ({ page, baseURL }) => {

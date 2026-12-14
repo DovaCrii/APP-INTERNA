@@ -80,6 +80,8 @@ test("T3 negativo: un atributo inexistente deja todo «sin dato»", async ({ pag
 
 test("T3: apagar el coloreo vuelve exactamente al color de capa, a las geometrías base y a los mismos píxeles", async ({ page }) => {
   await abrir(page);
+  await tab(page, "Leyenda").click(); // v3 T8: la Leyenda vive en el dock inferior; se abre ANTES de la línea base para que el lienzo no cambie de tamaño entre capturas
+  await page.waitForTimeout(200);
   const antesCapas = (await hook<any>(page, "coloreo")).capas;
   const antesPng = await capturaCanvas(page);
   expect(await infoRender(page)).toEqual(BASE_RENDER);

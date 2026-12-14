@@ -1,7 +1,7 @@
 // Entrada numérica del boceto (README §2.7). Gramática cerrada:
 //   `3.5` largo (m)            `-1%` pendiente            `EL 2242.1` cota
 //   `dE dN dZ` incremento      `E N EL` o `@E N EL` punto absoluto
-// Acepta coma o punto decimal. Un triple se interpreta como absoluto si empieza con `@` o si |primer valor| > 1e5 [S].
+// Acepta coma o punto decimal (un solo separador por número) y el signo «−» (U+2212). Rechaza la agrupación de miles («1.234,5», «1,234.5», «1.234.567»). Un triple se interpreta como absoluto si empieza con `@` o si |primer valor| > 1e5 [S].
 import type { Vec3 } from "../geo-core/geo";
 
 export type EntradaParseada =
@@ -23,9 +23,21 @@ function n(s: string): number {
   return Number(s.replace(",", "."));
 }
 
+/** Ayuda de formato que se muestra como marcador del campo y en el aviso de entrada no válida. */
+export const AYUDA_ENTRADA = "3,5 · −1 % · EL 99,9 · dE dN dZ";
+// Más de un separador en un mismo número es agrupación de miles (rechazada, U1 = C).
+const RE_VARIOS_SEP = /\d+[.,]\d*[.,]\d/;
+
+// Un solo punto seguido de exactamente 3 dígitos y sin coma es ambiguo (¿miles o decimal?) solo si la parte entera puede ser un grupo de miles:
+// de 1 a 3 dígitos y sin cero inicial («300.010», «1.234»). «0.125», «2242.123» y «299990.500» no lo son (U6 acotada, 7e).
+const RE_AMBIGUO = /^[-+]?[1-9]\d{0,2}\.\d{3}$/;
+export const MOTIVO_AMBIGUO = "Número ambiguo: use coma decimal (300,010) o escriba sin separador de miles";
+
 export function parsearEntrada(texto: string): EntradaParseada {
-  const t = texto.trim();
+  const t = texto.trim().replace(/−/g, "-");
   if (t === "") return { tipo: "invalida", motivo: "vacía" };
+  if (t.split(/[\s;@%]+/).some((tok) => RE_AMBIGUO.test(tok))) return { tipo: "invalida", motivo: MOTIVO_AMBIGUO };
+  if (RE_VARIOS_SEP.test(t)) return { tipo: "invalida", motivo: "no se admite separador de miles; usa un solo separador decimal (coma o punto)" };
   let m = RE_LARGO.exec(t);
   if (m) return { tipo: "largo", valor_m: n(m[1]) };
   m = RE_PEND.exec(t);
@@ -39,6 +51,13 @@ export function parsearEntrada(texto: string): EntradaParseada {
     return { tipo: "incremento", d: v };
   }
   return { tipo: "invalida", motivo: "formato no reconocido" };
+}
+
+/** R-6 (7d): un solo número con la misma gramática que `parsearEntrada` (U1 = C + U6): «299990.5» -> 299990,5; «299.990,5» y «300.010» se rechazan con motivo. */
+export function parsearNumero(texto: string): { ok: true; valor: number } | { ok: false; motivo: string } {
+  const e = parsearEntrada(texto);
+  if (e.tipo === "largo") return { ok: true, valor: e.valor_m };
+  return { ok: false, motivo: e.tipo === "invalida" ? e.motivo : "se espera un solo número" };
 }
 
 export interface ContextoEntrada {
