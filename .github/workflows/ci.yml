@@ -28,3 +28,11 @@ jobs:
         with:
           locked: true
       - run: pixi run e2e-visor
+      - name: Subir test-results (trazas) solo si falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-visor-test-results
+          path: web-viewer/test-results/
+          retention-days: 14 # FIXTURE operativo (ficha flaky 2026-12-14)
+          if-no-files-found: ignore

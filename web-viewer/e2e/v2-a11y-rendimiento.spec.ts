@@ -94,33 +94,53 @@ const EN_PAGINA = {
   pestana: (n: string) => `[...document.querySelectorAll('[role="tab"]')].find((e) => e.textContent.trim() === "${n}").click();`,
 };
 
-/** Mide el heap (tras GC) antes y después de `veces` repeticiones del ciclo, que corre dentro de la página (sin el estado que inyectan los clics de Playwright). */
-async function variacionHeap(page: Page, ciclo: string, veces: number, calentar: number): Promise<{ antes: number; despues: number; variacion: number }> {
-  const correr = (k: number) => page.evaluate(`(async () => { for (let i = 0; i < ${k}; i++) { ${ciclo} } })()`);
-  await correr(calentar);
+// Protocolo de heap (ficha flaky 2026-12-14, docs/ux/FICHA_FLAKY_E2E_VISOR.md, D-1 (a)): calentamiento fijo y luego K bloques consecutivos
+// de `veces` ciclos, cada uno con su heap antes/después (GC doble). El criterio es la MEDIANA de las K variaciones <= 5 %.
+// Límite declarado: un escalón espontáneo de V8 (≈260 KB) que cae en un solo bloque no hace fallar la mediana; una fuga por ciclo sí aparece en todos. La prueba que lo inyectaba se eliminó por medir ruido de V8.
+const BLOQUES_MEDICION = 3; // FIXTURE: mínimo impar que vuelve robusta la mediana ante un escalón único (ficha flaky 2026-12-14)
+const TOLERANCIA_HEAP = 0.05; // criterio aprobado: CONTRATO_FUNCIONAL.md (heap tras 20 ciclos ±5 %)
+
+/** Código inyectado solo en los bloques medidos (nunca en el calentamiento); sirve para los controles negativos. */
+type Inyeccion = { porCiclo?: string };
+
+const mediana = (xs: number[]): number => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+const fmt = (xs: number[]): string => xs.map((x) => `${(x * 100).toFixed(2)} %`).join(", ");
+
+/** Mide el heap (tras GC) antes y después de cada bloque de `veces` ciclos; el ciclo corre dentro de la página (sin el estado que inyectan los clics de Playwright). */
+async function variacionHeap(page: Page, ciclo: string, veces: number, calentar: number, inyeccion: Inyeccion = {}): Promise<{ bloques: { antes: number; despues: number; variacion: number }[]; mediana: number }> {
+  const correr = (codigo: string, k: number) => page.evaluate(`(async () => { for (let i = 0; i < ${k}; i++) { ${codigo} } })()`);
+  await correr(ciclo, calentar);
   expect(await infoRender(page)).toEqual(BASE_RENDER);
-  const antes = await heap(page);
-  await correr(veces);
-  expect(await infoRender(page)).toEqual(BASE_RENDER); // ni geometrías ni texturas acumuladas
-  const despues = await heap(page);
-  return { antes, despues, variacion: (despues - antes) / antes };
+  const bloques: { antes: number; despues: number; variacion: number }[] = [];
+  for (let b = 1; b <= BLOQUES_MEDICION; b++) {
+    const antes = await heap(page);
+    await correr(`${ciclo}\n${inyeccion.porCiclo ?? ""}`, veces);
+    expect(await infoRender(page), `bloque ${b}`).toEqual(BASE_RENDER); // ni geometrías ni texturas acumuladas
+    const despues = await heap(page);
+    bloques.push({ antes, despues, variacion: (despues - antes) / antes });
+  }
+  return { bloques, mediana: mediana(bloques.map((x) => x.variacion)) };
 }
 
-test("D6: 20 ciclos de coloreo (numérico, categórico, apagar) + caja de sección dejan el render en la base y el heap dentro de ±5 %", async ({ page }) => {
-  await abrir(page);
-  const ciclo = `
+const registrar = (nombre: string, r: Awaited<ReturnType<typeof variacionHeap>>) =>
+  console.log(`D6 ${nombre} bloques=[${fmt(r.bloques.map((x) => x.variacion))}] mediana=${(r.mediana * 100).toFixed(2)} % heap=[${r.bloques.map((x) => `${x.antes}->${x.despues}`).join(", ")}]`);
+
+const CICLO_COLOREO_CORTE = `
     ${EN_PAGINA.pestana("Leyenda")}
     for (const v of ["cota_eje_m", "tipo", ""]) { const s = document.getElementById("sel-atributo"); s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); }
     ${EN_PAGINA.pestana("Corte")}
     document.getElementById("corte-ajustar").click();
     document.getElementById("corte-reset").click();`;
+
+test("D6: 20 ciclos de coloreo (numérico, categórico, apagar) + caja de sección dejan el render en la base y la mediana de 3 bloques de heap dentro de ±5 %", async ({ page }) => {
+  await abrir(page);
   // Calentamiento: el heap crece durante las primeras ~200 conmutaciones (cachés de three y de V8) y luego se estabiliza.
-  const r = await variacionHeap(page, ciclo, 20, 250);
-  console.log(`D6 heap coloreo+corte antes=${r.antes} después=${r.despues} variación=${(r.variacion * 100).toFixed(2)} %`);
-  expect(Math.abs(r.variacion)).toBeLessThanOrEqual(0.05);
+  const r = await variacionHeap(page, CICLO_COLOREO_CORTE, 20, 250);
+  registrar("coloreo+corte", r);
+  expect(Math.abs(r.mediana)).toBeLessThanOrEqual(TOLERANCIA_HEAP);
 });
 
-test("D6: 20 conmutaciones de la comparación C1 dejan el render en la base y el heap dentro de ±5 % (residuo conocido, ver informe)", async ({ page }) => {
+test("D6: 20 conmutaciones de la comparación C1 dejan el render en la base y la mediana de 3 bloques de heap dentro de ±5 % (residuo conocido, ver informe)", async ({ page }) => {
   await abrir(page);
   const ciclo = `
     ${EN_PAGINA.pestana("Leyenda")}
@@ -128,11 +148,26 @@ test("D6: 20 conmutaciones de la comparación C1 dejan el render en la base y el
     for (let k = 0; k < 50 && !document.getElementById("cmp-encabezado"); k++) await new Promise((r) => setTimeout(r, 20));
     document.getElementById("btn-comparar").click();`;
   const r = await variacionHeap(page, ciclo, 20, 60);
-  console.log(`D6 heap comparación antes=${r.antes} después=${r.despues} variación=${(r.variacion * 100).toFixed(2)} %`);
-  expect(Math.abs(r.variacion)).toBeLessThanOrEqual(0.05);
+  registrar("comparación", r);
+  expect(Math.abs(r.mediana)).toBeLessThanOrEqual(TOLERANCIA_HEAP);
 });
 
-test("D6 negativo: el medidor de heap detecta una fuga sintética en el heap JS (si no, la prueba anterior no probaría nada)", async ({ page }) => {
+const OBJETOS_FUGA_POR_CICLO = 1000; // FIXTURE: calibrado para que cada bloque de 20 ciclos crezca >= 1 MB (control negativo)
+
+test("D6 negativo: una fuga por ciclo (retiene objetos en cada ciclo) hace fallar la mediana de los bloques", async ({ page }) => {
+  await abrir(page);
+  const r = await variacionHeap(page, CICLO_COLOREO_CORTE, 20, 250, {
+    porCiclo: `(window.__fugaCiclo ??= []).push(...Array.from({ length: ${OBJETOS_FUGA_POR_CICLO} }, (_, i) => ({ i, t: "fuga-" + i, v: [i, i + 1] })));`,
+  });
+  registrar("negativo fuga por ciclo", r);
+  for (const [i, b] of r.bloques.entries()) {
+    expect(b.despues - b.antes, `bloque ${i + 1}: crecimiento en bytes`).toBeGreaterThan(1_000_000);
+    expect(b.variacion, `bloque ${i + 1}`).toBeGreaterThanOrEqual(0.06);
+  }
+  expect(r.mediana).toBeGreaterThan(TOLERANCIA_HEAP); // con la aserción real de los D6 esto sería una falla
+});
+
+test("D6 negativo: el medidor de heap detecta una fuga sintética en el heap JS (si no, las pruebas D6 de heap no probarían nada)", async ({ page }) => {
   await abrir(page);
   const antes = await heap(page);
   await page.evaluate(() => {
