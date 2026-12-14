@@ -24,3 +24,6 @@ bench/s1b/resultados/
 # Visor v3: capturas de revisión de diseño (no se versionan)
 web-viewer/capturas/
 web-viewer/mediciones/
+
+# Gestión (ADR 0035): estáticos copiados del visor por scripts/sync_estaticos.py
+server/static_gen/

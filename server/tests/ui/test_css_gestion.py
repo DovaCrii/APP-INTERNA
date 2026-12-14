@@ -1,0 +1,161 @@
+"""Hoja y plantilla base de gestión (T3, ADR 0035): 0 literales de color, escala tipográfica, foco y medios de accesibilidad."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+from django.template.loader import render_to_string
+
+RAIZ = Path(__file__).resolve().parents[3]
+CSS = RAIZ / "server" / "core" / "static" / "ui" / "gestion.css"
+JS = RAIZ / "server" / "core" / "static" / "ui" / "gestion.js"
+TOKENS = RAIZ / "web-viewer" / "src" / "ui" / "tokens.css"
+TEMA_TS = RAIZ / "web-viewer" / "src" / "ui" / "tema.ts"
+DENSIDAD_TS = RAIZ / "web-viewer" / "src" / "ui" / "densidad.ts"
+
+_COMENTARIO = re.compile(r"/\*.*?\*/", re.S)
+_HEX = re.compile(r"#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b")
+_FUNC_COLOR = re.compile(r"\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\(", re.I)
+_FONT_SIZE = re.compile(r"font-size\s*:\s*([^;}]+)")
+_FONT_SHORTHAND = re.compile(r"(?<![\w-])font\s*:\s*([^;}]+)")
+
+
+def _css(ruta: Path = CSS) -> str:
+    return _COMENTARIO.sub("", ruta.read_text(encoding="utf-8"))
+
+
+def _literales_de_color(css: str) -> list[str]:
+    return _HEX.findall(css) + _FUNC_COLOR.findall(css)
+
+
+def _tamanos_de_letra_fuera_de_escala(css: str) -> list[str]:
+    malos = [v.strip() for v in _FONT_SIZE.findall(css) if not v.strip().startswith("var(--fs-")]
+    malos += [v.strip() for v in _FONT_SHORTHAND.findall(css) if v.strip() != "inherit"]
+    return malos
+
+
+def _plantillas() -> list[Path]:
+    return sorted((RAIZ / "server").glob("*/templates/**/*.html"))
+
+
+# --- color ---------------------------------------------------------------------------------------------
+def test_gestion_css_no_tiene_literales_de_color():
+    assert _literales_de_color(_css()) == []
+
+
+@pytest.mark.parametrize(
+    "inyeccion",
+    [
+        "color: #fff;",
+        "color: #1f6fa8;",
+        "background: rgb(0 0 0);",
+        "color: hsl(10 20% 30%);",
+        "color: rgba(1,2,3,.5);",
+    ],
+)
+def test_control_negativo_un_literal_inyectado_se_detecta(inyeccion):
+    assert _literales_de_color(_css() + "\n.x { " + inyeccion + " }") != []
+
+
+def test_los_comentarios_no_cuentan_pero_el_codigo_si():
+    assert _literales_de_color(_COMENTARIO.sub("", "/* #abc123 */ a { color: var(--text); }")) == []
+
+
+def test_toda_variable_usada_existe_en_tokens_o_en_gestion():
+    css = _css()
+    definidas = set(re.findall(r"(--[\w-]+)\s*:", _css(TOKENS))) | set(
+        re.findall(r"(--[\w-]+)\s*:", css)
+    )
+    usadas = set(re.findall(r"var\((--[\w-]+)", css))
+    assert sorted(usadas - definidas) == []
+
+
+# --- tipografía ---------------------------------------------------------------------------------------
+def test_tamanos_de_letra_solo_de_la_escala_fs():
+    css = _css()
+    assert _FONT_SIZE.findall(css), "la hoja debe declarar tamaños de letra"
+    assert _tamanos_de_letra_fuera_de_escala(css) == []
+
+
+@pytest.mark.parametrize(
+    "inyeccion",
+    ["font-size: 13px;", "font-size: 1rem;", "font: 600 14px Inter;", "font-size: small;"],
+)
+def test_control_negativo_tamano_fuera_de_escala_se_detecta(inyeccion):
+    assert _tamanos_de_letra_fuera_de_escala(_css() + "\n.x { " + inyeccion + " }") != []
+
+
+def test_font_synthesis_none_y_familias_de_marca():
+    css = _css()
+    assert re.search(r"font-synthesis\s*:\s*none", css)
+    assert "var(--font-marca)" in css and "var(--font-mono)" in css and "var(--font-ui)" in css
+    # Space Grotesk solo en el lockup (.marca): ninguna otra regla usa --font-marca
+    usos = [m.start() for m in re.finditer(r"var\(--font-marca\)", css)]
+    assert len(usos) == 1 and ".marca" in css[: usos[0]].rsplit("}", 1)[-1]
+
+
+# --- foco y medios ------------------------------------------------------------------------------------
+def test_foco_visible_anillo_de_2px_con_halo():
+    css = _css()
+    bloque = re.search(r":focus-visible\s*\{([^}]*)\}", css).group(1)
+    assert "outline: 2px solid var(--focus)" in bloque
+    assert "var(--focus-halo)" in bloque
+
+
+def test_bloques_forced_colors_y_reduced_motion():
+    css = _css()
+    forzados = re.search(r"@media \(forced-colors: active\)\s*\{(.*)\}\s*$", css, re.S).group(1)
+    assert re.search(r"\.no-verificado\s*\{[^}]*border-left:\s*6px double CanvasText", forzados)
+    assert "outline: 2px solid Highlight" in forzados
+    mov = re.search(r"@media \(prefers-reduced-motion: reduce\)\s*\{(.*?)\n\}", css, re.S).group(1)
+    assert "animation: none" in mov and "transition-duration: 0s" in mov
+
+
+def test_franja_achurada_a_45_grados_de_6px_con_token():
+    css = _css()
+    bloque = re.search(r"\.no-verificado\s*\{([^}]*)\}", css).group(1)
+    assert "repeating-linear-gradient" in bloque and "45deg" in bloque
+    assert "var(--aviso-fg)" in bloque and "var(--w-franja)" in bloque
+    assert re.search(r"--w-franja:\s*6px", css)
+
+
+# --- plantillas ---------------------------------------------------------------------------------------
+def test_ninguna_plantilla_usa_atributo_title():
+    con_title = [
+        p.name
+        for p in _plantillas()
+        if re.search(r"<[^>]*\stitle\s*=", p.read_text(encoding="utf-8"))
+    ]
+    assert con_title == []
+
+
+def test_control_negativo_title_inyectado_se_detecta():
+    assert re.search(r"<[^>]*\stitle\s*=", '<span title="x">a</span>')
+    assert not re.search(r"<[^>]*\stitle\s*=", "<title>Página</title>")
+
+
+def test_base_html_landmarks_idioma_y_saltar():
+    html = render_to_string("base.html")
+    assert '<html lang="es-CL">' in html
+    assert re.search(r'<a class="saltar" href="#contenido">Ir al contenido</a>', html)
+    assert "<header" in html and re.search(r'<main id="contenido"', html)
+    assert "ui/tokens.css" in html and "ui/gestion.css" in html
+    assert "http://" not in html and "https://" not in html
+
+
+def test_tema_y_densidad_usan_las_claves_del_visor():
+    clave_tema = re.search(r'CLAVE_TEMA = "([^"]+)"', TEMA_TS.read_text(encoding="utf-8")).group(1)
+    clave_dens = re.search(
+        r'CLAVE_DENSIDAD = "([^"]+)"', DENSIDAD_TS.read_text(encoding="utf-8")
+    ).group(1)
+    js = JS.read_text(encoding="utf-8")
+    assert f'"{clave_tema}"' in js and f'"{clave_dens}"' in js
+    assert clave_tema == "jej.tema"
+
+
+def test_en_forced_colors_el_borde_doble_va_despues_del_borde_de_estado():
+    """Orden de cascada: `.estado` (borde 1px) no debe pisar el borde doble de `.no-verificado` con la misma especificidad."""
+    forzados = re.search(r"@media \(forced-colors: active\)\s*\{(.*)\}\s*$", _css(), re.S).group(1)
+    assert forzados.index(".estado {") < forzados.index(".no-verificado {")
