@@ -37,6 +37,25 @@ jobs:
           retention-days: 14 # FIXTURE operativo (ficha flaky 2026-12-14)
           if-no-files-found: ignore
 
+  e2e-gestion:
+    # Django + Playwright (Chrome instalado), servidor FIXTURE dev-fx en 127.0.0.1:8791 (ADR 0035). Ficha E-H2.
+    # Sin continue-on-error, sin retries y sin --repeat-each: bloqueante por protocolo (docs/PROTOCOLO_E2E.md).
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: prefix-dev/setup-pixi@v0.8.1
+        with:
+          locked: true
+      - run: pixi run e2e-gestion
+      - name: Subir test-results (trazas) solo si falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-gestion-test-results
+          path: web-viewer/test-results/
+          retention-days: 14 # FIXTURE operativo (ficha E-H2)
+          if-no-files-found: ignore
+
   linux-pg:
     # Paridad con producción (ADR 0002): PostgreSQL con pool. Ejecuta las pruebas Python (incluye las
     # marcadas `pg`), los E2E de Django y las migraciones desde cero en PostgreSQL.

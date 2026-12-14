@@ -4,7 +4,7 @@ El código original del visor Moly–CEN no existe en este equipo (solo `visor_3
 
 Estados: `ESPECIFICADA` → `AMBIGUA(S)` (hay una suposición [S]) → `RECONSTRUIDA` → `VERIFICADA_AUTO` (prueba automática con oráculo analítico) → `VERIFICADA_CONTRA_ORIGINAL` (ninguna todavía). `NO_IMPLEMENTADA` y `SIN_DATOS` (reconstruir exige datos que no existen).
 Todo el modelo usado en las pruebas es **FIXTURE sintético** (línea FX-L1, 18 elementos); nada es un modelo real de L1–L4.
-Las pruebas E2E están en `web-viewer/e2e/*.spec.ts` (Chrome real, WebGL por software); las unitarias, en `web-viewer/test/*.test.ts` y `server/tests/kernel/`.
+Las pruebas E2E están en `web-viewer/e2e/*.spec.ts` (Chrome real, WebGL por software); las unitarias, en `web-viewer/test/*.test.ts` y `server/tests/kernel/`. Protocolo de estabilidad y registro de corridas E2E (visor y gestión): `docs/PROTOCOLO_E2E.md`.
 
 | ID | README | Función | Estado | Prueba / nota |
 |---|---|---|---|---|

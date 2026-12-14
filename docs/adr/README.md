@@ -24,6 +24,9 @@ Fuente de verdad del estado: la línea `Estado` de cada archivo. Este índice lo
 | 0031 | Avance C3: fecha del hecho y fecha de registro | propuesto | `0031-fechas-de-avance-hecho-y-registro.md` |
 | 0032 | Marcos de coordenadas por levantamiento | propuesto | `0032-marcos-por-levantamiento.md` |
 | 0033 | Rescate ampliado de Aero* | propuesto | `0033-rescate-ampliado-aero.md` |
+| 0034 | Sección Topografía: procesamiento en el worker y AeroGeo como motor externo | propuesto | `0034-topografia-worker-aerogeo-externo.md` |
+| 0035 | Capa visual de las pantallas de gestión (Django) | propuesto | `0035-capa-visual-gestion.md` |
+| 0036 | Perfil longitudinal derivado del trazado y sus exportaciones | propuesto | `0036-perfil-y-exportaciones.md` |
 
 ## Planificados que NO existen (títulos del plan v2, `knowledge/archivo/PLAN_V2_2026-12-09.md` línea 214)
 No hay archivo; no se deben citar como vigentes. Si se redactan, conservan el número.
@@ -31,7 +34,6 @@ No hay archivo; no se deben citar como vigentes. Si se redactan, conservan el n�
 |---|---|
 | 0001 | Enfoque B simplificado |
 | 0003 | Motor 3D único |
-| 0006 | Almacenamiento inmutable (la revisión del 2026-12-14 lo reutiliza para el alcance del almacén, D5: blob global con procedencia por proyecto, antes de E-D) |
 | 0007 | Jobs con capacidades |
 | 0008 | Colaboración sin CRDT |
 | 0009 | AI |
@@ -44,16 +46,16 @@ No hay archivo; no se deben citar como vigentes. Si se redactan, conservan el n�
 | 0021 | Sincronización sin motor (REST + SSE + bandeja) |
 | 0022 | Caddy en local y servidor con archivos autorizados |
 
-## Números RESERVADOS (sin archivo todavía)
-| Nº | Tema | Origen |
-|---|---|---|
-| 0034 | Topografía | rama `encargo-12-topo` |
-| 0035 | Capa visual de gestión | rama `encargo-13-gestion-visual` |
-| 0036 | Perfil y exportaciones | reservado |
-| 0037 | Mandante en Topografía | reservado |
-| 0038 | Visibilidad y presentación | reservado |
-| 0039 | Movimiento | reservado |
-| 0040 | Entrada y navegación | reservado |
-| 0041 | IA-1 | reservado |
+## Números RESERVADOS (sin archivo en `main`)
+Tabla única de reserva (ficha E-H2 T6, 2026-12-14). Un número aparece en una sola tabla. Verificado con `git log --all --name-only -- docs/adr` y los worktrees `APP-INTERNA*`: ningún reservado tiene archivo en ninguna rama o worktree.
+| Nº | Tema | Origen (ficha:línea) | Estado |
+|---|---|---|---|
+| 0006 | Almacén global con procedencia por proyecto (reutiliza el 0006 «Almacenamiento inmutable» del plan v2; D5/O-4) | `docs/ux/HOJA_DE_RUTA_2026-12-14.md:141,:159` | reservado |
+| 0037 | Mandante en Topografía | reservado (D-ADR, `HOJA_DE_RUTA_2026-12-14.md:130`) | reservado |
+| 0038 | Visibilidad y presentación | reservado (D-ADR, `HOJA_DE_RUTA_2026-12-14.md:130`) | reservado |
+| 0039 | Movimiento | reservado (D-ADR, `HOJA_DE_RUTA_2026-12-14.md:130`) | reservado |
+| 0040 | Entrada y navegación | reservado (D-ADR, `HOJA_DE_RUTA_2026-12-14.md:130`) | reservado |
+| 0041 | IA-1 | reservado (D-ADR, `HOJA_DE_RUTA_2026-12-14.md:130`) | reservado |
+| 0042 | Presentación del Mandante y evidencia (O-1) | `docs/ux/FICHA_SEGUIMIENTO_BLOQUE_B.md:2,:123` | reservado |
 
-Siguiente número libre: 0042.
+Siguiente número libre: 0043.

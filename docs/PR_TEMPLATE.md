@@ -1,3 +1,23 @@
+## Ficha@commit
+- Ruta de la ficha:
+- Sha del commit que la versiona:
+
+## Tareas
+| T | commit | estado |
+|---|---|---|
+|  |  |  |
+
+## Pruebas nuevas con negativo
+| prueba | qué controla | control negativo y cómo se comprobó que falla |
+|---|---|---|
+|  |  |  |
+
+## Evidencia de CI
+Tabla de registro de `docs/PROTOCOLO_E2E.md` §2; la fila del commit final (`headRefOid`) se marca «gate». Si hay pruebas `@inestable` vigentes, listarlas aquí.
+
+| Fecha | Commit | Entorno | Comando exacto | Total | Pasadas | Fallidas | Omitidas | Run id o ruta de log | Clasificación de la falla |
+|---|---|---|---|---|---|---|---|---|---|
+
 ## Qué cambia
 - Tarea: T__ (ficha encargo 1)
 - Archivos:

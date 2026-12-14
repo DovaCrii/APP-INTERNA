@@ -14,6 +14,8 @@ export default defineConfig({
     channel: "chrome",
     headless: true,
     viewport: { width: 1280, height: 800 },
+    // Trazas solo si falla (ficha E-H2 T1): el job e2e-gestion de CI las sube como artefacto.
+    trace: "retain-on-failure",
   },
   webServer: {
     command: "pixi run dev-fx",
