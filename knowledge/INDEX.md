@@ -5,6 +5,7 @@ Mapa de dónde está cada cosa. No se copia contenido de `docs/`: se enlaza. La 
 | Quiero saber… | Archivo |
 |---|---|
 | Estado vivo: qué está confirmado, propuesto y pendiente; línea base de pruebas | `knowledge/ESTADO.md` |
+| Retomar el trabajo: bloques, ramas, PR y pendientes del usuario (skill `continuidad-de-proceso`) | `knowledge/CONTINUIDAD.md` |
 | Errores ya resueltos que no deben repetirse | `knowledge/LECCIONES.md` |
 | Por qué se decidió algo (pila, marcos, identidad, trazado, intercambio, planos, relojes, visor) | `docs/adr/` |
 | Qué entregó cada encargo y sus límites (informes) | `docs/INFORME_ENCARGO1.md`, `docs/INFORME_ENCARGO2.md`, `docs/INFORME_ENCARGO3.md`, `docs/INFORME_ENCARGO4.md`, `docs/INFORME_ENCARGO5.md` (H1), `docs/INFORME_ENCARGO6.md` (visor v2), `docs/INFORME_ENCARGO7.md` (visor v3), `docs/INFORME_ENCARGO8_MVP_BASE.md` (MVP base), `docs/INFORME_ENCARGO13.md` (gestión visual), `docs/INFORME_ENCARGO17.md` (higiene de CI y protocolo E2E), `docs/INFORME_ENCARGO19.md` (aceptación en bloque de ADR), `docs/INFORME_ENCARGO20.md` (descargas GNSS: ADR 0044 e ingesta), `docs/INFORME_H1B.md`, `docs/INFORME_SPIKE_S1B.md`, `docs/INFORME_GATE_S0_S2.md` |
