@@ -27,3 +27,7 @@ web-viewer/mediciones/
 
 # Gestión (ADR 0035): estáticos copiados del visor por scripts/sync_estaticos.py
 server/static_gen/
+
+# Credenciales de descarga GNSS: nunca versionar
+INetDownload*.xml
+*.netrc
