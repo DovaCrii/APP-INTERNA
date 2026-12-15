@@ -43,7 +43,7 @@ Las líneas base y los «sin push ni PR» de cada entrada eran ciertos al cerrar
 - Marcos y SHA canónico: ADR 0004 y 0005 (`jej.canonico/2`). QA: `jej.reglas/2` (`publicable = falla == 0 y no_evaluado == 0`).
 
 ## Propuesto (no decidido)
-- ADR propuestos vigentes: ninguno. El 2026-12-15 el usuario aceptó en bloque los 18 que estaban propuestos (0006, 0010, 0024 a 0036, 0040, 0042, 0043; ficha O-5; `docs/INFORME_ENCARGO19.md`). «Aceptado» es decidido, no implementado: ver «Estado de implementación» en cada ADR (0034, 0036) y las notas de pendiente (C-15 abierta en datos en 0032; tensión API 403 / HTML 404 del Mandante miembro en 0043). Índice en `docs/adr/README.md`.
+- ADR propuestos vigentes: 0044 (conexión a proveedores GNSS; espera decisión del usuario). El 2026-12-15 el usuario aceptó en bloque los 18 que estaban propuestos (0006, 0010, 0024 a 0036, 0040, 0042, 0043; ficha O-5; `docs/INFORME_ENCARGO19.md`). «Aceptado» es decidido, no implementado: ver «Estado de implementación» en cada ADR (0034, 0036) y las notas de pendiente (C-15 abierta en datos en 0032; tensión API 403 / HTML 404 del Mandante miembro en 0043). Índice en `docs/adr/README.md`.
 - (Resuelto) ADR 0002 (Django ASGI + htmx + ninja + django-tasks-db, PostgreSQL con pool): **aceptado por el usuario el 2026-12-10** tras el spike S1b (`docs/adr/0002-pila-servidor.md`, `docs/INFORME_SPIKE_S1B.md`).
 
 - ADR 0024 (tokens y marca del visor; Svelte 5 no se adopta hasta el spike S4).
