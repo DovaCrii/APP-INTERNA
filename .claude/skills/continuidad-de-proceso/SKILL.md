@@ -18,6 +18,10 @@ Actualiza solo estas secciones, con fecha y marcas [H] verificado, [E] estimaci�
 - **Próximo paso:** una sola acción siguiente, con el primer comando o la primera pregunta.
 - **No afirmar:** qué no se ha verificado ni demostrado (precisión, aptitud para entregables, C-15, términos de uso).
 
+## Contexto de la sesión
+- Antes de compactar la conversación, o cuando el contexto vaya hacia la mitad, actualiza `knowledge/CONTINUIDAD.md` (sección «Próximo paso» incluida): un compactado no debe llevarse el estado.
+- Tras compactar o reanudar, aplica «Al reanudar»: contrasta con `git` y `gh`; el resumen de la conversación no reemplaza al registro ni a la realidad.
+
 ## Reglas del registro
 - Sin secretos: ni contraseñas, ni usuarios de servicio, ni tokens, ni rutas con credenciales, ni contenido de archivos de credenciales. Solo describe que existen y que se custodian fuera del repo.
 - Sin datos de clientes ni del piloto.
