@@ -1,6 +1,6 @@
 # ADR 0034 — Sección Topografía: procesamiento en el worker y AeroGeo como motor externo
 
-- Estado: **propuesto**
+- Estado: aceptado (2026-12-15, usuario; ficha O-5)
 - Fecha: 2026-12-14
 - Origen: `docs/ux/FICHA_TOPO0_AEROGEO.md`, aprobada por el usuario con las recomendaciones D-T0 a D-T9 (2026-12-11)
 - Relación: cita ADR 0004 (marco espacial), 0010 (licencias), 0028 (MVP Aero*), 0032 (marcos por levantamiento) y 0033 (rescate ampliado) sin contradecirlos

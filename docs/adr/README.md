@@ -1,6 +1,6 @@
 # Índice de ADR
 
-Fuente de verdad del estado: la línea `Estado` de cada archivo. Este índice lo resume (2026-12-14, revisión en bloque O-5). Plantilla: `0000-plantilla.md`. Un ADR «propuesto» no es vigente hasta que el usuario lo acepta (decisión D9 de `docs/ux/REVISION_BRECHAS_2026-12-14.md`: revisarlos en bloque con Opus; como mínimo aceptar 0030 y 0032 antes del piloto).
+Fuente de verdad del estado: la línea `Estado` de cada archivo. Este índice lo resume (2026-12-15, revisión en bloque O-5). Plantilla: `0000-plantilla.md`. Un ADR «propuesto» no es vigente hasta que el usuario lo acepta. El 2026-12-15 el usuario aceptó en bloque los 18 propuestos (ficha O-5; ver `docs/INFORME_ENCARGO19.md`). «Aceptado» significa decidido, no implementado: el estado de implementación está en cada ADR y en `knowledge/ESTADO.md`.
 
 ## ADR existentes
 | Nº | Título | Estado | Archivo |
@@ -8,29 +8,29 @@ Fuente de verdad del estado: la línea `Estado` de cada archivo. Este índice lo
 | 0002 | Pila del servidor: Django ASGI + htmx + ninja + django-tasks-db (PostgreSQL con pool) | aceptado (2026-12-10) | `0002-pila-servidor.md` |
 | 0004 | Marco espacial: float64 en CPU, RTC float32 | aceptado | `0004-marco-espacial.md` |
 | 0005 | Identidad estable: `jej_id`, `deriva_de` | aceptado | `0005-identidad.md` |
-| 0006 | Almacén global de archivos con procedencia por proyecto | propuesto | `0006-almacen-global-procedencia.md` |
-| 0010 | Licencias de código y componentes de terceros | propuesto | `0010-licencias.md` |
+| 0006 | Almacén global de archivos con procedencia por proyecto | aceptado (2026-12-15) | `0006-almacen-global-procedencia.md` |
+| 0010 | Licencias de código y componentes de terceros | aceptado (2026-12-15) | `0010-licencias.md` |
 | 0012 | Diseño paramétrico: el trazado es la fuente | aceptado | `0012-diseno-parametrico.md` |
 | 0016 | Intercambio con herramientas de autoría (E1 JSON / E2 DXF) | aceptado para E1/E2 | `0016-intercambio.md` |
 | 0017 | Plano rápido (borrador) frente a lámina oficial | aceptado | `0017-plano-rapido.md` |
 | 0018 | Cuatro relojes con procedencia y comparativas C1/C2/C3 | aceptado para relojes y C1; C2 y C3 pendientes | `0018-relojes-comparativas.md` |
 | 0023 | Visor reconstruido por contrato | aceptado | `0023-visor-reconstruido-por-contrato.md` |
-| 0024 | Tokens de diseño y marca del visor | propuesto | `0024-tokens-y-marca-visor.md` |
-| 0025 | Motores de cálculo hidráulico | propuesto | `0025-motores-hidraulicos.md` |
-| 0026 | Continuidad de la fricción en la banda de transición | propuesto | `0026-friccion-transicion.md` |
-| 0027 | Visor v3: interfaz de aplicación de ingeniería | propuesto | `0027-visor-v3-interfaz-de-ingenieria.md` |
-| 0028 | MVP: APP-INTERNA absorbe lo mejor de los repositorios Aero* | propuesto | `0028-mvp-aero-p340.md` |
-| 0029 | Seguimiento: incidencias y avance C3 | propuesto | `0029-seguimiento-incidencias-y-avance-c3.md` |
-| 0030 | Visibilidad del Mandante en incidencias | propuesto | `0030-visibilidad-del-mandante.md` |
-| 0031 | Avance C3: fecha del hecho y fecha de registro | propuesto | `0031-fechas-de-avance-hecho-y-registro.md` |
-| 0032 | Marcos de coordenadas por levantamiento | propuesto | `0032-marcos-por-levantamiento.md` |
-| 0033 | Rescate ampliado de Aero* | propuesto | `0033-rescate-ampliado-aero.md` |
-| 0034 | Sección Topografía: procesamiento en el worker y AeroGeo como motor externo | propuesto | `0034-topografia-worker-aerogeo-externo.md` |
-| 0035 | Capa visual de las pantallas de gestión (Django) | propuesto | `0035-capa-visual-gestion.md` |
-| 0036 | Perfil longitudinal derivado del trazado y sus exportaciones | propuesto | `0036-perfil-y-exportaciones.md` |
-| 0040 | Entrada y navegación de la plataforma | propuesto | `0040-entrada-y-navegacion.md` |
-| 0042 | Presentación del Mandante y evidencia | propuesto | `0042-presentacion-mandante-y-evidencia.md` |
-| 0043 | Aislamiento entre proyectos y membresías | propuesto | `0043-aislamiento-y-membresias.md` |
+| 0024 | Tokens de diseño y marca del visor | aceptado (2026-12-15) | `0024-tokens-y-marca-visor.md` |
+| 0025 | Motores de cálculo hidráulico | aceptado (2026-12-15) | `0025-motores-hidraulicos.md` |
+| 0026 | Continuidad de la fricción en la banda de transición | aceptado (2026-12-15) | `0026-friccion-transicion.md` |
+| 0027 | Visor v3: interfaz de aplicación de ingeniería | aceptado (2026-12-15) | `0027-visor-v3-interfaz-de-ingenieria.md` |
+| 0028 | MVP: APP-INTERNA absorbe lo mejor de los repositorios Aero* | aceptado (2026-12-15) | `0028-mvp-aero-p340.md` |
+| 0029 | Seguimiento: incidencias y avance C3 | aceptado (2026-12-15) | `0029-seguimiento-incidencias-y-avance-c3.md` |
+| 0030 | Visibilidad del Mandante en incidencias | aceptado (2026-12-15) | `0030-visibilidad-del-mandante.md` |
+| 0031 | Avance C3: fecha del hecho y fecha de registro | aceptado (2026-12-15) | `0031-fechas-de-avance-hecho-y-registro.md` |
+| 0032 | Marcos de coordenadas por levantamiento | aceptado (2026-12-15) | `0032-marcos-por-levantamiento.md` |
+| 0033 | Rescate ampliado de Aero* | aceptado (2026-12-15) | `0033-rescate-ampliado-aero.md` |
+| 0034 | Sección Topografía: procesamiento en el worker y AeroGeo como motor externo | aceptado (2026-12-15) | `0034-topografia-worker-aerogeo-externo.md` |
+| 0035 | Capa visual de las pantallas de gestión (Django) | aceptado (2026-12-15) | `0035-capa-visual-gestion.md` |
+| 0036 | Perfil longitudinal derivado del trazado y sus exportaciones | aceptado (2026-12-15) | `0036-perfil-y-exportaciones.md` |
+| 0040 | Entrada y navegación de la plataforma | aceptado (2026-12-15) | `0040-entrada-y-navegacion.md` |
+| 0042 | Presentación del Mandante y evidencia | aceptado (2026-12-15) | `0042-presentacion-mandante-y-evidencia.md` |
+| 0043 | Aislamiento entre proyectos y membresías | aceptado (2026-12-15) | `0043-aislamiento-y-membresias.md` |
 
 ## Planificados que NO existen (títulos del plan v2, `knowledge/archivo/PLAN_V2_2026-12-09.md` línea 214)
 No hay archivo; no se deben citar como vigentes. Si se redactan, conservan el número.

@@ -1,6 +1,6 @@
 # ADR 0027 — Visor v3: interfaz de aplicación de ingeniería
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-15, usuario; ficha O-5)
 - Fecha: 2026-12-10
 - Origen: ficha `docs/ux/FICHA_VISOR_V3.md` (Opus 5.5, aprobada por el usuario); `docs/ux/ESPEC_UX_UI_v01.md`; ADR 0024 (tokens y marca), ADR 0023 (visor reconstruido)
 - Enmienda: ADR 0024 §5 (fuentes) y §2 (la ESPEC v01 no define los tokens nuevos; cada uno lleva «fuera de ESPEC v01»). ADR 0024 no se edita.

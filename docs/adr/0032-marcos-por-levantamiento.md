@@ -1,6 +1,6 @@
 # ADR 0032 — Marcos de coordenadas por levantamiento (amplía ADR 0004)
 
-- Estado: **propuesto**
+- Estado: aceptado (2026-12-15, usuario; ficha O-5)
 - Fecha: 2026-12-10
 - Origen: `docs/ux/FICHA_GEORREF_G1.md` (C-15 reabierta), aprobada por el usuario con todas las recomendaciones (D1 a D9)
 - Relación: amplía ADR 0004 (marco espacial) sin contradecirlo; ver también ADR 0005 (identidad) y ADR 0028 (MVP con datos reales)

@@ -1,6 +1,6 @@
 # ADR 0006 — Almacén global de archivos con procedencia por proyecto
 
-- Estado: **propuesto**
+- Estado: aceptado (2026-12-15, usuario; ficha O-5)
 - Fecha: 2026-12-14
 - Origen: ficha O-5 «revisión en bloque de ADR» (Opus 5.5), decisiones D-06 (a) y D-R1 (a); ficha O-4. Las fichas O-4, O-5, E-C T1 y E-D T2 citadas en este ADR: ficha no versionada en `main` (rama `docs-fichas-piloto-lan` o informe del planner); NV
 - Relación: cita ADR 0005 (identidad y SHA canónico), 0018 (relojes y procedencia), 0030 (visibilidad del Mandante) y 0042 (presentación del Mandante). Reutiliza el número 0006 del título «Almacenamiento inmutable» del plan v2; no hay archivo anterior con ese número en ninguna rama

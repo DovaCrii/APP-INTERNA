@@ -1,6 +1,6 @@
 # ADR 0035 — Capa visual de las pantallas de gestión (Django)
 
-- Estado: **propuesto**
+- Estado: aceptado (2026-12-15, usuario; ficha O-5)
 - Fecha: 2026-12-14
 - Origen: `docs/ux/FICHA_GESTION_VISUAL.md` (G-V1, Opus 5.5), aprobada por el usuario con G1=c, G2 (m=3, mm=1), G3=a, G4 detalle, G5 cajetín con franja, G6 Blue Marble y G7 Mandante 403 hasta T13
 - Relación: cita ADR 0004 (marco espacial), 0023 (visor reconstruido por contrato), 0027 (visor v3, interfaz de ingeniería) y 0034 (Topografía) sin contradecirlos

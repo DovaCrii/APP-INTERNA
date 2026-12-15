@@ -1,6 +1,6 @@
 # ADR 0030 — Visibilidad del Mandante en incidencias (enmienda de ADR 0029 §1)
 
-- Estado: **propuesto**
+- Estado: aceptado (2026-12-15, usuario; ficha O-5)
 - Fecha: 2026-12-10
 - Origen: `docs/ux/FICHA_SEGUIMIENTO_11B.md` (hallazgo 6), aprobada por el usuario
 - Enmienda (en la presentación HTML): ver ADR 0042 (seudónimo de la referencia y de las personas para el Mandante en el HTML; la API de §1 no cambia).

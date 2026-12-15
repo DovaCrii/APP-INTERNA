@@ -1,6 +1,6 @@
 # ADR 0031 — Avance C3: fecha del hecho y fecha de registro (enmienda de ADR 0029 §4-5)
 
-- Estado: **propuesto**
+- Estado: aceptado (2026-12-15, usuario; ficha O-5)
 - Fecha: 2026-12-10
 - Origen: `docs/ux/FICHA_SEGUIMIENTO_11B.md` (hallazgo 8), aprobada por el usuario
 

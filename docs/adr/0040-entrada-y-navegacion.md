@@ -1,6 +1,6 @@
 # ADR 0040 — Entrada y navegación de la plataforma
 
-- Estado: **propuesto**
+- Estado: aceptado (2026-12-15, usuario; ficha O-5)
 - Fecha: 2026-12-14
 - Origen: ficha «Entrada y navegación» v2 (`docs/ux/FICHA_ENTRADA_NAVEGACION_V2.md`, Opus 5.5, en `main`; original íntegro en `docs/ux/FICHA_ENTRADA_NAVEGACION_ORIGINAL_2026-12-10.md`), decisiones D-RUTA (a), D-N1, D-N2, D-N3, D-N4 y D-N5; ficha O-5 (D-A3): ficha no versionada en `main` (rama `docs-fichas-piloto-lan` o informe del planner); NV
 - Relación: cita ADR 0002 (pila: Django + htmx), 0023 (visor por contrato), 0027 §7 (lo no implementado se oculta), 0030 (Mandante), 0035 (capa visual), 0042 (presentación del Mandante) y 0043 (aislamiento); 0037 (Mandante en Topografía) queda **reservado**, sin archivo

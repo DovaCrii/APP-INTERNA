@@ -1,6 +1,6 @@
 # ADR 0029 — Seguimiento: incidencias y avance C3 (enmienda de ADR 0018 §C3)
 
-- Estado: **propuesto**
+- Estado: aceptado (2026-12-15, usuario; ficha O-5)
 - Fecha: 2026-12-10
 - Origen: `docs/ux/FICHA_SEGUIMIENTO_C4D.md` (decisiones aprobadas por el usuario); enmienda el apartado C3 de ADR 0018
 

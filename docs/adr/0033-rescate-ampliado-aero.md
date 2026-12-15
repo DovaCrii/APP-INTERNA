@@ -1,6 +1,6 @@
 # ADR 0033 — Rescate ampliado de Aero*
 
-- Estado: **propuesto**
+- Estado: aceptado (2026-12-15, usuario; ficha O-5)
 - Fecha: 2026-12-10
 - Origen: `docs/ux/FICHA_RESCATE_AERO.md`, aprobada por el usuario con todas las recomendaciones de Opus
 - Relación: enmienda ADR 0028 (líneas 14 y 15) y ADR 0010 (línea 17); cita ADR 0004 y ADR 0032 sin contradecirlas

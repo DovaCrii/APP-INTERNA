@@ -1,6 +1,6 @@
 # ADR 0028 — MVP: APP-INTERNA absorbe lo mejor de los repositorios Aero* (AeroBim se retira de p340 solo al final)
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-15, usuario; ficha O-5)
 - Fecha: 2026-12-10
 - Origen: encargo «MVP-1: rescatar lo mejor de Aero* en tres frentes»; decisiones del usuario D2 (portar código MIT), D3 (todo local con datos sintéticos) y D6 (contrato `project-package/1`) del 2026-12-10.
 
