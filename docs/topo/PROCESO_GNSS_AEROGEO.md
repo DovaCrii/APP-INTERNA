@@ -144,7 +144,7 @@ Descripción de diseño; nada está implementado en AeroGeo (sección a).
 - Descarga solo bajo orden explícita de una persona; nunca en segundo plano ni por sugerencia de un agente.
 - Cuarentena y validación: lo descargado no entra al repositorio hasta que los lectores validen el contenido (patrón ya existente en `productos/repositorio.py` L18 [H]).
 - Repositorio por SHA-256, sin sobrescribir; registro de auditoría de cada descarga.
-- Credenciales fuera del repositorio: gestor de secretos o archivo local ignorado por Git; nunca en código, configuración versionada, manifiestos ni registros. `.gitignore` de esta rama bloquea `INetDownload*.xml` y `*.netrc`.
+- Credenciales fuera del repositorio: gestor de claves o archivo local ignorado por Git; nunca en código, configuración versionada, manifiestos ni registros. `.gitignore` de esta rama bloquea `INetDownload*.xml` y `*.netrc`.
 - Tipos de datos a cubrir: observaciones de estaciones de referencia (RINEX), órbitas SP3, relojes CLK, ERP, sesgos DCB/OSB, coordenadas de referencia (SINEX o coordenadas publicadas). Los cinco primeros tienen lector en `productos/` (sección b); las coordenadas de referencia entran por `productos/sinex.py` y `antenas/registro.py` [H].
 
 Brechas identificadas:
