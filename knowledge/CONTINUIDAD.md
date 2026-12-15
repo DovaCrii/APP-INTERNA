@@ -11,12 +11,12 @@ Registro vivo para retomar el trabajo; lo mantiene la skill `continuidad-de-proc
 | B5 ADR 0044 (propuesto) y bloque `descargas` | fusionado (PR 26, `806910a`) | `docs/adr/0044-*.md`, `worker/jej_worker/aerogeo_ingerir.py` | [H] CI 4/4 verde sobre `a35040d` |
 | Skills `avanzar-por-bloques` y `continuidad-de-proceso` | fusionado (PR 27, `40aea3f`) | `.claude/skills/`, este archivo | [H] run `49598110607` 4/4 verde sobre `5d3e955` |
 | B4 cadena T02 a RINEX de base | **en espera** | AeroGeo | depende de D-7 y D-9 |
-| B6 cierre (informe, estado) | `docs/INFORME_ENCARGO20.md` hecho; actualización de `ESTADO.md` en la rama `docs-continuidad-estado` (este PR, sin subir) | APP-INTERNA | NV hasta fusionar |
-| Análisis de `claude-code-best-practice` | en análisis (Opus), sin implementar | NV | NV |
+| B6 cierre (informe, estado) | `docs/INFORME_ENCARGO20.md` hecho; `ESTADO.md` actualizado con el PR de continuidad (rama `docs-continuidad-estado`) | APP-INTERNA | [H] líneas base leídas del run `49598110607` |
+| Análisis de `claude-code-best-practice` | ficha de Opus entregada (2026-12-15), sin implementar; B1 documental (inventario de `.claude/`), B2 statusLine, B3 hook del reviewer, B4 script de secretos, B5 nota de contexto; decisiones D1 a D7 del usuario pendientes | ficha solo en el transcript (no versionada) | [E] repo externo MIT consultado vía web, SHA NV |
 
 ## Ramas y PR
 - `main` en `40aea3f` [H: `git rev-parse origin/main` tras fetch]. Fusionados: PR 25 `fb795cc`, PR 26 `806910a`, PR 27 `40aea3f`. Sin PR abiertos de este plan [H: `gh pr list --state open` vacío].
-- Local sin subir: `docs-continuidad-estado` (worktree `APP-INTERNA-wt/continuidad-estado`; solo `knowledge/CONTINUIDAD.md` y `knowledge/ESTADO.md`).
+- Rama `docs-continuidad-estado` (worktree `APP-INTERNA-wt/continuidad-estado`; solo `knowledge/CONTINUIDAD.md` y `knowledge/ESTADO.md`): PR de continuidad; al fusionarlo, queda otro worktree fusionado sin retirar.
 - Ramas y worktrees de este plan ya fusionados y sin retirar: `docs-gnss-aerogeo`, `encargo-20-gnss-descargas` (worktree `APP-INTERNA-higiene`), `docs-skill-bloques` (worktree `APP-INTERNA-wt/skill-bloques`). El retiro necesita autorización del usuario, uno por uno.
 - Respaldo de AeroGeo (antes de B2): ZIP en `D:\I+D\_respaldos_git\` (no incluye B2 ni B3). AeroGeo no es repo Git.
 - Sin autorización y sin avanzar (cada uno aparte): negativo de `e2e-gestion`, PR de fichas (rama `docs-fichas-piloto-lan`, respaldo en bundle), retiro de worktrees y de la raíz, decisiones D1 a D11 de la ficha E-20, E-B, F-nav, O-1, O-2.
@@ -29,7 +29,7 @@ Registro vivo para retomar el trabajo; lo mantiene la skill `continuidad-de-proc
 - C-15 (EPSG, datum vertical, UTM contra plano local): solo el usuario.
 
 ## Próximo paso
-Con tu autorización: subir y abrir PR de `docs-continuidad-estado` (`git push -u origin docs-continuidad-estado`). Después, resolver el análisis de `claude-code-best-practice` (Opus) y B4 solo cuando D-7 y D-9 estén resueltas.
+Resolver el análisis de `claude-code-best-practice` (Opus; ficha con decisiones del usuario antes de implementar) y B4 solo cuando D-7 y D-9 estén resueltas.
 
 ## No afirmar
 Precisión PPK/RTK/PPP validada (fase 4 de AeroGeo abierta); aptitud para entregables; C-15 resuelta; que los términos de GEOCOM o CDDIS permitan uso automatizado; que los patrones heredados de proveedores sigan vigentes; «sin regresiones» (visor reconstruido, ADR 0023).
