@@ -10,6 +10,8 @@ import re
 import shutil
 from pathlib import Path
 
+import pytest
+
 RAIZ = Path(__file__).resolve().parents[3]
 ADR_REAL = RAIZ / "docs" / "adr"
 
@@ -96,6 +98,18 @@ def comprobar_indice(adr_dir: Path) -> list[str]:
     for num, tablas in sin_archivo.items():
         if num in archivos:
             errores.append(f"{num} está en {tablas[0]} pero tiene archivo {archivos[num][0].name}")
+
+    m_sig = re.search(
+        r"Siguiente número libre:\s*(\d{4})", (adr_dir / "README.md").read_text(encoding="utf-8")
+    )
+    ocupados = [int(n) for n in list(archivos) + list(existentes) + list(sin_archivo)]
+    esperado = f"{max(ocupados) + 1:04d}" if ocupados else None
+    if m_sig is None:
+        errores.append("falta la línea «Siguiente número libre»")
+    elif m_sig.group(1) != esperado:
+        errores.append(
+            f"«Siguiente número libre» dice {m_sig.group(1)} pero debería ser {esperado}"
+        )
     return errores
 
 
@@ -137,3 +151,63 @@ def test_control_negativo_adr_fuera_del_indice_y_numero_repetido(tmp_path):
     errores = comprobar_indice(copia)
     assert any("0044" in e and "no figura" in e for e in errores)
     assert any("repetido 0042" in e for e in errores)
+
+
+def _readme(copia: Path) -> Path:
+    return copia / "README.md"
+
+
+def _editar(ruta: Path, viejo: str, nuevo: str) -> None:
+    texto = ruta.read_text(encoding="utf-8")
+    assert viejo in texto
+    ruta.write_text(texto.replace(viejo, nuevo, 1), encoding="utf-8")
+
+
+def test_control_negativo_numero_en_dos_tablas(tmp_path):
+    copia = _copia(tmp_path / "adr")
+    # 0037 está reservado; se agrega también como planificado.
+    _editar(
+        _readme(copia),
+        "| 0001 | Enfoque B simplificado |",
+        "| 0037 | Duplicado |\n| 0001 | Enfoque B simplificado |",
+    )
+    errores = comprobar_indice(copia)
+    assert any("0037" in e and "más de una fila o tabla" in e for e in errores)
+
+
+def test_control_negativo_existente_sin_archivo(tmp_path):
+    copia = _copia(tmp_path / "adr")
+    (copia / "0043-aislamiento-y-membresias.md").unlink()
+    errores = comprobar_indice(copia)
+    assert any("0043" in e and "existente pero no tiene archivo" in e for e in errores)
+
+
+def test_control_negativo_estado_ausente_en_archivo(tmp_path):
+    copia = _copia(tmp_path / "adr")
+    _editar(copia / "0030-visibilidad-del-mandante.md", "- Estado: **propuesto**\n", "")
+    errores = comprobar_indice(copia)
+    assert any("0030" in e and "«- Estado:» ausente o no reconocida" in e for e in errores)
+
+
+def test_control_negativo_siguiente_numero_libre_incorrecto(tmp_path):
+    copia = _copia(tmp_path / "adr")
+    _editar(_readme(copia), "Siguiente número libre: 0044", "Siguiente número libre: 0040")
+    errores = comprobar_indice(copia)
+    assert any("dice 0040" in e and "debería ser 0044" in e for e in errores)
+
+
+def test_control_negativo_siguiente_numero_libre_ausente(tmp_path):
+    copia = _copia(tmp_path / "adr")
+    _editar(_readme(copia), "Siguiente número libre: 0044.", "")
+    errores = comprobar_indice(copia)
+    assert any("falta la línea «Siguiente número libre»" in e for e in errores)
+
+
+@pytest.mark.parametrize("num", ["0038", "0039", "0041"])
+def test_control_negativo_reservados_con_archivo(tmp_path, num):
+    copia = _copia(tmp_path / "adr")
+    (copia / f"{num}-reservado.md").write_text(
+        f"# ADR {num}\n\n- Estado: propuesto\n", encoding="utf-8"
+    )
+    errores = comprobar_indice(copia)
+    assert any(num in e and "tiene archivo" in e for e in errores)
