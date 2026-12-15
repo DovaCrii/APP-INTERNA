@@ -1,6 +1,6 @@
 # ADR 0042 — Presentación del Mandante y evidencia
 
-- Estado: **propuesto**
+- Estado: aceptado (2026-12-15, usuario; ficha O-5)
 - Fecha: 2026-12-14
 - Origen: ficha O-5 «revisión en bloque de ADR» (Opus 5.5), decisiones del usuario D-A3 y D-42a (b); ficha O-1 del Bloque B de Seguimiento (`FICHA_SEGUIMIENTO_BLOQUE_B.md`). Fichas O-5, O-1 y O-2 (esta última citada en la Decisión 4) no versionadas en `main` (rama `docs-fichas-piloto-lan` o informe del planner); NV
 - Relación: cita ADR 0018 (relojes), 0029 (incidencias), 0030 (visibilidad del Mandante), 0031 (fechas de avance), 0035 (capa visual) y 0040 (entrada y navegación) sin contradecirlos salvo por las enmiendas de la Decisión 4 (a 0035 §4) y de la Decisión 2 (a 0030 §1, solo en el HTML)

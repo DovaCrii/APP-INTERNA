@@ -1,6 +1,6 @@
 # ADR 0025 — Motores de cálculo hidráulico
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-15, usuario; ficha O-5)
 - Fecha: 2026-12-10
 - Origen: requerimiento del usuario (motor hidráulico modular para piping); ficha H0/H1 de Opus 5.5. Decisiones D-H1, D-H2, D-H3, D-H5, D-H6 y D-H7 aprobadas por el usuario el 2026-12-10; D-H4 (sufijos SI y esquemas nuevos) autorizada para el encargo H1.
 

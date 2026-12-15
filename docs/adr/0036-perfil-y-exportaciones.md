@@ -1,6 +1,6 @@
 # ADR 0036 — Perfil longitudinal derivado del trazado y sus exportaciones
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-15, usuario; ficha O-5)
 - Fecha: 2026-12-14
 - Origen: ficha `docs/ux/FICHA_T12_TOPO_PERFIL.md` (Opus 5.5, decisión D-T12-1 A del usuario); ficha v3.1 `docs/ux/FICHA_VISOR_V3_1.md` (U-V4 A, T8)
 - Número 0036 reservado y verificado libre en todas las ramas (`git log --all --name-only -- docs/adr`: existen 0034 y 0035 fuera de main).

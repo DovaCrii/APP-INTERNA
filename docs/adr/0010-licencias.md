@@ -1,6 +1,6 @@
 # ADR 0010 — Licencias de código y componentes de terceros
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-15, usuario; ficha O-5)
 - Fecha: 2026-12-10
 - Origen: ADR 0025 (lista esta ADR como pendiente antes de H8); ADR 0028; decisiones por delegación del 2026-12-10 (betaSigmaSlurryFoam, MFiX, OpenFOAM).
 

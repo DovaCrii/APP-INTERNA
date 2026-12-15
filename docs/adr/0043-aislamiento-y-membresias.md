@@ -1,6 +1,6 @@
 # ADR 0043 — Aislamiento entre proyectos y membresías
 
-- Estado: **propuesto**
+- Estado: aceptado (2026-12-15, usuario; ficha O-5)
 - Fecha: 2026-12-14
 - Origen: ficha O-5 «revisión en bloque de ADR» (Opus 5.5), decisiones D-43 (a) y D-43b (a); ficha E-B T3. Fichas no versionadas en `main` (rama `docs-fichas-piloto-lan` o informe del planner); NV
 - Relación: cita ADR 0029 (incidencias), 0030 (visibilidad del Mandante), 0040 (códigos HTML) y 0042 (presentación del Mandante)

@@ -1,6 +1,6 @@
 # ADR 0024 — Tokens de diseño y marca del visor
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-15, usuario; ficha O-5)
 - Fecha: 2026-12-10
 - Origen: ficha del encargo 3 (Opus 5.5); `docs/ux/ESPEC_UX_UI_v01.md` §2, §6, §7 y §9; ADR 0023
 

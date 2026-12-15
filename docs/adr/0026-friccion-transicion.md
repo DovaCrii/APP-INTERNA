@@ -1,6 +1,6 @@
 # ADR 0026 — Continuidad de la fricción en la banda de transición (motor hidráulico 1D)
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-15, usuario; ficha O-5)
 - Fecha: 2026-12-10
 - Origen: hallazgo 1 de `docs/INFORME_ENCARGO5.md` (H1) y ficha H1b de Opus 5.5; autorización humana para tocar `hid-common-1`, `hydraulic-case-1` y sus fixtures.
 
