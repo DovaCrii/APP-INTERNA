@@ -31,6 +31,7 @@ Fuente de verdad del estado: la línea `Estado` de cada archivo. Este índice lo
 | 0040 | Entrada y navegación de la plataforma | aceptado (2026-12-15) | `0040-entrada-y-navegacion.md` |
 | 0042 | Presentación del Mandante y evidencia | aceptado (2026-12-15) | `0042-presentacion-mandante-y-evidencia.md` |
 | 0043 | Aislamiento entre proyectos y membresías | aceptado (2026-12-15) | `0043-aislamiento-y-membresias.md` |
+| 0044 | Conexión a proveedores GNSS: el descargador vive en AeroGeo y la plataforma ingiere por manifiesto | propuesto (2026-12-15; decide el usuario) | `0044-conexion-a-proveedores-gnss.md` |
 
 ## Planificados que NO existen (títulos del plan v2, `knowledge/archivo/PLAN_V2_2026-12-09.md` línea 214)
 No hay archivo; no se deben citar como vigentes. Si se redactan, conservan el número.
@@ -61,4 +62,4 @@ Tabla única de reserva. Un número aparece en una sola tabla (existentes, plani
 
 Diferidos por decisión D-R (ficha O-5): 0037, 0038, 0039 y 0041 no se redactan en este bloque.
 
-Siguiente número libre: 0044.
+Siguiente número libre: 0045.
