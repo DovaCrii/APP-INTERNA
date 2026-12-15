@@ -22,6 +22,7 @@ Mapa de dónde está cada cosa. No se copia contenido de `docs/`: se enlaza. La 
 | Diseño de interfaz | `docs/ux/ESPEC_UX_UI_v01.md` |
 | Versiones de dependencias | `docs/VERSIONES.md` |
 | Plantilla de PR | `docs/PR_TEMPLATE.md` |
+| Configuración de Claude Code: inventario, brechas frente a prácticas externas y decisiones D1 a D7 pendientes | `docs/CLAUDE_CODE_CONFIG.md` |
 | Formatos de datos | `contracts/schemas/` (esquemas) y `contracts/fixtures/` (fixtures sintéticos) |
 | Plan v2 aprobado (arquitectura, fases, backlog; con datos de proyecto ficticios) | `knowledge/archivo/PLAN_V2_2026-12-09.md` |
 | Visión de producto original (alcance A–D, UX, fases 0–5, comparación de pila A/B/C) | `knowledge/archivo/CLAUDE_rector_2026-12-09.md` (copia íntegra; histórica, puede estar desactualizada) |
