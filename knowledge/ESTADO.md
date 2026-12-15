@@ -1,25 +1,25 @@
-# Estado del proyecto (actualizado 2026-12-14, rama `encargo-18-cierre-higiene`)
+# Estado del proyecto (actualizado 2026-12-15, rama `docs-continuidad-estado`, desde `main` en `40aea3f`)
 
 ## Línea base vigente
-Medida en CI el 2026-12-14 sobre `8ad5454` (PR 20, rama `encargo-17-higiene-ci`; run `49372849586`; jobs: verificar `151950063728`, e2e-visor `151950064144`, e2e-gestion `151950064019`, linux-pg `151950063516`); el commit de cierre (rama `encargo-18-cierre-higiene`, SHA al fusionar) solo cambia documentación [H]. Los conteos se copiaron de los logs de esos jobs (`gh api .../actions/jobs/<id>/logs`); es UNA corrida y no una garantía estadística de estabilidad.
+Medida en CI el 2026-12-15 sobre `5d3e955` (rama `docs-skill-bloques`, PR 27; run `49598110607`, 4 jobs verdes; jobs: verificar `152733568602`, e2e-visor `152733568024`, e2e-gestion `152733568451`, linux-pg `152733568417`). Es el último run completo y verde sobre un árbol equivalente a `main` (`40aea3f` fusiona ese commit; entre `8ad5454` y aquí entraron los encargos 19 y 20, el ADR 0044, el bloque `descargas` y las skills) [H]. Los conteos se copiaron de los logs de esos jobs (`gh api .../actions/jobs/<id>/logs`); es UNA corrida y no una garantía estadística de estabilidad. Medida anterior (2026-12-14, `8ad5454`, run `49372849586`): 1268 / 1269 pytest, 693 Vitest, 389 e2e-visor, 56 e2e-gestion.
 
 | Job (SO) | Medida | Resultado [H] |
 |---|---|---|
 | verificar (Windows) | lint (`ruff`, `lint_schemas`) | verde; `lint_schemas`: 0 hallazgos |
-| verificar (Windows) | pytest (`pixi run test`) | **1268 pasadas**, 10 omitidas, 2 deseleccionadas (e2e) |
-| verificar (Windows) | Vitest | **693 pruebas** en 32 archivos |
+| verificar (Windows) | pytest (`pixi run test`) | **1321 pasadas**, 10 omitidas, 2 deseleccionadas (e2e) |
+| verificar (Windows) | Vitest | **693 pruebas** en 32 archivos (sin cambio) |
 | verificar (Windows) | E2E Django (`pixi run e2e`) | 2 pasadas, 7 omitidas |
-| e2e-visor (Windows) | Playwright visor | **389 pasadas** (19,1 min) |
+| e2e-visor (Windows) | Playwright visor | **389 pasadas** (18,7 min) |
 | e2e-gestion (Windows) | Playwright gestión | **56 pasadas** (1,2 min) |
-| linux-pg (Ubuntu) | pytest incl. `pg` (`test-py`) | **1269 pasadas**, 9 omitidas, 2 deseleccionadas |
+| linux-pg (Ubuntu) | pytest incl. `pg` (`test-py`) | **1322 pasadas**, 9 omitidas, 2 deseleccionadas |
 | linux-pg (Ubuntu) | E2E Django | 2 pasadas, 7 omitidas |
-| linux-pg (Ubuntu) | migraciones desde cero en PostgreSQL | sin error (`migrate` termina; 12 apps) |
+| linux-pg (Ubuntu) | migraciones desde cero en PostgreSQL | sin error (`migrate` termina; 12 apps; las líneas `ERROR` de PostgreSQL del log son de pruebas negativas de restricciones) |
 | linux-pg (Ubuntu) | `makemigrations --check --dry-run` | «No changes detected» |
 
-- Diferencia de Python entre Windows y linux-pg: 1268 pasadas / 10 omitidas frente a 1269 / 9. Las 2 pruebas `pg` (`test_concurrencia_pg.py`, `skipif` si el motor no es PostgreSQL) se omiten en Windows. Se esperaba una diferencia de 2 y se observa 1: la causa de la omisión restante **NV** (los logs no traen `-rs` con los motivos; podrían ser opcionales según el entorno pixi, p. ej. `ifcopenshell`, `wntr`). Es un hallazgo abierto, no se explica por estimación.
+- Diferencia de Python entre Windows y linux-pg: 1321 pasadas / 10 omitidas frente a 1322 / 9. Las 2 pruebas `pg` (`test_concurrencia_pg.py`, `skipif` si el motor no es PostgreSQL) se omiten en Windows. Se esperaba una diferencia de 2 y se observa 1: la causa de la omisión restante **NV** (los logs no traen `-rs` con los motivos; podrían ser opcionales según el entorno pixi, p. ej. `ifcopenshell`, `wntr`). Es un hallazgo abierto, no se explica por estimación.
 - Windows y linux-pg no se compararon en igualdad de entorno pixi (default frente a `s1b`) [H: los logs listan dependencias distintas].
-- La estabilidad de `e2e-gestion` NO está demostrada: hay 1 corrida verde registrada; el protocolo (`docs/PROTOCOLO_E2E.md`) exige ≥3 para dar el job por estable.
-- Estado de ramas y PR (2026-12-14): `main` incluye los PR 9 a 20 (`gh pr list --state merged`); el worktree `encargo-17-higiene-ci` ya fusionado no se borra aquí.
+- La estabilidad de `e2e-gestion` NO está demostrada: este run suma una corrida verde (56 pasadas); NV cuántas corridas verdes seguidas hay en total; el protocolo (`docs/PROTOCOLO_E2E.md`) exige ≥3 para dar el job por estable.
+- Estado de ramas y PR (2026-12-15): `main` en `40aea3f` incluye hasta el PR 27 (`gh pr list --state merged`); sin PR abiertos. Las ramas y worktrees ya fusionados no se retiran aquí (retiro con autorización del usuario). Registro vivo del proceso GNSS y de los bloques: `knowledge/CONTINUIDAD.md`.
 - Revisión de brechas de Opus con el backlog E-H a E-I y las decisiones D1 a D9: `docs/ux/REVISION_BRECHAS_2026-12-14.md`.
 
 ## Histórico: confirmado [H] por encargo
@@ -40,10 +40,12 @@ Las líneas base y los «sin push ni PR» de cada entrada eran ciertos al cerrar
 - Encargo «MVP-1», primera parte (rama `encargo-11-mvp-base`, PR 13 fusionado en main): ADR 0028 y 0010 (PROPUESTOS) y `docs/PROCEDENCIA.md`; contrato `project-package/1` (aprobado por el usuario, D6; 21 esquemas); `server/jej_paquete` (`python -m jej_paquete armar --fx` / `validar`, Python puro, `gen_visor_fx` ahora reutiliza su lógica con salida idéntica) y `server/jej_topo` (cabeceras LAS/LAZ/COPC y GeoTIFF portadas de AeroConvert; el CRS declarado queda `POR_VERIFICAR`, nunca validado): `docs/INFORME_ENCARGO8_MVP_BASE.md`. Línea base tras este encargo: lint verde; **408 pruebas Python** (+2 omitidas: WNTR y `pdal info`), **409 Vitest**, 2 E2E de Django; **111 Playwright** (con el puerto 5174 libre). Antes: 341 / 409 / 2. Nada se ejecutó en p340; T2 y T5 a T7 de la ficha quedan pendientes.
 - Encargo «MVP-1», segunda parte (rama `encargo-11-mvp-base`, PR 13 fusionado en main): servidor S0 (matriz de roles única, bloqueo de login, `server/registro/`, PostgreSQL+pool, ADR 0002 aceptado) y seguimiento C4D Bloque A (contratos `issue/1`, `progress-cut/1`, kernel de incidencias, bandeja y avance C3, app `server/seguimiento/`, API `/api/v1/`, ADR 0029 PROPUESTO). Línea base: lint verde; **661 pruebas Python** (+2 omitidas), **409 Vitest**, 2 E2E de Django (antes 408 / 409 / 2). Sin UI (Bloque B pendiente tras el visor v3). Detalle: `docs/INFORME_ENCARGO8_MVP_BASE.md` (segunda parte).
 - Encargo G-V1 (capa visual de gestión y pantalla piloto «Detalle del levantamiento», rama `encargo-13-gestion-visual`, PR 17 fusionado en main): ADR 0035 (PROPUESTO), `server/core/static/ui/gestion.css` y parciales, formato es-CL en Python y D-NUM (E/N/EL sin separador de miles); T9 y T10 aplicaron las dos revisiones visuales de Opus (la segunda sin P0/P1). Tras T10: lint verde, 1232 pruebas Python, 693 Vitest, 56 E2E de gestión (dos corridas seguidas verdes); no se afirma WCAG, alto contraste real ni «sin regresiones»: `docs/INFORME_ENCARGO13.md`.
+- Encargo 20 (descargas GNSS; rama `encargo-20-gnss-descargas`, PR 26 fusionado en `main`, `806910a`): ADR 0044 (PROPUESTO) y bloque aditivo `descargas` en `worker/jej_worker/aerogeo_ingerir.py`, que valida cada registro como PROCEDENCIA (URL pública sin credenciales, SHA, cadena) y lo copia al candidato; el estado sigue `PENDIENTE_DECLARAR`. Límite: la procedencia vive solo en el candidato, sin persistencia, y valida forma, no autenticidad; descargas reales contra proveedores no probadas: `docs/INFORME_ENCARGO20.md`. Documento de rescate del proceso: `docs/topo/PROCESO_GNSS_AEROGEO.md` (PR 25).
+- Skills de proceso (PR 27 fusionado): `avanzar-por-bloques` y `continuidad-de-proceso` (esta mantiene `knowledge/CONTINUIDAD.md`). Son guía de trabajo del agente, no cambian el producto ni la línea base.
 - Marcos y SHA canónico: ADR 0004 y 0005 (`jej.canonico/2`). QA: `jej.reglas/2` (`publicable = falla == 0 y no_evaluado == 0`).
 
 ## Propuesto (no decidido)
-- ADR propuestos vigentes: 0044 (conexión a proveedores GNSS; espera decisión del usuario). El 2026-12-15 el usuario aceptó en bloque los 18 que estaban propuestos (0006, 0010, 0024 a 0036, 0040, 0042, 0043; ficha O-5; `docs/INFORME_ENCARGO19.md`). «Aceptado» es decidido, no implementado: ver «Estado de implementación» en cada ADR (0034, 0036) y las notas de pendiente (C-15 abierta en datos en 0032; tensión API 403 / HTML 404 del Mandante miembro en 0043). Índice en `docs/adr/README.md`.
+- ADR propuestos vigentes: 0044 (conexión a proveedores GNSS; sigue «propuesto (2026-12-15; decide el usuario)» en `docs/adr/README.md`). El 2026-12-15 el usuario aceptó en bloque los 18 que estaban propuestos (0006, 0010, 0024 a 0036, 0040, 0042, 0043; ficha O-5; `docs/INFORME_ENCARGO19.md`). «Aceptado» es decidido, no implementado: ver «Estado de implementación» en cada ADR (0034, 0036) y las notas de pendiente (C-15 abierta en datos en 0032; tensión API 403 / HTML 404 del Mandante miembro en 0043). Índice en `docs/adr/README.md`.
 - (Resuelto) ADR 0002 (Django ASGI + htmx + ninja + django-tasks-db, PostgreSQL con pool): **aceptado por el usuario el 2026-12-10** tras el spike S1b (`docs/adr/0002-pila-servidor.md`, `docs/INFORME_SPIKE_S1B.md`).
 
 - ADR 0024 (tokens y marca del visor; Svelte 5 no se adopta hasta el spike S4).
