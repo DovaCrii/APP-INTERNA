@@ -308,3 +308,39 @@ def test_descargas_es_un_error_de_ingesta_y_no_cambia_el_estado(tmp_path):
         )
     ok = ai.ingerir(_con_descargas(tmp_path, _cadena_de_dos()), procedencia=PROC)
     assert ok["estado_georreferencia"] == "PENDIENTE_DECLARAR"
+
+
+@pytest.mark.parametrize(
+    "campo", ["sha256_bruto", "sha256_contenido", "version_catalogo", "prev_sha"]
+)
+def test_sha_con_salto_de_linea_final_se_rechaza(tmp_path, campo):
+    _rechaza(
+        tmp_path, [_descarga("0" * 64, **{campo: "a" * 64 + "\n"})], "descargas-sha-mal-formado"
+    )
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://h.org/a b",
+        "https://h.org/a\n",
+        "https://h.org/a\r",
+        "https://h.org/a\x00",
+        "https://h.org/a\t",
+    ],
+)
+def test_url_con_espacios_o_control_se_rechaza(tmp_path, url):
+    _rechaza(tmp_path, [_descarga("0" * 64, url=url, host="h.org")], "descargas-url-invalida")
+
+
+def test_host_distinto_al_de_la_url_se_rechaza_y_mayusculas_se_aceptan(tmp_path):
+    _rechaza(tmp_path, [_descarga("0" * 64, host="otro.invalid")], "descargas-host-no-coincide")
+    # Criterio: host sin puerto, sin distinguir mayúsculas (la url con puerto o IPv6 se contrasta por hostname).
+    ok = [
+        _descarga("0" * 64, host="PROVEEDOR.Invalid"),
+    ]
+    ai.ingerir(_con_descargas(tmp_path, ok), procedencia=PROC)
+    con_puerto = [_descarga("0" * 64, url="https://proveedor.invalid:8443/x.bsx")]
+    ai.ingerir(_con_descargas(tmp_path, con_puerto), procedencia=PROC)
+    ipv6 = [_descarga("0" * 64, url="https://[2001:db8::1]/x.bsx", host="2001:db8::1")]
+    ai.ingerir(_con_descargas(tmp_path, ipv6), procedencia=PROC)

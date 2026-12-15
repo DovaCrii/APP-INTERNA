@@ -23,5 +23,6 @@ Ninguno: no cambia marcos (ADR 0004) ni cálculos. Las coordenadas de referencia
 
 ## Límites
 - El bloque valida forma, no autenticidad: la procedencia es lo que AeroGeo declara. En un extracto, la cadena no detecta la alteración de la última línea ni un recorte del final.
+- AeroGeo escribe 64 ceros en `prev_sha` del primer registro de un archivo completo; aquí el primer registro solo debe ser 64 hex porque se admiten extractos (límite declarado).
 - No hay persistencia en la base: la procedencia vive solo en el candidato (ficha posterior si se quiere guardar por proyecto, ADR 0006).
 - NV: términos de uso de GEOCOM y CDDIS, licencia de convertToRinex, vigencia de patrones heredados, TLS por proveedor; descargas reales contra proveedores no probadas. Nombres cortos IGS desde la semana 2238: [E] con fuente citada en el ADR.

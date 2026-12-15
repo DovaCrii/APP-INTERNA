@@ -30,6 +30,7 @@ Marcas: [H] verificado leyendo el archivo citado; [E] estimación; [S] suposici�
 
 ## Consecuencias
 - Un solo lugar descarga y audita (AeroGeo); la plataforma no necesita red hacia proveedores ni credenciales de proveedor. Reversible: el bloque es aditivo y opcional.
+- AeroGeo escribe 64 ceros en `prev_sha` del primer registro de un archivo completo; aquí el primer registro solo debe ser 64 hex porque se admiten extractos (límite declarado).
 - La procedencia de descargas llega a la plataforma como texto declarado por AeroGeo: no autentica por sí sola. La verificación de la cadena sobre un extracto no prueba que no falten registros (límite declarado en el candidato).
 - **Efecto en coordenadas, unidades y precisión: ninguno.** No cambia marcos ni cálculos (ADR 0004); las coordenadas de referencia descargadas son candidatas y las confirma una persona. No hay valores numéricos de ingeniería por defecto.
 - El número de pruebas de AeroGeo y su estado de verificación en producción no se afirman aquí.

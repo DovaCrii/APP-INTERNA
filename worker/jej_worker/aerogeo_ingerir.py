@@ -218,6 +218,11 @@ def _sha_linea_auditoria(registro: dict) -> str:
 def _url_publica(url: object, donde: str) -> str:
     if not isinstance(url, str) or not url:
         raise ErrorDescargas("descargas-campo-invalido", f"{donde}: url debe ser texto no vacío")
+    # urlsplit descarta en silencio \n, \r y \t: se rechazan antes, junto con espacios y control (incl. NUL).
+    if any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in url):
+        raise ErrorDescargas(
+            "descargas-url-invalida", f"{donde}: la url trae espacios o caracteres de control"
+        )
     try:
         partes = urlsplit(url)
         _ = partes.port
@@ -263,7 +268,8 @@ def _sha_descarga(r: dict, campo: str, donde: str, *, admite_nulo: bool) -> str 
     v = r[campo]
     if v is None and admite_nulo:
         return None
-    if not isinstance(v, str) or not _SHA.match(v):
+    # fullmatch: `$` de _SHA acepta un `\n` final; aquí no (sin tocar _SHA, que usan otros caminos).
+    if not isinstance(v, str) or not _SHA.fullmatch(v):
         raise ErrorDescargas(
             "descargas-sha-mal-formado", f"{donde}: {campo} debe ser 64 hex en minúscula"
         )
@@ -291,6 +297,13 @@ def _registro_descarga(r: object, i: int) -> dict:
             f"{donde}: resultado debe ser uno de {'|'.join(RESULTADOS_DESCARGA)}",
         )
     url = _url_publica(r["url"], donde)
+    host = _texto_no_vacio(r, "host", donde)
+    # Criterio: `host` es el nombre de host SIN puerto (como urlsplit(url).hostname, que ya viene en minúscula y sin
+    # corchetes IPv6); se compara sin distinguir mayúsculas y tolerando los corchetes de un literal IPv6.
+    if host.lower().strip("[]") != urlsplit(url).hostname:
+        raise ErrorDescargas(
+            "descargas-host-no-coincide", f"{donde}: host no coincide con el host de la url"
+        )
     hora = _texto_no_vacio(r, "hora", donde)
     try:
         con_zona = datetime.datetime.fromisoformat(hora).tzinfo is not None
@@ -316,7 +329,7 @@ def _registro_descarga(r: object, i: int) -> dict:
         "proveedor": _texto_no_vacio(r, "proveedor", donde),
         "tipo": _texto_no_vacio(r, "tipo", donde),
         "url": url,
-        "host": _texto_no_vacio(r, "host", donde),
+        "host": host,
         "hora": hora,
         "estado_http": _entero_o_nulo(r, "estado_http", donde),
         "tamano_bytes": _entero_o_nulo(r, "tamano_bytes", donde),
