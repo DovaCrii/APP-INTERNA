@@ -18,3 +18,7 @@ Notas:
 - AeroBim: licencia MIT © 2026 Cristóbal Muñoz — DovaCrii (`LICENSE`, verificado el 2026-12-10); los tres archivos portados no tenían cambios locales respecto del commit citado.
 - AeroConvert está bajo licencia MIT, © 2026 Cristóbal Muñoz — DovaCrii (archivo `LICENSE` del repositorio, verificado el 2026-12-10). Los dos archivos portados no tenían cambios locales respecto de ese commit (`HEAD` de AeroConvert).
 - AeroBim re-verificado el 2026-12-10: `git -C D:\I+D\AeroBim rev-parse HEAD` = `b7ded835434255c1bff86dbffa71ec873d92495e`; `git status --porcelain services/api/apps/documents/ifc.py` vacío (sin cambios locales); último commit que tocó el archivo: `82a9b37ee7b9ba11b9cd18493aa10832bbff6a5c`. Se cita el HEAD (el archivo portado es idéntico en ambos).
+
+## Documentos de rescate (no portan código)
+
+- **AeroGeo (MIT) — documento de rescate del proceso GNSS** (2026-12-15): `docs/topo/PROCESO_GNSS_AEROGEO.md`. Es documentación descriptiva; no se copió código, datos, binarios, catálogo CRS ni valores numéricos de AeroGeo (ADR 0034: integración por manifiesto). Licencia de AeroGeo: MIT, © 2026 Cristóbal Muñoz — DovaCrii (`LICENSE` y `pyproject.toml` L6, verificados el 2026-12-15). AeroGeo no es repositorio Git: la huella citable es `sha256_arbol` de `D:\I+D\AeroGeo` = `b5d98edda17e2aee44deeca7cc07c5c09dce06b78689b4600a26ece7c10559b5` (función `worker/jej_worker/aerogeo_ingerir.py`; excluye cachés, `.git` y `.venv`; calculada dos veces con el mismo resultado).
