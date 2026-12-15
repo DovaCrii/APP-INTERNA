@@ -9,7 +9,27 @@ Ficha E-H2 (2026-12-14). Aplica a `pixi run e2e-visor` y `pixi run e2e-gestion`,
 ## 2. Registro obligatorio de cada corrida (también las rojas)
 | Fecha | Commit (sha corto) | Entorno (local: equipo / CI: job + ImageOS-ImageVersion del runner) | Comando exacto | Total | Pasadas | Fallidas | Omitidas | Run id o ruta de log | Clasificación de la falla (código / prueba / entorno / sin diagnóstico) |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-15 | 6df9654 (PR 25) | CI: e2e-visor, windows-2025-vs2026 20261213.340.1 | `pixi run e2e-visor` | 389 | 389 | 0 | 0 | 49589074379 / job 152701067508 | verde; gate |
+| 2026-12-15 | 6df9654 (PR 25) | CI: e2e-gestion, windows-2025-vs2026 20261207.335.1 | `pixi run e2e-gestion` | 56 | 56 | 0 | 0 | 49589074379 / job 152701067862 | verde; gate |
+| 2026-12-15 | a35040d (PR 26) | CI: e2e-visor, windows-2025-vs2026 20261207.335.1 | `pixi run e2e-visor` | 389 | 389 | 0 | 0 | 49589649607 / job 152703181769 | verde; gate |
+| 2026-12-15 | a35040d (PR 26) | CI: e2e-gestion, windows-2025-vs2026 20261207.335.1 | `pixi run e2e-gestion` | 56 | 56 | 0 | 0 | 49589649607 / job 152703181874 | verde; gate |
+| 2026-12-15 | 5d3e955 (PR 27) | CI: e2e-visor, windows-2025-vs2026 20261207.335.1 | `pixi run e2e-visor` | 389 | 389 | 0 | 0 | 49598110607 / job 152733568024 | verde; gate |
+| 2026-12-15 | 5d3e955 (PR 27) | CI: e2e-gestion, windows-2025-vs2026 20261207.335.1 | `pixi run e2e-gestion` | 56 | 56 | 0 | 0 | 49598110607 / job 152733568451 | verde; gate |
+| 2026-12-15 | 40aea3f (push a main, merge PR 27) | CI: e2e-visor, windows-2025-vs2026 20261207.335.1 | `pixi run e2e-visor` | 389 | 389 | 0 | 0 | 49603551544 / job 152753136132 | verde; contexto (post-merge) |
+| 2026-12-15 | 40aea3f (push a main, merge PR 27) | CI: e2e-gestion, windows-2025-vs2026 20261207.335.1 | `pixi run e2e-gestion` | 56 | 56 | 0 | 0 | 49603551544 / job 152753135485 | verde; contexto (post-merge) |
+| 2026-12-15 | 40aea3f (push a main, merge PR 27) | CI: verificar, windows-2025-vs2026 20261213.340.1 | `pixi run lint` (job `verificar`; falló antes, en setup-pixi) | NV | NV | NV | NV | 49603551544 / job 152753136076 | entorno/infraestructura (no código): paso «Run prefix-dev/setup-pixi@v0.8.1» falló a los 24 s al descargar `fonttools-4.69.1` («stream error received»); lint y pruebas no se ejecutaron; los otros 3 jobs pasaron. Contexto, no gate |
+| 2026-12-15 | 4a6c9be (PR 28) | CI: e2e-visor, windows-2025-vs2026 20261207.335.1 | `pixi run e2e-visor` | 389 | 389 | 0 | 0 | 49605365672 / job 152759681999 | verde; gate |
+| 2026-12-15 | 4a6c9be (PR 28) | CI: e2e-gestion, windows-2025-vs2026 20261207.335.1 | `pixi run e2e-gestion` | 56 | 56 | 0 | 0 | 49605365672 / job 152759681733 | verde; gate |
+| 2026-12-15 | ec3b5d1 (PR 29, solo docs), intento 1 | CI: e2e-visor, windows-2025-vs2026 20261207.335.1 | `pixi run e2e-visor` | 389 | 388 | 1 | 0 | 49607142579 / job 152766089758 | **PROVISIONAL: intermitente probable [E], no probada.** `e2e\v2-corte.spec.ts:113` «T4 negativo: mínimo > máximo se rechaza…», aserción en línea 131 `expect(await pickear6(page)).toBe(6)`: Expected 6 / Received 5. El PR no tocaba código; el run mostró `##[warning]` de caché (cache service 400). Registrada antes del reintento. No es gate (mismo commit, ver intento 2) |
+| 2026-12-15 | ec3b5d1 (PR 29), intento 2 (`gh run rerun --failed`, solo el job fallido) | CI: e2e-visor, windows-2025-vs2026 20261207.335.1 | `pixi run e2e-visor` | 389 | 389 | 0 | 0 | 49607142579 / job 152782447871 (26 min 29 s) | verde; gate |
+| 2026-12-15 | ec3b5d1 (PR 29) | CI: e2e-gestion, windows-2025-vs2026 20261207.335.1 | `pixi run e2e-gestion` | 56 | 56 | 0 | 0 | 49607142579 / job 152766090410 (intento 1, no se relanzó) | verde; gate |
+| 2026-12-15 | 8b7f037 (PR 30) | CI: e2e-visor, windows-2025-vs2026 20261213.340.1 | `pixi run e2e-visor` | 389 | 389 | 0 | 0 | 49621224830 / job 152816753941 | verde; gate |
+| 2026-12-15 | 8b7f037 (PR 30) | CI: e2e-gestion, windows-2025-vs2026 20261207.335.1 | `pixi run e2e-gestion` | 56 | 56 | 0 | 0 | 49621224830 / job 152816754011 | verde; gate |
 
+Notas del registro:
+- «Omitidas» = 0 porque el reporte de Playwright de cada job no muestra línea de omitidas; «Total» = pasadas + fallidas [H, derivado del log].
+- Corridas de e2e-gestion en verde sobre commits de PR (gate, PR 25 a 30): 6 de 6, 56 pasadas cada una; en main (push) se vieron además 40aea3f, 806910a, fb795cc, b522725 y 93bf1ca en verde (el push de 950f648 seguía en curso al registrar: NV). No es una tasa de estabilidad (§6).
+- Si `v2-corte.spec.ts:113` vuelve a fallar sin cambios de código, es candidata a cuarentena `@inestable` (§4). Eso requiere ficha y autorización del usuario; este registro no pone etiqueta ni cambia pruebas ni CI.
 ## 3. Sin reintentos silenciosos
 - `retries: 0` (o ausente) en los configs de Playwright.
 - Un «Re-run» en CI solo después de registrar la falla y clasificarla; la falla queda en la tabla.
