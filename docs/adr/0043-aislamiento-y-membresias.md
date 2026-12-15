@@ -2,7 +2,7 @@
 
 - Estado: **propuesto**
 - Fecha: 2026-12-14
-- Origen: ficha O-5 «revisión en bloque de ADR» (Opus 5.5), decisiones D-43 (a) y D-43b (a); ficha E-B T3
+- Origen: ficha O-5 «revisión en bloque de ADR» (Opus 5.5), decisiones D-43 (a) y D-43b (a); ficha E-B T3. Fichas no versionadas en `main` (rama `docs-fichas-piloto-lan` o informe del planner); NV
 - Relación: cita ADR 0029 (incidencias), 0030 (visibilidad del Mandante), 0040 (códigos HTML) y 0042 (presentación del Mandante)
 
 ## Contexto
@@ -13,7 +13,7 @@
 
 ## Decisión
 1. **D1 — 404 para el no miembro.** Un usuario autenticado que no es miembro, o que pide un proyecto inexistente, recibe 404 con cuerpo idéntico en el HTML y en las dos API (Registro y Seguimiento). 403 queda solo para un miembro sin permiso para la acción. Sin sesión, 401 en la API y 302 en el HTML (ADR 0040).
-2. **D2 — quién otorga ADMIN.** Solo «Dirección global», definida en el piloto como `is_superuser`, otorga el rol ADMIN. No se quita el último ADMIN de un proyecto. La auditoría de membresías guarda `antes` y `despues`. Revocar es una acción explícita, nunca un efecto lateral.
+2. **D2 — quién otorga ADMIN.** Solo «Dirección global», definida en el piloto como `is_superuser`, otorga el rol ADMIN. «Dirección global» **no** es el rol `DIRECCION` de `server/accounts/roles.py` (ese es un rol por proyecto, tratado como Coordinador BIM). Un ADMIN de proyecto conserva `administracion.membresias` y por tanto asigna los demás roles (hoy `asignar_membresia` permite cualquier rol de `roles.ROLES`; el bloqueo de ADMIN es parte de lo decidido aquí y NV hasta su implementación); el resto de sus permisos (registro, lectura de diseño y topografía) no cambia (NV: no se revisó el catálogo completo). No se quita el último ADMIN de un proyecto. La auditoría de membresías guarda `antes` y `despues`. Revocar es una acción explícita, nunca un efecto lateral.
 3. **D3 — tipo de usuario.** `User.tipo` toma los valores interno o externo. Una cuenta externa solo puede recibir el rol `CLIENTE_OBSERVADOR`; cualquier otro da 422. Se mantiene una matriz rol × endpoint × {no miembro, anónimo} como control (ficha E-B T3).
 4. **Fuera de este ADR:** `clasificacion_max` (compuerta aparte).
 

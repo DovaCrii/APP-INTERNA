@@ -2,17 +2,17 @@
 
 - Estado: **propuesto**
 - Fecha: 2026-12-14
-- Origen: ficha O-5 «revisión en bloque de ADR» (Opus 5.5), decisiones del usuario D-A3 y D-42a (b); ficha O-1 del Bloque B de Seguimiento (`docs/ux/FICHA_SEGUIMIENTO_BLOQUE_B.md`)
+- Origen: ficha O-5 «revisión en bloque de ADR» (Opus 5.5), decisiones del usuario D-A3 y D-42a (b); ficha O-1 del Bloque B de Seguimiento (`FICHA_SEGUIMIENTO_BLOQUE_B.md`). Fichas O-5, O-1 y O-2 (esta última citada en la Decisión 4) no versionadas en `main` (rama `docs-fichas-piloto-lan` o informe del planner); NV
 - Relación: cita ADR 0018 (relojes), 0029 (incidencias), 0030 (visibilidad del Mandante), 0031 (fechas de avance), 0035 (capa visual) y 0040 (entrada y navegación) sin contradecirlos salvo por las enmiendas de la Decisión 4 (a 0035 §4) y de la Decisión 2 (a 0030 §1, solo en el HTML)
 
 ## Contexto
-- [H] La API de Seguimiento entrega al Mandante ids de persona `U-nnnn` (derivados del pk), `version`, `route_sha256` y `design_version` (ADR 0030 §1; `server/seguimiento/api.py`).
+- [H] La API de Seguimiento entrega al Mandante ids de persona `U-nnnn` (derivados del pk), `version`, `route_sha256` y la versión de diseño (campo `design_version_numero` del contrato `issue/1`) (ADR 0030 §1; `server/seguimiento/api.py`).
 - [H] El correlativo `INC-nnnnnn` revela cuántas incidencias internas existen en el proyecto, aunque el Mandante solo vea las compartidas.
 - [H] No hay un modelo de evidencia: hoy «declarado» y «verificado» existen como acciones separadas (`seguimiento.declarar_avance`, `seguimiento.verificar_avance`, `server/accounts/roles.py`), pero ninguna pantalla distingue con palabras qué está solo declarado.
 - [H] El ADR 0035 §4 reserva la franja achurada para «no verificado» con significado único (FIXTURE y georreferencia no validada).
 
 ## Decisión
-1. **Seudónimo solo en la presentación HTML.** Para el Mandante, la referencia de una incidencia es opaca: `R-` + HMAC-SHA-256 (clave dedicada `JEJ_CLAVE_SEUDONIMO`, sin valor por defecto) sobre «proyecto + número», truncada a 10 caracteres hexadecimales. Las personas se muestran como «Equipo J.E.J.». El Mandante no ve `version`, SHA ni `DesignVersion` ni el `INC-`.
+1. **Seudónimo solo en la presentación HTML.** Para el Mandante, la referencia de una incidencia es opaca: `R-` + HMAC-SHA-256 (clave dedicada `JEJ_CLAVE_SEUDONIMO`, sin valor por defecto) sobre «proyecto + número», truncada a 10 caracteres hexadecimales [S: suposición de diseño; con 40 bits la colisión es improbable por proyecto, pero no imposible, y por eso está definida la salida fail-closed de abajo]. Las personas se muestran como «Equipo J.E.J.». El Mandante no ve `version`, SHA ni la versión de diseño ni el `INC-`.
    - Forma cruzada: `INC-…` pedido por el Mandante y `R-…` pedido por un interno dan 404.
    - Si la clave falta, la vista del Mandante responde 404 (falla cerrado).
    - Si dos incidencias de un proyecto colisionan en la misma referencia `R-`, la vista responde 404 y registra el hecho (falla cerrado).

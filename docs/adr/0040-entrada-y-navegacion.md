@@ -2,7 +2,7 @@
 
 - Estado: **propuesto**
 - Fecha: 2026-12-14
-- Origen: ficha «Entrada y navegación» v2 (`docs/ux/FICHA_ENTRADA_NAVEGACION_V2.md`, Opus 5.5; vive en la rama de fichas `APP-INTERNA-fichas`, aún no en `main`; original del 2026-12-10), decisiones D-RUTA (a), D-N1, D-N2, D-N3, D-N4 y D-N5; ficha O-5 (D-A3)
+- Origen: ficha «Entrada y navegación» v2 (`docs/ux/FICHA_ENTRADA_NAVEGACION_V2.md`, Opus 5.5, en `main`; original íntegro en `docs/ux/FICHA_ENTRADA_NAVEGACION_ORIGINAL_2026-12-10.md`), decisiones D-RUTA (a), D-N1, D-N2, D-N3, D-N4 y D-N5; ficha O-5 (D-A3): ficha no versionada en `main` (rama `docs-fichas-piloto-lan` o informe del planner); NV
 - Relación: cita ADR 0002 (pila: Django + htmx), 0023 (visor por contrato), 0027 §7 (lo no implementado se oculta), 0030 (Mandante), 0035 (capa visual), 0042 (presentación del Mandante) y 0043 (aislamiento); 0037 (Mandante en Topografía) queda **reservado**, sin archivo
 
 ## Contexto
@@ -13,7 +13,7 @@
 
 ## Decisión
 1. **Prefijo canónico** `/proyectos/<codigo>/` con rutas con nombre y espacio de nombres por app. Un convertidor `codigo` usa la misma expresión que `Project.codigo`. No hay `/p/` ni alias. Fuera de los `urls.py` no se escriben rutas literales.
-2. **Mapa de rutas.** `/` portada con login (plantilla Django; funciona sin JS, escena opcional); `/ingresar/` y `/salir/` solo POST; `/inicio/`; `/proyectos/<codigo>/` Resumen; secciones por módulo bajo el prefijo; `/ayuda/…`; `/administracion/avisos/` (solo `is_superuser`); `/buscar/`.
+2. **Mapa de rutas.** `/` portada con login (plantilla Django; funciona sin JS, escena opcional); `/ingresar/` y `/salir/` solo POST; `/inicio/`; `/proyectos/<codigo>/` Resumen; secciones por módulo bajo el prefijo; `/ayuda/…`; `/administracion/avisos/` (solo `is_superuser`). `/buscar/` queda **reservada, oculta hasta que exista su pantalla** (ficha V2 D-N2: la búsqueda se difiere; ver §4).
 3. **Códigos HTML.**
    - Anónimo: 302 a `/ingresar/?next=`; con `HX-Request`, 401 y `HX-Redirect`.
    - Proyecto inexistente o no miembro: 404 con cuerpo idéntico.
@@ -23,8 +23,8 @@
 4. **Catálogo único de módulos.** Una sección es visible si y solo si su ruta resuelve y el rol la permite; lo inexistente se oculta (ADR 0027 §7), sin «próximamente» ni «en construcción».
 5. **Mandante:** ve Inicio, Resumen (con la banda «Modo lectura · Mandante») y Ayuda. Topografía responde 404 hasta que exista el ADR 0037 (reservado); Documentos responde 404.
 6. **Topografía** pasa a visible cuando exista su lista.
-7. **Visor.** Queda oculto en el piloto (errata E1). `visor.ver` se agrega a `roles.py` con aprobación humana cuando exista la ruta.
-8. **Sesión.** La de los usuarios internos dura 12 h (D-E7), como «política aprobada (FIXTURE operativo)» (errata E3). La sesión del Mandante y la expiración por inactividad quedan abiertas (D4).
+7. **Visor.** Queda oculto en el piloto (errata E1, ver «Fuentes no versionadas»). `visor.ver` se agrega a `roles.py` con aprobación humana cuando exista la ruta.
+8. **Sesión.** La de los usuarios internos dura 12 h y se cierra al cerrar el navegador (D-E7 de la ficha V2, texto completo), como «política aprobada (FIXTURE operativo)» (errata E3, ver «Fuentes no versionadas»). La sesión del Mandante y la expiración por inactividad quedan abiertas (D4).
 9. **Enmiendas.** A ESPEC v01 §3 (el riel global pasa a barra superior más menú por proyecto); al ADR 0035 §6 (G7: el Mandante pasa de 403 a 404; sin sesión, de 403 a 302); a D5 de la portada v2 (la plantilla Django es dueña de la página y la escena se incrusta).
 
 ## Consecuencias
@@ -33,6 +33,10 @@
 - Sin cambios en `contracts/`, kernel ni `geo-core`.
 - La URL del piloto de Topografía no cambia.
 - Reversible: solo rutas y plantillas.
+- Tensión declarada con el ADR 0043 (D1): un Mandante miembro que pide una acción que su rol no permite recibe 404 en el HTML (esta decisión y ADR 0030) y 403 en la API. Es deliberado; el detalle está en el ADR 0043.
+
+## Fuentes no versionadas
+- Erratas E1 y E3: `ERRATAS_FICHAS_PILOTO_LAN_2026-12-14.md` (rama `docs-fichas-piloto-lan`, aún no en `main`); NV hasta su fusión.
 
 ## Alternativas descartadas
 - Prefijo `/p/<codigo>/`: nunca existió en el código.
