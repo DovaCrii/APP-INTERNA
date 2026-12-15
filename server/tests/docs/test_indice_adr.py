@@ -184,7 +184,11 @@ def test_control_negativo_existente_sin_archivo(tmp_path):
 
 def test_control_negativo_estado_ausente_en_archivo(tmp_path):
     copia = _copia(tmp_path / "adr")
-    _editar(copia / "0030-visibilidad-del-mandante.md", "- Estado: aceptado (2026-12-15, usuario; ficha O-5)\n", "")
+    _editar(
+        copia / "0030-visibilidad-del-mandante.md",
+        "- Estado: aceptado (2026-12-15, usuario; ficha O-5)\n",
+        "",
+    )
     errores = comprobar_indice(copia)
     assert any("0030" in e and "«- Estado:» ausente o no reconocida" in e for e in errores)
 
