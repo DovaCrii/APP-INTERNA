@@ -146,3 +146,165 @@ def test_el_adaptador_no_importa_codigo_de_aerogeo():
         for a in (n.names if isinstance(n, ast.Import) else [n])
     }
     assert not any(m and m.split(".")[0].lower() == "aerogeo" for m in importados)
+
+
+# --- Bloque aditivo `descargas` (ADR 0044): procedencia de descargas de proveedores; todo sintético ---
+SHA_A, SHA_B, SHA_CAT = "a1" * 32, "b2" * 32, "c3" * 32
+
+
+def _descarga(prev, **cambios):
+    r = {
+        "proveedor": "proveedor_fx",
+        "tipo": "bia",
+        "url": "https://proveedor.invalid/datos/archivo_fx.bsx",
+        "host": "proveedor.invalid",
+        "hora": "2026-01-01T00:00:00+00:00",
+        "estado_http": 200,
+        "tamano_bytes": 10,
+        "sha256_bruto": SHA_A,
+        "sha256_contenido": SHA_B,
+        "resultado": "importado",
+        "codigo_error": None,
+        "version_catalogo": SHA_CAT,
+        "ya_existia": False,
+        "prev_sha": prev,
+    }
+    r.update(cambios)
+    return r
+
+
+def _cadena_de_dos():
+    r1 = _descarga("0" * 64)
+    r2 = _descarga(ai._sha_linea_auditoria(r1), tipo="sp3", sha256_bruto=SHA_B)
+    return [r1, r2]
+
+
+def _con_descargas(tmp_path, descargas):
+    d = _doc("manifiesto_vuelo_fx.json")
+    d["descargas"] = descargas
+    return _escribir(tmp_path, d)
+
+
+def test_manifiesto_con_dos_descargas_encadenadas_lleva_procedencia(tmp_path):
+    r = ai.ingerir(_con_descargas(tmp_path, _cadena_de_dos()), procedencia=PROC)
+    desc = r["candidato"]["descargas"]
+    assert desc["cadena"] == {"registros": 2, "verificada": True}
+    assert [x["tipo"] for x in desc["registros"]] == ["bia", "sp3"]
+    assert desc["registros"][0]["sha256_contenido"] == SHA_B
+    # Sigue siendo candidato: la procedencia de descargas no sube el estado.
+    assert r["estado"] == "CANDIDATO" and r["estado_georreferencia"] == "PENDIENTE_DECLARAR"
+    assert any("descargas" in a for a in r["avisos"])
+    assert len(r["que_no_demuestra"]) == len(ai.QUE_NO_DEMUESTRA) + len(
+        ai.QUE_NO_DEMUESTRAN_DESCARGAS
+    )
+
+
+def test_una_sola_descarga_no_verifica_cadena_y_un_rechazo_admite_sha_nulos(tmp_path):
+    rechazo = _descarga(
+        "0" * 64,
+        resultado="rechazado",
+        codigo_error="descarga-estado-http",
+        estado_http=404,
+        tamano_bytes=None,
+        sha256_bruto=None,
+        sha256_contenido=None,
+        ya_existia=None,
+    )
+    r = ai.ingerir(_con_descargas(tmp_path, [rechazo]), procedencia=PROC)
+    assert r["candidato"]["descargas"]["cadena"] == {"registros": 1, "verificada": False}
+    assert r["candidato"]["descargas"]["registros"][0]["codigo_error"] == "descarga-estado-http"
+    # Control negativo: SHA nulos solo se admiten en un rechazo.
+    with pytest.raises(ai.ErrorDescargas, match="descargas-sha-mal-formado"):
+        ai.ingerir(
+            _con_descargas(tmp_path, [{**rechazo, "resultado": "importado"}]), procedencia=PROC
+        )
+
+
+def test_manifiesto_sin_descargas_se_ingiere_como_antes():
+    r = ai.ingerir(FX / "manifiesto_vuelo_fx.json", procedencia=PROC)
+    assert "descargas" not in r["candidato"]
+    assert r["que_no_demuestra"] == list(ai.QUE_NO_DEMUESTRA)
+    assert not any("descargas" in a for a in r["avisos"])
+
+
+def _rechaza(tmp_path, descargas, codigo):
+    with pytest.raises(ai.ErrorDescargas) as e:
+        ai.ingerir(_con_descargas(tmp_path, descargas), procedencia=PROC)
+    assert e.value.codigo == codigo, str(e.value)
+    return e.value
+
+
+@pytest.mark.parametrize(
+    ("url", "codigo"),
+    [
+        ("https://usuario:s3cretoFX@proveedor.invalid/x.bsx", "descargas-url-no-publica"),
+        ("https://usuario@proveedor.invalid/x.bsx", "descargas-url-no-publica"),
+        ("https://proveedor.invalid/x.bsx?token=ABC", "descargas-url-no-publica"),
+        ("https://proveedor.invalid/x.bsx#frag", "descargas-url-no-publica"),
+        ("ftp://proveedor.invalid/x.bsx", "descargas-esquema-no-admitido"),
+        ("file:///x.bsx", "descargas-esquema-no-admitido"),
+    ],
+)
+def test_url_no_publica_o_esquema_no_admitido_se_rechaza(tmp_path, url, codigo):
+    e = _rechaza(tmp_path, [_descarga("0" * 64, url=url)], codigo)
+    # El mensaje no repite el valor de la URL (podría ser un secreto).
+    assert "s3cretoFX" not in str(e) and "ABC" not in str(e)
+
+
+@pytest.mark.parametrize(
+    "campo", ["sha256_bruto", "sha256_contenido", "version_catalogo", "prev_sha"]
+)
+@pytest.mark.parametrize("malo", ["XYZ", "A1" * 32, "a1" * 31])
+def test_sha_mal_formado_se_rechaza(tmp_path, campo, malo):
+    _rechaza(tmp_path, [_descarga("0" * 64, **{campo: malo})], "descargas-sha-mal-formado")
+
+
+def test_resultado_desconocido_se_rechaza(tmp_path):
+    _rechaza(
+        tmp_path, [_descarga("0" * 64, resultado="aceptado")], "descargas-resultado-desconocido"
+    )
+
+
+def test_falta_de_campo_y_campo_extra_se_rechazan(tmp_path):
+    r = _descarga("0" * 64)
+    r.pop("host")
+    _rechaza(tmp_path, [r], "descargas-campo-faltante")
+    _rechaza(tmp_path, [_descarga("0" * 64, clave_de_acceso="x")], "descargas-campo-no-permitido")
+
+
+def test_hora_sin_zona_y_codigo_de_error_inestable_se_rechazan(tmp_path):
+    _rechaza(tmp_path, [_descarga("0" * 64, hora="2026-01-01T00:00:00")], "descargas-hora-invalida")
+    _rechaza(
+        tmp_path,
+        [_descarga("0" * 64, codigo_error="Falló la descarga")],
+        "descargas-campo-invalido",
+    )
+
+
+def test_cadena_prev_sha_alterada_se_rechaza(tmp_path):
+    r1, r2 = _cadena_de_dos()
+    r1["tamano_bytes"] = 11  # se altera el primer registro: el prev_sha del segundo ya no calza
+    e = _rechaza(tmp_path, [r1, r2], "descargas-cadena-rota")
+    assert "descargas[1]" in str(e)
+    _rechaza(tmp_path, [_cadena_de_dos()[0], _descarga("f" * 64)], "descargas-cadena-rota")
+
+
+@pytest.mark.parametrize("malo", [{"a": 1}, "texto", 3, None])
+def test_descargas_que_no_es_lista_se_rechaza(tmp_path, malo):
+    _rechaza(tmp_path, malo, "descargas-no-es-lista")
+
+
+def test_registro_que_no_es_objeto_se_rechaza(tmp_path):
+    _rechaza(tmp_path, ["texto"], "descargas-registro-invalido")
+
+
+def test_descargas_es_un_error_de_ingesta_y_no_cambia_el_estado(tmp_path):
+    # El rechazo es un ErrorIngesta (compatibilidad con quien ya captura el error del módulo).
+    assert issubclass(ai.ErrorDescargas, ai.ErrorIngesta)
+    with pytest.raises(ai.ErrorIngesta):
+        ai.ingerir(
+            _con_descargas(tmp_path, [_descarga("0" * 64, url="ftp://a.invalid/x")]),
+            procedencia=PROC,
+        )
+    ok = ai.ingerir(_con_descargas(tmp_path, _cadena_de_dos()), procedencia=PROC)
+    assert ok["estado_georreferencia"] == "PENDIENTE_DECLARAR"
