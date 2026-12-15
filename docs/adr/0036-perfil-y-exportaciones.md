@@ -31,3 +31,6 @@ El usuario decidió adelantarla como T12a (D-T12-1 A) para que el terreno del MD
 - Diferir hasta ejecutar la v3.1 completa (D-T12-1 B): bloquea Topografía sin necesidad, pues T8 no depende de T0–T7.
 - Guardar el muestreo en un JSON o CSV de un derivado `MUESTREO` sin `profile-view-1` (D-T12-1 C): crea un formato fuera de `contracts/`, que es el origen único de los formatos.
 - Calcular el perfil en el visor: duplicaría la lógica de estaciones y rompería el principio de kernel como fuente.
+
+## Notas
+- **Estado de implementación (2026-12-14, ficha O-5):** [H] el cálculo del perfil existe en el kernel (`server/jej_kernel/perfil.py`) y su contrato (`profile-view-1`); no hay código de perfil en `web-viewer/src`. Quedan pendientes la Decisión 5 (exportaciones CSV y SVG con sello BORRADOR) y el dibujo del perfil en el visor: ficha v3.1, T9.

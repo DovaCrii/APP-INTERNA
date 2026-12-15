@@ -34,3 +34,6 @@ ingeniería sale de una fuente o es FIXTURE (CLAUDE.md §3).
 - Recalcular cortes emitidos al cambiar el diseño: rompe la trazabilidad del reporte entregado.
 - Programado con método por defecto: sería un valor de ingeniería sin fuente.
 - Bloqueo pesimista de la incidencia: peor con varios usuarios; el UPDATE condicional basta.
+
+## Notas
+- **Cobertura de la prueba PostgreSQL (2026-12-14, ficha O-5):** [H] `server/tests/django/test_concurrencia_pg.py` cubre solo la publicación de diseño (`design.services.publicar`, defecto abierto de S1b). No cubre las transiciones de incidencias ni la concurrencia de Seguimiento; el límite de «Consecuencias» sigue vigente para ellas.

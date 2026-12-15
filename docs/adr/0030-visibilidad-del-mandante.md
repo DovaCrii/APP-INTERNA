@@ -3,6 +3,7 @@
 - Estado: **propuesto**
 - Fecha: 2026-12-10
 - Origen: `docs/ux/FICHA_SEGUIMIENTO_11B.md` (hallazgo 6), aprobada por el usuario
+- Enmienda (en la presentación HTML): ver ADR 0042 (seudónimo de la referencia y de las personas para el Mandante en el HTML; la API de §1 no cambia).
 
 ## Contexto
 ADR 0029 §1 dice que el Mandante ve solo lo `COMPARTIDA_MANDANTE`, en lectura y comentando. Faltaba definir qué ve

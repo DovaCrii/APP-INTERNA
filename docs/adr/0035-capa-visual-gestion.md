@@ -33,3 +33,9 @@ No existe ninguna pantalla de gestión: `server/config/urls.py` solo expone admi
 - Los decimales por magnitud (m=3, mm=1) son criterio de presentación [S], no un valor de ingeniería; no afectan cálculo ni almacenamiento.
 - No se afirma cumplimiento WCAG ni ausencia de regresiones del visor (ADR 0023).
 - Reversible: solo presentación; no hay migraciones ni cambios de contrato.
+
+## Enmiendas
+Aditivas; la Decisión original no se borra. Fecha 2026-12-14 (ficha O-5).
+- **§4 (franja achurada)**, enmendada por el ADR 0042: además de FIXTURE y georreferencia no validada, la franja se aplica a la declaración de avance sin verificar. No la llevan RESUELTA/CERRADA ni la integridad de documentos. Siempre con ícono y palabra.
+- **§6 (Mandante 403)**, enmendada por el ADR 0040: el Mandante recibe 404 en una sección que no le corresponde (G7 pasa de 403 a 404) y, sin sesión, 302 a `/ingresar/` en lugar de 403. Las pruebas del piloto que esperan 403 cambian y se declaran.
+- **Nota D-NUM / ADR 0027 §9:** la lectura de coordenadas E/N/EL sin separador de miles (enmienda D-NUM de §5) difiere de la agrupación de miles del ADR 0027 §9 para el visor; el visor sigue sin cambiar. Ver la nota correspondiente en el ADR 0027.
