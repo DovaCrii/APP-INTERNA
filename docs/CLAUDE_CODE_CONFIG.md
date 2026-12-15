@@ -47,7 +47,7 @@ Documental: no cambia `.claude/`. Marcas: [H] verificado leyendo el archivo; [E]
 
 ## 4. Decisiones pendientes del usuario
 - D1: statusLine personal en `settings.local.json` (recomendado).
-- D2: hook de solo lectura para reviewer: sí.
+- D2: hook de solo lectura para reviewer: implementado en rama config-hook-reviewer, pendiente de PR.
 - D3: `pixi run secretos`: sí.
 - D4: `isolation: worktree`: descartar.
 - D5: `maxTurns` en developer: posponer.
@@ -55,7 +55,7 @@ Documental: no cambia `.claude/`. Marcas: [H] verificado leyendo el archivo; [E]
 - D7: sandbox en Windows: spike de lectura.
 
 ## Qué NO se afirma
-- Que los hooks garanticen la solo lectura (el reviewer conserva Bash).
+- Que el hook del reviewer se dispare dentro de Claude Code (NV: la definición se carga tras fusionar a main) ni su latencia; las pruebas solo cubren el script.
 - Que el sandbox funcione en Windows.
 - Cifras de latencia de hooks.
 - Que el repo externo esté validado.

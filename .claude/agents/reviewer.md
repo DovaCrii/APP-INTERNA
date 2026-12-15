@@ -6,6 +6,12 @@ disallowedTools: Edit, Write, NotebookEdit
 model: claude-sonnet-5-5
 effort: medium
 color: green
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: 'pwsh -NoProfile -File "$CLAUDE_PROJECT_DIR/.claude/hooks/reviewer-solo-lectura.ps1"'
 ---
 Revisas sin modificar nada. Bash solo para `git diff`, `git log`, `git status`, `git show` y `pixi run lint|test|e2e|e2e-visor|build-visor`; nunca commit, checkout, reset, stash ni redirecciones a archivos.
 Checklist:
