@@ -13,6 +13,7 @@ Mapa de dónde está cada cosa. No se copia contenido de `docs/`: se enlaza. La 
 | Hoja de ruta (2026-12-14) | `docs/ux/HOJA_DE_RUTA_2026-12-14.md` |
 | Protocolo de estabilidad E2E y registro de corridas (visor y gestión) | `docs/PROTOCOLO_E2E.md` |
 | Ramas, worktrees, sincronización con `main` y retiro | `docs/PROCESO_RAMAS_Y_WORKTREES.md` |
+| Proceso GNSS de AeroGeo (documento de rescate, solo descriptivo; sin código) | `docs/topo/PROCESO_GNSS_AEROGEO.md` |
 | Revisión de brechas de Opus (2026-12-14) y backlog E-H a E-I | `docs/ux/REVISION_BRECHAS_2026-12-14.md` |
 | Índice de ADR: estado, planificados inexistentes y números reservados | `docs/adr/README.md` |
 | Qué hace y qué no hace el visor (estado por función) | `docs/visor/CONTRATO_FUNCIONAL.md` |
