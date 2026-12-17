@@ -1,0 +1,110 @@
+{
+  "schema": "jej.aerogeo-flight/1",
+  "id": "AGV-7214453527FD",
+  "es_fixture": true,
+  "estado": "CANDIDATO",
+  "estado_georreferencia": "PENDIENTE_DECLARAR",
+  "estado_entrega": "SIN_ENTREGA_PROYECTADA",
+  "origen": {
+    "esquema": "aerogeo/manifiesto@1",
+    "herramienta": "vuelo-ppk",
+    "id_trabajo": "FX-VUELO-1",
+    "version_herramienta": "0.0.0-fixture",
+    "estado_manifiesto": "ok",
+    "manifiesto_sha256": "7214453527fdbc2c405662d8763c56b577e588785c59d192be9695992923ccbd"
+  },
+  "procedencia": {
+    "herramienta": "AeroGeo",
+    "version": "0.0.0-fixture",
+    "tipo": "ARBOL",
+    "sha256": "abababababababababababababababababababababababababababababababab",
+    "licencia": "MIT"
+  },
+  "archivos": [
+    {
+      "ruta": "fotos.csv",
+      "tamano_bytes": 1164,
+      "sha256": "0082c8204d4a0f6b6f25fb52d7dd4778115bc0c7466cf2b00e66d5a6b0762573",
+      "leido": true
+    },
+    {
+      "ruta": "fotos.geojson",
+      "tamano_bytes": 638,
+      "sha256": "b7c0e133c7b48a6950491374492199db0c7527749b26cd250cd9e75ea3a0f7a1",
+      "leido": false
+    },
+    {
+      "ruta": "hallazgos.json",
+      "tamano_bytes": 123,
+      "sha256": "60043800bab34b76983e2db099ceb17e84eb5d91b51080c92b897cd115c965b2",
+      "leido": false
+    },
+    {
+      "ruta": "vuelo.gpkg",
+      "tamano_bytes": 57,
+      "sha256": "34d344e2cd2fe2c77481c3905d67c9339444a4f2efd2c7c76a0cf8f1210945b8",
+      "leido": false
+    }
+  ],
+  "referencia": {
+    "marco": "FIXTURE-MARCO",
+    "realizacion": "FIXTURE realizacion",
+    "epoca_texto": "2000.0000",
+    "crs_geografico": {
+      "epsg": 990001
+    },
+    "altura": {
+      "texto_declarado": "ortométrica (FIXTURE-GEOIDE)",
+      "tipo_altura": "ortométrica",
+      "modelo_geoide": "FIXTURE-GEOIDE",
+      "unidad": "m"
+    },
+    "entrega_proyectada": null
+  },
+  "fotos": [
+    {
+      "foto": "FX_0001.JPG",
+      "disparo": "1",
+      "este_m": null,
+      "norte_m": null,
+      "altura_m": 100.1235,
+      "calidad": "fija"
+    },
+    {
+      "foto": "FX_0002.JPG",
+      "disparo": "2",
+      "este_m": null,
+      "norte_m": null,
+      "altura_m": 100.2,
+      "calidad": "flotante"
+    },
+    {
+      "foto": "FX_0003.JPG",
+      "disparo": "3",
+      "este_m": null,
+      "norte_m": null,
+      "altura_m": 100.3,
+      "calidad": "fija"
+    },
+    {
+      "foto": "FX_0004.JPG",
+      "disparo": "4",
+      "este_m": null,
+      "norte_m": null,
+      "altura_m": null,
+      "calidad": ""
+    }
+  ],
+  "avisos": [
+    "La salida no trae entrega proyectada: las fotos quedan sin E/N (SIN_ENTREGA_PROYECTADA)."
+  ],
+  "que_no_demuestra": [
+    "AeroGeo no procesa nubes ni terreno: esto solo registra lo que su manifiesto o su plano local declaran.",
+    "No es una declaración: el estado de georreferencia sigue PENDIENTE_DECLARAR hasta que una persona declare.",
+    "No valida EPSG, datum ni marco: los textos se copian tal como los declara el documento.",
+    "La huella del plano local y las confirmaciones del documento no autentican a nadie.",
+    "No reproyecta ni convierte alturas: E, N y H son los que AeroGeo declara, en su CRS y su tipo de altura.",
+    "Que el vuelo sea compatible con un marco se decide solo por igualdad declarada de EPSG, no por geometría.",
+    "vuelo.gpkg y fotos.geojson se registran por SHA-256 sin leerlos."
+  ]
+}
