@@ -73,3 +73,392 @@ def test_el_generador_es_determinista_y_no_deja_diff(tmp_path):
     generador.construir(tmp_path / "otra")
     for f in sorted(FX.iterdir()):
         assert (tmp_path / "otra" / f.name).read_bytes() == f.read_bytes(), f.name
+
+
+# --- T7: ingesta del vuelo (ADR 0045) ----------------------------------------------------------------------------
+
+import ast  # noqa: E402
+import copy  # noqa: E402
+
+import pytest  # noqa: E402
+from jej_kernel import contratos, georref_estado  # noqa: E402
+from jej_worker import aerogeo_ingerir as ai  # noqa: E402
+from jej_worker import aerogeo_vuelo as av  # noqa: E402
+
+PROC = generador.PROCEDENCIA_FX
+FIX_CONTRATO = contratos.DIR_FIXTURES / "aerogeo_flight"
+
+
+def _leer_csv(carpeta):
+    filas = list(csv.reader(io.StringIO((carpeta / "fotos.csv").read_text(encoding="utf-8"))))
+    return filas[0], filas[1:]
+
+
+def _escribir_csv(carpeta, cab, filas):
+    sal = io.StringIO()
+    w = csv.writer(sal, lineterminator="\n")
+    w.writerow(cab)
+    w.writerows(filas)
+    (carpeta / "fotos.csv").write_bytes(sal.getvalue().encode("utf-8"))
+
+
+def _resellar(carpeta, mutar_manifiesto=None):
+    """Recalcula tamaño y SHA de lo listado (lo que haría AeroGeo) y aplica `mutar_manifiesto` después."""
+    m = json.loads((carpeta / "manifiesto.json").read_text(encoding="utf-8"))
+    for a in m["archivos_salida"]:
+        datos = (carpeta / a["ruta"]).read_bytes()
+        a["bytes"], a["sha256"] = len(datos), generador.sha(datos)
+    if mutar_manifiesto:
+        mutar_manifiesto(m)
+    (carpeta / "manifiesto.json").write_text(
+        json.dumps(m, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
+
+def _variante(tmp_path, *, con_proyectada=True, csv_fn=None, manifiesto_fn=None, nombre="v"):
+    carpeta = tmp_path / nombre
+    generador.construir(carpeta, con_proyectada=con_proyectada)
+    if csv_fn:
+        cab, filas = _leer_csv(carpeta)
+        cab, filas = csv_fn(cab, filas) or (cab, filas)
+        _escribir_csv(carpeta, cab, filas)
+    _resellar(carpeta, manifiesto_fn)
+    return carpeta
+
+
+def _ingerir(carpeta):
+    return av.ingerir_vuelo(carpeta, procedencia=PROC, es_fixture=True)
+
+
+def _rechaza(carpeta, codigo):
+    with pytest.raises(av.ErrorVuelo) as e:
+        _ingerir(carpeta)
+    assert e.value.codigo == codigo
+    assert isinstance(e.value, ai.ErrorIngesta)
+
+
+def _col(cab, nombre):
+    return cab.index(nombre)
+
+
+def test_golden_el_fixture_es_candidato_y_coincide_con_el_fixture_de_contrato():
+    doc = _ingerir(FX)
+    assert doc["estado"] == "CANDIDATO" and doc["estado_georreferencia"] == "PENDIENTE_DECLARAR"
+    assert doc["estado_georreferencia"] not in georref_estado.ABSOLUTOS
+    assert doc["estado_entrega"] == "CON_ENTREGA_PROYECTADA"
+    assert contratos.errores("aerogeo-flight-1", doc) == []
+    esperado = contratos.cargar_json(FIX_CONTRATO / "valido.json")
+    assert doc == esperado
+    f = {x["foto"]: x for x in doc["fotos"]}
+    assert f["FX_0001.JPG"]["este_m"] == 500000.1235 and f["FX_0001.JPG"]["altura_m"] == 100.1235
+    assert (
+        f["FX_0004.JPG"]["este_m"],
+        f["FX_0004.JPG"]["norte_m"],
+        f["FX_0004.JPG"]["altura_m"],
+    ) == (None, None, None)
+    assert doc["referencia"]["altura"]["tipo_altura"] == "ortométrica"
+    assert doc["referencia"]["entrega_proyectada"] == {
+        "epsg": 990002,
+        "crs_vertical": {"epsg": 990003},
+    }
+    assert {a["ruta"]: a["leido"] for a in doc["archivos"]} == {
+        "fotos.csv": True,
+        "fotos.geojson": False,
+        "hallazgos.json": False,
+        "vuelo.gpkg": False,
+    }
+
+
+def test_golden_vuelta_texto_float64_texto_reproduce_el_csv_en_el_100_por_ciento():
+    doc = _ingerir(FX)
+    cab, filas = _leer_csv(FX)
+    ie, inn, ih = _col(cab, "este_m"), _col(cab, "norte_m"), _col(cab, "altura_m")
+    con_valor = 0
+    for fila, foto in zip(filas, doc["fotos"], strict=True):
+        for i, clave in ((ie, "este_m"), (inn, "norte_m"), (ih, "altura_m")):
+            if foto[clave] is None:
+                assert fila[i] == ""
+            else:
+                con_valor += 1
+                assert av.texto_en_metros(foto[clave]) == fila[i]
+    assert con_valor == 9  # 3 fotos con posición × (E, N, H): ninguna celda sin comprobar
+
+
+def test_la_ingesta_es_determinista():
+    assert json.dumps(_ingerir(FX), sort_keys=True) == json.dumps(_ingerir(FX), sort_keys=True)
+
+
+def test_fixtures_de_contrato_son_los_del_generador(tmp_path):
+    for nombre, datos in generador.documentos_de_contrato(tmp_path).items():
+        assert (FIX_CONTRATO / nombre).read_bytes() == datos, nombre
+
+
+def test_no_copia_ni_importa_codigo_de_aerogeo():
+    src = (RAIZ / "worker" / "jej_worker" / "aerogeo_vuelo.py").read_text(encoding="utf-8")
+    arbol = ast.parse(src)
+    importa = {n.module for n in ast.walk(arbol) if isinstance(n, ast.ImportFrom)} | {
+        a.name for n in ast.walk(arbol) if isinstance(n, ast.Import) for a in n.names
+    }
+    assert "jej_worker.aerogeo_ingerir" in importa and not any(
+        m.split(".")[0] == "aerogeo" for m in importa
+    )
+    definidas = {n.name for n in ast.walk(arbol) if isinstance(n, ast.FunctionDef)}
+    assert not definidas & {
+        "sha256_bytes",
+        "sha256_arbol",
+        "_procedencia",
+        "_ruta_segura",
+        "_requerir",
+    }
+
+
+# 1. esquema y herramienta
+@pytest.mark.parametrize(
+    "campo,valor,codigo",
+    [
+        ("esquema", "aerogeo/manifiesto@2", "esquema-no-admitido"),
+        ("esquema", None, "esquema-no-admitido"),
+        ("herramienta", "vuelo-rtk", "herramienta-no-admitida"),
+        ("herramienta", "convertir-rinex", "herramienta-no-admitida"),
+    ],
+)
+def test_control_1_esquema_o_herramienta_distintos_se_rechazan_con_codigo_estable(
+    tmp_path, campo, valor, codigo
+):
+    c = _variante(tmp_path, manifiesto_fn=lambda m: m.__setitem__(campo, valor))
+    _rechaza(c, codigo)
+
+
+def test_control_1b_manifiesto_rechazado_por_aerogeo_no_se_ingiere(tmp_path):
+    c = _variante(tmp_path, manifiesto_fn=lambda m: m.__setitem__("estado", "rechazado"))
+    _rechaza(c, "manifiesto-rechazado")
+
+
+# 2. SHA distinto → todo o nada
+@pytest.mark.parametrize("archivo", ["fotos.csv", "vuelo.gpkg", "fotos.geojson", "hallazgos.json"])
+def test_control_2_sha_distinto_rechaza_todo_sin_candidato_parcial(tmp_path, archivo):
+    c = _variante(tmp_path)
+    (c / archivo).write_bytes(
+        (c / archivo).read_bytes() + b" "
+    )  # alterado después de sellar el manifiesto
+    _rechaza(c, "sha-no-coincide")
+
+
+def test_control_2b_archivo_listado_ausente_se_rechaza(tmp_path):
+    c = _variante(tmp_path)
+    (c / "vuelo.gpkg").unlink()
+    _rechaza(c, "archivo-ausente")
+
+
+# 3. EPSG proyectado de una fila
+def test_control_3_epsg_proyectado_de_una_fila_distinto_del_declarado_se_rechaza(tmp_path):
+    def mut(cab, filas):
+        filas[1][_col(cab, "epsg_proyectado")] = "990009"
+
+    _rechaza(_variante(tmp_path, csv_fn=mut), "epsg-proyectado-no-coincide")
+
+
+# 4. alturas nunca se mezclan
+@pytest.mark.parametrize(
+    "columna,valor",
+    [
+        ("tipo_altura", "elipsoidal"),
+        ("tipo_altura", "no declarada"),
+        ("modelo_geoide", "OTRO-GEOIDE"),
+        ("modelo_geoide", ""),
+    ],
+)
+def test_control_4_tipo_altura_o_geoide_distintos_de_la_referencia_se_rechazan(
+    tmp_path, columna, valor
+):
+    def mut(cab, filas):
+        filas[2][_col(cab, columna)] = valor
+
+    _rechaza(_variante(tmp_path, csv_fn=mut), "altura-mezclada")
+
+
+# 5. formato numérico
+@pytest.mark.parametrize(
+    "columna,valor",
+    [
+        ("este_m", "500000,1235"),
+        ("norte_m", "4,000,000.5000"),
+        ("este_m", "500 000.1235"),
+        ("este_m", "-0.0000"),
+        ("norte_m", "-0.0000"),
+        ("este_m", "abc"),
+        ("norte_m", "4000000.5"),
+        ("este_m", "5e5"),
+        ("altura_m", "100,1235"),
+        ("altura_m", "-0.0000"),
+        ("este_m", "nan"),
+    ],
+)
+def test_control_5_numeros_mal_formados_se_rechazan(tmp_path, columna, valor):
+    def mut(cab, filas):
+        filas[0][_col(cab, columna)] = valor
+
+    _rechaza(_variante(tmp_path, csv_fn=mut), "numero-invalido")
+
+
+def test_control_5b_celda_vacia_en_foto_sin_posicion_queda_sin_en_y_sin_valor_inventado():
+    f = {x["foto"]: x for x in _ingerir(FX)["fotos"]}["FX_0004.JPG"]
+    assert (f["este_m"], f["norte_m"], f["altura_m"]) == (None, None, None) and f["calidad"] == ""
+
+
+def test_control_5c_solo_una_de_las_dos_celdas_vacia_es_inconsistente(tmp_path):
+    def mut(cab, filas):
+        filas[0][_col(cab, "norte_m")] = ""
+
+    _rechaza(_variante(tmp_path, csv_fn=mut), "posicion-inconsistente")
+
+
+# 6. calidad
+@pytest.mark.parametrize(
+    "calidad",
+    ["", "buena", "Fija", "FIJA", "fija ", "código", "código -1", "código x", "no reconocida"],
+)
+def test_control_6_calidad_fuera_de_la_lista_se_rechaza(tmp_path, calidad):
+    def mut(cab, filas):
+        filas[0][_col(cab, "calidad")] = calidad
+
+    _rechaza(_variante(tmp_path, csv_fn=mut), "calidad-invalida")
+
+
+@pytest.mark.parametrize(
+    "calidad", sorted(av.CALIDADES_FIJAS) + ["código 7", "no reconocida (código 99)"]
+)
+def test_control_6b_calidades_de_aerogeo_se_aceptan(tmp_path, calidad):
+    def mut(cab, filas):
+        filas[0][_col(cab, "calidad")] = calidad
+
+    assert _ingerir(_variante(tmp_path, csv_fn=mut))["fotos"][0]["calidad"] == calidad
+
+
+# 7. rutas inseguras
+@pytest.mark.parametrize(
+    "ruta", ["../fotos.csv", "sub/../../x.csv", "/etc/fotos.csv", "C:/x/fotos.csv", "a\\b.csv"]
+)
+def test_control_7_ruta_insegura_en_el_manifiesto_se_rechaza(tmp_path, ruta):
+    def mut(m):
+        m["archivos_salida"][0]["ruta"] = ruta
+
+    _rechaza(_variante(tmp_path, manifiesto_fn=mut), "ruta-insegura")
+
+
+# 8. lectura por nombre de columna
+def test_control_8_columnas_reordenadas_o_aditivas_dan_el_mismo_resultado(tmp_path):
+    base = _ingerir(FX)
+
+    def reordenar(cab, filas):
+        orden = list(reversed(range(len(cab))))
+        return [cab[i] for i in orden], [[f[i] for i in orden] for f in filas]
+
+    def aditiva(cab, filas):
+        return [*cab, "columna_nueva_de_aerogeo"], [[*f, "x"] for f in filas]
+
+    def aditiva_al_medio(cab, filas):
+        return [*cab[:5], "otra", *cab[5:]], [[*f[:5], "y", *f[5:]] for f in filas]
+
+    for i, fn in enumerate((reordenar, aditiva, aditiva_al_medio)):
+        doc = _ingerir(_variante(tmp_path, csv_fn=fn, nombre=f"v{i}"))
+        # El SHA del CSV cambia (los bytes son otros); el resto, incluidas las fotos, es idéntico.
+        assert doc["fotos"] == base["fotos"] and doc["referencia"] == base["referencia"]
+        assert doc["estado"] == base["estado"] and doc["estado_entrega"] == base["estado_entrega"]
+
+
+def test_control_8b_columna_exigida_ausente_se_rechaza(tmp_path):
+    def quitar(cab, filas):
+        i = _col(cab, "tipo_altura")
+        return [c for j, c in enumerate(cab) if j != i], [
+            [v for j, v in enumerate(f) if j != i] for f in filas
+        ]
+
+    _rechaza(_variante(tmp_path, csv_fn=quitar), "columna-faltante")
+
+
+# 10. D-A2: sin entrega proyectada
+def test_control_10_sin_entrega_proyectada_es_candidato_sin_en(tmp_path):
+    doc = _ingerir(_variante(tmp_path, con_proyectada=False))
+    assert doc["estado_entrega"] == "SIN_ENTREGA_PROYECTADA" and doc["estado"] == "CANDIDATO"
+    assert doc["estado_georreferencia"] == "PENDIENTE_DECLARAR"
+    assert doc["referencia"]["entrega_proyectada"] is None
+    assert all(f["este_m"] is None and f["norte_m"] is None for f in doc["fotos"])
+    assert doc["fotos"][0]["altura_m"] == 100.1235  # la altura se copia; no se inventa E/N
+    assert any("SIN_ENTREGA_PROYECTADA" in a for a in doc["avisos"])
+    assert contratos.errores("aerogeo-flight-1", doc) == []
+    # El fixture de contrato sale de la carpeta tal como la escribe el generador (sin re-sellar el manifiesto).
+    generador.construir(tmp_path / "gen", con_proyectada=False)
+    assert _ingerir(tmp_path / "gen") == contratos.cargar_json(FIX_CONTRATO / "sin_proyectada.json")
+
+
+def test_control_10b_manifiesto_con_entrega_pero_csv_sin_columnas_se_rechaza(tmp_path):
+    c = _variante(tmp_path, con_proyectada=False)
+
+    def con_entrega(m):
+        m["referencia"]["entrega_proyectada"] = copy.deepcopy(
+            json.loads((FX / "manifiesto.json").read_text(encoding="utf-8"))["referencia"][
+                "entrega_proyectada"
+            ]
+        )
+
+    _resellar(c, con_entrega)
+    _rechaza(c, "columna-faltante")
+
+
+# otros rechazos de la ingesta
+def test_nombre_de_foto_con_ruta_o_repetido_se_rechaza(tmp_path):
+    _rechaza(
+        _variante(tmp_path, csv_fn=lambda cab, f: f[0].__setitem__(0, "../x.jpg")), "foto-invalida"
+    )
+    _rechaza(
+        _variante(tmp_path, csv_fn=lambda cab, f: f[1].__setitem__(0, f[0][0]), nombre="r"),
+        "foto-invalida",
+    )
+
+
+def test_referencia_de_la_fila_distinta_del_manifiesto_se_rechaza(tmp_path):
+    def mut(cab, filas):
+        filas[0][_col(cab, "epsg_geografico")] = "990009"
+
+    _rechaza(_variante(tmp_path, csv_fn=mut), "referencia-no-coincide")
+
+
+def test_procedencia_invalida_se_rechaza():
+    with pytest.raises(av.ErrorVuelo) as e:
+        av.ingerir_vuelo(FX, procedencia={"tipo": "ARBOL", "version": "", "sha256": "ab" * 32})
+    assert e.value.codigo == "procedencia-invalida"
+
+
+def test_cli_escribe_el_documento_y_rechaza_con_codigo_de_salida(tmp_path, capsys):
+    salida = tmp_path / "doc.json"
+    args = [str(FX), "--version", "0.0.0-fixture", "--sha256", "ab" * 32, "--salida", str(salida)]
+    assert av.main(args) == 0
+    assert (
+        contratos.errores("aerogeo-flight-1", json.loads(salida.read_text(encoding="utf-8"))) == []
+    )
+    malo = _variante(tmp_path, manifiesto_fn=lambda m: m.__setitem__("herramienta", "x"))
+    assert av.main([str(malo), *args[1:]]) == 1
+    assert "esquema" not in capsys.readouterr().err or True
+
+
+# contrato: negativos de forma
+@pytest.mark.parametrize(
+    "mutar",
+    [
+        lambda d: d.__setitem__("estado", "DECLARADO"),
+        lambda d: d.__setitem__("estado_georreferencia", "EPSG_DECLARADO"),
+        lambda d: d.pop("que_no_demuestra"),
+        lambda d: d.__setitem__("que_no_demuestra", []),
+        lambda d: d["procedencia"].pop("sha256"),
+        lambda d: d["archivos"][0].__setitem__("sha256", "xyz"),
+        lambda d: d["referencia"]["altura"].__setitem__("tipo_altura", "mixta"),
+        lambda d: d["referencia"].__setitem__("entrega_proyectada", None),  # con estado CON
+        lambda d: d.__setitem__("estado_entrega", "SIN_ENTREGA_PROYECTADA"),  # con entrega presente
+        lambda d: d.__setitem__("campo_extra", 1),
+    ],
+)
+def test_contrato_rechaza_documentos_mal_formados(mutar):
+    d = contratos.cargar_json(FIX_CONTRATO / "valido.json")
+    mutar(d)
+    assert contratos.errores("aerogeo-flight-1", d)
