@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:aerogeo-flight:1",
+  "title": "Vuelo de AeroGeo ingerido como candidato (ADR 0045, Encargo 21)",
+  "$comment": "Candidato: lo que la salida `vuelo-ppk` de AeroGeo declara, copiado sin reproyectar ni convertir alturas (ADR 0045 V3). `estado` y `estado_georreferencia` son fijos: ingerir no declara ni sube el estado (ADR 0032 R1). La plataforma no valida EPSG; la compatibilidad con un marco se decide solo por igualdad declarada (ADR 0045 V4). `vuelo.gpkg` y `fotos.geojson` se registran solo por SHA-256 (`leido`: false). Sin códigos EPSG reales en fixtures (9900xx).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "es_fixture", "estado", "estado_georreferencia", "estado_entrega", "origen",
+               "procedencia", "archivos", "referencia", "fotos", "avisos", "que_no_demuestra"],
+  "properties": {
+    "schema": { "const": "jej.aerogeo-flight/1" },
+    "id": { "$ref": "urn:jej:schema:common:1#/$defs/id" },
+    "es_fixture": { "type": "boolean" },
+    "estado": { "const": "CANDIDATO" },
+    "estado_georreferencia": { "const": "PENDIENTE_DECLARAR" },
+    "estado_entrega": {
+      "enum": ["CON_ENTREGA_PROYECTADA", "SIN_ENTREGA_PROYECTADA"],
+      "description": "SIN_ENTREGA_PROYECTADA: el manifiesto no declara `referencia.entrega_proyectada`; las fotos quedan sin E/N (D-A2)."
+    },
+    "origen": {
+      "type": "object", "additionalProperties": false,
+      "required": ["esquema", "herramienta", "id_trabajo", "version_herramienta", "estado_manifiesto", "manifiesto_sha256"],
+      "properties": {
+        "esquema": { "const": "aerogeo/manifiesto@1" },
+        "herramienta": { "const": "vuelo-ppk" },
+        "id_trabajo": { "type": "string", "minLength": 1 },
+        "version_herramienta": { "type": "string", "minLength": 1 },
+        "estado_manifiesto": { "enum": ["ok", "con_avisos"] },
+        "manifiesto_sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" }
+      }
+    },
+    "procedencia": {
+      "type": "object", "additionalProperties": false,
+      "required": ["herramienta", "version", "tipo", "sha256", "licencia"],
+      "properties": {
+        "herramienta": { "const": "AeroGeo" },
+        "version": { "type": "string", "minLength": 1 },
+        "tipo": { "enum": ["ARBOL", "WHEEL"] },
+        "sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256", "description": "SHA-256 del árbol (`sha256_arbol`) o del wheel de AeroGeo." },
+        "licencia": { "const": "MIT" }
+      }
+    },
+    "archivos": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["ruta", "tamano_bytes", "sha256", "leido"],
+        "properties": {
+          "ruta": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*\\\\)(?!.*:)(?!(.*/)?\\.\\.(/|$)).+$" },
+          "tamano_bytes": { "type": "integer", "minimum": 0 },
+          "sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" },
+          "leido": { "type": "boolean", "description": "true solo para `fotos.csv`; el resto se registra por SHA sin leerlo (D-A3)." }
+        }
+      }
+    },
+    "referencia": {
+      "type": "object", "additionalProperties": false,
+      "required": ["marco", "realizacion", "epoca_texto", "crs_geografico", "altura", "entrega_proyectada"],
+      "properties": {
+        "marco": { "type": "string", "minLength": 1 },
+        "realizacion": { "type": "string", "minLength": 1 },
+        "epoca_texto": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{4}$", "description": "Época tal como la declara AeroGeo (año decimal, 4 decimales)." },
+        "crs_geografico": {
+          "type": "object", "additionalProperties": false, "required": ["epsg"],
+          "properties": { "epsg": { "type": "integer", "minimum": 1024 } }
+        },
+        "altura": {
+          "type": "object", "additionalProperties": false,
+          "required": ["texto_declarado", "tipo_altura", "modelo_geoide", "unidad"],
+          "properties": {
+            "texto_declarado": { "type": "string", "minLength": 1 },
+            "tipo_altura": { "enum": ["elipsoidal", "ortométrica", "no declarada"] },
+            "modelo_geoide": { "type": ["string", "null"], "minLength": 1, "description": "null = no declarado o no aplica." },
+            "unidad": { "const": "m" }
+          }
+        },
+        "entrega_proyectada": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object", "additionalProperties": false, "required": ["epsg", "crs_vertical"],
+              "properties": {
+                "epsg": { "type": "integer", "minimum": 1024 },
+                "crs_vertical": {
+                  "type": "object", "additionalProperties": false, "required": ["epsg"],
+                  "properties": { "epsg": { "type": ["integer", "null"], "minimum": 1024 } }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "fotos": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["foto", "disparo", "este_m", "norte_m", "altura_m", "calidad"],
+        "properties": {
+          "foto": { "type": "string", "minLength": 1, "pattern": "^[^/\\\\]+$", "description": "Nombre real del archivo de la foto." },
+          "disparo": { "type": "string", "pattern": "^[0-9]+$" },
+          "este_m": { "type": ["number", "null"], "description": "null en una foto sin posición o sin entrega proyectada; nunca un valor inventado." },
+          "norte_m": { "type": ["number", "null"] },
+          "altura_m": { "type": ["number", "null"], "description": "En el tipo de altura del documento (`referencia.altura`); sin conversión." },
+          "calidad": { "type": "string", "description": "Texto de calidad tal como lo escribe AeroGeo; vacío en una foto sin posición." }
+        }
+      }
+    },
+    "avisos": { "type": "array", "items": { "type": "string" } },
+    "que_no_demuestra": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "estado_entrega": { "const": "CON_ENTREGA_PROYECTADA" } } },
+      "then": { "properties": { "referencia": { "properties": { "entrega_proyectada": { "type": "object" } } } } },
+      "else": { "properties": { "referencia": { "properties": { "entrega_proyectada": { "type": "null" } } } } }
+    }
+  ]
+}
