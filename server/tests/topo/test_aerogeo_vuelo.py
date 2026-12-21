@@ -687,7 +687,10 @@ def test_e22_los_positivos_siguen_validos_sin_cambiar_bytes(tmp_path):
 
 
 def test_e22_paridad_el_worker_tambien_rechaza_cada_caso(tmp_path):
-    """Para cada caso negativo del esquema, el worker rechaza la misma entrada (por su propia validación)."""
+    """Para cada caso negativo del esquema con equivalente en el worker, este rechaza con su código propio.
+
+    `epoca_texto` no tiene paridad posible: el worker la calcula con formato desde `epoca` numérica y nunca recibe
+    texto; solo el esquema la restringe."""
 
     def csv_con(campo, valor):
         def mut(cab, filas):
@@ -695,25 +698,27 @@ def test_e22_paridad_el_worker_tambien_rechaza_cada_caso(tmp_path):
 
         return mut
 
-    casos = {
-        "epoca_texto": dict(
-            manifiesto_fn=lambda m: m["referencia"].__setitem__("epoca", "2026.0000\n")
+    casos = [
+        ("disparo con salto final", dict(csv_fn=csv_con("disparo", "12\n")), "numero-invalido"),
+        ("foto con salto interno", dict(csv_fn=csv_con("foto", "a\nb.jpg")), "texto-con-control"),
+        ("foto con salto final", dict(csv_fn=csv_con("foto", "a.jpg\n")), "texto-con-control"),
+        ("foto con tabulación", dict(csv_fn=csv_con("foto", "a\tb.jpg")), "texto-con-control"),
+        ("foto con nulo", dict(csv_fn=csv_con("foto", "a\x00b.jpg")), "texto-con-control"),
+        (
+            "ruta con salto final",
+            dict(
+                manifiesto_fn=lambda m: m["archivos_salida"][0].__setitem__("ruta", "fotos.csv\n")
+            ),
+            "archivo-ausente",
         ),
-        "disparo": dict(csv_fn=csv_con("disparo", "12\n")),
-        "foto salto interno": dict(csv_fn=csv_con("foto", "a\nb.jpg")),
-        "foto salto final": dict(csv_fn=csv_con("foto", "a.jpg\n")),
-        "foto tabulación": dict(csv_fn=csv_con("foto", "a\tb.jpg")),
-        "foto nulo": dict(csv_fn=csv_con("foto", "a\x00b.jpg")),
-        "ruta final": dict(
-            manifiesto_fn=lambda m: m["archivos_salida"][0].__setitem__("ruta", "fotos.csv\n")
+        (
+            "ruta con salto interno",
+            dict(manifiesto_fn=lambda m: m["archivos_salida"][0].__setitem__("ruta", "a\nb.csv")),
+            "archivo-ausente",
         ),
-        "ruta interna": dict(
-            manifiesto_fn=lambda m: m["archivos_salida"][0].__setitem__("ruta", "a\nb.csv")
-        ),
-    }
-    for i, (_nombre, kw) in enumerate(casos.items()):
-        with pytest.raises(av.ErrorVuelo):
-            _ingerir(_variante(tmp_path, nombre=f"p{i}", **kw))
+    ]
+    for i, (_nombre, kw, codigo) in enumerate(casos):
+        _rechaza(_variante(tmp_path, nombre=f"p{i}", **kw), codigo)
 
 
 @pytest.mark.parametrize("valor", ["a\nb.jpg", "a.jpg\n", "a\tb.jpg", "a\x1fb.jpg", "a\x00b.jpg"])
