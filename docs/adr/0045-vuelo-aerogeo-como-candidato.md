@@ -1,6 +1,6 @@
 # ADR 0045 — Vuelo AeroGeo como candidato: la plataforma ingiere la salida `vuelo-ppk` por manifiesto y SHA-256
 
-- Estado: propuesto (el usuario aprobó la dirección y el contrato `aerogeo-flight-1` el 2026-12-17, decisión D-A1; el ADR se acepta cuando lo declare el usuario)
+- Estado: aceptado (2026-12-22, usuario; «Aprobar todo», decisión D-E5, reenviada por la sesión principal y registrada en el Encargo 23, R0). Dirección y contrato `aerogeo-flight-1` aprobados el 2026-12-17 (D-A1). «Aceptado» es decidido, no implementado: la fase 2 (visor) sigue pendiente de G1-T10 y de una ficha de diseño
 - Fecha: 2026-12-17
 - Origen: ficha Encargo 21 (`docs/ux/FICHA_E21_VUELO_AEROGEO.md`, Opus 5.5, 2026-12-17); decisión del usuario del 2026-12-17: el visor web de APP-INTERNA consume las salidas de AeroGeo mediante un ADR; APP-INTERNA no se construye sobre AeroGeo
 - Relación: cita ADR 0004 (marcos espaciales), 0032 (marcos por levantamiento), 0034 (AeroGeo como motor externo) y 0044 (ingesta por manifiesto, bloque `descargas`). Columnas y valores de AeroGeo: `docs/topo/VUELO_AEROGEO_COLUMNAS.md`
