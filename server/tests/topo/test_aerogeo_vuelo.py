@@ -645,3 +645,101 @@ def test_enlace_simbolico_que_sale_de_la_carpeta_se_rechaza(tmp_path):
     except OSError:
         pytest.skip("sin permiso para crear enlaces simbólicos")
     _rechaza(c, "ruta-insegura")
+
+
+# --- E22 Parte A: endurecer los patrones del contrato (D-E1, D-E2) ---------------------------------------------------
+def _doc_valido():
+    return copy.deepcopy(contratos.cargar_json(FIX_CONTRATO / "valido.json"))
+
+
+CASOS_ESQUEMA = {
+    "epoca_texto con salto final": (
+        lambda d: d["referencia"].__setitem__("epoca_texto", "2026.0000\n"),
+        "epoca_texto",
+    ),
+    "disparo con salto final": (lambda d: d["fotos"][0].__setitem__("disparo", "12\n"), "disparo"),
+    "foto con salto interno": (lambda d: d["fotos"][0].__setitem__("foto", "a\nb.jpg"), "foto"),
+    "foto con salto final": (lambda d: d["fotos"][0].__setitem__("foto", "a.jpg\n"), "foto"),
+    "foto con tabulación": (lambda d: d["fotos"][0].__setitem__("foto", "a\tb.jpg"), "foto"),
+    "foto con nulo": (lambda d: d["fotos"][0].__setitem__("foto", "a\x00b.jpg"), "foto"),
+    "ruta con salto final": (lambda d: d["archivos"][0].__setitem__("ruta", "fotos.csv\n"), "ruta"),
+    "ruta con salto interno": (lambda d: d["archivos"][0].__setitem__("ruta", "a\nb.csv"), "ruta"),
+}
+
+
+@pytest.mark.parametrize("caso", sorted(CASOS_ESQUEMA))
+def test_e22_el_esquema_rechaza_saltos_de_linea_y_controles(caso):
+    mutar, campo = CASOS_ESQUEMA[caso]
+    d = _doc_valido()
+    mutar(d)
+    errs = contratos.errores("aerogeo-flight-1", d)
+    assert any(campo in e for e in errs), (caso, errs)
+
+
+def test_e22_los_positivos_siguen_validos_sin_cambiar_bytes(tmp_path):
+    for nombre in ("valido.json", "sin_proyectada.json"):
+        assert (
+            contratos.errores("aerogeo-flight-1", contratos.cargar_json(FIX_CONTRATO / nombre))
+            == []
+        )
+    for nombre, datos in generador.documentos_de_contrato(tmp_path).items():
+        assert (FIX_CONTRATO / nombre).read_bytes() == datos
+
+
+def test_e22_paridad_el_worker_tambien_rechaza_cada_caso(tmp_path):
+    """Para cada caso negativo del esquema, el worker rechaza la misma entrada (por su propia validación)."""
+
+    def csv_con(campo, valor):
+        def mut(cab, filas):
+            filas[0][_col(cab, campo)] = valor
+
+        return mut
+
+    casos = {
+        "epoca_texto": dict(
+            manifiesto_fn=lambda m: m["referencia"].__setitem__("epoca", "2026.0000\n")
+        ),
+        "disparo": dict(csv_fn=csv_con("disparo", "12\n")),
+        "foto salto interno": dict(csv_fn=csv_con("foto", "a\nb.jpg")),
+        "foto salto final": dict(csv_fn=csv_con("foto", "a.jpg\n")),
+        "foto tabulación": dict(csv_fn=csv_con("foto", "a\tb.jpg")),
+        "foto nulo": dict(csv_fn=csv_con("foto", "a\x00b.jpg")),
+        "ruta final": dict(
+            manifiesto_fn=lambda m: m["archivos_salida"][0].__setitem__("ruta", "fotos.csv\n")
+        ),
+        "ruta interna": dict(
+            manifiesto_fn=lambda m: m["archivos_salida"][0].__setitem__("ruta", "a\nb.csv")
+        ),
+    }
+    for i, (_nombre, kw) in enumerate(casos.items()):
+        with pytest.raises(av.ErrorVuelo):
+            _ingerir(_variante(tmp_path, nombre=f"p{i}", **kw))
+
+
+@pytest.mark.parametrize("valor", ["a\nb.jpg", "a.jpg\n", "a\tb.jpg", "a\x1fb.jpg", "a\x00b.jpg"])
+def test_e22_foto_con_caracteres_de_control_se_rechaza_con_codigo_estable(tmp_path, valor):
+    def mut(cab, filas):
+        filas[0][_col(cab, "foto")] = valor
+
+    _rechaza(_variante(tmp_path, csv_fn=mut), "texto-con-control")
+
+
+def _patrones(nodo):
+    if isinstance(nodo, dict):
+        for k, v in nodo.items():
+            if k == "pattern" and isinstance(v, str):
+                yield v
+            else:
+                yield from _patrones(v)
+    elif isinstance(nodo, list):
+        for v in nodo:
+            yield from _patrones(v)
+
+
+def test_e22_meta_todo_patron_que_termina_en_dolar_excluye_el_salto_final():
+    """`$` calza antes de un `\\n` final: cada patrón del contrato que cierra con `$` debe cerrar con `(?!\\n)$`."""
+    patrones = list(_patrones(contratos.esquema("aerogeo-flight-1")))
+    assert len(patrones) >= 4
+    for p in patrones:
+        if p.endswith("$"):
+            assert p.endswith("(?!\\n)$"), p

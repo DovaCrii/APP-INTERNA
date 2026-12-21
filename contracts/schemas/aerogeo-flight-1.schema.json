@@ -46,7 +46,7 @@
         "type": "object", "additionalProperties": false,
         "required": ["ruta", "tamano_bytes", "sha256", "leido"],
         "properties": {
-          "ruta": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*\\\\)(?!.*:)(?!(.*/)?\\.\\.(/|$)).+$" },
+          "ruta": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*\\\\)(?!.*:)(?!(.*/)?\\.\\.(/|$))[^\\x00-\\x1f]+(?!\\n)$" },
           "tamano_bytes": { "type": "integer", "minimum": 0 },
           "sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" },
           "leido": { "type": "boolean", "description": "true solo para `fotos.csv`; el resto se registra por SHA sin leerlo (D-A3)." }
@@ -59,7 +59,7 @@
       "properties": {
         "marco": { "type": "string", "minLength": 1 },
         "realizacion": { "type": "string", "minLength": 1 },
-        "epoca_texto": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{4}$", "description": "Época tal como la declara AeroGeo (año decimal, 4 decimales)." },
+        "epoca_texto": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{4}(?!\\n)$", "description": "Época tal como la declara AeroGeo (año decimal, 4 decimales)." },
         "crs_geografico": {
           "type": "object", "additionalProperties": false, "required": ["epsg"],
           "properties": { "epsg": { "type": "integer", "minimum": 1024 } }
@@ -97,8 +97,8 @@
         "type": "object", "additionalProperties": false,
         "required": ["foto", "disparo", "este_m", "norte_m", "altura_m", "calidad", "calidad_listada"],
         "properties": {
-          "foto": { "type": "string", "minLength": 1, "pattern": "^[^/\\\\]+$", "description": "Nombre real del archivo de la foto." },
-          "disparo": { "type": "string", "pattern": "^[0-9]+$" },
+          "foto": { "type": "string", "minLength": 1, "pattern": "^[^/\\\\\\x00-\\x1f]+(?!\\n)$", "description": "Nombre real del archivo de la foto." },
+          "disparo": { "type": "string", "pattern": "^[0-9]+(?!\\n)$" },
           "este_m": { "type": ["number", "null"], "description": "null en una foto sin posición o sin entrega proyectada; nunca un valor inventado." },
           "norte_m": { "type": ["number", "null"] },
           "altura_m": { "type": ["number", "null"], "description": "En el tipo de altura del documento (`referencia.altura`); sin conversión." },

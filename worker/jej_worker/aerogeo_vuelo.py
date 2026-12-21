@@ -286,6 +286,8 @@ def _fotos(
                 "csv-ilegible", "fila de fotos.csv con distinto número de celdas que la cabecera"
             )
         nombre = fila["foto"]
+        if any(ord(c) < 32 for c in nombre):
+            raise _error("texto-con-control", "el nombre de la foto trae caracteres de control")
         if not nombre or re.search(r"[\\/]", nombre) or nombre in vistas:
             raise _error("foto-invalida", f"nombre de foto vacío, con ruta o repetido: {nombre!r}")
         vistas.add(nombre)
