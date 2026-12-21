@@ -33,7 +33,7 @@ Reglas de formato [H]:
 - Una foto sin posición no trae `este_m` ni `norte_m` (`escribir.py:161-164`).
 - `epsg_proyectado` es constante e igual al `epsg` declarado (`escribir.py:159-160`).
 - El orden de las 29 columnas es una convención de AeroGeo; un lector por nombre no depende de él (`escribir.py:70-72`). APP-INTERNA lee por nombre.
-- `tipo_altura` ∈ {`elipsoidal`, `ortométrica`, `no declarada`} (`crs/referencia_altura.py:14-15, 26, 54-68`).
+- `tipo_altura` ∈ {`elipsoidal`, `ortométrica`, `no declarada`} (`crs/referencia_altura.py:14-15, 26-27, 54-68`).
 
 ## 2. Qué no está en este documento
 - NV: el contenido de `vuelo.gpkg` y de `fotos.geojson` (D-A3: solo SHA).

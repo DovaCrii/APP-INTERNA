@@ -79,7 +79,7 @@ PATRONES_CALIDAD = (
 
 _METROS = re.compile(r"-?(?:0|[1-9][0-9]*)\.[0-9]{4}")
 _DISPARO = re.compile(r"[0-9]+")
-_SHA = re.compile(r"^[0-9a-f]{64}$")
+_SHA = re.compile(r"[0-9a-f]{64}")
 
 QUE_NO_DEMUESTRA_VUELO = (
     *QUE_NO_DEMUESTRA,
@@ -128,7 +128,7 @@ def _tipo_altura(altura: object) -> str:
         return "elipsoidal"
     if altura == "no declarada":
         return "no declarada"
-    if isinstance(altura, str) and re.match(r"^ortométrica \([^()\s][^()]*\)$", altura):
+    if isinstance(altura, str) and re.fullmatch(r"ortométrica \([^()\s][^()]*\)", altura):
         return "ortométrica"
     raise _error(
         "altura-no-reconocida",
@@ -172,14 +172,21 @@ def _archivos(doc: dict, carpeta: Path) -> tuple[list[dict], bytes]:
         raise _error("manifiesto-incompleto", "archivos_salida vacío")
     registro: list[dict] = []
     csv_bytes: bytes | None = None
+    vistas: set[str] = set()
+    raiz = carpeta.resolve()
     for a in doc["archivos_salida"]:
-        if not isinstance(a, dict) or not _SHA.match(str(a.get("sha256") or "")):
+        if not isinstance(a, dict) or not _SHA.fullmatch(str(a.get("sha256") or "")):
             raise _error("sha-mal-formado", "archivos_salida con sha256 mal formado")
         try:
             ruta = _ruta_segura(str(a.get("ruta")))
         except ErrorIngesta as e:
             raise _error("ruta-insegura", str(e)) from e
+        if ruta in vistas:
+            raise _error("ruta-repetida", f"{ruta}: aparece más de una vez en archivos_salida")
+        vistas.add(ruta)
         f = carpeta / ruta
+        if f.is_file() and not f.resolve().is_relative_to(raiz):
+            raise _error("ruta-insegura", f"{ruta}: resuelve fuera de la carpeta de salida")
         if not f.is_file():
             raise _error("archivo-ausente", f"{ruta}: listado en el manifiesto y ausente")
         datos = f.read_bytes()
@@ -269,6 +276,7 @@ def _fotos(
         "marco": referencia["marco"],
         "realizacion": referencia["realizacion"],
         "epsg_geografico": str(referencia["crs_geografico"]["epsg"]),
+        "epoca": referencia["epoca_texto"],
     }
     fotos: list[dict] = []
     vistas: set[str] = set()
@@ -392,6 +400,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--tipo", default="ARBOL", choices=("ARBOL", "WHEEL"))
     p.add_argument("--salida", type=Path, help="archivo JSON de salida (por omisión, stdout)")
     a = p.parse_args(argv)
+    if a.salida and a.salida.exists():
+        print(
+            f"RECHAZADO: salida-existe: {a.salida} ya existe (no se sobrescribe)", file=sys.stderr
+        )
+        return 1
     try:
         doc = ingerir_vuelo(
             a.carpeta, procedencia={"tipo": a.tipo, "version": a.version, "sha256": a.sha256}

@@ -483,7 +483,7 @@ def test_cli_escribe_el_documento_y_rechaza_con_codigo_de_salida(tmp_path, capsy
         contratos.errores("aerogeo-flight-1", json.loads(salida.read_text(encoding="utf-8"))) == []
     )
     malo = _variante(tmp_path, manifiesto_fn=lambda m: m.__setitem__("herramienta", "x"))
-    assert av.main([str(malo), *args[1:]]) == 1
+    assert av.main([str(malo), *args[1:5]]) == 1
     assert "herramienta-no-admitida" in capsys.readouterr().err
 
 
@@ -509,3 +509,139 @@ def test_contrato_rechaza_documentos_mal_formados(mutar):
     d = contratos.cargar_json(FIX_CONTRATO / "valido.json")
     mutar(d)
     assert contratos.errores("aerogeo-flight-1", d)
+
+
+# --- Hallazgos del reviewer (ramas de rechazo sin prueba) ---------------------------------------------------------
+def test_epoca_de_la_fila_distinta_del_manifiesto_se_rechaza(tmp_path):
+    def mut(cab, filas):
+        filas[0][_col(cab, "epoca")] = "2001.0000"
+
+    _rechaza(_variante(tmp_path, csv_fn=mut), "referencia-no-coincide")
+
+
+def test_rutas_repetidas_en_archivos_salida_se_rechazan(tmp_path):
+    def mut(m):
+        m["archivos_salida"].append(copy.deepcopy(m["archivos_salida"][0]))
+
+    _rechaza(_variante(tmp_path, manifiesto_fn=mut), "ruta-repetida")
+
+
+def test_cabeceras_duplicadas_filas_cortas_y_csv_sin_filas_se_rechazan(tmp_path):
+    _rechaza(
+        _variante(tmp_path, csv_fn=lambda cab, f: ([*cab, "foto"], [[*x, "z"] for x in f])),
+        "csv-ilegible",
+    )
+    _rechaza(
+        _variante(tmp_path, csv_fn=lambda cab, f: (cab, [f[0][:-3], *f[1:]]), nombre="c"),
+        "csv-ilegible",
+    )
+    _rechaza(_variante(tmp_path, csv_fn=lambda cab, f: (cab, []), nombre="s"), "csv-ilegible")
+
+
+def test_csv_que_no_es_utf8_se_rechaza(tmp_path):
+    c = _variante(tmp_path)
+    (c / "fotos.csv").write_bytes(b"foto,disparo\n\xff\xfe,1\n")
+    _resellar(c)
+    _rechaza(c, "csv-ilegible")
+
+
+def test_manifiesto_ilegible_ausente_o_incompleto(tmp_path):
+    c = _variante(tmp_path, nombre="a")
+    (c / "manifiesto.json").write_text("no es json", encoding="utf-8")
+    _rechaza(c, "manifiesto-ilegible")
+    c = _variante(tmp_path, nombre="b")
+    (c / "manifiesto.json").unlink()
+    _rechaza(c, "manifiesto-ausente")
+    _rechaza(
+        _variante(tmp_path, manifiesto_fn=lambda m: m.pop("archivos_salida"), nombre="d"),
+        "manifiesto-incompleto",
+    )
+
+
+def test_sha_mal_formado_o_con_salto_de_linea_se_rechaza(tmp_path):
+    for i, valor in enumerate(["xyz", "a" * 64 + "\n", ""]):
+        _rechaza(
+            _variante(
+                tmp_path,
+                manifiesto_fn=lambda m, v=valor: m["archivos_salida"][0].__setitem__("sha256", v),
+                nombre=f"h{i}",
+            ),
+            "sha-mal-formado",
+        )
+
+
+def test_referencia_incompleta_entrega_invalida_y_altura_no_reconocida(tmp_path):
+    _rechaza(
+        _variante(tmp_path, manifiesto_fn=lambda m: m["referencia"].pop("marco"), nombre="a"),
+        "referencia-incompleta",
+    )
+    _rechaza(
+        _variante(tmp_path, manifiesto_fn=lambda m: m.__setitem__("referencia", None), nombre="b"),
+        "referencia-incompleta",
+    )
+    _rechaza(
+        _variante(
+            tmp_path,
+            manifiesto_fn=lambda m: m["referencia"].__setitem__("altura", "msnm"),
+            nombre="c",
+        ),
+        "altura-no-reconocida",
+    )
+    _rechaza(
+        _variante(
+            tmp_path,
+            manifiesto_fn=lambda m: m["referencia"].__setitem__("altura", "ortométrica (X)\n"),
+            nombre="d",
+        ),
+        "altura-no-reconocida",
+    )
+    _rechaza(
+        _variante(
+            tmp_path,
+            manifiesto_fn=lambda m: m["referencia"]["entrega_proyectada"].__setitem__(
+                "epsg", "990002"
+            ),
+            nombre="e",
+        ),
+        "entrega-proyectada-invalida",
+    )
+    _rechaza(
+        _variante(
+            tmp_path,
+            manifiesto_fn=lambda m: m["referencia"]["entrega_proyectada"].__setitem__(
+                "columnas", ["x"]
+            ),
+            nombre="f",
+        ),
+        "entrega-proyectada-invalida",
+    )
+
+
+def test_disparo_no_entero_se_rechaza(tmp_path):
+    for i, valor in enumerate(["a", "1.5", "-1", ""]):
+        _rechaza(
+            _variante(
+                tmp_path, csv_fn=lambda cab, f, v=valor: f[0].__setitem__(1, v), nombre=f"d{i}"
+            ),
+            "numero-invalido",
+        )
+
+
+def test_el_cli_no_sobrescribe_una_salida_existente(tmp_path, capsys):
+    salida = tmp_path / "doc.json"
+    salida.write_text("previo", encoding="utf-8")
+    args = [str(FX), "--version", "0.0.0-fixture", "--sha256", "ab" * 32, "--salida", str(salida)]
+    assert av.main(args) == 1 and salida.read_text(encoding="utf-8") == "previo"
+    assert "salida-existe" in capsys.readouterr().err
+
+
+def test_enlace_simbolico_que_sale_de_la_carpeta_se_rechaza(tmp_path):
+    c = _variante(tmp_path)
+    fuera = tmp_path / "fuera.gpkg"
+    fuera.write_bytes((c / "vuelo.gpkg").read_bytes())
+    (c / "vuelo.gpkg").unlink()
+    try:
+        (c / "vuelo.gpkg").symlink_to(fuera)
+    except OSError:
+        pytest.skip("sin permiso para crear enlaces simbólicos")
+    _rechaza(c, "ruta-insegura")
