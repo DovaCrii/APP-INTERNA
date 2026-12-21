@@ -9,7 +9,13 @@ from jej_kernel import contratos
 G = contratos.DIR_FIXTURES / "georref"
 POS = sorted(G.glob("marco_*_fx.json"))
 NEG = contratos.cargar_json(G / "negativos_marco.json")
-EPSG_FIXTURE = {987654, 987655}  # códigos sintéticos que NO existen en el registro EPSG
+EPSG_FIXTURE = {
+    987654,
+    987655,
+    990001,
+    990002,
+    990003,
+}  # sintéticos que NO existen en el registro EPSG (990001-3: E21)
 
 
 def test_hay_seis_positivos_y_al_menos_cuatro_negativos():

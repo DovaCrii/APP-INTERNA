@@ -1,0 +1,37 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "foto": "FX_0001.JPG",
+        "disparo": "1"
+      },
+      "geometry": null
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "foto": "FX_0002.JPG",
+        "disparo": "2"
+      },
+      "geometry": null
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "foto": "FX_0003.JPG",
+        "disparo": "3"
+      },
+      "geometry": null
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "foto": "FX_0004.JPG",
+        "disparo": "4"
+      },
+      "geometry": null
+    }
+  ]
+}

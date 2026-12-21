@@ -1,0 +1,92 @@
+{
+  "esquema": "aerogeo/manifiesto@1",
+  "id_trabajo": "FX-VUELO-1",
+  "herramienta": "vuelo-ppk",
+  "version": "0.0.0-fixture",
+  "versiones": {
+    "aerogeo": "0.0.0-fixture"
+  },
+  "inicio": "2026-01-01T00:00:00Z",
+  "fin": "2026-01-01T00:01:00Z",
+  "parametros": {},
+  "entradas": [
+    {
+      "rol": "rover",
+      "ruta": "rover.obs",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "huella": "sha256",
+      "detalle": {}
+    }
+  ],
+  "referencia": {
+    "marco": "FIXTURE-MARCO",
+    "realizacion": "FIXTURE realizacion",
+    "epoca": 2000.0,
+    "epsg_geografico": 990001,
+    "origen": "base_declarada",
+    "altura": "ortométrica (FIXTURE-GEOIDE)",
+    "modelo_geoide": "FIXTURE-GEOIDE",
+    "altura_unidad": "m",
+    "entrega_proyectada": {
+      "epsg": 990002,
+      "nombre": "FIXTURE proyectado",
+      "realizacion": "FIXTURE realizacion",
+      "epsg_geografico": 990001,
+      "via": "conversion",
+      "columnas": [
+        "este_m",
+        "norte_m",
+        "epsg_proyectado"
+      ],
+      "archivos": [
+        "fotos.csv",
+        "vuelo.gpkg:fotos",
+        "vuelo.gpkg:trayectoria"
+      ],
+      "altura": "ortométrica (FIXTURE-GEOIDE)",
+      "epsg_vertical": 990003
+    }
+  },
+  "escala_tiempo": null,
+  "altura_antena": null,
+  "confirmaciones": [],
+  "externos": [],
+  "productos": [],
+  "resumen": {},
+  "salidas": [
+    "manifiesto.json",
+    "fotos.csv",
+    "fotos.geojson",
+    "hallazgos.json",
+    "vuelo.gpkg"
+  ],
+  "archivos_salida": [
+    {
+      "ruta": "fotos.csv",
+      "bytes": 1300,
+      "sha256": "408e5504fd07954483c95793e4f302d7d194358079f446db4a53cdc73f946783",
+      "verificado_por": "FIXTURE: relectura"
+    },
+    {
+      "ruta": "fotos.geojson",
+      "bytes": 638,
+      "sha256": "b7c0e133c7b48a6950491374492199db0c7527749b26cd250cd9e75ea3a0f7a1",
+      "verificado_por": "FIXTURE: relectura"
+    },
+    {
+      "ruta": "hallazgos.json",
+      "bytes": 123,
+      "sha256": "60043800bab34b76983e2db099ceb17e84eb5d91b51080c92b897cd115c965b2",
+      "verificado_por": "FIXTURE: relectura"
+    },
+    {
+      "ruta": "vuelo.gpkg",
+      "bytes": 57,
+      "sha256": "34d344e2cd2fe2c77481c3905d67c9339444a4f2efd2c7c76a0cf8f1210945b8",
+      "verificado_por": "FIXTURE: relectura"
+    }
+  ],
+  "estado": "ok",
+  "motivo": null,
+  "codigo_motivo": null
+}
