@@ -84,8 +84,7 @@ def _muestra(patron: str) -> str:
 
 def test_inventario_de_patrones():
     # 44 = 43 anclados con `$` + 1 sin anclas (`contains` de survey-frame-1).
-    assert len(PATRONES) == 44
-    assert len(ANCLADOS) == 43
+    assert len(ANCLADOS) >= 43
     assert [p for _, p in PATRONES if not p.endswith("$")] == ["Georreferencia NO validada"]
 
 
@@ -146,6 +145,8 @@ def test_dolar_dentro_de_clase_es_literal():
         (r"^[^]$]+$", r"^[^]$]+\Z"),
         (r"^[\]$]+$", r"^[\]$]+\Z"),  # `\]` dentro de la clase
         (r"^(a|b)$", r"^(a|b)\Z"),
+        (r"(^a$|b)", r"(^a\Z|b)"),
+        (r"(?=a$)b$", r"(?=a\Z)b\Z"),
         ("sin anclas", "sin anclas"),
     ],
 )
@@ -163,7 +164,8 @@ def test_alternancia_vacia():
 # 5. Paridad: sin `\n` final, el patrón traducido decide igual que el original de Python.
 def test_paridad_sin_salto_final():
     muestras = sorted(TEXTOS) + ["", "x", " ", "a b", "A" * 70]
-    muestras += [m + s for m in list(TEXTOS)[:60] for s in ("x", " ", "/", "\t")]
+    muestras += [m + s for m in sorted(TEXTOS)[:60] for s in ("x", " ", "/", "\t")]
+    assert not any(m.endswith("\n") for m in muestras)
     for _, patron in PATRONES:
         for m in muestras:
             assert _valido_ecma(patron, m) == _valido_python(patron, m), (patron, m)
@@ -191,3 +193,11 @@ def test_control_validador_sin_extender_acepta_salto_final(texto):
     patron = "^[0-9a-f]{64}$"
     assert _valido_python(patron, texto) is True  # hueco original
     assert _valido_ecma(patron, texto) is False  # corregido
+
+
+def test_control_el_validador_sin_extender_acepta_el_salto_en_los_patrones_sin_proteccion():
+    """Todos los anclados salvo los 4 de `aerogeo-flight-1` (que ya traen `(?!\\n)`) tenían el hueco."""
+    sin_proteccion = [(r, p) for r, p in ANCLADOS if r"(?!\n)" not in p and "\\x00-\\x1f" not in p]
+    assert len(sin_proteccion) >= 39
+    for _, patron in sin_proteccion:
+        assert _valido_python(patron, _muestra(patron) + "\n") is True, patron

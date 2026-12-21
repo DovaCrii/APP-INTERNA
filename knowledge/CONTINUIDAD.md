@@ -19,7 +19,8 @@ Registro vivo para retomar el trabajo; lo mantiene la skill `continuidad-de-proc
 | B4 cadena T02 a RINEX de base (AeroGeo) | **en espera** | AeroGeo | depende de D-7 y D-9 |
 
 ## Ramas y PR
-- `main` en `950f648` [H: `git rev-parse origin/main` tras fetch]. Sin PR abiertos [H: `gh pr list --state open` vacío].
+- Rama local sin subir: `encargo-23-patrones-ecma` (desde `c9ce80b`; validador ECMA y registro de decisiones). Subir y abrir PR solo con autorización del usuario.
+- `main` en `c9ce80b` desde el PR 33 (antes `950f648`) [H: `git rev-parse origin/main` tras fetch]. Sin PR abiertos [H: `gh pr list --state open` vacío].
 - Rama local sin subir: `docs-continuidad-e2e` (base `950f648`; worktree `APP-INTERNA-wt/continuidad-e2e`; solo `docs/PROTOCOLO_E2E.md` y este archivo). Subir y abrir PR solo con autorización del usuario.
 - Falla E2E registrada: run `49607142579` (PR 29), `v2-corte.spec.ts:113`, clasificación PROVISIONAL «intermitente probable [E], no probada»; el reintento pasó. Si repite sin cambios de código: candidata a `@inestable` (ficha y autorización). Run `49603551544`: `verificar` falló en setup-pixi (infraestructura).
 - Fusionadas con su worktree sin retirar [H: `git branch --merged origin/main`]: `encargo-20-gnss-descargas` (`APP-INTERNA-higiene`), `docs-skill-bloques`, `docs-continuidad-estado`, `docs-claude-config`, `docs-continuidad-contexto`, y las de `-wt/`: `adr`, `v3`, `mvp`, `topo`, `topo-ui`, `gestion`, `perfil`, `hard`, `flaky`. El retiro necesita autorización del usuario, uno por uno.
