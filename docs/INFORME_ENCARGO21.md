@@ -14,7 +14,7 @@ D-A1 a D-A4 aprobadas el 2026-12-17 («Aprobar las cuatro»): ADR 0045 y contrat
 | `pixi run test` (Vitest) | verde | **693** en 32 archivos | la primera corrida falló por entorno (`npm ci` interrumpido: «vitest no se reconoce»); repetida con `pixi run test-ts`, verde. No se cambió código del visor |
 | `pixi run e2e` | verde | 2 pasan, 7 omitidas | |
 | `pixi run build-visor` | verde | | |
-| `pixi run e2e-visor` | ver «Estado de e2e-visor» | | la ficha no lo exige (no se toca el visor); la skill `verificar-cambios` sí, por tocar `contracts/` y `scripts/` |
+| `pixi run e2e-visor` | verde | **389 pasan** (12,3 min) | `git status` limpio después (sin fixtures cambiados). La ficha no lo exige (no se toca el visor); la skill `verificar-cambios` sí, por tocar `contracts/` y `scripts/` |
 
 Línea base de `knowledge/ESTADO.md`: 1321 pytest / 693 Vitest / 2 e2e Django (2026-12-15, Windows). Hoy 1476 pytest: el aumento es la suma del trabajo fusionado desde esa medida más las pruebas de este encargo; no se desglosó (NV). El conteo de esquemas pasó de 28 a 29 (`test_contratos.py`). Vitest sin baja.
 
@@ -68,6 +68,3 @@ Ninguna transformación: E, N y H son los declarados por AeroGeo, en metros floa
 - Un texto de calidad nuevo de AeroGeo se rechaza hasta decidirlo; versiones de AeroGeo posteriores: NV.
 - `lat`/`lon` no se copian al documento (la ficha pide E, N y H); con `SIN_ENTREGA_PROYECTADA` el documento solo trae la altura.
 - El ADR 0045 sigue «propuesto»; el contrato nuevo y el campo `calidad_listada` quedan sujetos a esa aceptación.
-
-## Estado de e2e-visor
-EN CURSO al escribir este informe (ver actualización al pie).
