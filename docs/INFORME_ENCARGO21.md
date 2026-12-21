@@ -55,7 +55,7 @@ Veredicto: apto con observaciones. Hallazgos y destino:
 | Media | ramas de rechazo sin prueba | 10 pruebas nuevas (cabeceras duplicadas, filas cortas, CSV vacío, no UTF-8, manifiesto ilegible o incompleto, SHA mal formado, referencia incompleta, entrega inválida, altura no reconocida, disparo no entero) |
 | Baja | `$` sin `fullmatch` en `_SHA` y en la altura | corregido |
 | Baja | enlace simbólico fuera de la carpeta y `--salida` existente | corregido (`resolve()` y rechazo de salida existente); la prueba del enlace se omite si el SO no permite crearlo |
-| Baja | patrones `^…$` de `epoca_texto` y `disparo` en el esquema aceptan `\n` final | **no corregido**: el esquema está aprobado y el worker ya valida con `fullmatch`; queda como hueco conocido |
+| Baja | patrones `^…$` de `epoca_texto` y `disparo` en el esquema aceptan `\n` final | **cerrado en el Encargo 22, Parte A** (ver «Encargo 22, Parte A»); además `foto` y `ruta` |
 | Baja | deriva de 1 a 2 líneas en citas de AeroGeo | corregida la de `referencia_altura.py`; las demás coinciden por contenido |
 
 ## Efecto sobre coordenadas, unidades y precisión
@@ -67,4 +67,13 @@ Ninguna transformación: E, N y H son los declarados por AeroGeo, en metros floa
 - No se valida EPSG ni geometría: la compatibilidad es solo por igualdad declarada.
 - Un texto de calidad nuevo de AeroGeo se rechaza hasta decidirlo; versiones de AeroGeo posteriores: NV.
 - `lat`/`lon` no se copian al documento (la ficha pide E, N y H); con `SIN_ENTREGA_PROYECTADA` el documento solo trae la altura.
+- Hueco residual, fuera de este contrato: los patrones de `common-1` (`sha256`, `id`) que `aerogeo-flight-1` referencia con `$ref` siguen aceptando un `\n` final en `origen.manifiesto_sha256`, `archivos[].sha256`, `procedencia.sha256` e `id` (medido; el worker valida estos campos por igualdad o con `fullmatch`). Corresponde al encargo de auditoría de patrones (D-E4), contrato por contrato.
 - El ADR 0045 sigue «propuesto»; el contrato nuevo y el campo `calidad_listada` quedan sujetos a esa aceptación.
+
+## Encargo 22, Parte A: endurecer los patrones de `aerogeo-flight-1` (dentro del PR 33)
+Ficha: Opus 5.5, 2026-12-21 (`APP-INTERNA_ficha_E22.md`, secciones 4 y 8). Decisiones del usuario, 2026-12-21, reenviadas por la sesión principal: **D-E1** la corrección va dentro del PR 33 como commits nuevos, sin otro PR; **D-E2** el diff exacto de los 4 patrones queda aprobado (cambio en `contracts/`). El diff aplicado es textualmente el de la ficha (`ruta`, `epoca_texto`, `foto`, `disparo`: `(?!\n)` antes del `$` final y `\x00-\x1f` excluidos donde hay texto libre).
+- **Worker:** `foto` con caracteres de control (`\x00-\x1f`) se rechaza con el código estable `texto-con-control` (antes un CSV entre comillas podía traer un `\n` interno).
+- **Pruebas** (`test_aerogeo_vuelo.py`): 8 negativos del esquema (`epoca_texto` y `disparo` con `\n`, `foto` con `\n` interno o final, tabulación y nulo, `ruta` con `\n` final e interno); los dos fixtures siguen válidos y sin cambiar bytes; paridad (en los 8 casos el worker también rechaza); 5 casos de `texto-con-control`; meta-prueba: todo `pattern` del contrato que termina en `$` termina en `(?!\n)$`.
+- **Efecto sobre coordenadas, unidades y precisión:** ninguno; solo restringe texto.
+- **Límite que queda:** los patrones de `common-1` referenciados (ver «Límites»). No se tocó `common-1`.
+
