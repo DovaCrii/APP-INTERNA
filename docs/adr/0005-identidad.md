@@ -21,3 +21,6 @@ depende del orden de exportación (`visor_3D_README.md` §3.1). Eso no sirve par
 
 ## Consecuencias
 Las tareas, incidencias y vínculos 4D se anclan a `jej_id`, no al nombre de malla. Los cambios de versión se pueden comparar (C1).
+
+## Dialecto de expresiones regulares (enmienda, Encargo 23, 2026-12-22)
+Los `pattern` de `contracts/schemas` siguen ECMA-262, el dialecto que declara JSON Schema 2020-12: sin el flag `m`, `$` es el fin absoluto del texto. El `re` de Python calza `$` también antes de un `\n` final. Por eso el validador de Python (`server/jej_kernel/contratos.py`) emula ECMA-262: antes de compilar, convierte en `\Z` cada `$` de ancla (fuera de una clase `[...]` y sin escapar). Los esquemas no cambian y el contrato sigue en `/1`. Efecto: un texto con `\n` final ya no cumple `sha256`, `id` ni los demás patrones anclados. Fuera de alcance: otras diferencias de dialecto (`\d`, `\w`, Unicode); los patrones usan clases explícitas. Pruebas: `server/tests/kernel/test_patrones_ecma.py`. Fuente: `docs/ux/FICHA_E23_PATRONES_ECMA.md`.
