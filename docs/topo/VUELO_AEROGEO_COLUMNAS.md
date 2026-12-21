@@ -60,4 +60,4 @@ La celda es `FotoSincronizada.calidad` (`sync.py:164-172`): primero `calidad_tex
 - `código <q>`: `q` fuera de `CALIDADES` (`sync.py:172`).
 - Celda vacía: `q` nulo (`sync.py:172`).
 
-La ficha E21 supone una lista cerrada; el código de AeroGeo tiene 9 textos fijos y 2 formas paramétricas. El tratamiento de las formas abiertas es una decisión de diseño pendiente (ver informe del encargo).
+La ficha E21 suponía una lista cerrada; el código de AeroGeo tiene 9 textos fijos y 2 formas paramétricas. Tratamiento decidido por el usuario (D-A5, 2026-12-17/21): los 9 fijos se aceptan (`calidad_listada` = true); las 2 formas, solo por patrón exacto (`calidad_listada` = false); cualquier otro texto se rechaza; la celda vacía se rechaza con posición y se acepta sin posición.

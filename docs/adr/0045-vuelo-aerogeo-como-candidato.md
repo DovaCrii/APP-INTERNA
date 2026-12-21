@@ -35,4 +35,4 @@ Marcas: [H] verificado leyendo el archivo citado; [S] suposición; NV no verific
 
 ## Lo que NO está verificado (NV)
 - Que un vuelo real de AeroGeo se ingiera: no se probó contra datos reales en esta fase.
-- El tratamiento de los textos abiertos de `calidad` (`código <n>`, `no reconocida (código <n>)`): decisión pendiente del planificador (ver informe del encargo).
+- La lista de calidad de AeroGeo no es cerrada: decisión D-A5 (usuario, 2026-12-17/21): 9 textos fijos aceptados, 2 formas abiertas solo por patrón exacto, todo lo demás rechazado; `calidad_listada` distingue los fijos. Que AeroGeo no agregue textos nuevos en versiones futuras: NV (un texto nuevo se rechaza hasta decidirlo).

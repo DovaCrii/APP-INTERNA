@@ -9,6 +9,7 @@
 > | D-A2 | Aprobada: salida sin entrega proyectada se acepta con estado `SIN_ENTREGA_PROYECTADA`. |
 > | D-A3 | Aprobada: `vuelo.gpkg` y `fotos.geojson` solo por SHA, sin leerlos. |
 > | D-A4 | Aprobada: sin modelo Django en la fase 1. |
+> | D-A5 | Aprobada (usuario, 2026-12-17; confirmada 2026-12-21): calidad (control negativo 6) por patrón. Ver «Decisión D-A5» al final. |
 >
 > Decisión adicional del usuario (2026-12-17): el visor web de APP-INTERNA consume las salidas de AeroGeo mediante un ADR; APP-INTERNA no se construye sobre AeroGeo.
 
@@ -112,3 +113,12 @@ Revisión con el subagente `reviewer` contra esta ficha. Prueba local opcional c
 - Actualizar `knowledge/ESTADO.md` y `knowledge/CONTINUIDAD.md`.
 - Un PR, y solo con autorización explícita en el chat.
 - Si el usuario aprueba, Sonnet guarda esta ficha en `docs/ux/FICHA_E21_VUELO_AEROGEO.md`, la convención de las fichas existentes [S].
+
+## Decisión D-A5 (agregada tras T1; usuario, 2026-12-17, confirmada el 2026-12-21)
+La «lista cerrada» de calidad de la sección 7, control 6, resultó no ser cerrada en AeroGeo (`docs/topo/VUELO_AEROGEO_COLUMNAS.md` §3). Decisión:
+1. Aceptar los 9 textos fijos de AeroGeo tal cual.
+2. Aceptar las 2 formas abiertas solo por patrón exacto: `^código (0|[1-9][0-9]*)$` y `^no reconocida \(código (0|[1-9][0-9]*)\)$`.
+3. Rechazar cualquier otro texto.
+4. Celda vacía: rechazada en una foto con posición; aceptada en una foto sin posición.
+5. Campo nuevo `calidad_listada` (booleano, obligatorio) en cada foto de `aerogeo-flight-1`: `true` solo para los 9 textos fijos. Va dentro del contrato aprobado en D-A1.
+6. Pruebas: positivas con «código 7» y «no reconocida (código 3)»; negativas con «código -1», «código 7a», «Fija», «código  7» (doble espacio) y vacía con posición.

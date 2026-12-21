@@ -95,14 +95,15 @@
       "type": "array",
       "items": {
         "type": "object", "additionalProperties": false,
-        "required": ["foto", "disparo", "este_m", "norte_m", "altura_m", "calidad"],
+        "required": ["foto", "disparo", "este_m", "norte_m", "altura_m", "calidad", "calidad_listada"],
         "properties": {
           "foto": { "type": "string", "minLength": 1, "pattern": "^[^/\\\\]+$", "description": "Nombre real del archivo de la foto." },
           "disparo": { "type": "string", "pattern": "^[0-9]+$" },
           "este_m": { "type": ["number", "null"], "description": "null en una foto sin posición o sin entrega proyectada; nunca un valor inventado." },
           "norte_m": { "type": ["number", "null"] },
           "altura_m": { "type": ["number", "null"], "description": "En el tipo de altura del documento (`referencia.altura`); sin conversión." },
-          "calidad": { "type": "string", "description": "Texto de calidad tal como lo escribe AeroGeo; vacío en una foto sin posición." }
+          "calidad": { "type": "string", "description": "Texto de calidad tal como lo escribe AeroGeo; vacío en una foto sin posición." },
+          "calidad_listada": { "type": "boolean", "description": "D-A5: true solo si `calidad` es uno de los 9 textos fijos de AeroGeo; false en las formas abiertas (`código <n>`, `no reconocida (código <n>)`) y en la celda vacía de una foto sin posición." }
         }
       }
     },

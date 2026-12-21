@@ -292,6 +292,7 @@ def test_control_4_tipo_altura_o_geoide_distintos_de_la_referencia_se_rechazan(
         ("altura_m", "100,1235"),
         ("altura_m", "-0.0000"),
         ("este_m", "nan"),
+        ("este_m", "500000.1235\n"),
     ],
 )
 def test_control_5_numeros_mal_formados_se_rechazan(tmp_path, columna, valor):
@@ -313,10 +314,27 @@ def test_control_5c_solo_una_de_las_dos_celdas_vacia_es_inconsistente(tmp_path):
     _rechaza(_variante(tmp_path, csv_fn=mut), "posicion-inconsistente")
 
 
-# 6. calidad
+# 6. calidad (D-A5)
 @pytest.mark.parametrize(
     "calidad",
-    ["", "buena", "Fija", "FIJA", "fija ", "código", "código -1", "código x", "no reconocida"],
+    [
+        "",  # vacía en una foto con posición
+        "código -1",
+        "código 7a",
+        "Fija",
+        "FIJA",
+        "fija ",
+        "código  7",
+        "código 07",
+        "código",
+        "código x",
+        "código 7\n",
+        "no reconocida",
+        "no reconocida (código -1)",
+        "no reconocida (código 3a)",
+        "no reconocida (código  3)",
+        "buena",
+    ],
 )
 def test_control_6_calidad_fuera_de_la_lista_se_rechaza(tmp_path, calidad):
     def mut(cab, filas):
@@ -325,14 +343,41 @@ def test_control_6_calidad_fuera_de_la_lista_se_rechaza(tmp_path, calidad):
     _rechaza(_variante(tmp_path, csv_fn=mut), "calidad-invalida")
 
 
-@pytest.mark.parametrize(
-    "calidad", sorted(av.CALIDADES_FIJAS) + ["código 7", "no reconocida (código 99)"]
-)
-def test_control_6b_calidades_de_aerogeo_se_aceptan(tmp_path, calidad):
+@pytest.mark.parametrize("calidad", sorted(av.CALIDADES_FIJAS))
+def test_control_6b_los_nueve_textos_fijos_se_aceptan_y_quedan_listados(tmp_path, calidad):
     def mut(cab, filas):
         filas[0][_col(cab, "calidad")] = calidad
 
-    assert _ingerir(_variante(tmp_path, csv_fn=mut))["fotos"][0]["calidad"] == calidad
+    foto = _ingerir(_variante(tmp_path, csv_fn=mut))["fotos"][0]
+    assert foto["calidad"] == calidad and foto["calidad_listada"] is True
+
+
+@pytest.mark.parametrize(
+    "calidad", ["código 7", "código 0", "no reconocida (código 3)", "no reconocida (código 99)"]
+)
+def test_control_6c_formas_abiertas_se_aceptan_por_patron_y_no_quedan_listadas(tmp_path, calidad):
+    def mut(cab, filas):
+        filas[0][_col(cab, "calidad")] = calidad
+
+    foto = _ingerir(_variante(tmp_path, csv_fn=mut))["fotos"][0]
+    assert foto["calidad"] == calidad and foto["calidad_listada"] is False
+
+
+def test_control_6d_son_nueve_textos_fijos():
+    assert len(av.CALIDADES_FIJAS) == 9
+
+
+def test_control_6e_celda_vacia_se_acepta_solo_en_foto_sin_posicion():
+    f = {x["foto"]: x for x in _ingerir(FX)["fotos"]}
+    assert f["FX_0004.JPG"]["calidad"] == "" and f["FX_0004.JPG"]["calidad_listada"] is False
+    assert f["FX_0001.JPG"]["calidad_listada"] is True
+
+
+def test_control_6f_calidad_invalida_en_foto_sin_posicion_tambien_se_rechaza(tmp_path):
+    def mut(cab, filas):
+        filas[3][_col(cab, "calidad")] = "buena"
+
+    _rechaza(_variante(tmp_path, csv_fn=mut), "calidad-invalida")
 
 
 # 7. rutas inseguras
@@ -439,7 +484,7 @@ def test_cli_escribe_el_documento_y_rechaza_con_codigo_de_salida(tmp_path, capsy
     )
     malo = _variante(tmp_path, manifiesto_fn=lambda m: m.__setitem__("herramienta", "x"))
     assert av.main([str(malo), *args[1:]]) == 1
-    assert "esquema" not in capsys.readouterr().err or True
+    assert "herramienta-no-admitida" in capsys.readouterr().err
 
 
 # contrato: negativos de forma
@@ -456,6 +501,8 @@ def test_cli_escribe_el_documento_y_rechaza_con_codigo_de_salida(tmp_path, capsy
         lambda d: d["referencia"].__setitem__("entrega_proyectada", None),  # con estado CON
         lambda d: d.__setitem__("estado_entrega", "SIN_ENTREGA_PROYECTADA"),  # con entrega presente
         lambda d: d.__setitem__("campo_extra", 1),
+        lambda d: d["fotos"][0].pop("calidad_listada"),
+        lambda d: d["fotos"][0].__setitem__("calidad_listada", "si"),
     ],
 )
 def test_contrato_rechaza_documentos_mal_formados(mutar):

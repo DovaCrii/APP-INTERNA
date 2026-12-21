@@ -55,9 +55,10 @@ DECIMALES_METROS = (
     4  # AeroGeo escribe E, N y altura con 4 decimales (docs/topo/VUELO_AEROGEO_COLUMNAS.md)
 )
 
-# Calidad de `fotos.csv` (docs/topo/VUELO_AEROGEO_COLUMNAS.md §3). Textos fijos de AeroGeo y las dos formas
-# paramétricas que escribe para un código que no publica. PENDIENTE de confirmación del planificador (Opus):
-# si las formas abiertas deben rechazarse, se vacía `PATRONES_CALIDAD`.
+# Calidad de `fotos.csv` (docs/topo/VUELO_AEROGEO_COLUMNAS.md §3; decisión D-A5 del usuario, 2026-12-17/21):
+# los 9 textos fijos de AeroGeo se aceptan tal cual (`calidad_listada` = true); las dos formas abiertas que AeroGeo
+# escribe para un código que no publica, solo por patrón exacto (`calidad_listada` = false); cualquier otro texto se
+# rechaza. Celda vacía: rechazada en una foto con posición, aceptada en una sin posición.
 CALIDADES_FIJAS = frozenset(
     {
         "no informada",
@@ -72,12 +73,12 @@ CALIDADES_FIJAS = frozenset(
     }
 )
 PATRONES_CALIDAD = (
-    re.compile(r"^código [0-9]+$"),
-    re.compile(r"^no reconocida \(código [0-9]+\)$"),
-)
+    re.compile(r"código (0|[1-9][0-9]*)"),
+    re.compile(r"no reconocida \(código (0|[1-9][0-9]*)\)"),
+)  # se usan con fullmatch: sin `$`, que acepta un salto de línea final
 
-_METROS = re.compile(r"^-?(?:0|[1-9][0-9]*)\.[0-9]{4}$")
-_DISPARO = re.compile(r"^[0-9]+$")
+_METROS = re.compile(r"-?(?:0|[1-9][0-9]*)\.[0-9]{4}")
+_DISPARO = re.compile(r"[0-9]+")
 _SHA = re.compile(r"^[0-9a-f]{64}$")
 
 QUE_NO_DEMUESTRA_VUELO = (
@@ -108,7 +109,7 @@ def texto_en_metros(v: float) -> str:
 
 def _metros(texto: str, campo: str, foto: str) -> float:
     """Lee una celda en metros: 4 decimales, punto, sin miles ni `-0.0000`; reproduce el texto byte a byte."""
-    if not _METROS.match(texto) or texto == "-0.0000":
+    if not _METROS.fullmatch(texto) or texto == "-0.0000":
         raise _error(
             "numero-invalido", f"{foto}: {campo} no es un número en metros con 4 decimales y punto"
         )
@@ -119,7 +120,7 @@ def _metros(texto: str, campo: str, foto: str) -> float:
 
 
 def _calidad_valida(texto: str) -> bool:
-    return texto in CALIDADES_FIJAS or any(p.match(texto) for p in PATRONES_CALIDAD)
+    return texto in CALIDADES_FIJAS or any(p.fullmatch(texto) for p in PATRONES_CALIDAD)
 
 
 def _tipo_altura(altura: object) -> str:
@@ -280,7 +281,7 @@ def _fotos(
         if not nombre or re.search(r"[\\/]", nombre) or nombre in vistas:
             raise _error("foto-invalida", f"nombre de foto vacío, con ruta o repetido: {nombre!r}")
         vistas.add(nombre)
-        if not _DISPARO.match(fila["disparo"]):
+        if not _DISPARO.fullmatch(fila["disparo"]):
             raise _error("numero-invalido", f"{nombre}: disparo no es un entero")
         for c, v in esperado_ref.items():
             if c in fila and fila[c] != v:
@@ -325,6 +326,7 @@ def _fotos(
                 "norte_m": n,
                 "altura_m": h,
                 "calidad": calidad,
+                "calidad_listada": calidad in CALIDADES_FIJAS,
             }
         )
     if not fotos:

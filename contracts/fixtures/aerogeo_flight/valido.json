@@ -73,7 +73,8 @@
       "este_m": 500000.1235,
       "norte_m": 4000000.5,
       "altura_m": 100.1235,
-      "calidad": "fija"
+      "calidad": "fija",
+      "calidad_listada": true
     },
     {
       "foto": "FX_0002.JPG",
@@ -81,7 +82,8 @@
       "este_m": 500010.0001,
       "norte_m": 4000010.001,
       "altura_m": 100.2,
-      "calidad": "flotante"
+      "calidad": "flotante",
+      "calidad_listada": true
     },
     {
       "foto": "FX_0003.JPG",
@@ -89,7 +91,8 @@
       "este_m": 500020.0,
       "norte_m": 4000020.0,
       "altura_m": 100.3,
-      "calidad": "fija"
+      "calidad": "fija",
+      "calidad_listada": true
     },
     {
       "foto": "FX_0004.JPG",
@@ -97,7 +100,8 @@
       "este_m": null,
       "norte_m": null,
       "altura_m": null,
-      "calidad": ""
+      "calidad": "",
+      "calidad_listada": false
     }
   ],
   "avisos": [],
