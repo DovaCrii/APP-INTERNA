@@ -344,7 +344,7 @@ button:disabled:hover {
   align-items: center;
   gap: var(--esp-1) var(--esp-2);
   min-block-size: var(--objetivo-min);
-  padding: 0 var(--esp-3);
+  padding: var(--esp-1) var(--esp-3);
   font-size: var(--fs-13);
   font-weight: 600;
   line-height: var(--lh-tabla);
@@ -575,6 +575,13 @@ button:disabled:hover {
   max-inline-size: 100%;
   border: 1px solid var(--border-strong);
   background: var(--surface);
+}
+.tabla-region--una-linea .estado {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.cifras + .tabla-region {
+  margin-block-start: var(--esp-5);
 }
 table {
   inline-size: 100%;

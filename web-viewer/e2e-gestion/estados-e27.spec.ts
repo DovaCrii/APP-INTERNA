@@ -128,7 +128,74 @@ test("E27 negativo: con la abreviada `background` en un estado con franja, la de
   expect(despues.some(Boolean)).toBe(false);
 });
 
+// --- revisión de diseño de Opus: la tabla de control del vínculo mantiene cada estado en una línea ----------------------
+/** Alto de la fila FX-C1, separación entre las tarjetas y la tabla, y el estado con la región desplazada al final. */
+function medirFila(page: Page) {
+  return page.evaluate(() => {
+    const region = document.querySelector<HTMLElement>(".tabla-region--una-linea")!;
+    const fila = [...region.querySelectorAll("tbody tr")].find((f) => f.querySelector("th")!.textContent!.trim() === "FX-C1")!;
+    region.scrollLeft = region.scrollWidth;
+    const estado = fila.querySelector(".estado")!.getBoundingClientRect();
+    const id = fila.querySelector("th")!.getBoundingClientRect();
+    const caja = region.getBoundingClientRect();
+    const tarjetas = document.querySelector(".cifras")!.getBoundingClientRect();
+    fila.scrollIntoView({ block: "center" });
+    const e2 = fila.querySelector(".estado")!.getBoundingClientRect();
+    const y = e2.top + e2.height / 2;
+    const libre = [e2.left + 3, e2.right - 3].every((x) => document.elementFromPoint(x, y)?.closest("tr") === fila && document.elementFromPoint(x, y)?.closest(".estado") != null);
+    return {
+      alto: fila.getBoundingClientRect().height,
+      separacion: caja.top - tarjetas.bottom,
+      completo: estado.right <= caja.right + 0.5 && estado.left >= caja.left - 0.5,
+      sobreId: estado.left >= id.right - 0.5,
+      libre,
+    };
+  });
+}
+
+for (const ancho of [360, 1280] as const) {
+  test(`E27 C1 ${ancho}: la fila FX-C1 mide ≤ 30 px, el estado se ve completo y hay 16 px entre tarjetas y tabla`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    await entrar(page, `${ORIGEN}?pestana=control`);
+    const m = await medirFila(page);
+    expect(m.alto).toBeLessThanOrEqual(30);
+    expect(Math.abs(m.separacion - 16)).toBeLessThanOrEqual(1);
+    expect(m.completo, "estado completo dentro de la región").toBe(true);
+    expect(m.sobreId, "estado a la derecha de la columna ID").toBe(true);
+    expect(m.libre, "nada tapa los extremos del estado").toBe(true);
+    const d = await desborde(page);
+    expect(d.scrollWidth).toBeLessThanOrEqual(d.innerWidth);
+  });
+}
+
+test("E27 C1 negativo 360: si el estado puede partirse, la fila FX-C1 supera 30 px", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await entrar(page, `${ORIGEN}?pestana=control`);
+  await page.addStyleTag({ content: ".tabla-region--una-linea .estado { flex-wrap: wrap !important; white-space: normal !important; }" });
+  expect((await medirFila(page)).alto).toBeGreaterThan(30);
+});
+
+/** Color (rgb) del píxel (x, y) de un PNG, decodificado en la página. */
+function pixel(page: Page, png: Buffer, x: number, y: number): Promise<string> {
+  return page.evaluate(
+    async ({ b64, x, y }) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const c = document.createElement("canvas");
+      c.width = img.width;
+      c.height = img.height;
+      const g = c.getContext("2d")!;
+      g.drawImage(img, 0, 0);
+      const d = g.getImageData(x, y, 1, 1).data;
+      return `rgb(${d[0]}, ${d[1]}, ${d[2]})`;
+    },
+    { b64: png.toString("base64"), x, y },
+  );
+}
+
 test("E27 forced-colors: tarjetas con borde CanvasText, «sin dato» visible y franja en borde doble", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1400 });
   await page.emulateMedia({ forcedColors: "active" });
   await entrar(page, `${ORIGEN}?pestana=control`);
   const m = await page.evaluate(() => {
@@ -141,7 +208,29 @@ test("E27 forced-colors: tarjetas con borde CanvasText, «sin dato» visible y f
   });
   expect(m.bordes.length).toBe(7);
   expect(m.bordes.every((b) => b === m.texto)).toBe(true);
-  await page.screenshot({ path: `${CARPETA}/e27-1280x800-forced-colors-control.png`, fullPage: true });
+  // sin fullPage: la captura de página completa no conserva la emulación de colores forzados
+  const png = await page.screenshot({ path: `${CARPETA}/e27-1280x1400-forced-colors-control.png` });
+  // puntos de fondo, sin texto ni borde: esquina de la cabecera y relleno izquierdo del estado
+  const puntos = await page.evaluate(() => {
+    const s = document.createElement("span");
+    s.style.backgroundColor = "Canvas";
+    document.body.append(s);
+    const canvas = getComputedStyle(s).backgroundColor;
+    s.remove();
+    const c = document.querySelector(".cabecera")!.getBoundingClientRect();
+    const e = document.querySelector(".cifras .estado--correcto")!.getBoundingClientRect();
+    return {
+      canvas,
+      cabecera: { x: Math.floor(c.left) + 3, y: Math.floor(c.top) + 3 },
+      estado: { x: Math.floor(e.left) + 4, y: Math.round(e.top + e.height / 2) },
+    };
+  });
+  expect(await pixel(page, png, puntos.cabecera.x, puntos.cabecera.y), "fondo de la cabecera").toBe(puntos.canvas);
+  expect(await pixel(page, png, puntos.estado.x, puntos.estado.y), "fondo del estado correcto").toBe(puntos.canvas);
+  // control negativo: sin ajuste forzado la cabecera conserva su color y el píxel deja de ser Canvas
+  const estilo = await page.addStyleTag({ content: ".cabecera { forced-color-adjust: none !important; }" });
+  expect(await pixel(page, await page.screenshot(), puntos.cabecera.x, puntos.cabecera.y)).not.toBe(puntos.canvas);
+  await estilo.evaluate((e) => (e as HTMLStyleElement).remove());
 
   await entrar(page, `${ORIGEN}?pestana=resumen`);
   await expect(page.locator(".estado--sin-dato .palabra").first()).toBeVisible();
