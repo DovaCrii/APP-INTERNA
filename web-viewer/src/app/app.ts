@@ -2106,6 +2106,7 @@ export class App {
     const r = b.getBoundingClientRect();
     pop.style.left = `${Math.max(4, Math.min(r.left, window.innerWidth - pop.offsetWidth - 4))}px`;
     pop.style.bottom = `${Math.max(4, window.innerHeight - r.top + 4)}px`;
+    pop.style.maxHeight = `${Math.max(0, r.top - 8)}px`; // cabe entre el borde superior y la insignia; el resto se desplaza
     pop.focus();
   }
 
