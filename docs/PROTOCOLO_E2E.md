@@ -34,6 +34,11 @@ Ficha E-H2 (2026-12-14). Aplica a `pixi run e2e-visor` y `pixi run e2e-gestion`,
 | 2026-12-22 | a3ddc5e | local: Windows 11 | `pixi run e2e-gestion zz-sonda` | 1 | 1 | 0 | 0 | log local temporal (no versionado) | diagnóstico con spec temporal, no versionado |
 | 2026-12-22 | a3ddc5e | local: Windows 11 | `pixi run e2e-visor` | 389 | 388 | 1 | 0 | log local temporal (no versionado) | sin diagnóstico (probable entorno [E]): `a11y-v3.spec.ts:20` T14 dark compacta, tiempo agotado |
 | 2026-12-22 | a3ddc5e | local: Windows 11 | `pixi run e2e-visor` | 389 | 388 | 1 | 0 | log local temporal (no versionado) | sin diagnóstico (probable entorno [E]): `a11y-v3.spec.ts:20` T14 dark cómoda, tiempo agotado |
+| 2026-12-22 | T1 sin commit (luego 82284db) | local: Windows 11 | `pixi run e2e-gestion` | NV | NV | NV | 0 | log local temporal (no versionado) | entorno: `webServer` superó 180 s (`npm ci` 4 min; otro Playwright y un pytest activos) |
+| 2026-12-22 | T1 sin commit (luego 82284db) | local: Windows 11 | `pixi run e2e-gestion` | 67 | 67 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate); un pytest de AeroGeo activo |
+| 2026-12-22 | 82284db + mutación M1 | local: Windows 11 | `estados-e27.spec.ts` (colores forzados) | 1 | 0 | 1 | 0 | log local temporal (no versionado) | mutación temporal, rojo esperado |
+| 2026-12-22 | 82284db + mutación M1b | local: Windows 11 | `estados-e27.spec.ts` (colores forzados) | 1 | 0 | 1 | 0 | log local temporal (no versionado) | mutación temporal, rojo esperado |
+| 2026-12-22 | 82284db + mutación M2 | local: Windows 11 | `estados-e27.spec.ts` (colores forzados) | 1 | 0 | 1 | 0 | log local temporal (no versionado) | mutación temporal, rojo esperado |
 
 Notas del registro:
 - «Omitidas» = 0 porque el reporte de Playwright de cada job no muestra línea de omitidas; «Total» = pasadas + fallidas [H, derivado del log].
