@@ -9,7 +9,7 @@
       {% elif c.estado %}
       {% estado c.estado.nivel texto=c.estado.texto detalle=c.estado.detalle no_verificado=c.estado.no_verificado mono=c.estado.mono %}
       {% else %}
-      {{ c.valor }}{% if c.mono_detalle %} <span class="mono sin-corte">{{ c.mono_detalle }}</span>{% endif %}
+      {% if c.valor == "sin dato" %}<span class="sin-dato">sin dato</span>{% else %}{{ c.valor }}{% endif %}{% if c.mono_detalle %} <span class="mono sin-corte">{{ c.mono_detalle }}</span>{% endif %}
       {% endif %}
     </dd>
   </div>

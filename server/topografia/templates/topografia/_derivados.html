@@ -26,7 +26,7 @@
         <tr>
           <th scope="row" class="col-id">{{ d.tipo }}</th>
           <td>{% estado d.estado.nivel texto=d.estado.texto detalle=d.estado.detalle no_verificado=d.estado.no_verificado %}</td>
-          <td>{% if d.sha %}<span class="mono"><span aria-hidden="true">{{ d.sha|truncar_medio }}</span><span class="solo-lectores">{{ d.sha }}</span></span>{% else %}sin dato{% endif %}</td>
+          <td>{% if d.sha %}<span class="mono"><span aria-hidden="true">{{ d.sha|truncar_medio }}</span><span class="solo-lectores">{{ d.sha }}</span></span>{% else %}<span class="sin-dato">sin dato</span>{% endif %}</td>
           <td>{{ d.actualizado }}</td>
         </tr>
       {% endfor %}

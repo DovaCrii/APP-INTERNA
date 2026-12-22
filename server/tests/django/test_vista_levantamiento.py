@@ -471,6 +471,31 @@ def test_t9_13_plurales_de_conteos_sin_un_puntos_ni_un_derivados():
     )
 
 
+# --- encargo 27: «sin dato» neutro ----------------------------------------------------------------------
+def test_e27_las_etapas_sin_dato_usan_el_nivel_neutro_y_no_informacion(client, sembrado):
+    html = _como(client, "fx-topografo").get(_url(sembrado["destino"])).content.decode()
+    tabla = html.split("<tbody>")[1].split("</tbody>")[0]
+    filas = {
+        _texto_visible(re.search(r"<th[^>]*>(.*?)</th>", f, re.S).group(1)): f
+        for f in re.findall(r"<tr>(.*?)</tr>", tabla, re.S)
+    }
+    for etapa in ("Control", "Derivados"):  # el destino no tiene puntos ni derivados
+        assert 'data-nivel="sin-dato"' in filas[etapa], etapa
+        assert _texto_visible(filas[etapa]).count("sin dato") == 1
+        assert "Información" not in _texto_visible(filas[etapa])
+    assert 'data-nivel="correcto"' in filas["Cabecera leída"]  # control negativo: con dato no es neutro
+
+
+def test_e27_georreferencia_marca_los_sin_dato_con_su_clase(client, sembrado):
+    html = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["destino"], pestana="georreferencia"))
+        .content.decode()
+    )
+    assert '<span class="sin-dato">sin dato</span>' in html
+    assert not re.search(r"<dd>sin dato</dd>", html)
+
+
 # --- estructura, glosario y reglas de estilo -----------------------------------------------------------
 def test_pestanas_implementadas_solo_y_una_activa(client, sembrado):
     for p in PESTANAS:

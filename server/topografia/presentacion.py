@@ -64,7 +64,7 @@ TODOS = "Todos"
 def estado_georref(estado: str | None) -> dict:
     """Argumentos de `{% estado %}` para el estado de georreferencia. Solo `EPSG_VALIDADO` queda sin franja."""
     if estado is None:
-        return {"nivel": "informacion", "texto": SIN_DATO, "detalle": "", "no_verificado": False}
+        return {"nivel": "sin-dato", "texto": SIN_DATO, "detalle": "", "no_verificado": False}
     if estado == "EPSG_VALIDADO":
         return {
             "nivel": "correcto",
