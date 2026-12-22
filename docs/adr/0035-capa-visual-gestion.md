@@ -39,3 +39,10 @@ Aditivas; la Decisión original no se borra. Fecha 2026-12-14 (ficha O-5).
 - **§4 (franja achurada)**, enmendada por el ADR 0042: además de FIXTURE y georreferencia no validada, la franja se aplica a la declaración de avance sin verificar. No la llevan RESUELTA/CERRADA ni la integridad de documentos. Siempre con ícono y palabra.
 - **§6 (Mandante 403)**, enmendada por el ADR 0040: el Mandante recibe 404 en una sección que no le corresponde (G7 pasa de 403 a 404) y, sin sesión, 302 a `/ingresar/` en lugar de 403. Las pruebas del piloto que esperan 403 cambian y se declaran.
 - **Nota D-NUM / ADR 0027 §9:** la lectura de coordenadas E/N/EL sin separador de miles (enmienda D-NUM de §5) difiere de la agrupación de miles del ADR 0027 §9 para el visor; el visor sigue sin cambiar. Ver la nota correspondiente en el ADR 0027.
+
+Enmienda del encargo 27 (2026-12-22; ficha `docs/ux/FICHA_E27_ESTADOS_GESTION.md`, propuesta visual D1 a D6 aprobada por el usuario). Aditiva.
+- **Formas comunes de estado:** error = octágono, advertencia = triángulo, correcto = círculo con marca, información = rombo, FIXTURE = cuadro rayado y «sin dato» = círculo discontinuo. Cuatro son íconos propios (`server/core/iconos_propios/`); triángulo, marca y «copiar» siguen siendo Tabler. El visor conserva sus íconos actuales hasta su propio encargo: la diferencia es temporal.
+- **Fondos por estado:** cada estado usa el fondo `--*-bg` ya existente en `tokens.css` (sin colores nuevos). FIXTURE queda sobre `--surface` con su franja. Se aplica `background-color`, nunca la abreviada `background`, que borraría la franja.
+- **Nivel `sin-dato`:** la ausencia de dato no es «Información»: palabra «sin dato» (una sola vez), neutro, borde discontinuo y sin franja.
+- **Tarjetas de cifras en Control:** el resultado y las magnitudes del control se leen antes de la tabla en tarjetas **planas**, con borde de 1 px y sin sombra. No reabre la alternativa descartada de tarjetas con sombra.
+- «Correcto» solo compara con la tolerancia declarada (hoy FIXTURE); la pantalla sigue sin afirmar cumplimiento de ninguna norma.
