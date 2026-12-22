@@ -28,6 +28,12 @@ Ficha E-H2 (2026-12-14). Aplica a `pixi run e2e-visor` y `pixi run e2e-gestion`,
 | 2026-12-22 | árbol de T5 (encargo 27), antes de su commit | local: Windows 11 | `pixi run e2e-gestion` | 64 | 64 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
 | 2026-12-22 | cff9f82 | local: Windows 11 | `pixi run e2e-gestion` | 64 | 64 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
 | 2026-12-22 | cff9f82 | local: Windows 11 | `pixi run e2e-visor` | 389 | 389 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-22 | sin commit (C1 y C2) | local: Windows 11 | `pixi run e2e-gestion` | NV | NV | NV | 0 | log local temporal (no versionado) | entorno: cortada por un límite propio de 500 s; el servidor de pruebas no levantó |
+| 2026-12-22 | sin commit (C1 y C2) | local: Windows 11 | `pixi run e2e-gestion` | NV | NV | NV | 0 | log local temporal (no versionado) | entorno: `webServer` superó 180 s (`npm ci` lento) |
+| 2026-12-22 | a3ddc5e | local: Windows 11 | `pixi run e2e-gestion` | 67 | 66 | 1 | 0 | log local temporal (no versionado) | código/prueba: control negativo de C2 no distingue con la emulación de Chrome |
+| 2026-12-22 | a3ddc5e | local: Windows 11 | `pixi run e2e-gestion zz-sonda` | 1 | 1 | 0 | 0 | log local temporal (no versionado) | diagnóstico con spec temporal, no versionado |
+| 2026-12-22 | a3ddc5e | local: Windows 11 | `pixi run e2e-visor` | 389 | 388 | 1 | 0 | log local temporal (no versionado) | sin diagnóstico (probable entorno [E]): `a11y-v3.spec.ts:20` T14 dark compacta, tiempo agotado |
+| 2026-12-22 | a3ddc5e | local: Windows 11 | `pixi run e2e-visor` | 389 | 388 | 1 | 0 | log local temporal (no versionado) | sin diagnóstico (probable entorno [E]): `a11y-v3.spec.ts:20` T14 dark cómoda, tiempo agotado |
 
 Notas del registro:
 - «Omitidas» = 0 porque el reporte de Playwright de cada job no muestra línea de omitidas; «Total» = pasadas + fallidas [H, derivado del log].
