@@ -111,7 +111,7 @@ test("T4 D7: con el corte activo el picking y el snap ignoran lo que queda fuera
 });
 
 test("T4 negativo: mínimo > máximo se rechaza con mensaje, 0 planos activos y el modelo completo", async ({ page }) => {
-  await abrir(page);
+  await abrir(page, "linea=FX-L1&v=1&georef=validada");
   await tab(page, "Corte").click();
   await page.locator("#corte-ajustar").click({ force: true }); // sin selección el botón es aria-disabled (como en la cinta): el clic solo explica el motivo
   const vals: Record<string, string> = { e_min_m: "10", e_max_m: "5", n_min_m: "0", n_max_m: "1", el_min_m: "0", el_max_m: "1" };

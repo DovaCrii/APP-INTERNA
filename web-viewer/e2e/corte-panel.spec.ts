@@ -61,7 +61,7 @@ test("D-4: «Editar caja» de la cinta selecciona la pestaña Corte y enfoca E m
 
 // R-6 (7d): el panel Corte muestra coma decimal sin miles y parsea con la gramática de parsearEntrada (U1 = C + U6).
 test("R-6: la caja se muestra con coma decimal y sin miles («299990,000»); «299990.5» se acepta y «299.990,5» y «300.010» se rechazan con mensaje", async ({ page }) => {
-  await abrir(page);
+  await abrir(page, "linea=FX-L1&v=1&georef=validada");
   await tab(page, "Corte").click();
   const e = page.locator("#corte-e_min_m");
   await expect(e).toHaveValue(/^\d+,\d{3}$/);

@@ -10,7 +10,7 @@ const elegir = async (page: any, v: string) => {
 const clases = (page: any): Promise<string[]> => page.locator("#leyenda-clases li").allInnerTexts();
 
 test("T3: cota del eje → 5 clases por cuantiles de los datos + «sin dato», con rango, unidad y conteo", async ({ page }) => {
-  await abrir(page);
+  await abrir(page, "linea=FX-L1&v=1&georef=validada");
   await elegir(page, "cota_eje_m");
   const filas = (await clases(page)).map((t) => t.replace(/\s+/g, " ").trim());
   expect(filas).toEqual([
