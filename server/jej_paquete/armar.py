@@ -41,6 +41,21 @@ QUE_NO_DEMUESTRA = (
 # Marcos de levantamiento FIXTURE que el paquete puede llevar (ADR 0032): (marco, destino del vínculo, vínculo).
 MARCOS_FX = ("marco_vinculado_fx.json", "marco_epsg_declarado_fx.json")
 VINCULOS_FX = ("vinculo_fx.json",)
+# Variantes de los datos del visor (E24b, ficha Parte D): nombre -> (marcos en orden, con vínculo, marco de georef.json).
+# EPSG_VALIDADO usa como georef.json el FIXTURE validado; VISOR conserva además georef-validada.json (FX-MARCO-6).
+VARIANTES = {
+    "PENDIENTE_DECLARAR": (("marco_pendiente_fx.json",), False, "marco_pendiente_fx.json"),
+    "SIN_GEOREFERENCIA": (("marco_sin_georref_fx.json",), False, "marco_sin_georref_fx.json"),
+    "LOCAL_DECLARADO": (("marco_local_fx.json",), False, "marco_local_fx.json"),
+    "VINCULADO": (MARCOS_FX, True, "marco_vinculado_fx.json"),
+    "EPSG_DECLARADO": (("marco_epsg_declarado_fx.json",), False, "marco_epsg_declarado_fx.json"),
+    "EPSG_VALIDADO": (("marco_epsg_validado_fx.json",), False, "marco_epsg_validado_fx.json"),
+    "VISOR": (
+        ("marco_pendiente_fx.json", "marco_epsg_validado_fx.json"),
+        False,
+        "marco_pendiente_fx.json",
+    ),
+}
 FRASE_MARCOS = (
     f"{georref_estado.FRASE_NO_VALIDADA}: los marcos de levantamiento del paquete son FIXTURE y la plataforma "
     "no valida EPSG ni datum."
@@ -99,6 +114,23 @@ def _resultado_hidraulico(carpeta: Path, ruta_route: Path) -> tuple[dict, dict]:
     return entrada, _archivo(carpeta, destino, "RESULTADO_HIDRAULICO")
 
 
+def _escribir_georef_de_variante(salida: Path, variante: str, marco_nombre: str) -> None:
+    """georef.json de una variante: la del FIXTURE asociada a su marco (CRS copiado del marco; origen, rotación y
+    escala sin cambio). El FIXTURE no se edita."""
+    destino = salida / "georef.json"
+    if variante == "EPSG_VALIDADO":
+        destino.write_bytes((salida / "georef-validada.json").read_bytes())
+        return
+    geo = contratos.cargar_json(destino)
+    marco = contratos.cargar_json(contratos.DIR_FIXTURES / "georref" / marco_nombre)
+    geo["marco_levantamiento_id"] = marco["id"]
+    geo["estado_georreferencia"] = marco["estado_georreferencia"]
+    geo["crs_horizontal"] = copy.deepcopy(marco["crs_horizontal"])
+    geo["crs_vertical"] = copy.deepcopy(marco["crs_vertical"])
+    texto = json.dumps(geo, indent=2, ensure_ascii=False) + "\n"
+    destino.write_bytes(texto.encode("utf-8"))
+
+
 def armar_fx(
     salida: Path,
     *,
@@ -106,17 +138,31 @@ def armar_fx(
     ruta_hidraulica: Path | None = None,
     marcos: bool = False,
     topografia: bool = False,
+    variante: str | None = None,
 ) -> dict:
     """Arma un paquete FIXTURE en `salida` (carpeta nueva o vacía) y devuelve el `paquete.json`.
 
     `marcos=True` suma los marcos de levantamiento y el vínculo FIXTURE (roles MARCO_LEVANTAMIENTO y VINCULO_MARCOS);
     por defecto el paquete no cambia. `topografia=True` suma derivados de Topografía y un QA de control FIXTURE
-    (roles DERIVADO_TOPO, MDT_COG, CURVAS_GEOJSON y QA_CONTROL; ADR 0034)."""
+    (roles DERIVADO_TOPO, MDT_COG, CURVAS_GEOJSON y QA_CONTROL; ADR 0034). `variante` (ver VARIANTES) arma los datos
+    del visor para un estado de georreferencia; es incompatible con `marcos=True`."""
     salida = Path(salida)
+    if variante is not None and (marcos or variante not in VARIANTES):
+        raise ErrorPaquete(f"variante no válida o incompatible con marcos=True: {variante}")
     if salida.exists() and any(salida.iterdir()):
         raise ErrorPaquete(f"{salida} no está vacía: no se sobrescribe un paquete")
     salida.mkdir(parents=True, exist_ok=True)
     _, rutas = generar_datos_visor(salida)
+    nombres_marcos: tuple[str, ...] = MARCOS_FX if marcos else ()
+    nombres_vinculos: tuple[str, ...] = VINCULOS_FX if marcos else ()
+    if variante is not None:
+        nombres_marcos, con_vinculo, marco_actual = VARIANTES[variante]
+        nombres_vinculos = VINCULOS_FX if con_vinculo else ()
+        _escribir_georef_de_variante(salida, variante, marco_actual)
+    # sin `marcos` por defecto, georef-validada.json se mantiene; con marcos solo VISOR trae el marco que la respalda
+    validada = "georef-validada.json" if variante == "VISOR" or not nombres_marcos else None
+    if validada is None:
+        (salida / "georef-validada.json").unlink()
 
     archivos: list[dict] = [_archivo(salida, "versiones.json", "VERSIONES")]
     versiones = []
@@ -146,13 +192,13 @@ def armar_fx(
         ]
     archivos += [
         _archivo(salida, "georef.json", "GEORREFERENCIA"),
-        _archivo(salida, "georef-validada.json", "GEORREFERENCIA"),
+        *([_archivo(salida, validada, "GEORREFERENCIA")] if validada else []),
         _archivo(salida, "comparacion-v1-v2.json", "COMPARACION"),
     ]
     rutas_marcos: list[str] = []
     rutas_vinculos: list[str] = []
-    if marcos:
-        for nombre in MARCOS_FX:
+    if nombres_marcos:
+        for nombre in nombres_marcos:
             doc = contratos.cargar_json(contratos.DIR_FIXTURES / "georref" / nombre)
             destino = f"marcos/{doc['id']}.json"
             (salida / "marcos").mkdir(exist_ok=True)
@@ -161,7 +207,7 @@ def armar_fx(
             )
             rutas_marcos.append(destino)
             archivos.append(_archivo(salida, destino, "MARCO_LEVANTAMIENTO"))
-        for nombre in VINCULOS_FX:
+        for nombre in nombres_vinculos:
             doc = contratos.cargar_json(contratos.DIR_FIXTURES / "georref" / nombre)
             destino = f"vinculos/{doc['id']}.json"
             (salida / "vinculos").mkdir(exist_ok=True)
@@ -198,12 +244,12 @@ def armar_fx(
         "linea": LINEA_FX,
         "versiones_json": "versiones.json",
         "versiones": versiones,
-        "georeferencia": {"actual": "georef.json", "validada": "georef-validada.json"},
+        "georeferencia": {"actual": "georef.json", "validada": validada},
         "comparaciones": [
             {"tipo": "C1", "a": "v1", "b": "v2", "archivo": "comparacion-v1-v2.json"}
         ],
     }
-    if marcos:
+    if nombres_marcos:
         paquete["marcos"], paquete["vinculos"] = rutas_marcos, rutas_vinculos
     if topografia:
         paquete["derivados_topo"], paquete["qa_control"] = derivados_topo, qa_topo
@@ -224,7 +270,7 @@ def armar_fx(
             },
             "que_no_demuestra": [
                 *QUE_NO_DEMUESTRA,
-                *([FRASE_MARCOS] if marcos else []),
+                *([FRASE_MARCOS] if rutas_marcos else []),
                 *([FRASE_TOPO] if topografia else []),
             ],
             "relojes": copy.deepcopy(
@@ -354,6 +400,40 @@ def _validar_marcos(carpeta: Path, p: dict) -> list[str]:
     return out
 
 
+def _validar_georreferencias(carpeta: Path, p: dict) -> list[str]:
+    """R2 sobre toda georef del paquete cuando declara `marcos` (U1-A): contrato, marco presente y estado coherente."""
+    if "marcos" not in p:
+        return []
+    marcos = {d["id"]: d for d in (contratos.cargar_json(carpeta / r) for r in p["marcos"])}
+    vinculos = {
+        d["id"]: d for d in (contratos.cargar_json(carpeta / r) for r in p.get("vinculos", []))
+    }
+    out: list[str] = []
+    for a in p["archivos"]:
+        if a["rol"] != "GEORREFERENCIA":
+            continue
+        ruta = a["ruta"]
+        geo = contratos.cargar_json(carpeta / ruta)
+        errs = contratos.errores("georeference-1", geo)
+        out += [f"{ruta}: {e}" for e in errs]
+        if errs:
+            continue
+        marco = vinculo = destino = None
+        marco_id = geo.get("marco_levantamiento_id")
+        if marco_id is not None:
+            marco = marcos.get(marco_id)
+            if marco is None:
+                out.append(f"{ruta}: el marco {marco_id} no está en el paquete")
+                continue
+            vinculo = vinculos.get(marco.get("vinculo_id"))
+            destino = marcos.get(vinculo["marco_destino_id"]) if vinculo else None
+        try:
+            georref_estado.verificar_georeference(geo, marco, vinculo, destino)
+        except georref_estado.ErrorIncoherente as e:
+            out.append(f"{ruta}: {e}")
+    return out
+
+
 def _validar_topografia(carpeta: Path, p: dict) -> list[str]:
     """Derivados y QA de Topografía: contrato, coherencia de SHA/tipo/marco/es_fixture con el índice del paquete."""
     out: list[str] = []
@@ -402,6 +482,8 @@ def _validar_topografia(carpeta: Path, p: dict) -> list[str]:
 
 def _validar_contenido(carpeta: Path, p: dict) -> list[str]:
     out: list[str] = _validar_marcos(carpeta, p)
+    if not out:
+        out += _validar_georreferencias(carpeta, p)
     out += _validar_topografia(carpeta, p)
     numeros = [v["numero"] for v in p["versiones"]]
     if contratos.cargar_json(carpeta / p["versiones_json"]) != {"versiones": numeros}:

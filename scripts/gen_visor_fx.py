@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -16,6 +18,7 @@ sys.path.insert(0, str(RAIZ / "server"))
 
 from jej_kernel import contratos, geo, georref_estado, perfil  # noqa: E402
 from jej_kernel import vinculo as kvinculo  # noqa: E402
+from jej_paquete import armar  # noqa: E402
 from jej_paquete.visor_fx import generar_datos_visor  # noqa: E402
 
 SALIDA = RAIZ / "datos_locales" / "visor_fx"
@@ -89,6 +92,18 @@ def generados() -> dict[Path, str]:
     }
 
 
+def armar_variantes(salida: Path) -> None:
+    """Datos del visor con marcos (E24b): raíz = variante VISOR; `estados/<ESTADO>/` = un paquete por estado."""
+    for sub in ("estados", "marcos", "vinculos"):
+        shutil.rmtree(salida / sub, ignore_errors=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        visor = Path(tmp) / "visor"
+        armar.armar_fx(visor, variante="VISOR", hidraulica=False)
+        shutil.copytree(visor, salida, dirs_exist_ok=True)
+    for estado in georref_estado.ESTADOS:
+        armar.armar_fx(salida / "estados" / estado, variante=estado, hidraulica=False)
+
+
 def main() -> int:
     resumen, rutas = generar_datos_visor(SALIDA)
     # Perfil longitudinal de v1 (kernel perfil.py, profile-view-1). Va aqui y no en visor_fx.py: el armado del paquete
@@ -98,6 +113,7 @@ def main() -> int:
     texto_p1 = perfil.serializar(p1)
     (SALIDA / "perfil-v1.json").write_text(texto_p1, encoding="utf-8", newline="\n")
     resumen["perfil-v1.json"] = hashlib.sha256(texto_p1.encode("utf-8")).hexdigest()
+    armar_variantes(SALIDA)
     for ruta, texto in generados().items():
         ruta.parent.mkdir(parents=True, exist_ok=True)
         ruta.write_text(texto, encoding="utf-8", newline="\n")
