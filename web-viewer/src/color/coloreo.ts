@@ -61,6 +61,16 @@ const DERIVADOS: Array<[string, string]> = [
 
 const esEscalar = (v: unknown): v is number | string => (typeof v === "number" && Number.isFinite(v)) || typeof v === "string";
 
+/** Copia de un elemento con sus vectores `*_m` llevados a otras coordenadas (solo para mostrar; el modelo no cambia). */
+export function enOtrasCoordenadas<T extends ElementoColoreable>(e: T, convertir: (p: [number, number, number]) => readonly [number, number, number]): T {
+  const props: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(e.props)) {
+    const p = /_m$/.test(k) ? vec3(v) : null;
+    props[k] = p ? [...convertir(p)] : v;
+  }
+  return { ...e, props };
+}
+
 /** Atributos que se pueden usar para colorear: núcleo (capa, tipo), derivados del eje y propiedades escalares del manifiesto. */
 export function atributosDisponibles(elementos: readonly ElementoColoreable[]): DefAtributo[] {
   const out: DefAtributo[] = NUCLEO.map(([clave, etiqueta]) => ({ clave, etiqueta, unidad: null, origen: "nucleo" as const }));

@@ -1,0 +1,118 @@
+// E24b T3-T5: segmento «Marco», insignia y popover de los seis estados, y coordenadas según el permiso.
+import { readFileSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { abrir, abrirEstado, clicEn, tecla } from "./util";
+import { tab } from "./util-v2";
+
+const ESTADOS: Array<[string, string, string, string, string]> = [
+  ["PENDIENTE_DECLARAR", "Sin declarar", "No", "No", "No"],
+  ["SIN_GEOREFERENCIA", "Sin georreferencia", "No", "No", "No"],
+  ["LOCAL_DECLARADO", "Local declarado", "No", "No", "No"],
+  ["VINCULADO", "Vinculado", "Sí, sin validar", "No", "No"],
+  ["EPSG_DECLARADO", "EPSG declarado", "Sí, sin validar", "No", "No"],
+  ["EPSG_VALIDADO", "Georreferencia validada", "Sí", "Sí", "Sí"],
+];
+
+for (const [estado, etiqueta, abs, sig, mandante] of ESTADOS) {
+  test(`${estado}: insignia, popover, permisos, Escape y foco`, async ({ page }) => {
+    const m = await abrirEstado(page, estado);
+    const b = page.locator("#estado-georef");
+    await expect(b).toHaveText(new RegExp(etiqueta));
+    if (estado !== "EPSG_VALIDADO") await expect(b).toHaveAttribute("aria-label", `${etiqueta}. Georreferencia NO validada`);
+    await b.click();
+    const d = page.getByRole("dialog", { name: etiqueta });
+    await expect(d).toBeVisible();
+    await expect(d.getByText("Georreferencia NO validada", { exact: true })).toHaveCount(estado === "EPSG_VALIDADO" ? 0 : 1);
+    await expect(d.locator(".permisos dd")).toHaveText([abs, sig, mandante]);
+    await expect(d.getByText("no una transformación geodésica rigurosa")).toHaveCount(estado === "VINCULADO" ? 1 : 0);
+    await page.keyboard.press("Escape");
+    await expect(d).toHaveCount(0);
+    await expect(b).toBeFocused();
+    expect(m.errores).toEqual([]);
+  });
+
+  for (const esquema of ["light", "dark"] as const)
+    for (const [w, h, raiz] of [[1280, 800, 16], [640, 400, 24]] as const)
+      test(`${estado}: axe ${esquema} ${w}x${h} raíz ${raiz}`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: esquema });
+        await page.setViewportSize({ width: w, height: h });
+        await abrirEstado(page, estado);
+        await page.evaluate((px) => (document.documentElement.style.fontSize = `${px}px`), raiz);
+        await page.waitForTimeout(400);
+        await page.locator("#estado-georef").click();
+        const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).exclude("#lienzo").exclude("#viewcube").analyze();
+        expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+      });
+}
+
+const MED = JSON.parse(readFileSync(new URL("../../contracts/fixtures/visor_fx/esperado_medicion_fx.json", import.meta.url), "utf-8"));
+/** Todo el texto del documento, incluidos paneles ocultos y el valor de campos. */
+const todoElTexto = (page: Page) => page.evaluate(() => [document.body.textContent ?? "", ...[...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")].map((e) => e.value)].join("\n"));
+
+for (const estado of ["PENDIENTE_DECLARAR", "SIN_GEOREFERENCIA", "LOCAL_DECLARADO"]) {
+  test(`${estado}: sin E ni N en barra, propiedades, sección, medición, boceto ni mensajes`, async ({ page }) => {
+    await abrirEstado(page, estado);
+    const limpio = async (donde: string) => {
+      const t = await todoElTexto(page);
+      expect(t, donde).not.toMatch(/\bE -?\d/);
+      expect(t, donde).not.toMatch(/\bN -?\d/);
+    };
+    await tecla(page, "m");
+    await clicEn(page, MED.a_m);
+    await clicEn(page, MED.b_m);
+    await expect(page.locator("#estado-coord")).toContainText("Local · x");
+    await tab(page, "Medición").click();
+    await expect(page.locator("textarea")).toHaveValue(/x\/y\/z locales en m/);
+    await limpio("medición");
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => (window as any).__jej.seleccionar(["FX-L1-S01"]));
+    await tab(page, "Propiedades").click();
+    await expect(page.locator("#propiedades")).toContainText("x local");
+    await limpio("propiedades");
+    await tab(page, "Corte").click();
+    await expect(page.locator("body")).toContainText("Caja de sección (x/y/z locales, m)");
+    await limpio("corte");
+    await page.evaluate(() => (window as any).__jej.ejecutar("abrir-leyenda"));
+    await limpio("leyenda y mensajes");
+    await tecla(page, "d");
+    await page.evaluate(() => {
+      const j = (window as any).__jej;
+      j.fijarCursorBoceto([300001, 6000002, 100]);
+      j.aplicarEntrada("@1 2 3");
+    });
+    await limpio("boceto");
+    const boceto = await page.evaluate(() => (window as any).__jej.boceto());
+    expect([boceto.camara.marco, boceto.coordenadas, boceto._jej.estado_georreferencia]).toEqual(["LOCAL_M", "Local [x, y, z] en m", estado]);
+  });
+}
+
+test("datos por defecto: marco único activo y el otro sin vínculo, deshabilitado", async ({ page }) => {
+  await abrir(page);
+  const b = page.locator("#estado-marco button");
+  await b.click();
+  const validado = page.getByRole("menuitem", { name: /FX-MARCO-6/ }).or(page.getByRole("menuitemradio", { name: /FX-MARCO-6/ })).or(page.getByRole("menuitemcheckbox", { name: /FX-MARCO-6/ }));
+  await expect(validado).toHaveAttribute("aria-disabled", "true");
+});
+
+test("VINCULADO: se elige el marco de destino solo con teclado, vuelve el foco y no se pide otro GLB", async ({ page }) => {
+  await abrirEstado(page, "VINCULADO");
+  const glb: string[] = [];
+  page.on("request", (r) => r.url().endsWith(".glb") && glb.push(r.url()));
+  const b = page.locator("#estado-marco button");
+  await b.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(b).toBeFocused();
+  await expect(page.locator("#estado-marco")).not.toContainText("FX-MARCO-4");
+  await expect(page.locator("#estado-georef")).toHaveText(/Vinculado/);
+  expect(glb).toEqual([]);
+});
+
+test("sin paquete.json: carga igual y dice «Sin declarar»", async ({ page }) => {
+  await page.route("**/datos/paquete.json", (r) => r.fulfill({ status: 404, body: "no" }));
+  await abrir(page);
+  await expect(page.locator("#estado-georef")).toHaveText(/Sin declarar/);
+  await expect(page.locator("#estado-marco")).toContainText("sin dato");
+});

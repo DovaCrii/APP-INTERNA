@@ -16,14 +16,14 @@ export interface Caja {
 export const CLAVES_CAJA: ReadonlyArray<keyof Caja> = ["e_min_m", "e_max_m", "n_min_m", "n_max_m", "el_min_m", "el_max_m"];
 
 /** Devuelve el motivo del rechazo o null si la caja es válida: seis números finitos y mínimo < máximo en cada eje. */
-export function validarCaja(c: Partial<Record<keyof Caja, unknown>>): string | null {
+export function validarCaja(c: Partial<Record<keyof Caja, unknown>>, ejes: readonly [string, string, string] = ["E", "N", "EL"]): string | null {
   for (const k of CLAVES_CAJA) {
     if (typeof c[k] !== "number" || !Number.isFinite(c[k] as number)) return `${k}: falta un número válido`;
   }
   const v = c as Caja;
-  if (!(v.e_min_m < v.e_max_m)) return `E: el mínimo (${v.e_min_m}) debe ser menor que el máximo (${v.e_max_m})`;
-  if (!(v.n_min_m < v.n_max_m)) return `N: el mínimo (${v.n_min_m}) debe ser menor que el máximo (${v.n_max_m})`;
-  if (!(v.el_min_m < v.el_max_m)) return `EL: el mínimo (${v.el_min_m}) debe ser menor que el máximo (${v.el_max_m})`;
+  if (!(v.e_min_m < v.e_max_m)) return `${ejes[0]}: el mínimo (${v.e_min_m}) debe ser menor que el máximo (${v.e_max_m})`;
+  if (!(v.n_min_m < v.n_max_m)) return `${ejes[1]}: el mínimo (${v.n_min_m}) debe ser menor que el máximo (${v.n_max_m})`;
+  if (!(v.el_min_m < v.el_max_m)) return `${ejes[2]}: el mínimo (${v.el_min_m}) debe ser menor que el máximo (${v.el_max_m})`;
   return null;
 }
 

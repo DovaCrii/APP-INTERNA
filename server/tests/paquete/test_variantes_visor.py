@@ -62,6 +62,13 @@ def test_dos_corridas_dan_el_mismo_indice(variantes, tmp_path):
         assert otra["indice_sha256"] == p["indice_sha256"], nombre
 
 
+def test_la_c1_con_vinculo_del_oraculo_tiene_el_mismo_resumen_que_la_base(variantes):
+    """E24b T6: llevar v2 al marco vinculado no cambia lo que se informa."""
+    oraculo = contratos.RAIZ / "web-viewer" / "test" / "datos" / "comparacion_vinculo_kernel.json"
+    base = contratos.cargar_json(variantes["VISOR"][0] / "comparacion-v1-v2.json")
+    assert contratos.cargar_json(oraculo)["resumen"] == base["resumen"]
+
+
 def test_variante_incompatible_con_marcos(tmp_path):
     with pytest.raises(armar.ErrorPaquete):
         armar.armar_fx(tmp_path / "p", variante="VISOR", marcos=True)

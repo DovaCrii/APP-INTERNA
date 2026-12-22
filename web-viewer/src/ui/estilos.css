@@ -390,4 +390,11 @@ button.enlace-fila:focus-visible { outline: 2px solid var(--focus); outline-offs
 .popover-georef { position: fixed; z-index: 40; width: min(24rem, calc(100vw - 8px)); display: flex; flex-direction: column; gap: var(--esp-3); padding: var(--esp-4); background: var(--surface); color: var(--text); border: 1px solid var(--aviso-fg); border-radius: var(--radio-3); box-shadow: var(--elev-pop); }
 .popover-georef h2 { margin: 0; font-size: var(--fs-13); }
 .popover-georef p { margin: 0; }
+.popover-georef { max-height: calc(100vh - 8px); overflow: auto; }
+.popover-georef.popover-ok { border-color: var(--ok-fg); }
+.popover-georef h3 { margin: 0; font-size: var(--fs-12); }
+.popover-georef .cajetin { display: grid; grid-template-columns: auto 1fr; gap: var(--esp-1) var(--esp-3); margin: 0; }
+.popover-georef .cajetin dt { font-weight: 600; }
+.popover-georef .cajetin dd { margin: 0; overflow-wrap: anywhere; }
+#barra-estado button.marco-boton { font: inherit; color: var(--on-header); background: transparent; border: 1px solid var(--on-header-muted); cursor: pointer; height: auto; min-height: var(--objetivo-min); }
 .popover-georef .popover-acciones { display: flex; gap: var(--esp-3); justify-content: flex-end; }

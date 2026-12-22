@@ -24,6 +24,23 @@ export async function abrir(page: Page, query = "linea=FX-L1&v=1"): Promise<Mens
   return m;
 }
 
+/** Sirve los datos de la variante `datos_locales/visor_fx/estados/<estado>/` en lugar de los por defecto (E24b). */
+export async function servirEstado(page: Page, estado: string): Promise<void> {
+  await page.route("**/datos/**", async (ruta) => {
+    const url = new URL(ruta.request().url());
+    if (url.pathname.startsWith("/datos/estados/")) return ruta.continue();
+    url.pathname = url.pathname.replace("/datos/", `/datos/estados/${estado}/`);
+    const r = await ruta.fetch({ url: url.toString() });
+    if (r.ok()) await ruta.fulfill({ response: r });
+    else await ruta.fulfill({ status: 404, body: "no existe" });
+  });
+}
+
+export async function abrirEstado(page: Page, estado: string, query = "linea=FX-L1&v=1"): Promise<Mensajes> {
+  await servirEstado(page, estado);
+  return abrir(page, query);
+}
+
 export const estado = (page: Page) => page.evaluate(() => (window as any).__jej.estado());
 
 /** Instantánea de lo que fija la proyección a pantalla: cámara (posición, mira, dirección, proyección) y rect del lienzo. */
