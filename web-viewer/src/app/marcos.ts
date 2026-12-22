@@ -2,7 +2,7 @@
 // El visor no deriva estados: muestra el `estado_georreferencia` que trae el paquete (el servidor ya lo derivó y validó).
 // Los permisos salen de `permisos.ts` (generado desde la matriz única). Nunca transforma CRS.
 import type { Marco, Vec3 } from "../geo-core/geo";
-import { AYUDA_ENTRADA } from "../sketch/entrada-numerica";
+import { AYUDA_ENTRADA, UMBRAL_ABSOLUTO_M, type EntradaParseada } from "../sketch/entrada-numerica";
 import { formatoEsCL, SIN_DATO } from "../ui/formato";
 import { truncarMedio } from "../ui/truncar";
 import { componer, type ParametrosVinculo } from "./vinculo";
@@ -207,8 +207,14 @@ function datumDe(crs: GeoDoc["crs_vertical"]): string {
   return d ?? SIN_DATO;
 }
 
-/** Ayuda de la línea de comandos: en local el incremento se nombra con x/y/z. «EL» se mantiene: es lo que acepta la gramática. */
-export const ayudaEntrada = (modo: ModoCoord): string => (modo === "local" ? AYUDA_ENTRADA.replace("dE dN dZ", "dx dy dz") : AYUDA_ENTRADA);
+/** Ayuda de la línea de comandos: en local el incremento se nombra con x/y/z y el absoluto exige «@». «EL» se mantiene: es lo que acepta la gramática. */
+export const ayudaEntrada = (modo: ModoCoord): string => (modo === "local" ? `${AYUDA_ENTRADA.replace("dE dN dZ", "dx dy dz")} · @x y z` : AYUDA_ENTRADA);
+
+/** M4 (opción A): en local una terna sin «@» que no puede ser un incremento (o que la gramática toma como absoluta) se rechaza; no se convierte E N EL. */
+export function faltaArroba(texto: string, e: EntradaParseada, modo: ModoCoord): boolean {
+  if (modo !== "local" || texto.trim().startsWith("@")) return false;
+  return e.tipo === "absoluto" || (e.tipo === "incremento" && e.d.some((v) => Math.abs(v) > UMBRAL_ABSOLUTO_M));
+}
 
 /** Parte un texto en tramos para que la vista no corte los id de marco. */
 export function conIdsEnteros(texto: string, ids: readonly string[]): { texto: string; id: boolean }[] {

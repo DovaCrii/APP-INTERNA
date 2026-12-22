@@ -1,7 +1,7 @@
 // E24b U3: gemelas en coordenadas locales (datos por defecto) de cuatro pruebas que ahora corren con georreferencia validada.
 import { readFileSync } from "node:fs";
 import { test, type Page } from "@playwright/test";
-import { abrir, aPantalla, clicEn, expect, tecla } from "./util";
+import { abrir, abrirEstado, aPantalla, clicEn, expect, tecla } from "./util";
 import { hook, tab } from "./util-v2";
 
 const ESP = JSON.parse(readFileSync(new URL("../../contracts/fixtures/visor_fx/esperado_medicion_fx.json", import.meta.url), "utf-8"));
@@ -87,3 +87,48 @@ test("control negativo: con georreferencia validada la ayuda conserva E N EL", a
   await expect(page.locator("#ayuda")).toContainText("dE dN dZ");
   await expect(page.locator("#ayuda")).toContainText("E N EL");
 });
+
+const RECHAZO = "Entrada inválida: en coordenadas locales, un punto absoluto se escribe con @ (@x y z). Las coordenadas E N EL no se convierten.";
+const enviar = async (page: Page, texto: string) => {
+  await page.locator("#entrada-num").fill(texto);
+  await page.locator("#entrada-num").press("Enter");
+};
+const errores = async (page: Page) => (await page.evaluate(() => (window as any).__jej.mensajes().lista)).filter((m: any) => m.nivel === "error").length;
+
+test("M4 local: E N EL sin @ se rechaza sin agregar ni convertir; @x y z e incrementos funcionan", async ({ page }) => {
+  await abrir(page);
+  await tecla(page, "d");
+  const ruta = page.locator("#boceto-ruta");
+  const antes = await errores(page);
+  await enviar(page, "300000 6000000 100");
+  await expect(page.locator("#msg-boceto")).toHaveText(RECHAZO);
+  await expect(ruta).toHaveText(/^—/);
+  await expect(page.locator("#entrada-num")).toHaveValue("300000 6000000 100");
+  expect(await errores(page)).toBe(antes + 1);
+  await enviar(page, "@0 0 0");
+  await expect(ruta).toContainText("1 punto(s)");
+  await enviar(page, "300000 6000000 100");
+  await expect(page.locator("#msg-boceto")).toHaveText(RECHAZO);
+  await expect(ruta).toContainText("1 punto(s)");
+  await enviar(page, "1 2 3");
+  await expect(ruta).toContainText("2 punto(s)");
+  await enviar(page, "@5 6 7");
+  await expect(ruta).toContainText("3 punto(s)");
+  await page.locator("#lienzo").focus();
+  await page.keyboard.press("Enter");
+  const puntos = (await hook<any>(page, "boceto")).elementos[0].puntos as number[][];
+  expect(puntos).toHaveLength(3);
+  [[0, 0, 0], [1, 2, 3], [5, 6, 7]].forEach((p, i) => p.forEach((v, k) => expect(Math.abs(puntos[i][k] - v)).toBeLessThanOrEqual(0.001)));
+});
+
+for (const [nombre, texto, abrirlo] of [
+  ["georreferencia validada", "300000 6000000 100", (page: Page) => abrir(page, "linea=FX-L1&v=1&georef=validada")],
+  ["VINCULADO", "248641,745 6000689,619 100,25", (page: Page) => abrirEstado(page, "VINCULADO")],
+] as const) {
+  test(`M4 control negativo: en ${nombre} la terna sin @ sigue siendo absoluta`, async ({ page }) => {
+    await abrirlo(page);
+    await tecla(page, "d");
+    expect(await hook<string>(page, "aplicarEntrada", texto)).toBe("");
+    await expect(page.locator("#boceto-ruta")).toContainText("1 punto(s)");
+  });
+}

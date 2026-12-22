@@ -16,7 +16,7 @@ import { buscarSnap, type ModoSnap } from "../sketch/snap";
 import { Boceto } from "../sketch/boceto";
 import type { Marco, Vec3 } from "../geo-core/geo";
 import { MarcoEscena } from "../geo-core/marco-escena";
-import { cargarPaquete, contextoGeo, ejesDe, ETIQUETA_ESTADO, FRASE_NO_VALIDADA, filasCajetin, filasPermisos, itemsSelector, lineasVinculo, marcoDeVista, mensajeBajada, mensajeCarga, modoCoordenadas, PAQUETE_SIN_MARCOS, sistemaDe, textoBarraCoord, TEXTO_COPIA, textoMarco, ayudaEntrada, conIdsEnteros, type ContextoGeo, type ModoCoord, type Paquete } from "./marcos";
+import { cargarPaquete, contextoGeo, ejesDe, ETIQUETA_ESTADO, FRASE_NO_VALIDADA, filasCajetin, filasPermisos, itemsSelector, lineasVinculo, marcoDeVista, mensajeBajada, mensajeCarga, modoCoordenadas, PAQUETE_SIN_MARCOS, sistemaDe, textoBarraCoord, TEXTO_COPIA, textoMarco, ayudaEntrada, conIdsEnteros, faltaArroba, type ContextoGeo, type ModoCoord, type Paquete } from "./marcos";
 import type { EstadoGeorref } from "./permisos";
 import { comparabilidad, marcoDeLado, type Comparabilidad } from "../comparar/marcos";
 import { colorToken } from "../ui/tokens";
@@ -1530,6 +1530,10 @@ export class App {
     if (e.tipo === "invalida") {
       this.mensajes.registrar(CATALOGO.entradaInvalida(texto, ayudaEntrada(this.modoCoord())));
       return `Entrada inválida: ${e.motivo}`;
+    }
+    if (faltaArroba(texto, e, this.modoCoord())) {
+      this.mensajes.registrar(CATALOGO.entradaInvalida(texto, ayudaEntrada(this.modoCoord())));
+      return "Entrada inválida: en coordenadas locales, un punto absoluto se escribe con @ (@x y z). Las coordenadas E N EL no se convierten.";
     }
     const prev = this.ultimoPunto();
     const cursor = this.cursorBoceto ?? prev;

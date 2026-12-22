@@ -9,6 +9,7 @@ import {
   conIdsEnteros,
   contextoGeo,
   elegirMarco,
+  faltaArroba,
   fechaChile,
   filasCajetin,
   filasPermisos,
@@ -27,6 +28,7 @@ import {
   type VinculoDoc,
 } from "../src/app/marcos";
 import { ESTADOS } from "../src/app/permisos";
+import { AYUDA_ENTRADA, parsearEntrada } from "../src/sketch/entrada-numerica";
 import { MarcoEscena } from "../src/geo-core/marco-escena";
 import { medir } from "../src/medir/medicion";
 import { formatoTecnico } from "../src/medir/multiple";
@@ -224,6 +226,16 @@ describe("barra, popover y selector", () => {
     expect(ayudaEntrada("local")).toContain("EL 99,9 · dx dy dz");
     expect(ayudaEntrada("validado")).toContain("dE dN dZ");
     expect(conIdsEnteros("A (FX-MARCO-6)", ["FX-MARCO-6"])).toEqual([{ texto: "A (", id: false }, { texto: "FX-MARCO-6", id: true }, { texto: ")", id: false }]);
+  });
+
+  it("M4: en local una terna grande sin @ se rechaza; en los otros modos no", () => {
+    const falta = (t: string, modo: "local" | "sin-validar" | "validado") => faltaArroba(t, parsearEntrada(t), modo);
+    const si = ["300000 6000000 100", "45000 6000000 100", "-300000 1 2"];
+    for (const t of si) expect(falta(t, "local"), t).toBe(true);
+    for (const t of ["@300000 6000000 100", " @ 1 2 3", "1 2 3", "100000 0 0", "5", "-1%", "EL 99,9"]) expect(falta(t, "local"), t).toBe(false);
+    for (const t of si) for (const m of ["sin-validar", "validado"] as const) expect(falta(t, m), `${m} ${t}`).toBe(false);
+    expect(ayudaEntrada("local")).toBe("3,5 · −1 % · EL 99,9 · dx dy dz · @x y z");
+    expect(ayudaEntrada("validado")).toBe(AYUDA_ENTRADA);
   });
 
   it("mensajes de carga y de bajada", () => {
