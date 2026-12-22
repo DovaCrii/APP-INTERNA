@@ -25,6 +25,9 @@ Ficha E-H2 (2026-12-14). Aplica a `pixi run e2e-visor` y `pixi run e2e-gestion`,
 | 2026-12-15 | ec3b5d1 (PR 29) | CI: e2e-gestion, windows-2025-vs2026 20261207.335.1 | `pixi run e2e-gestion` | 56 | 56 | 0 | 0 | 49607142579 / job 152766090410 (intento 1, no se relanzó) | verde; gate |
 | 2026-12-15 | 8b7f037 (PR 30) | CI: e2e-visor, windows-2025-vs2026 20261213.340.1 | `pixi run e2e-visor` | 389 | 389 | 0 | 0 | 49621224830 / job 152816753941 | verde; gate |
 | 2026-12-15 | 8b7f037 (PR 30) | CI: e2e-gestion, windows-2025-vs2026 20261207.335.1 | `pixi run e2e-gestion` | 56 | 56 | 0 | 0 | 49621224830 / job 152816754011 | verde; gate |
+| 2026-12-22 | árbol de T5 (encargo 27), antes de su commit | local: Windows 11 | `pixi run e2e-gestion` | 64 | 64 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-22 | cff9f82 | local: Windows 11 | `pixi run e2e-gestion` | 64 | 64 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-22 | cff9f82 | local: Windows 11 | `pixi run e2e-visor` | 389 | 389 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
 
 Notas del registro:
 - «Omitidas» = 0 porque el reporte de Playwright de cada job no muestra línea de omitidas; «Total» = pasadas + fallidas [H, derivado del log].
