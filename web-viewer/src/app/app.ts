@@ -2018,6 +2018,21 @@ export class App {
   }
 
   private tamanoEvaluado = "";
+  /** E24b-D: la barra puede crecer al aparecer una coordenada, pero no se achica solo porque desaparezca. */
+  private altoRetenido = 0;
+  private claveAlto = "";
+
+  /** Sin coordenada ni nivel en la clave: solo un cambio de selección, modelo, modo, marco, sistema, insignia, presentación o tamaño libera el alto. */
+  private retenerAlto(): void {
+    const barra = $("barra-estado");
+    const sg = this.segmentos;
+    const natural = barra.getBoundingClientRect().height;
+    const clave = [barra.clientWidth, getComputedStyle(document.documentElement).fontSize, sg.sel.textContent, this.textoModelo, sg.modo.textContent, sg.marco.textContent, sg.epsg.textContent, sg.datum.textContent, $("estado-georef").textContent, this.presentacion].join("|");
+    const retener = !this.presentacion && this.nivelFijoPrueba === null;
+    this.altoRetenido = retener && clave === this.claveAlto ? Math.max(this.altoRetenido, natural) : natural;
+    this.claveAlto = clave;
+    if (retener && this.altoRetenido - natural > 0.5) barra.style.minHeight = `${this.altoRetenido}px`;
+  }
 
   private tamanoBarra(): string {
     const r = $("barra-estado").getBoundingClientRect();
@@ -2113,6 +2128,7 @@ export class App {
     const sg = this.segmentos;
     const clave = `${$("barra-estado").clientWidth}|${sg.sel.textContent}|${this.claveModelo}|${$("estado-coord").textContent?.length}|${sg.modo.textContent}|${sg.marco.textContent}|${sg.epsg.textContent}|${sg.datum.textContent}|${$("estado-georef").textContent}|${getComputedStyle(document.documentElement).fontSize}`;
     if (clave === this.claveNivel) return; // sin cambios de ancho ni de contenido: no se fuerza layout en cada movimiento del cursor
+    $("barra-estado").style.minHeight = ""; // el alto natural se mide sin la retención
     this.ajustandoNivel = true;
     try {
       // por cada nivel (desde el mínimo por ancho): primero con los segmentos truncables; si desbordan, con la barra envuelta (data-envolver:
@@ -2154,6 +2170,7 @@ export class App {
       this.ajustandoNivel = false;
     }
     this.marcarInicioDeLinea();
+    this.retenerAlto();
     this.tamanoEvaluado = this.tamanoBarra();
     this.claveNivel = `${$("barra-estado").clientWidth}|${sg.sel.textContent}|${this.claveModelo}|${$("estado-coord").textContent?.length}|${sg.modo.textContent}|${sg.marco.textContent}|${sg.epsg.textContent}|${sg.datum.textContent}|${$("estado-georef").textContent}|${getComputedStyle(document.documentElement).fontSize}`;
   }

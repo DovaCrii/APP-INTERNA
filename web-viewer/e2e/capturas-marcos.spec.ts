@@ -2,7 +2,7 @@
 // (no se versiona). Solo datos sintéticos FIXTURE. No afirma nada: son imágenes para la revisión de Opus.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { abrir, abrirEstado, aPantalla } from "./util";
 import { tab } from "./util-v2";
 
@@ -36,7 +36,10 @@ test.describe("@capturas E24b marcos", () => {
     await page.waitForTimeout(400);
     const p = await aPantalla(page, [300000, 6000000, 100]);
     await page.mouse.move(p.x - 3, p.y + 2);
-    await page.mouse.move(p.x, p.y);
+    await expect(page.locator("#estado-coord")).toContainText(" m"); // la barra creció: el vértice se movió
+    const q = await aPantalla(page, [300000, 6000000, 100]);
+    await page.mouse.move(q.x, q.y);
+    await expect(page.locator("#estado-coord")).toContainText(" m");
     await page.waitForTimeout(300);
     await page.screenshot({ path: join(DIR, `${nombre}.png`) });
   };
