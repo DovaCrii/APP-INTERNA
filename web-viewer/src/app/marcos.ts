@@ -109,15 +109,12 @@ export interface Eleccion {
 }
 
 /**
- * Qué marco usa la georreferencia del modelo. U2 = B: si no lo dice, se toma el primero del paquete y se avisa
- * (cambiar a «Sin declarar» es devolver `{ id: null }` aquí).
+ * Qué marco usa la georreferencia del modelo. U2 = A: si no lo dice, no se supone ninguno (PENDIENTE_DECLARAR) y se avisa.
+ * Cambia lo descrito en E24a §4.1 (tomar el primero de `marcos[]`).
  */
 export function elegirMarco(geo: GeoDoc, marcos: readonly MarcoDoc[]): Eleccion {
   const id = geo.marco_levantamiento_id;
-  if (!id) {
-    const primero = marcos[0]?.id ?? null;
-    return { id: primero, aviso: primero ? `El paquete no dice qué marco usa esta versión: se muestra ${primero}.` : null, error: null };
-  }
+  if (!id) return { id: null, aviso: "El paquete no dice qué marco usa esta versión: se muestra «Sin declarar».", error: null };
   if (!marcos.some((m) => m.id === id)) return { id: null, aviso: null, error: `El marco ${id} de la georreferencia no está en el paquete: se muestra «Sin declarar».` };
   return { id, aviso: null, error: null };
 }

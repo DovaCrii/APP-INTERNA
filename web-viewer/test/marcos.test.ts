@@ -82,10 +82,11 @@ describe("carga del paquete", () => {
 });
 
 describe("elección del marco y estado", () => {
-  it("usa marco_levantamiento_id; sin él toma el primero y avisa (U2 = B); desconocido es error", () => {
+  it("usa marco_levantamiento_id; sin él no supone ninguno y avisa (U2 = A); desconocido es error", () => {
     expect(elegirMarco(geoDe("FX-MARCO-6"), M)).toEqual({ id: "FX-MARCO-6", aviso: null, error: null });
-    expect(elegirMarco(geoDe(), M)).toEqual({ id: "FX-MARCO-1", aviso: "El paquete no dice qué marco usa esta versión: se muestra FX-MARCO-1.", error: null });
-    expect(elegirMarco(geoDe(), [])).toEqual({ id: null, aviso: null, error: null });
+    expect(elegirMarco(geoDe(), M)).toEqual({ id: null, aviso: "El paquete no dice qué marco usa esta versión: se muestra «Sin declarar».", error: null });
+    const sinDecir = contextoGeo(geoDe(), paquete([M[5]]));
+    expect([sinDecir.estado, sinDecir.marco, sinDecir.avisos.length]).toEqual(["PENDIENTE_DECLARAR", null, 1]);
     expect(elegirMarco(geoDe("NO-EXISTE"), M).id).toBeNull();
     expect(contextoGeo(geoDe("NO-EXISTE"), paquete()).errores).toHaveLength(1);
   });
@@ -117,6 +118,16 @@ describe("coordenadas que se muestran", () => {
     const r = marcoDeVista(de("FX-MARCO-4"), MODELO)!;
     for (const k of Object.keys(oraculo.casos[0].compuesto) as (keyof typeof r)[]) expect(r[k]).toBeCloseTo(oraculo.casos[0].compuesto[k], 9);
     expect(textoBarraCoord("sin-validar", [1, 2, 3])).toBe("E 1,000 · N 2,000 · EL 3,000 m (sin validar)");
+  });
+
+  it("con el marco del modelo rotado y escalado (casos[1]): vínculo como el kernel y local sin giro ni escala", () => {
+    const c = oraculo.casos[1];
+    const r = marcoDeVista(de("FX-MARCO-4"), c.marco)!;
+    for (const k of Object.keys(c.compuesto) as (keyof typeof r)[]) expect(Math.abs(r[k] - c.compuesto[k])).toBeLessThanOrEqual(1e-9);
+    const modelo = new MarcoEscena(c.marco, [0, 0, 0]);
+    const vista = new MarcoEscena(marcoDeVista(de("FX-MARCO-1"), c.marco)!, modelo.centroMm);
+    const u = vista.worldAProyectado(modelo.proyectadoAWorld(modelo.worldAProyectado([3000, 4000, 5000]))); // world en mm; local en m
+    [3, 4, 5].forEach((v, i) => expect(Math.abs(u[i] - v)).toBeLessThanOrEqual(1e-9));
   });
 
   it("EPSG declarado y validado usan el marco del modelo, sin recalcular", () => {
