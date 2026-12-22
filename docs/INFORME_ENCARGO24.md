@@ -2,7 +2,7 @@
 
 Rama `encargo-24-visor-marcos` desde `origin/main` (`9fa6ac0`). Ficha: `docs/ux/FICHA_E24_VISOR_MARCOS.md`, Parte D. Implementa `claude-sonnet-5-6`. Sin push ni PR.
 
-**Estado (vigente, §7): `e2e-visor` completa en verde (452 pasan, 0 fallan). Abierto: T5 (la barra mueve el lienzo a 640×400) vuelve a Opus, y M4 espera decisión del usuario.** §4 y las fallas que describe son la historia de la primera ronda. No se afirma «sin regresiones» (visor reconstruido, ADR 0023).
+**Estado (vigente, §8): T5 corregido. `e2e-visor` completa: 455 pasan y 1 excede el tiempo (`a11y-v3` T14 claro cómoda; sola pasa). M4 espera decisión del usuario.** §4 y las fallas que describe son la historia de la primera ronda. No se afirma «sin regresiones» (visor reconstruido, ADR 0023).
 
 ## 1. Decisiones del usuario (respondidas en el chat, «Aprobar los tres», y transmitidas por el coordinador)
 - **U1 = A.** R2 se aplica a toda georreferencia solo cuando el paquete declara `marcos`. T8 queda cumplido con esta decisión registrada.
@@ -127,4 +127,15 @@ Los valores a +300 ms son iguales a los inmediatos. La coordenada larga agrega 2
 **Verificación:** `pixi run lint` verde; `pixi run test` 1614 pytest (11 omitidas, 2 fuera de selección) y 727 Vitest (731 tras agregar los cuatro negativos que pidió el `reviewer`); `pixi run build-visor` verde; `e2e-visor` 452 pasadas en el puerto 5174; 35 capturas regeneradas (`c1-no-evaluada.png` muestra ambos marcos). Sin cambios en `contracts/` ni `src/geo-core/` en esta ronda.
 
 **Límites:** en el E2E de medición el valor esperado usa `aplicarVinculo` (su paridad con el kernel la fija `test/vinculo.test.ts`); el control negativo de EPSG_DECLARADO comprueba la copia, no la medición. M4 sigue abierto (ficha aparte, decisión del usuario).
+
+## 8. E24b-D: la coordenada ya no mueve el lienzo
+
+Ejecutor: claude-sonnet-5-6.
+
+- **Cambio** (`app.ts`, `retenerAlto`): la barra puede crecer al aparecer una coordenada, pero no se achica solo porque desaparezca. El alto se libera al cambiar ancho, tamaño de raíz, selección, modelo, modo, marco, EPSG, datum, insignia o presentación; no se retiene en presentación ni con nivel fijado por prueba.
+- **Pruebas:** `e2e/barra-estable.spec.ts` (VINCULADO y EPSG_DECLARADO a 640×400 raíz 24: lienzo estable en seis posiciones, liberación al seleccionar, sin errores de consola, control negativo). `capturas-marcos.spec.ts` vuelve a apuntar al vértice tras el crecimiento; `barra-cursor-VINCULADO-640x400-raiz24.png` muestra E, N, EL con «(sin validar)».
+- **Verificación:** `pixi run lint` verde; `pixi run test` 1614 pytest y 731 Vitest; `pixi run build-visor` verde; 35 capturas; `e2e-visor` completa en el puerto 5174: **455 pasan, 1 falla** por tiempo, `a11y-v3.spec.ts:20` T14 (light, comoda), «Tearing down "context" exceeded the test timeout of 60000ms» (sin aserción fallida). Repetida sola pasa en 1,4 min (la segunda repetición la cortó el límite de mi comando, no la prueba). Equipo compartido con pruebas de AeroGeo [S: causa del tiempo]. No se cambió ningún umbral. El criterio «0 fallas» no quedó demostrado en una sola corrida. `barra-una-linea`, `barra-nivel`, `mensajes` y `v2-presentacion` pasaron.
+- **Límites:** se mantiene el primer salto de 27,3 px; a 640×400 con raíz 24 el lienzo en VINCULADO queda en unos 41 px hasta que cambie selección, modo, marco o tamaño.
+- **Para el corte 6:** mover el cursor no debe cambiar repetidamente el tamaño del lienzo.
+- **Hallazgos del `reviewer` (apto con observaciones), sin corregir:** (media, por lectura, no reproducido) la clave usa el texto de `#estado-sel`, que cambia con el nivel («ninguna» / «Sin selección»); con ancho >= 72 rem, si la coordenada sube de nivel 0 a 1 y cambia el número de líneas, el alto podría liberarse y volver a oscilar; propuesta: usar la selección cruda y probar cerca de 72–80 rem. (bajas) `barra-estable` cubre solo el ancho angosto y no afirma que hubiera alto retenido antes de liberar; la segunda espera de `conCursor` puede cumplirse con el texto anterior.
 
