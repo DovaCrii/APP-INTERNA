@@ -1,0 +1,249 @@
+{
+  "schema": "jej.comparison/1",
+  "tipo": "C1",
+  "entradas": {
+    "a": {
+      "etiqueta": "v1",
+      "route_sha256": "d1d9ed77b4554fd5fa8224f7f1f2b01742f2b26d53c54df39ffb7590dbf3eaef",
+      "georeference_id": "FX-MARCO-4"
+    },
+    "b": {
+      "etiqueta": "v2",
+      "route_sha256": "b3b21843581ecc9a8fc58c53f78899ada9c46ae3be0f0da29d1584ea90eac0ac",
+      "georeference_id": "FX-MARCO-5"
+    }
+  },
+  "tolerancias": {
+    "c1_tol_pos_mm": {
+      "valor": 10.0,
+      "unidad": "mm",
+      "fuente": "FIXTURE"
+    }
+  },
+  "resultados": [
+    {
+      "elemento_id": "FX-L1-N01",
+      "clase_elemento": "NODO",
+      "categoria": "SIN_CAMBIO",
+      "desplazamiento_mm": 5.820766091346741e-08,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-N02",
+      "clase_elemento": "NODO",
+      "categoria": "SIN_CAMBIO",
+      "desplazamiento_mm": 5.820766091346741e-08,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-N03",
+      "clase_elemento": "NODO",
+      "categoria": "SIN_CAMBIO",
+      "desplazamiento_mm": 9.313225746154785e-07,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-N04",
+      "clase_elemento": "NODO",
+      "categoria": "SIN_CAMBIO",
+      "desplazamiento_mm": 0.0,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-N05",
+      "clase_elemento": "NODO",
+      "categoria": "DESPLAZADO",
+      "desplazamiento_mm": 50.00000074505806,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-N06",
+      "clase_elemento": "NODO",
+      "categoria": "SIN_CAMBIO",
+      "desplazamiento_mm": 0.0,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-N07",
+      "clase_elemento": "NODO",
+      "categoria": "SIN_CAMBIO",
+      "desplazamiento_mm": 9.313225746154785e-07,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-N08",
+      "clase_elemento": "NODO",
+      "categoria": "SIN_CAMBIO",
+      "desplazamiento_mm": 0.0,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-N09",
+      "clase_elemento": "NODO",
+      "categoria": "SIN_CAMBIO",
+      "desplazamiento_mm": 0.0,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-N10",
+      "clase_elemento": "NODO",
+      "categoria": "SIN_CAMBIO",
+      "desplazamiento_mm": 9.313225746154785e-07,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-N11",
+      "clase_elemento": "NODO",
+      "categoria": "SIN_CAMBIO",
+      "desplazamiento_mm": 0.0,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-N12",
+      "clase_elemento": "NODO",
+      "categoria": "SIN_CAMBIO",
+      "desplazamiento_mm": 5.820766091346741e-08,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-S01",
+      "clase_elemento": "TRAMO",
+      "categoria": "SIN_CAMBIO",
+      "desplazamiento_mm": 5.820766091346741e-08,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-S02",
+      "clase_elemento": "TRAMO",
+      "categoria": "SIN_CAMBIO",
+      "desplazamiento_mm": 9.313225746154785e-07,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-S03",
+      "clase_elemento": "TRAMO",
+      "categoria": "SIN_CAMBIO",
+      "desplazamiento_mm": 9.313225746154785e-07,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-S04",
+      "clase_elemento": "TRAMO",
+      "categoria": "DESPLAZADO",
+      "desplazamiento_mm": 50.00000074505806,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-S05",
+      "clase_elemento": "TRAMO",
+      "categoria": "DESPLAZADO",
+      "desplazamiento_mm": 50.00000074505806,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-S06",
+      "clase_elemento": "TRAMO",
+      "categoria": "SIN_CAMBIO",
+      "desplazamiento_mm": 9.313225746154785e-07,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-S07",
+      "clase_elemento": "TRAMO",
+      "categoria": "SIN_CAMBIO",
+      "desplazamiento_mm": 9.313225746154785e-07,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-S08",
+      "clase_elemento": "TRAMO",
+      "categoria": "SIN_CAMBIO",
+      "desplazamiento_mm": 0.0,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-S09",
+      "clase_elemento": "TRAMO",
+      "categoria": "SIN_CAMBIO",
+      "desplazamiento_mm": 9.313225746154785e-07,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-S10",
+      "clase_elemento": "TRAMO",
+      "categoria": "SIN_CAMBIO",
+      "desplazamiento_mm": 9.313225746154785e-07,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-S11",
+      "clase_elemento": "TRAMO",
+      "categoria": "SIN_CAMBIO",
+      "desplazamiento_mm": 5.820766091346741e-08,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-SP1",
+      "clase_elemento": "SOPORTE",
+      "categoria": "QUITADO",
+      "desplazamiento_mm": null,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-SP2",
+      "clase_elemento": "SOPORTE",
+      "categoria": "SIN_CAMBIO",
+      "desplazamiento_mm": 0.0,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-SP3",
+      "clase_elemento": "SOPORTE",
+      "categoria": "AGREGADO",
+      "desplazamiento_mm": null,
+      "cambios_atributos": []
+    },
+    {
+      "elemento_id": "FX-L1-V1",
+      "clase_elemento": "COMPONENTE",
+      "categoria": "MODIFICADO",
+      "desplazamiento_mm": 0.0,
+      "cambios_atributos": [
+        "catalog_item"
+      ]
+    }
+  ],
+  "resumen": {
+    "agregado": 1,
+    "quitado": 1,
+    "desplazado": 3,
+    "modificado": 1,
+    "sin_cambio": 21
+  },
+  "que_no_demuestra": [
+    "C1 compara dos versiones de diseño entre sí; no dice nada sobre lo construido ni sobre la exactitud del levantamiento.",
+    "B se llevó al marco de A con el vínculo FX-VINC-1 (similitud 2D + Δh): no es una transformación geodésica rigurosa"
+  ],
+  "relojes": {
+    "diseno": {
+      "valor": "2026-12-09T00:00:00Z",
+      "procedencia": "FIXTURE",
+      "fuente": "fixture sintético"
+    },
+    "captura": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "planificacion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    },
+    "ejecucion": {
+      "valor": null,
+      "procedencia": "NO_APLICA",
+      "fuente": ""
+    }
+  }
+}

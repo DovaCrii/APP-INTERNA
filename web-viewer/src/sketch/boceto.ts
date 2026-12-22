@@ -22,9 +22,13 @@ export interface ElementoBoceto {
 export interface ContextoExportacion {
   linea: string;
   modelo: string;
-  camara: { pos: Vec3; mira: Vec3 };
+  camara: { pos: Vec3; mira: Vec3; marco?: "LOCAL_M" | "PROYECTADO_ENEL_M" };
+  /** Texto del campo `coordenadas`; por defecto, el literal del README. */
+  coordenadas?: string;
+  /** Lleva los puntos guardados (marco del modelo) a las coordenadas en que se exportan. */
+  convertir?: (p: Vec3) => Vec3;
   georeference_id: string | null;
-  estado_georreferencia: "PENDIENTE" | "POR_VERIFICAR" | "VALIDADO";
+  estado_georreferencia: string;
   modelo_version: number;
   fecha?: string;
 }
@@ -183,9 +187,15 @@ export class Boceto {
       modelo: ctx.modelo,
       fecha: ctx.fecha ?? new Date().toISOString(),
       // Texto literal del README, por compatibilidad. Con C-15 abierta el estado real va en `_jej`.
-      coordenadas: "UTM [E, N, EL] en m",
-      camara: { pos: ctx.camara.pos.map((v) => redondear(v)), mira: ctx.camara.mira.map((v) => redondear(v)) },
-      elementos: JSON.parse(JSON.stringify(this.elementos)),
+      coordenadas: ctx.coordenadas ?? "UTM [E, N, EL] en m",
+      camara: {
+        pos: ctx.camara.pos.map((v) => redondear(v)),
+        mira: ctx.camara.mira.map((v) => redondear(v)),
+        ...(ctx.camara.marco ? { marco: ctx.camara.marco } : {}),
+      },
+      elementos: (JSON.parse(JSON.stringify(this.elementos)) as ElementoBoceto[]).map((e) =>
+        ctx.convertir ? { ...e, puntos: e.puntos.map((p) => ctx.convertir!(p).map((v) => redondear(v)) as unknown as Vec3) } : e,
+      ),
       _jej: {
         georeference_id: ctx.georeference_id,
         estado_georreferencia: ctx.estado_georreferencia,

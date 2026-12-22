@@ -16,20 +16,72 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "server"))
 
-from jej_kernel import contratos, geo, georref_estado, perfil  # noqa: E402
+from jej_kernel import comparar, contratos, geo, georref_estado, perfil  # noqa: E402
 from jej_kernel import vinculo as kvinculo  # noqa: E402
 from jej_paquete import armar  # noqa: E402
-from jej_paquete.visor_fx import generar_datos_visor  # noqa: E402
+from jej_paquete.visor_fx import (  # noqa: E402
+    TOLERANCIA_C1,
+    aplicar_mods,
+    generar_datos_visor,
+)
 
 SALIDA = RAIZ / "datos_locales" / "visor_fx"
 # Archivos generados y versionados (E24b): la tabla de permisos del visor y los oráculos del kernel para Vitest.
 PERMISOS_TS = RAIZ / "web-viewer" / "src" / "app" / "permisos.ts"
 ORACULO_PERMISOS = RAIZ / "web-viewer" / "test" / "datos" / "permisos_kernel.json"
 ORACULO_VINCULO = RAIZ / "web-viewer" / "test" / "datos" / "vinculo_kernel.json"
+ORACULO_COMPARABLES = RAIZ / "web-viewer" / "test" / "datos" / "comparables_kernel.json"
+ORACULO_C1_VINCULO = RAIZ / "web-viewer" / "test" / "datos" / "comparacion_vinculo_kernel.json"
+MARCOS_ORACULO = (
+    "pendiente",
+    "sin_georref",
+    "local",
+    "vinculado",
+    "epsg_declarado",
+    "epsg_validado",
+)
 
 
 def _json(x: object) -> str:
     return json.dumps(x, indent=2, ensure_ascii=False) + "\n"
+
+
+def texto_oraculo_comparables() -> str:
+    """`comparables()` del kernel para los 36 pares de marcos FIXTURE, con y sin el vínculo."""
+    d = contratos.DIR_FIXTURES / "georref"
+    marcos = [contratos.cargar_json(d / f"marco_{n}_fx.json") for n in MARCOS_ORACULO]
+    vinculo = contratos.cargar_json(d / "vinculo_fx.json")
+    return _json(
+        [
+            {
+                "a": a["id"],
+                "b": b["id"],
+                "con_vinculo": con,
+                **georref_estado.comparables(a, b, [vinculo] if con else []),
+            }
+            for a in marcos
+            for b in marcos
+            for con in (False, True)
+        ]
+    )
+
+
+def texto_oraculo_c1_vinculo() -> str:
+    """C1 con vínculo calculada por el kernel: v2 llevada al marco 5 y comparada contra v1 (marco 4)."""
+    lfx = contratos.DIR_FIXTURES / "linea_fx"
+    v1 = contratos.cargar_json(lfx / "linea_fx_v1.route.json")
+    v2 = aplicar_mods(v1, contratos.cargar_json(lfx / "linea_fx_v2.mods.json")["mods"])
+    vinculo = contratos.cargar_json(contratos.DIR_FIXTURES / "georref" / "vinculo_fx.json")
+    for nodo in v2["nodos"]:
+        nodo["e_m"], nodo["n_m"], nodo["el_m"] = kvinculo.aplicar(
+            vinculo["parametros"], (nodo["e_m"], nodo["n_m"], nodo["el_m"])
+        )
+    tol = contratos.cargar_json(TOLERANCIA_C1)["c1_tol_pos_mm"]
+    c1 = comparar.comparar_c1_con_marcos(
+        v1, v2, "FX-MARCO-4", "FX-MARCO-5", tol["valor"], tol["fuente"], "v1", "v2", [vinculo]
+    )
+    contratos.validar("comparison-1", c1)
+    return _json(c1)
 
 
 def texto_permisos_ts() -> str:
@@ -43,12 +95,23 @@ def texto_permisos_ts() -> str:
         f"  {e}: {{ " + ", ".join(f"{k}: {json.dumps(matriz[e][k])}" for k in claves) + " },\n"
         for e in georref_estado.ESTADOS
     )
+    cmp_ = contratos.cargar_json(georref_estado.MATRIZ)["comparacion_marcos_distintos_mismo_crs"]
+    comparacion = "".join(
+        f"  {a}: {{ "
+        + ", ".join(f"{b}: {json.dumps(cmp_[a][b])}" for b in georref_estado.ESTADOS)
+        + " },\n"
+        for a in georref_estado.ESTADOS
+    )
     return (
         "// GENERADO por scripts/gen_visor_fx.py desde contracts/fixtures/georref/matriz_permisos.json. No editar.\n"
         f"export const ESTADOS = [\n{estados}] as const;\n"
         "export type EstadoGeorref = (typeof ESTADOS)[number];\n\n"
         f"export interface Permisos {{\n{campos}}}\n\n"
-        f"export const PERMISOS: Readonly<Record<EstadoGeorref, Permisos>> = {{\n{filas}}};\n"
+        f"export const PERMISOS: Readonly<Record<EstadoGeorref, Permisos>> = {{\n{filas}}};\n\n"
+        "// Dos marcos DISTINTOS, sin vínculo y con el mismo CRS horizontal y vertical.\n"
+        "export const COMPARACION_MISMO_CRS: "
+        'Readonly<Record<EstadoGeorref, Readonly<Record<EstadoGeorref, "NO" | "PRELIMINAR">>>> = {\n'
+        f"{comparacion}}};\n"
     )
 
 
@@ -89,6 +152,8 @@ def generados() -> dict[Path, str]:
         PERMISOS_TS: texto_permisos_ts(),
         ORACULO_PERMISOS: texto_oraculo_permisos(),
         ORACULO_VINCULO: texto_oraculo_vinculo(),
+        ORACULO_COMPARABLES: texto_oraculo_comparables(),
+        ORACULO_C1_VINCULO: texto_oraculo_c1_vinculo(),
     }
 
 
