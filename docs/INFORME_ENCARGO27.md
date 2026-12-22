@@ -19,8 +19,16 @@ Después de `a3ddc5e` solo cambiaron `web-viewer/e2e-gestion/estados-e27.spec.ts
 
 Línea base T0 en `c9ce80b`: 1492 / 11 / 2 pytest y 693 Vitest. No se corrió `bench`. No es una medida de CI.
 
-### Control negativo de C2 (ficha Opus, T1, commit `82284db`)
-El negativo anterior (píxel distinto de `Canvas` al excluir `.cabecera`) no distinguía: el píxel seguía blanco aunque el fondo calculado volvía a azul. Ahora la prueba tiene dos negativos: valor calculado con la exclusión inyectada en `.cabecera`, y píxeles con la emulación apagada.
+### Control negativo de C2 (ficha de corrección de Opus, tarea T1, distinta de las T0 a T6 del encargo; commit `82284db`)
+El negativo anterior (píxel distinto de `Canvas` al excluir `.cabecera`) no distinguía: el píxel seguía blanco aunque el fondo calculado volvía a azul. Sonda temporal no versionada con `forced-colors` emulado:
+
+| Caso | Fondo calculado de `.cabecera` | Píxel |
+|---|---|---|
+| sin cambios | `rgb(255, 255, 255)` | 255,255,255 |
+| `none` en `.cabecera` | `rgb(11, 61, 110)` | 255,255,255 |
+| `none` en `html` | `rgb(11, 61, 110)` | 11,61,110 |
+
+Ahora la prueba tiene dos negativos: valor calculado con la exclusión inyectada en `.cabecera`, y píxeles con la emulación apagada.
 
 | Mutación temporal (revertida) | Resultado | Dónde falla |
 |---|---|---|
@@ -28,14 +36,14 @@ El negativo anterior (píxel distinto de `Canvas` al excluir `.cabecera`) no dis
 | M1b: M1 y comentar la aserción de bordes | rojo | `f.forzado` |
 | M2: M1b y comentar `f.forzado` | rojo | fondo calculado de la cabecera (`rgb(11, 61, 110)` frente a `rgb(255, 255, 255)`) |
 
-Límite: el píxel no detecta una exclusión inyectada solo en `.cabecera`; la cubre el valor calculado.
+Límite: el píxel no detecta una exclusión inyectada solo en `.cabecera`; la cubre el valor calculado. Las mutaciones solo pusieron en rojo aserciones positivas: no se mutaron los dos negativos nuevos ni se vieron en rojo las dos aserciones positivas de píxel.
 
-### Pendiente: diagnóstico de `a11y-v3` T14 (ficha Opus, T2)
+### Pendiente: diagnóstico de `a11y-v3` T14 (ficha de corrección de Opus, tarea T2)
 No se midió: el equipo no estuvo libre (otro worktree instalando dependencias para correr pruebas y varios pytest). Queda **sin diagnóstico**; no se subió el límite ni hubo cuarentena.
 
 Avance, sin ejecutar pruebas:
 - `6551f80..HEAD` en `web-viewer`, `pixi.toml`, `pixi.lock`, `scripts` y `contracts` solo cambia `scripts/sync_estaticos.py`, `estados-e27.spec.ts` y `medidas.ts`; el visor no los usa [H por `git diff --stat`].
-- Las 25 salidas de `gen-visor-fx` tienen el mismo SHA-256 en `6551f80` y en la rama.
+- Las 25 salidas de `gen-visor-fx` tienen el mismo SHA-256 en `6551f80` y en la rama (observación local, sin log versionado).
 - Quedó preparado el worktree de comparación `APP-INTERNA-wt/e27-base` (HEAD suelto en `6551f80`, con `npm ci` y fixtures). Se puede borrar después de T2.
 
 ## Correcciones de la revisión de diseño (Opus 5.6)
