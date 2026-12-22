@@ -604,9 +604,17 @@ export class App {
     window.addEventListener("keydown", (e) => this.alTecla(e));
   }
 
+  private barraPendiente = false;
+
+  /** La cámara también cambia dentro del ResizeObserver del lienzo: la barra (observada) se repinta en el frame siguiente. */
   private alCambiarCamara(): void {
     this.cube?.actualizar();
-    this.pintarBarraEstado();
+    if (this.barraPendiente) return;
+    this.barraPendiente = true;
+    requestAnimationFrame(() => {
+      this.barraPendiente = false;
+      this.pintarBarraEstado();
+    });
   }
 
   private alMoverCursor(e: PointerEvent): void {
