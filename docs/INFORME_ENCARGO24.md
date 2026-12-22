@@ -2,7 +2,7 @@
 
 Rama `encargo-24-visor-marcos` desde `origin/main` (`9fa6ac0`). Ficha: `docs/ux/FICHA_E24_VISOR_MARCOS.md`, Parte D. Implementa `claude-sonnet-5-6`. Sin push ni PR.
 
-**Estado (vigente, §8): T5 corregido. `e2e-visor` completa: 455 pasan y 1 excede el tiempo (`a11y-v3` T14 claro cómoda; sola pasa). M4 espera decisión del usuario.** §4 y las fallas que describe son la historia de la primera ronda. No se afirma «sin regresiones» (visor reconstruido, ADR 0023).
+**Estado (vigente, §9): E24b-D y E24b-E aplicadas; M4 cerrado. Falta una corrida completa de `e2e-visor` sobre el último commit (no se corrió: había otro pytest activo).** §4 y las fallas que describe son la historia de la primera ronda. No se afirma «sin regresiones» (visor reconstruido, ADR 0023).
 
 ## 1. Decisiones del usuario (respondidas en el chat, «Aprobar los tres», y transmitidas por el coordinador)
 - **U1 = A.** R2 se aplica a toda georreferencia solo cuando el paquete declara `marcos`. T8 queda cumplido con esta decisión registrada.
@@ -140,4 +140,16 @@ Ejecutor: claude-sonnet-5-6.
 - **Hallazgos del `reviewer` (apto con observaciones), sin corregir:** (media, por lectura, no reproducido) la clave usa el texto de `#estado-sel`, que cambia con el nivel («ninguna» / «Sin selección»); con ancho >= 72 rem, si la coordenada sube de nivel 0 a 1 y cambia el número de líneas, el alto podría liberarse y volver a oscilar; propuesta: usar la selección cruda y probar cerca de 72–80 rem. (bajas) `barra-estable` cubre solo el ancho angosto y no afirma que hubiera alto retenido antes de liberar; la segunda espera de `conCursor` puede cumplirse con el texto anterior.
 
 **Corrección posterior (observación media del `reviewer`):** la clave que libera el alto usa ahora la selección cruda (`this.seleccion.join()`), no el texto de `#estado-sel`. **La oscilación que describía la observación no se pudo reproducir, así que no se agregó prueba** (sonda temporal, borrada, en VINCULADO y EPSG_DECLARADO): entre 1152 y 1296 px (72 a 81 rem) la barra nunca está en nivel 0, con o sin coordenada; el paso de nivel 0 a 1 ocurre recién cerca de 1680-1760 px, siempre en una línea de 28 px, sin cambio de alto. Verificado: lint verde, 731 Vitest, pytest 1614, `build-visor` verde y 120 pruebas dirigidas en 5184 (`barra-estable`, `barra-una-linea`, `barra-nivel`, `barra-estado`, `shell`, `mensajes`, `v2-presentacion`). Incidente: corté `pixi run test` por un límite de tiempo propio durante `npm ci`, lo que dejó `node_modules` incompleto en este worktree; se repuso con `pixi run npm-ci` y se repitieron las comprobaciones.
+
+## 9. E24b-E: M4 cerrado (decisión del usuario: opción A)
+
+Ejecutor: claude-sonnet-5-6.
+
+- **Regla, solo en coordenadas locales** (PENDIENTE_DECLARAR, SIN_GEOREFERENCIA, LOCAL_DECLARADO): «@x y z» es absoluto local; una terna sin «@» con los tres valores <= 100000 en valor absoluto se rechaza como primer punto (mensaje de siempre) y después es incremento; con algún valor > 100000 se rechaza siempre, sin agregar puntos ni mover el cursor y conservando el texto. No se convierten E N EL.
+- **Archivos:** `web-viewer/src/app/marcos.ts` (`faltaArroba`, ayuda local), `app.ts` (`aplicarEntradaNumerica`), `test/marcos.test.ts`, `e2e/coordenadas-locales.spec.ts`, `e2e/boceto.spec.ts:80,108` («300000 6000000 100» pasa a «@0 0 0», autorizado), `docs/visor/CONTRATO_FUNCIONAL.md`. Sin cambios en `entrada-numerica.ts`, `contracts/` ni `geo-core`.
+- **Verificación:** `pixi run lint` verde; `pixi run test` 1614 pytest y 732 Vitest; `pixi run build-visor` verde; `coordenadas-locales` y `boceto` en 5184. Mutación temporal (`faltaArroba` siempre false): falla 1 prueba de Vitest y 1 e2e; revertida. `reviewer`: apto con observaciones.
+- **`e2e-visor` completa: no corrida** sobre este estado, porque había pytest de otro proyecto activo. La última completa es la de §8 (455 pasan, 1 excede el tiempo), anterior a la corrección de la clave y a E24b-E.
+- **Efecto en coordenadas:** cambia qué entradas se aceptan en local; no cambian transformaciones, unidades ni precisión.
+- **Límites:** «EL 2242» en local se toma como z = 2242 m; las ternas pequeñas sin «@» son incremento; los puntos lejanos ya guardados en el navegador no se corrigen; la prueba no afirma que el cursor del boceto no se mueva (se cumple por lectura).
+- **Hallazgo fuera de ficha, requiere decisión aparte:** la copia entrega valores como `100.000` que la línea de comandos rechaza por ambiguos (`sketch/entrada-numerica.ts:33`).
 
