@@ -42,6 +42,7 @@ for (const [estado, etiqueta, abs, sig, mandante] of ESTADOS) {
         await page.waitForTimeout(400);
         await page.locator("#estado-georef").click();
         expect((await page.locator("#popover-georef").boundingBox())!.y, "el popover no se sale por arriba").toBeGreaterThanOrEqual(0);
+        await expect(page.getByRole("button", { name: "Cerrar", exact: true })).toBeInViewport({ ratio: 1 });
         const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).exclude("#lienzo").exclude("#viewcube").analyze();
         expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
       });

@@ -2,8 +2,8 @@
 // (no se versiona). Solo datos sintéticos FIXTURE. No afirma nada: son imágenes para la revisión de Opus.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "@playwright/test";
-import { abrir, abrirEstado } from "./util";
+import { test, type Page } from "@playwright/test";
+import { abrir, abrirEstado, aPantalla } from "./util";
 import { tab } from "./util-v2";
 
 const DIR = join(import.meta.dirname, "..", "capturas", "marcos");
@@ -29,6 +29,31 @@ test.describe("@capturas E24b marcos", () => {
           await page.screenshot({ path: join(DIR, `popover-${estado}-${esquema}-${t.id}.png`) });
         });
 
+  // barra con el cursor sobre un vértice conocido, sin popover
+  const conCursor = async (page: Page, estado: string, raiz: number, nombre: string) => {
+    await abrirEstado(page, estado);
+    await page.evaluate((px) => (document.documentElement.style.fontSize = `${px}px`), raiz);
+    await page.waitForTimeout(400);
+    const p = await aPantalla(page, [300000, 6000000, 100]);
+    await page.mouse.move(p.x - 3, p.y + 2);
+    await page.mouse.move(p.x, p.y);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: join(DIR, `${nombre}.png`) });
+  };
+
+  for (const estado of ESTADOS)
+    test(`barra con cursor ${estado} 1280x800`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: "light" });
+      await conCursor(page, estado, 16, `barra-cursor-${estado}-1280x800`);
+    });
+
+  for (const estado of ["LOCAL_DECLARADO", "VINCULADO"])
+    test(`barra con cursor ${estado} 640x400`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: "light" });
+      await page.setViewportSize({ width: 640, height: 400 });
+      await conCursor(page, estado, 24, `barra-cursor-${estado}-640x400-raiz24`);
+    });
+
   test("selector de marcos con los datos por defecto", async ({ page }) => {
     await abrir(page);
     await page.locator("#estado-marco button").click();
@@ -46,6 +71,7 @@ test.describe("@capturas E24b marcos", () => {
     await tab(page, "Leyenda").click();
     await page.locator("#btn-comparar").click();
     await page.locator("#cmp-estado").waitFor();
+    await page.locator("#cmp-estado").scrollIntoViewIfNeeded();
     await page.screenshot({ path: join(DIR, "c1-no-evaluada.png") });
   });
 

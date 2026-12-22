@@ -10,13 +10,13 @@ import { construirResalte, pickear } from "../models/picking";
 import { CacheLru } from "./cache";
 import { medir, type Medicion } from "../medir/medicion";
 import { formatoTecnico, rotuloCorto, rotuloMedicion } from "../medir/multiple";
-import { AYUDA_ENTRADA, aplicarEntrada, parsearEntrada, parsearNumero } from "../sketch/entrada-numerica";
+import { aplicarEntrada, parsearEntrada, parsearNumero } from "../sketch/entrada-numerica";
 import { aplicarRestriccion, intersectarPlano, type PlanoTrabajo, type Restriccion } from "../sketch/restricciones";
 import { buscarSnap, type ModoSnap } from "../sketch/snap";
 import { Boceto } from "../sketch/boceto";
 import type { Marco, Vec3 } from "../geo-core/geo";
 import { MarcoEscena } from "../geo-core/marco-escena";
-import { cargarPaquete, contextoGeo, ejesDe, ETIQUETA_ESTADO, FRASE_NO_VALIDADA, filasCajetin, filasPermisos, itemsSelector, lineasVinculo, marcoDeVista, mensajeBajada, mensajeCarga, modoCoordenadas, PAQUETE_SIN_MARCOS, sistemaDe, textoBarraCoord, TEXTO_COPIA, textoMarco, type ContextoGeo, type ModoCoord, type Paquete } from "./marcos";
+import { cargarPaquete, contextoGeo, ejesDe, ETIQUETA_ESTADO, FRASE_NO_VALIDADA, filasCajetin, filasPermisos, itemsSelector, lineasVinculo, marcoDeVista, mensajeBajada, mensajeCarga, modoCoordenadas, PAQUETE_SIN_MARCOS, sistemaDe, textoBarraCoord, TEXTO_COPIA, textoMarco, ayudaEntrada, conIdsEnteros, type ContextoGeo, type ModoCoord, type Paquete } from "./marcos";
 import type { EstadoGeorref } from "./permisos";
 import { comparabilidad, marcoDeLado, type Comparabilidad } from "../comparar/marcos";
 import { colorToken } from "../ui/tokens";
@@ -464,6 +464,7 @@ export class App {
       this.segmentos.copiar?.setAttribute("aria-disabled", "true");
     }
     this.vista = vista;
+    ($("entrada-num") as HTMLInputElement).placeholder = `Boceto (D): ${ayudaEntrada(this.modoCoord())}`;
     this.marcoElegido = this.ctxGeo.marco?.id ?? null;
     this.cerrarPopoverGeo(false);
   }
@@ -1169,7 +1170,10 @@ export class App {
     const v = validarComparacion(j);
     if (v.ok) {
       const g = this.guardia(v.c);
-      if (!g.comparable) this.cmp = { ...this.cmp, estado: "no-evaluada", errores: [], c: null, fila: null, nota: "" };
+      if (!g.comparable) {
+        const [a, b] = this.ladosDe(v.c).map((x) => x ?? SIN_DATO);
+        this.cmp = { ...this.cmp, estado: "no-evaluada", errores: [], c: null, fila: null, nota: `Marco de A: ${a} · marco de B: ${b}` };
+      }
       else {
         const nota = g.via === "VINCULO" ? `Evaluada con el vínculo ${g.vinculoId}` : g.preliminar ? "Preliminar (solo interno)" : "";
         this.cmp = { ...this.cmp, estado: "activa", errores: [], c: v.c, fila: null, nota };
@@ -1179,13 +1183,18 @@ export class App {
       this.cmp = { ...this.cmp, estado: "error", errores: v.errores, c: null, fila: null };
     }
     this.aplicarColorActual();
+    document.getElementById("cmp-estado")?.scrollIntoView({ block: "nearest" });
     return v;
   }
 
   /** Guardia de marcos de C1 (ADR 0032, R4): nunca compara por coordenadas en silencio. */
   private guardia(c: ComparacionC1): Comparabilidad {
-    const lado = (e: ComparacionC1["entradas"]["a"]) => e.georeference_id ?? this.marcoPorVersion.get(Number(/^v(\d+)$/.exec(e.etiqueta)?.[1] ?? NaN)) ?? null;
-    return comparabilidad(lado(c.entradas.a), lado(c.entradas.b), this.paquete);
+    const [a, b] = this.ladosDe(c);
+    return comparabilidad(a, b, this.paquete);
+  }
+
+  private ladosDe(c: ComparacionC1): (string | null)[] {
+    return [c.entradas.a, c.entradas.b].map((e) => e.georeference_id ?? this.marcoPorVersion.get(Number(/^v(\d+)$/.exec(e.etiqueta)?.[1] ?? NaN)) ?? null);
   }
 
   private verLado(l: "A" | "B"): void {
@@ -1511,7 +1520,7 @@ export class App {
     if (!b || !this.modelo) return "sin modelo";
     const e = parsearEntrada(texto);
     if (e.tipo === "invalida") {
-      this.mensajes.registrar(CATALOGO.entradaInvalida(texto, AYUDA_ENTRADA));
+      this.mensajes.registrar(CATALOGO.entradaInvalida(texto, ayudaEntrada(this.modoCoord())));
       return `Entrada inválida: ${e.motivo}`;
     }
     const prev = this.ultimoPunto();
@@ -1916,6 +1925,14 @@ export class App {
     // D-10: la selección es [ícono][prefijo «Selección: »][texto truncable]; el prefijo pasa a solo-lectores cuando la barra es estrecha (el texto accesible no cambia)
     this.selTexto = document.createTextNode("");
     this.segmentos.sel.append(icono("enfocar"), el("span", { class: "trunc" }, el("span", { class: "estado-pref" }, "Selección: "), this.selTexto));
+    // B1: nodos internos fijos; en compacta, « vertical» y « · nombre» pasan a solo-lectores (el textContent no cambia)
+    this.epsgBase = document.createTextNode("");
+    this.epsgNombre = el("span", {});
+    this.segmentos.epsg.append(this.epsgBase, this.epsgNombre);
+    this.datumResto = document.createTextNode("");
+    this.datumVertical = el("span", {});
+    this.datumInicio = document.createTextNode("");
+    this.segmentos.datum.append(el("span", { class: "trunc" }, this.datumInicio, this.datumVertical, this.datumResto));
     // D-10 / C-3: el nivel MÍNIMO sale del ancho (<72 rem selección corta y modelo «v1 · 18 el.»; <48 rem el modelo se reduce a la insignia FIXTURE);
     // pintarBarraEstado lo sube mientras #estado-sel o #estado-modelo desborden (scrollWidth > clientWidth), de modo que el ID y el modelo no se recorten de más
     const barra = $("barra-estado");
@@ -1923,11 +1940,80 @@ export class App {
       this.claveNivel = ""; // el ancho cambió: se reevalúa el nivel
       this.pintarBarraEstado();
     };
-    if (typeof ResizeObserver !== "undefined") new ResizeObserver(medir).observe(barra);
+    let pendiente = false;
+    const alCambiar = () => {
+      if (pendiente) return;
+      pendiente = true;
+      requestAnimationFrame(() => {
+        pendiente = false;
+        if (this.tamanoBarra() !== this.tamanoEvaluado) medir();
+      });
+    };
     medir();
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(alCambiar).observe(barra);
+    adjuntarTooltip(this.segmentos.epsg, () => this.segmentos.epsg.textContent ?? "", false);
+    adjuntarTooltip(this.segmentos.datum, () => this.segmentos.datum.textContent ?? "", false);
     adjuntarTooltip(this.segmentos.marco, () => this.textoMarcoCompleto, false);
     adjuntarTooltip(this.segmentos.modelo, () => this.textoModelo, false);
     adjuntarTooltip(this.segmentos.sel, () => this.segmentos.sel.textContent ?? "", false);
+  }
+
+  private epsgBase!: Text;
+  private epsgNombre!: HTMLElement;
+  private datumInicio!: Text;
+  private datumVertical!: HTMLElement;
+  private datumResto!: Text;
+
+  /** Segmentos «epsg» y «datum»: solo cambia el texto de sus nodos. */
+  private pintarSistema(): void {
+    const { sistema, datum } = sistemaDe(this.ctxGeo);
+    const corte = sistema.startsWith("Sistema: local") ? sistema.indexOf(" · ") : -1;
+    const base = corte < 0 ? sistema : sistema.slice(0, corte);
+    const nombre = corte < 0 ? "" : sistema.slice(corte);
+    const [inicio, vertical] = ["Datum", " vertical"];
+    const resto = datum.slice((inicio + vertical).length);
+    if (this.epsgBase.data !== base) this.epsgBase.data = base;
+    if (this.epsgNombre.textContent !== nombre) this.epsgNombre.textContent = nombre;
+    if (this.datumInicio.data !== inicio) this.datumInicio.data = inicio;
+    if (this.datumVertical.textContent !== vertical) this.datumVertical.textContent = vertical;
+    if (this.datumResto.data !== resto) this.datumResto.data = resto;
+  }
+
+  /** Paso de compactación de la barra (B1). 0 = textos completos. */
+  private fijarCompacta(c: 0 | 1 | 2 | 3): void {
+    const barra = $("barra-estado");
+    if (c) barra.dataset.compacta = String(c);
+    else delete barra.dataset.compacta;
+    this.datumVertical.classList.toggle("solo-lectores", c > 0);
+    this.epsgNombre.classList.toggle("solo-lectores", c > 0);
+  }
+
+  private fijarNivel(n: number): void {
+    if (n === this.nivelBarra) return;
+    this.nivelBarra = n;
+    $("barra-estado").dataset.nivel = String(n);
+    this.dibujarBarraEstado();
+  }
+
+  /** «Una línea si se puede»: primer paso de la escalera sin recortes en una sola línea. Si ninguno sirve, queda nivel 1 compacta 1. */
+  private ajustarUnaLinea(min: number): boolean {
+    const pasos: [number, 0 | 1 | 2 | 3][] = [[1, 1], [1, 2], [1, 3]];
+    if (min === 0) pasos.unshift([0, 0]);
+    delete $("barra-estado").dataset.envolver;
+    for (const [n, c] of pasos) {
+      this.fijarNivel(n);
+      this.fijarCompacta(c);
+      if (!this.barraDesborda() && this.lineasBarra() === 1) return true;
+    }
+    this.fijarCompacta(1);
+    return false;
+  }
+
+  private tamanoEvaluado = "";
+
+  private tamanoBarra(): string {
+    const r = $("barra-estado").getBoundingClientRect();
+    return `${r.width}|${r.height}|${getComputedStyle(document.documentElement).fontSize}`;
   }
 
   private textoMarcoCompleto = "";
@@ -2028,9 +2114,17 @@ export class App {
       delete barra.dataset.ocultaSnap;
       delete barra.dataset.ocultaModo;
       this.marcarModoSoloLectores(barra, false);
-      let n = this.nivelFijoPrueba ?? this.nivelMinimoBarra();
+      this.fijarCompacta(0);
+      const min = this.nivelMinimoBarra();
+      let n = this.nivelFijoPrueba ?? min;
+      let enUnaLinea = false;
+      if (this.nivelFijoPrueba === null && min < 2) {
+        for (const s of barra.querySelectorAll(".seg-inicio-linea")) s.classList.remove("seg-inicio-linea");
+        enUnaLinea = this.ajustarUnaLinea(min);
+        n = 1;
+      }
       let envolver = false;
-      for (;;) {
+      while (!enUnaLinea) {
         if (n !== this.nivelBarra) {
           this.nivelBarra = n;
           barra.dataset.nivel = String(n);
@@ -2047,11 +2141,12 @@ export class App {
         n++;
         envolver = false;
       }
-      if (this.nivelFijoPrueba === null) this.ocultarSegmentosEnteros(barra);
+      if (this.nivelFijoPrueba === null && !enUnaLinea) this.ocultarSegmentosEnteros(barra);
     } finally {
       this.ajustandoNivel = false;
     }
     this.marcarInicioDeLinea();
+    this.tamanoEvaluado = this.tamanoBarra();
     this.claveNivel = `${$("barra-estado").clientWidth}|${sg.sel.textContent}|${this.claveModelo}|${$("estado-coord").textContent?.length}|${sg.modo.textContent}|${sg.marco.textContent}|${sg.epsg.textContent}|${sg.datum.textContent}|${$("estado-georef").textContent}|${getComputedStyle(document.documentElement).fontSize}`;
   }
 
@@ -2075,14 +2170,16 @@ export class App {
     const ok = ctx.estado === "EPSG_VALIDADO";
     const ver = el("button", { type: "button" }, "Ver mensajes");
     const cerrar = el("button", { type: "button" }, "Cerrar");
-    const pares = (filas: [string, string][], clase: string) => el("dl", { class: clase }, ...filas.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
+    const ids = this.paquete.marcos.map((m) => m.id);
+    const sinCorte = (t: string) => conIdsEnteros(t, ids).map((x) => (x.id ? el("span", { class: "sin-corte" }, x.texto) : x.texto));
+    const pares = (filas: [string, string][], clase: string) => el("dl", { class: clase }, ...filas.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, ...sinCorte(v))]));
     const pop = el(
       "div",
       { id: "popover-georef", role: "dialog", "aria-labelledby": "popover-georef-titulo", tabindex: "-1", class: ok ? "popover-georef popover-ok" : "popover-georef" },
       el("h2", { id: "popover-georef-titulo" }, ETIQUETA_ESTADO[ctx.estado]),
       ok ? null : el("p", {}, FRASE_NO_VALIDADA),
       pares(filasCajetin(ctx, this.georef ?? {}), "cajetin"),
-      ...lineasVinculo(ctx).map((l) => el("p", {}, l)),
+      ...lineasVinculo(ctx).map((l) => el("p", {}, ...sinCorte(l))),
       el("h3", {}, "Qué permite este estado"),
       pares(filasPermisos(ctx.estado), "cajetin permisos"),
       el("div", { class: "popover-acciones" }, ver, cerrar),
@@ -2195,9 +2292,7 @@ export class App {
     sg.copiar.setAttribute("aria-label", TEXTO_COPIA[modo].boton);
     if (this.coordCopia) sg.copiar.removeAttribute("aria-disabled");
     poner(sg.snap, `Snap: ${this.snapModo}`);
-    const sistema = sistemaDe(this.ctxGeo);
-    poner(sg.epsg, sistema.sistema);
-    poner(sg.datum, sistema.datum);
+    this.pintarSistema();
     this.pintarSegmentoMarco();
     // la insignia de georreferencia solo se reemplaza al cambiar de estado (es la única región viva de la barra)
     // C-8: sin modelo (error de carga) no hay dato que validar: segmento neutro «Georreferencia: sin dato», sin aviso

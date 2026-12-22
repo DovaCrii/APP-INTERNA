@@ -109,6 +109,7 @@ export class PanelLeyenda {
     }
     if (v.estado === "no-evaluada") {
       bloque.appendChild(el("p", { id: "cmp-estado", role: "status" }, "No evaluado: marcos distintos"));
+      if (v.nota) bloque.appendChild(el("p", { id: "cmp-marcos", class: "nota" }, v.nota));
       return bloque;
     }
     if (v.estado === "inactiva" || !v.c) {

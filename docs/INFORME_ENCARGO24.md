@@ -70,3 +70,25 @@ La suite completa **no** se repitió después de los últimos cambios.
 - La C1 con vínculo es un FIXTURE: el GLB de v2 no se regenera en el marco 5 y «Ver B» no colorea.
 - E2E corrido en el puerto 5184 con una configuración temporal (no versionada), porque otra sesión ocupaba el 5174. `carga.spec` fija 5174 y por eso falla solo en esa configuración.
 - «Sin E ni N» no cubre el portapapeles de la barra en E2E; la coordenada copiada es la misma que se muestra.
+
+## 6. Revisión de diseño (Opus 5.6) y U3
+
+Ejecutor: claude-sonnet-5-6. **Estado: detenido en B2 (su criterio no se cumple); B5 (suite completa) no se corrió.** Esta sección reemplaza lo que §4 decía sobre las fallas A y B.
+
+| Punto | Estado |
+|---|---|
+| B1 barra en una línea | Aplicado. `e2e/barra-una-linea.spec.ts`: 1 línea y 28 px en datos por defecto y seis estados; con cursor, 1 línea en los siete casos; control negativo |
+| B2 `ResizeObserver` | Aplicado (aviso agrupado en un frame, sin recálculo con el mismo tamaño) y **no resuelve**: `mensajes.spec.ts:204` falla 10 de 10 con «ResizeObserver loop completed with undelivered notifications». La causa es otra (NV); no se filtró el mensaje. Vuelve a Opus |
+| B3 sufijo en VINCULADO | Aplicado, con Vitest |
+| M1 acciones fijas | Aplicado; «Cerrar» visible al abrir en los seis estados |
+| M2 comparación | Aplicado; sin prueba específica de que el resultado quede dentro del dock |
+| M3 ayuda por modo | Aplicado, con Vitest |
+| M5 id sin corte | Aplicado; no comprobado visualmente |
+| B4 capturas | `capturas-marcos.spec.ts` actualizado (35 archivos); **no ejecutado** |
+| B5 suite completa | **No ejecutada** |
+
+**U3 (autorizado por el usuario en chat, «Autorizar U3», transmitido por el coordinador):** en `corte-panel:64`, `v2-corte:114`, `v2-medicion:69` y `v2-color:13` cambió solo el `abrir` a `linea=FX-L1&v=1&georef=validada`; nuevo `e2e/coordenadas-locales.spec.ts` con cuatro gemelas. Resultado: 27 passed.
+
+**Pruebas de esta ronda:** Vitest 721/721; lint de TypeScript sin errores; E2E relacionados (barra-nivel, barra-estado, legibilidad, estado, shell, ux, v2-paneles, v2-presentacion, marcos-estados, v2-comparar, barra-una-linea) sin fallos; `mensajes -g "volver de raíz 24" --repeat-each=10` 0/10. No se corrieron pytest (sin cambios de servidor) ni build.
+
+**Límite M4:** en local, una terna cuyo primer valor supera 100000 se toma como punto absoluto LOCAL (`sketch/entrada-numerica.ts:50`): pegar E/N/EL deja el punto a cientos de km. Requiere ficha propia.

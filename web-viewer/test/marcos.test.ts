@@ -4,7 +4,9 @@ import Ajv2020 from "ajv/dist/2020";
 import addFormats from "ajv-formats";
 import { describe, expect, it } from "vitest";
 import {
+  ayudaEntrada,
   cargarPaquete,
+  conIdsEnteros,
   contextoGeo,
   elegirMarco,
   fechaChile,
@@ -180,6 +182,19 @@ describe("barra, popover y selector", () => {
     expect(filasPermisos("VINCULADO").map((f) => f[1])).toEqual(["Sí, sin validar", "No", "No"]);
     expect(filasPermisos("EPSG_VALIDADO").map((f) => f[1])).toEqual(["Sí", "Sí", "Sí"]);
     expect(fechaChile("2026-12-11T12:00:00Z")).toBe("11-12-2026 09:00");
+  });
+
+  it("B3: en VINCULADO el EPSG y el datum dicen que son del marco destino; en los otros estados no", () => {
+    for (const m of M) {
+      const c = Object.fromEntries(filasCajetin(de(m.id), {}));
+      for (const k of ["EPSG horizontal", "Datum vertical"]) expect(c[k].endsWith(" (del marco destino FX-MARCO-5)"), `${m.id} ${k}`).toBe(m.id === "FX-MARCO-4");
+    }
+  });
+
+  it("ayuda de entrada por modo e id de marco sin corte", () => {
+    expect(ayudaEntrada("local")).toContain("EL 99,9 · dx dy dz");
+    expect(ayudaEntrada("validado")).toContain("dE dN dZ");
+    expect(conIdsEnteros("A (FX-MARCO-6)", ["FX-MARCO-6"])).toEqual([{ texto: "A (", id: false }, { texto: "FX-MARCO-6", id: true }, { texto: ")", id: false }]);
   });
 
   it("mensajes de carga y de bajada", () => {

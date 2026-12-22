@@ -2,6 +2,7 @@
 // El visor no deriva estados: muestra el `estado_georreferencia` que trae el paquete (el servidor ya lo derivó y validó).
 // Los permisos salen de `permisos.ts` (generado desde la matriz única). Nunca transforma CRS.
 import type { Marco, Vec3 } from "../geo-core/geo";
+import { AYUDA_ENTRADA } from "../sketch/entrada-numerica";
 import { formatoEsCL, SIN_DATO } from "../ui/formato";
 import { truncarMedio } from "../ui/truncar";
 import { componer, type ParametrosVinculo } from "./vinculo";
@@ -196,6 +197,18 @@ function datumDe(crs: GeoDoc["crs_vertical"]): string {
   return d ?? SIN_DATO;
 }
 
+/** Ayuda de la línea de comandos: en local el incremento se nombra con x/y/z. «EL» se mantiene: es lo que acepta la gramática. */
+export const ayudaEntrada = (modo: ModoCoord): string => (modo === "local" ? AYUDA_ENTRADA.replace("dE dN dZ", "dx dy dz") : AYUDA_ENTRADA);
+
+/** Parte un texto en tramos para que la vista no corte los id de marco. */
+export function conIdsEnteros(texto: string, ids: readonly string[]): { texto: string; id: boolean }[] {
+  let tramos = [{ texto, id: false }];
+  for (const id of ids) {
+    tramos = tramos.flatMap((t) => (t.id ? [t] : t.texto.split(id).flatMap((p, i) => [...(i ? [{ texto: id, id: true }] : []), { texto: p, id: false }])));
+  }
+  return tramos.filter((t) => t.texto !== "");
+}
+
 /** Segmentos `epsg` y `datum` de la barra. */
 export function sistemaDe(ctx: ContextoGeo): { sistema: string; datum: string } {
   const m = ctx.estado === "VINCULADO" ? ctx.destino : ctx.marco;
@@ -264,11 +277,12 @@ export function filasCajetin(ctx: ContextoGeo, geo: GeoDoc): [string, string][] 
   const epsg = deGeoref ? (geo.crs_horizontal?.epsg ?? null) : (sys?.crs_horizontal.epsg ?? null);
   const datum = datumDe(deGeoref ? geo.crs_vertical : sys?.crs_vertical);
   const unidad = m?.unidades_lineales?.valor;
+  const deDestino = ctx.estado === "VINCULADO" && ctx.destino ? ` (del marco destino ${ctx.destino.id})` : "";
   return [
     ["Marco", m ? `${m.nombre} (${m.id})` : SIN_DATO],
     ["Caso", (m && CASOS[m.caso]) || SIN_DATO],
-    ["EPSG horizontal", `${epsg ?? SIN_DATO}${deGeoref ?? ""}`],
-    ["Datum vertical", `${datum}${deGeoref ?? ""}`],
+    ["EPSG horizontal", `${epsg ?? SIN_DATO}${deGeoref ?? deDestino}`],
+    ["Datum vertical", `${datum}${deGeoref ?? deDestino}`],
     ["Unidad", unidad && unidad !== "PENDIENTE" ? unidad : SIN_DATO],
     ["Declaró", m?.declaracion?.persona ?? SIN_DATO],
     ["Declarado el", fechaChile(m?.declaracion?.fecha)],
