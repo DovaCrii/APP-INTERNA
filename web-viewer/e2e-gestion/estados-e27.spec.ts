@@ -149,6 +149,8 @@ function medirFila(page: Page) {
       completo: estado.right <= caja.right + 0.5 && estado.left >= caja.left - 0.5,
       sobreId: estado.left >= id.right - 0.5,
       libre,
+      desborda: region.scrollWidth > region.clientWidth,
+      densidad: document.documentElement.dataset.densidad ?? "compacta",
     };
   });
 }
@@ -158,6 +160,8 @@ for (const ancho of [360, 1280] as const) {
     await page.setViewportSize({ width: ancho, height: 800 });
     await entrar(page, `${ORIGEN}?pestana=control`);
     const m = await medirFila(page);
+    expect(m.densidad).toBe("compacta");
+    if (ancho === 360) expect(m.desborda, "la región debe desplazarse para que la medida pruebe algo").toBe(true);
     expect(m.alto).toBeLessThanOrEqual(30);
     expect(Math.abs(m.separacion - 16)).toBeLessThanOrEqual(1);
     expect(m.completo, "estado completo dentro de la región").toBe(true);
