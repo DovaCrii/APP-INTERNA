@@ -2,7 +2,7 @@
 
 Rama `encargo-24-visor-marcos` desde `origin/main` (`9fa6ac0`). Ficha: `docs/ux/FICHA_E24_VISOR_MARCOS.md`, Parte D. Implementa `claude-sonnet-5-6`. Sin push ni PR.
 
-**Estado: no terminado.** La suite E2E del visor no está en verde: quedan fallas fuera de la tabla T9 autorizada (§4), que vuelven a Opus y al usuario. No se afirma «sin regresiones» (visor reconstruido, ADR 0023).
+**Estado (vigente, §6): `e2e-visor` completa en verde (447 pasan, 0 fallan). Pendiente la revisión de Opus de las capturas y los hallazgos del `reviewer`.** §4 y las fallas que describe son la historia de la primera ronda. No se afirma «sin regresiones» (visor reconstruido, ADR 0023).
 
 ## 1. Decisiones del usuario (respondidas en el chat, «Aprobar los tres», y transmitidas por el coordinador)
 - **U1 = A.** R2 se aplica a toda georreferencia solo cuando el paquete declara `marcos`. T8 queda cumplido con esta decisión registrada.
@@ -71,24 +71,28 @@ La suite completa **no** se repitió después de los últimos cambios.
 - E2E corrido en el puerto 5184 con una configuración temporal (no versionada), porque otra sesión ocupaba el 5174. `carga.spec` fija 5174 y por eso falla solo en esa configuración.
 - «Sin E ni N» no cubre el portapapeles de la barra en E2E; la coordenada copiada es la misma que se muestra.
 
-## 6. Revisión de diseño (Opus 5.6) y U3
+## 6. Revisión de diseño (Opus 5.6), B2-bis y U3
 
-Ejecutor: claude-sonnet-5-6. **Estado: detenido en B2 (su criterio no se cumple); B5 (suite completa) no se corrió.** Esta sección reemplaza lo que §4 decía sobre las fallas A y B.
+Ejecutor: claude-sonnet-5-6. Reemplaza lo que §4 y §5 dicen sobre fallas abiertas, barra de dos líneas y suite completa.
 
 | Punto | Estado |
 |---|---|
-| B1 barra en una línea | Aplicado. `e2e/barra-una-linea.spec.ts`: 1 línea y 28 px en datos por defecto y seis estados; con cursor, 1 línea en los siete casos; control negativo |
-| B2 `ResizeObserver` | Aplicado (aviso agrupado en un frame, sin recálculo con el mismo tamaño) y **no resuelve**: `mensajes.spec.ts:204` falla 10 de 10 con «ResizeObserver loop completed with undelivered notifications». La causa es otra (NV); no se filtró el mensaje. Vuelve a Opus |
-| B3 sufijo en VINCULADO | Aplicado, con Vitest |
-| M1 acciones fijas | Aplicado; «Cerrar» visible al abrir en los seis estados |
-| M2 comparación | Aplicado; sin prueba específica de que el resultado quede dentro del dock |
-| M3 ayuda por modo | Aplicado, con Vitest |
-| M5 id sin corte | Aplicado; no comprobado visualmente |
-| B4 capturas | `capturas-marcos.spec.ts` actualizado (35 archivos); **no ejecutado** |
-| B5 suite completa | **No ejecutada** |
+| B1 barra en una línea | `e2e/barra-una-linea.spec.ts`: 1 línea y 28 px en datos por defecto y seis estados; con cursor la corrida completa midió 1 línea en los siete casos (la prueba admite 2 en estados absolutos); control negativo |
+| B2 y B2-bis | El aviso agrupado (B2) no bastó. La sonda confirmó la causa: `escena.ts` → `nav.aplicar` → `alCambiarCamara` repintaba la barra dentro del `ResizeObserver` del lienzo (5 de 5 con error; 0 de 5 cortando la cadena). Ahora la barra se repinta en el frame siguiente: sonda 0 errores, `mensajes` «volver de raíz 24» 10 de 10. Sonda borrada; no se filtró el mensaje |
+| B3 | Sufijo del marco destino en VINCULADO, con Vitest |
+| M1 | «Cerrar» visible al abrir en los seis estados |
+| M2 | Aplicado; sin prueba específica de que el resultado quede dentro del dock |
+| M3 | Aplicado en la línea de comandos, con Vitest; el diálogo de ayuda (`app.ts`) sigue diciendo E N EL / dE dN dZ |
+| M5 | Aplicado; no comprobado visualmente |
+| B4 | 35 capturas en `web-viewer/capturas/marcos/`, generadas después de B2-bis. **Falta la revisión de Opus** |
+| B5 | `pixi run e2e-visor` en el puerto 5174: 447 passed (18,4 min), incluidos `a11y-v3` y `carga.spec` con sus tiempos normales |
 
-**U3 (autorizado por el usuario en chat, «Autorizar U3», transmitido por el coordinador):** en `corte-panel:64`, `v2-corte:114`, `v2-medicion:69` y `v2-color:13` cambió solo el `abrir` a `linea=FX-L1&v=1&georef=validada`; nuevo `e2e/coordenadas-locales.spec.ts` con cuatro gemelas. Resultado: 27 passed.
+**U3 (autorizado por el usuario en chat, «Autorizar U3», transmitido por el coordinador):** en `corte-panel:64`, `v2-corte:114`, `v2-medicion:69` y `v2-color:13` cambió solo el `abrir` a `linea=FX-L1&v=1&georef=validada`; nuevo `e2e/coordenadas-locales.spec.ts` con cuatro gemelas.
 
-**Pruebas de esta ronda:** Vitest 721/721; lint de TypeScript sin errores; E2E relacionados (barra-nivel, barra-estado, legibilidad, estado, shell, ux, v2-paneles, v2-presentacion, marcos-estados, v2-comparar, barra-una-linea) sin fallos; `mensajes -g "volver de raíz 24" --repeat-each=10` 0/10. No se corrieron pytest (sin cambios de servidor) ni build.
+**Verificación final:** `pixi run lint` verde; `pixi run test` 1614 pytest (11 omitidas, 2 fuera de selección) y 721 Vitest; `pixi run e2e` 2 pasadas, 7 omitidas; `pixi run build-visor` verde sin fixtures cambiados; `e2e-visor` 447 pasadas. Sonda, `mensajes` y capturas se corrieron en el puerto 5184 con una configuración temporal (borrada) para dejar libre el 5174.
 
 **Límite M4:** en local, una terna cuyo primer valor supera 100000 se toma como punto absoluto LOCAL (`sketch/entrada-numerica.ts:50`): pegar E/N/EL deja el punto a cientos de km. Requiere ficha propia.
+
+**Hallazgos del `reviewer` sin corregir (vuelven a Opus):** ningún cambio sin autorización; (media) no hay E2E que compruebe los valores mostrados o copiados en VINCULADO con el vértice conocido (T5); (baja) `vinculoValido` (`app/marcos.ts`) no exige parámetros finitos ni la forma de `puntos[]`, por lo que un vínculo mal formado daría NaN en vez de «Sin declarar»; (baja) `georef-popover.spec.ts` comprueba etiquetas y ya no los valores de EPSG y datum; (baja) el diálogo de ayuda citado en M3.
+
+**Archivos tocados:** `git diff --stat origin/main...HEAD`. Principales: `web-viewer/src/app/{app,marcos,permisos,vinculo}.ts`, `src/comparar/marcos.ts`, `src/ui/estilos.css`, `scripts/gen_visor_fx.py`, `server/jej_paquete/armar.py`, pruebas en `server/tests/`, `web-viewer/{test,e2e}/`, y el fixture aprobado de `contracts/`.
