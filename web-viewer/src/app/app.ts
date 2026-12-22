@@ -2027,7 +2027,7 @@ export class App {
     const barra = $("barra-estado");
     const sg = this.segmentos;
     const natural = barra.getBoundingClientRect().height;
-    const clave = [barra.clientWidth, getComputedStyle(document.documentElement).fontSize, sg.sel.textContent, this.textoModelo, sg.modo.textContent, sg.marco.textContent, sg.epsg.textContent, sg.datum.textContent, $("estado-georef").textContent, this.presentacion].join("|");
+    const clave = [barra.clientWidth, getComputedStyle(document.documentElement).fontSize, this.seleccion.join(), this.textoModelo, sg.modo.textContent, sg.marco.textContent, sg.epsg.textContent, sg.datum.textContent, $("estado-georef").textContent, this.presentacion].join("|");
     const retener = !this.presentacion && this.nivelFijoPrueba === null;
     this.altoRetenido = retener && clave === this.claveAlto ? Math.max(this.altoRetenido, natural) : natural;
     this.claveAlto = clave;
