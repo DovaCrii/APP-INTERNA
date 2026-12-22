@@ -24,7 +24,7 @@ async function entrada(page: any, texto: string) {
 }
 
 test("F-2.7-boceto A11: ruta de 3 puntos (snap al vértice + «10» + «-1%») valida sketch/1 y coincide con el oráculo", async ({ page }) => {
-  await abrir(page);
+  await abrir(page, "linea=FX-L1&v=1&georef=validada");
   await tecla(page, "d");
   expect((await page.evaluate(() => (window as any).__jej.estado())).modo).toBe("boceto");
   await expect(page.locator("#boceto")).toContainText("Boceto 3D");
@@ -69,7 +69,7 @@ test("F-2.7-boceto A11: ruta de 3 puntos (snap al vértice + «10» + «-1%») v
   expect(r.piezas[0]).toBe("FX-L1-S01");
   expect(r.snap[1]).toBe("plano de trabajo");
   expect(j.coordenadas).toBe("UTM [E, N, EL] en m");
-  expect(j._jej.estado_georreferencia).toBe("PENDIENTE");
+  expect(j._jej.estado_georreferencia).toBe("EPSG_VALIDADO");
   expect(j._jej.modelo_version).toBe(1);
   expect(j.modelo).toBe("fx-l1-v1");
 });
@@ -77,7 +77,7 @@ test("F-2.7-boceto A11: ruta de 3 puntos (snap al vértice + «10» + «-1%») v
 test("F-2.7-boceto: Backspace deshace el último punto, Esc cancela y Enter con 1 punto no cierra", async ({ page }) => {
   await abrir(page);
   await tecla(page, "d");
-  await page.evaluate(() => (window as any).__jej.aplicarEntrada("300000 6000000 100")); // primer punto absoluto
+  await page.evaluate(() => (window as any).__jej.aplicarEntrada("@0 0 0")); // primer punto absoluto
   await expect(page.locator("#boceto")).toContainText("1 punto(s)");
   await page.evaluate(() => (window as any).__jej.fijarCursorBoceto([300010, 6000000, 100]));
   await page.evaluate(() => (window as any).__jej.aplicarEntrada("5"));
@@ -105,7 +105,7 @@ test("F-2.7-entrada-numerica: una entrada inválida muestra un mensaje y no agre
 test("F-2.7-persistencia: el boceto se conserva por línea al recargar (localStorage)", async ({ page }) => {
   await abrir(page);
   await tecla(page, "d");
-  await page.evaluate(() => (window as any).__jej.aplicarEntrada("300000 6000000 100"));
+  await page.evaluate(() => (window as any).__jej.aplicarEntrada("@0 0 0"));
   await page.evaluate(() => (window as any).__jej.fijarCursorBoceto([300010, 6000000, 100]));
   await page.evaluate(() => (window as any).__jej.aplicarEntrada("5"));
   await page.locator("#lienzo").focus();

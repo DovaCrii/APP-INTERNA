@@ -10,17 +10,21 @@ import { construirResalte, pickear } from "../models/picking";
 import { CacheLru } from "./cache";
 import { medir, type Medicion } from "../medir/medicion";
 import { formatoTecnico, rotuloCorto, rotuloMedicion } from "../medir/multiple";
-import { AYUDA_ENTRADA, aplicarEntrada, parsearEntrada, parsearNumero } from "../sketch/entrada-numerica";
+import { aplicarEntrada, parsearEntrada, parsearNumero } from "../sketch/entrada-numerica";
 import { aplicarRestriccion, intersectarPlano, type PlanoTrabajo, type Restriccion } from "../sketch/restricciones";
 import { buscarSnap, type ModoSnap } from "../sketch/snap";
 import { Boceto } from "../sketch/boceto";
 import type { Marco, Vec3 } from "../geo-core/geo";
+import { MarcoEscena } from "../geo-core/marco-escena";
+import { cargarPaquete, contextoGeo, ejesDe, ETIQUETA_ESTADO, FRASE_NO_VALIDADA, filasCajetin, filasPermisos, itemsSelector, lineasVinculo, marcoDeVista, mensajeBajada, mensajeCarga, modoCoordenadas, PAQUETE_SIN_MARCOS, sistemaDe, textoBarraCoord, TEXTO_COPIA, textoMarco, ayudaEntrada, conIdsEnteros, faltaArroba, type ContextoGeo, type ModoCoord, type Paquete } from "./marcos";
+import type { EstadoGeorref } from "./permisos";
+import { comparabilidad, marcoDeLado, type Comparabilidad } from "../comparar/marcos";
 import { colorToken } from "../ui/tokens";
 import { el, reemplazar } from "../ui/dom";
 import { Pestanas } from "../ui/pestanas";
 import { PanelEstructura } from "../estructura/panel";
 import { PanelTabla } from "../tabla/panel";
-import { atributosDisponibles, clasificar, type Clasificacion, type DefAtributo } from "../color/coloreo";
+import { atributosDisponibles, enOtrasCoordenadas, clasificar, type Clasificacion, type DefAtributo } from "../color/coloreo";
 import { aplicarColoreo, hayColoreo, quitarColoreo } from "../color/aplicar";
 import { PanelLeyenda, type VMComparacion } from "../leyenda/panel";
 import { categoriasPorElemento, type Categoria, elementosDe, ladoDeModelo, representa, TOKEN, validarComparacion, type ComparacionC1, type ResultadoValidacion } from "../comparar/c1";
@@ -89,7 +93,9 @@ export interface Parametros {
 }
 
 interface EstadoCmp {
-  estado: "inactiva" | "activa" | "error";
+  estado: "inactiva" | "activa" | "error" | "no-evaluada";
+  /** Cómo se evaluó (vínculo o mismo CRS); vacío si es el mismo marco. */
+  nota?: string;
   errores: string[];
   c: ComparacionC1 | null;
   verSinCambio: boolean;
@@ -112,6 +118,13 @@ export class App {
   modelo: ModeloCargado | null = null;
   cfg: SceneConfig | null = null;
   georef: any = null;
+  // marcos de levantamiento (E24b): paquete, contexto del modelo cargado y coordenadas en que se muestran
+  private paquete: Paquete = PAQUETE_SIN_MARCOS;
+  private ctxGeo: ContextoGeo = contextoGeo({}, PAQUETE_SIN_MARCOS);
+  private vista: MarcoEscena | null = null;
+  private marcoElegido: string | null = null;
+  private estadoPrevio: EstadoGeorref | null = null;
+  private marcoPorVersion = new Map<number, string | null>();
   seleccion: string[] = [];
   modo: Modo = "nav";
   xray = false;
@@ -292,10 +305,25 @@ export class App {
       }),
     );
     this.itemsVersion = this.versiones.map((n, i) => itemVersion(n, cfgs[i]));
+    this.paquete = await cargarPaquete(BASE, (u) => fetch(u));
+    await this.cargarMarcosPorVersion(cfgs);
     await this.cargarVersion(this.params.version, true);
     if (!this.modelo) return; // la carga falló: el estado de error ya se mostró
     if (this.params.vista) this.aplicarVistaPorClave(this.params.vista);
     if (this.params.pieza && this.modelo?.porId.has(this.params.pieza)) this.seleccionar(this.expandirGrupo(this.params.pieza));
+  }
+
+  /** Marco (o, sin marcos, id de georreferencia) de cada versión, para la guardia de la comparación C1. */
+  private async cargarMarcosPorVersion(cfgs: (SceneConfig | null)[]): Promise<void> {
+    const porArchivo = new Map<string, Promise<any>>();
+    const leer = (archivo: string) => porArchivo.get(archivo) ?? porArchivo.set(archivo, obtenerJson(`${BASE}/${archivo}`).catch(() => null)).get(archivo)!;
+    await Promise.all(
+      this.versiones.map(async (n, i) => {
+        const archivo = this.params.georef === "validada" ? "georef-validada.json" : cfgs[i]?.georeference;
+        const geo = archivo ? await leer(archivo) : null;
+        this.marcoPorVersion.set(n, geo ? marcoDeLado(geo, this.paquete) : null);
+      }),
+    );
   }
 
   private progreso(frac: number): void {
@@ -386,6 +414,7 @@ export class App {
     }
     this.modelo = m;
     this.cfg = cfg;
+    this.prepararMarco(m);
     this.params.version = cfg.version;
     for (const c of m.capas.values()) this.esc.raiz.add(c.mesh);
     this.corteActivo = false;
@@ -393,7 +422,7 @@ export class App {
     this.cortePlanos = [];
     this.corteMensaje = "";
     this.vaciarGrupo(this.ovCorte);
-    this.corteTexto = this.textoDeCaja(cajaDeBBox(m.bbox, m.marco));
+    this.corteTexto = this.textoDeCaja(cajaDeBBox(m.bbox, this.vista!));
     this.aplicarXray();
     this.estructura.mostrar(m.elementos, cfg.capas);
     this.tabla.mostrar(m.elementos);
@@ -405,7 +434,7 @@ export class App {
     this.vistasUsuario = lectura.vistas;
     this.vistasAviso = lectura.aviso;
     this.vistasMensaje = "";
-    this.atributos = atributosDisponibles(m.elementos);
+    this.atributos = this.atributosEnVista(m.elementos);
     if (this.atributoColor && !this.atributos.some((a) => a.clave === this.atributoColor)) this.atributoColor = null;
     this.pintarTitulo();
     this.pintarVersiones();
@@ -418,9 +447,68 @@ export class App {
     this.aplicarColorActual();
     if (primera) this.nav.encuadrar(m.bbox);
     this.mensajes.registrar(CATALOGO.cargaOk(cfg.linea, cfg.version, m.elementos.length));
-    if (this.georef?.validacion?.estado !== "VALIDADO") this.mensajes.registrar(CATALOGO.georef());
+    this.registrarMensajesGeo();
     this.actualizarUrl();
     this.esc.pedirRender();
+  }
+
+  // ------------------------------------------------------------------ marcos (E24b)
+  private prepararMarco(m: ModeloCargado): void {
+    this.ctxGeo = contextoGeo(this.georef ?? {}, this.paquete);
+    const marco = marcoDeVista(this.ctxGeo, m.marco.marco);
+    const vista = marco ? new MarcoEscena(marco, m.marco.centroMm) : m.marco;
+    // si cambian las coordenadas mostradas, lo que estaba pendiente de copia ya no corresponde
+    if (this.vista && JSON.stringify(this.vista.marco) !== JSON.stringify(vista.marco)) {
+      this.cursorEstado = null;
+      this.coordCopia = null;
+      this.segmentos.copiar?.setAttribute("aria-disabled", "true");
+    }
+    this.vista = vista;
+    ($("entrada-num") as HTMLInputElement).placeholder = `Boceto (D): ${ayudaEntrada(this.modoCoord())}`;
+    this.marcoElegido = this.ctxGeo.marco?.id ?? null;
+    this.cerrarPopoverGeo(false);
+  }
+
+  private registrarMensajesGeo(): void {
+    const { estado, avisos, errores } = this.ctxGeo;
+    for (const t of errores) this.mensajes.registrar(CATALOGO.georefError(t));
+    for (const t of avisos) this.mensajes.registrar(CATALOGO.georef(t));
+    const bajada = this.estadoPrevio ? mensajeBajada(this.estadoPrevio, estado) : null;
+    if (bajada) this.mensajes.registrar(CATALOGO.georef(bajada));
+    this.estadoPrevio = estado;
+    const carga = mensajeCarga(estado);
+    if (carga) this.mensajes.registrar(CATALOGO.georef(carga));
+  }
+
+  private modoCoord(): ModoCoord {
+    return modoCoordenadas(this.ctxGeo.estado);
+  }
+
+  /** (E, N, EL) del marco del modelo → coordenadas que se muestran. Lo guardado y lo interno siguen en el modelo. */
+  private aVista(u: Vec3): Vec3 {
+    const v = this.vista;
+    return !v || !this.modelo || v === this.modelo.marco ? u : v.worldAProyectado(this.modelo.marco.proyectadoAWorld(u));
+  }
+
+  private deVista(u: Vec3): Vec3 {
+    const v = this.vista;
+    return !v || !this.modelo || v === this.modelo.marco ? u : this.modelo.marco.worldAProyectado(v.proyectadoAWorld(u));
+  }
+
+  private vistaMedicion() {
+    return { modo: this.modoCoord(), aVista: (p: Vec3) => this.aVista(p) };
+  }
+
+  private elementoEnVista(e: ElementoModelo): ElementoModelo {
+    return !this.modelo || this.vista === this.modelo.marco ? e : enOtrasCoordenadas(e, (p) => this.aVista(p));
+  }
+
+  private atributosEnVista(elementos: readonly ElementoModelo[]): DefAtributo[] {
+    const modo = this.modoCoord();
+    return atributosDisponibles(elementos).map((a) => {
+      if (a.clave !== "cota_eje_m" || modo === "validado") return a;
+      return { ...a, etiqueta: modo === "local" ? "Cota z local del eje (punto medio) o del punto" : "Cota EL del eje (punto medio) o del punto (sin validar)" };
+    });
   }
 
   // ------------------------------------------------------------------ utilidades
@@ -516,9 +604,17 @@ export class App {
     window.addEventListener("keydown", (e) => this.alTecla(e));
   }
 
+  private barraPendiente = false;
+
+  /** La cámara también cambia dentro del ResizeObserver del lienzo: la barra (observada) se repinta en el frame siguiente. */
   private alCambiarCamara(): void {
     this.cube?.actualizar();
-    this.pintarBarraEstado();
+    if (this.barraPendiente) return;
+    this.barraPendiente = true;
+    requestAnimationFrame(() => {
+      this.barraPendiente = false;
+      this.pintarBarraEstado();
+    });
   }
 
   private alMoverCursor(e: PointerEvent): void {
@@ -624,7 +720,7 @@ export class App {
       case "guardar-vista": this.abrirPanel("vistas"); document.getElementById("vista-nombre")?.focus(); break;
       case "corte-alternar":
         if (this.corteActivo) this.apagarCorte();
-        else if (this.modelo) this.activarCorte(cajaDeBBox(this.modelo.bbox, this.modelo.marco));
+        else if (this.modelo) this.activarCorte(cajaDeBBox(this.modelo.bbox, this.vista!));
         this.pintarCorte();
         break;
       case "corte-ajustar": this.ajustarCorteASeleccion(); break;
@@ -955,7 +1051,7 @@ export class App {
       el("p", {}, "Rueda: zoom hacia el cursor · Botón central: desplazar · Shift+central: orbitar · Izquierdo: orbitar · Shift/Ctrl+izquierdo o derecho: desplazar · Doble clic en pieza: enfocar · Doble clic central: zoom extensión."),
       el("p", {}, ...teclas(l.general)),
       el("p", {}, "En modo boceto: ", ...teclas(l.boceto)),
-      el("p", {}, "Entrada numérica: ", el("code", {}, "3.5"), " largo · ", el("code", {}, "-1%"), " pendiente · ", el("code", {}, "EL 99.9"), " cota · ", el("code", {}, "dE dN dZ"), " incremento · ", el("code", {}, "E N EL"), " absoluto."),
+      el("p", {}, "Entrada numérica: ", el("code", {}, "3.5"), " largo · ", el("code", {}, "-1%"), " pendiente · ", el("code", {}, "EL 99.9"), " cota · ", el("code", {}, this.modoCoord() === "local" ? "dx dy dz" : "dE dN dZ"), " incremento · ", el("code", {}, this.modoCoord() === "local" ? "@x y z" : "E N EL"), " absoluto."),
       el("p", {}, "Paneles: en cada panel, las flechas ←/→ cambian de pestaña. Estructura: ↑/↓ recorren el árbol, →/← abren y cierran, Enter selecciona."),
       cerrar,
     );
@@ -1037,7 +1133,9 @@ export class App {
       const cat: Map<string, Categoria> = lado ? categoriasPorElemento(this.cmp.c, m.elementos) : new Map();
       aplicarColoreo(m, (id) => tok(cat.has(id) ? TOKEN[cat.get(id)!] : "cat-sin-dato"));
     } else if (this.atributoColor) {
-      const k = clasificar(m.elementos, this.atributoColor, (e) => m.capas.get(e.capa)?.mesh.visible ?? true);
+      // la cota se muestra en las coordenadas permitidas; la pendiente sale siempre del marco del modelo
+      const base = this.atributoColor === "cota_eje_m" ? m.elementos.map((e) => this.elementoEnVista(e)) : m.elementos;
+      const k = clasificar(base, this.atributoColor, (e) => m.capas.get(e.capa)?.mesh.visible ?? true);
       this.clasif = k;
       aplicarColoreo(m, (id) => {
         const i = k.asignacion.get(id) ?? -1;
@@ -1053,12 +1151,12 @@ export class App {
 
   colorearPor(clave: string | null): void {
     this.atributoColor = clave;
-    if (clave && this.cmp.estado === "activa") this.cmp = { ...this.cmp, estado: "inactiva" };
+    if (clave && (this.cmp.estado === "activa" || this.cmp.estado === "no-evaluada")) this.cmp = { ...this.cmp, estado: "inactiva" };
     this.aplicarColorActual();
   }
 
   async alternarComparacion(): Promise<void> {
-    if (this.cmp.estado === "activa") {
+    if (this.cmp.estado === "activa" || this.cmp.estado === "no-evaluada") {
       this.cmp = { ...this.cmp, estado: "inactiva", fila: null };
       this.aplicarColorActual();
       return;
@@ -1079,13 +1177,32 @@ export class App {
   aplicarComparacionJson(j: unknown): ResultadoValidacion {
     const v = validarComparacion(j);
     if (v.ok) {
-      this.cmp = { ...this.cmp, estado: "activa", errores: [], c: v.c, fila: null };
+      const g = this.guardia(v.c);
+      if (!g.comparable) {
+        const [a, b] = this.ladosDe(v.c).map((x) => x ?? SIN_DATO);
+        this.cmp = { ...this.cmp, estado: "no-evaluada", errores: [], c: null, fila: null, nota: `Marco de A: ${a} · marco de B: ${b}` };
+      }
+      else {
+        const nota = g.via === "VINCULO" ? `Evaluada con el vínculo ${g.vinculoId}` : g.preliminar ? "Preliminar (solo interno)" : "";
+        this.cmp = { ...this.cmp, estado: "activa", errores: [], c: v.c, fila: null, nota };
+      }
       this.atributoColor = null;
     } else {
       this.cmp = { ...this.cmp, estado: "error", errores: v.errores, c: null, fila: null };
     }
     this.aplicarColorActual();
+    (document.getElementById("cmp-marcos") ?? document.getElementById("cmp-estado"))?.scrollIntoView({ block: "nearest" });
     return v;
+  }
+
+  /** Guardia de marcos de C1 (ADR 0032, R4): nunca compara por coordenadas en silencio. */
+  private guardia(c: ComparacionC1): Comparabilidad {
+    const [a, b] = this.ladosDe(c);
+    return comparabilidad(a, b, this.paquete);
+  }
+
+  private ladosDe(c: ComparacionC1): (string | null)[] {
+    return [c.entradas.a, c.entradas.b].map((e) => e.georeference_id ?? this.marcoPorVersion.get(Number(/^v(\d+)$/.exec(e.etiqueta)?.[1] ?? NaN)) ?? null);
   }
 
   private verLado(l: "A" | "B"): void {
@@ -1121,6 +1238,7 @@ export class App {
     const lado = c && m ? ladoDeModelo(c, m.routeSha256) : null;
     return {
       estado: this.cmp.estado,
+      nota: this.cmp.nota ?? "",
       errores: this.cmp.errores,
       c,
       lado,
@@ -1153,14 +1271,14 @@ export class App {
   private activarCorte(caja: Caja): void {
     if (!this.modelo) return;
     this.corteCaja = caja;
-    this.cortePlanos = planosDeCaja(caja, this.modelo.marco);
+    this.cortePlanos = planosDeCaja(caja, this.vista!);
     this.corteActivo = true;
     this.corteMensaje = "";
     this.corteTexto = this.textoDeCaja(caja);
     this.mensajes.registrar(CATALOGO.corteAplicado(this.cortePlanos.length));
     this.asignarPlanos(this.modelo, this.cortePlanos);
     this.vaciarGrupo(this.ovCorte);
-    const pts = aristasCaja(caja, this.modelo.marco);
+    const pts = aristasCaja(caja, this.vista!);
     this.ovCorte.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: this.cols["escena-corte"], depthTest: false })));
     this.reconstruirResalte();
     this.esc.pedirRender();
@@ -1193,7 +1311,7 @@ export class App {
         err ??= `${k}: «${t[k].trim()}»: ${r.motivo}`;
       }
     }
-    err ??= validarCaja(caja);
+    err ??= validarCaja(caja, ejesDe(this.modoCoord()));
     if (err) {
       this.apagarCorte();
       this.corteMensaje = `Caja rechazada: ${err}. El corte queda apagado (0 planos).`;
@@ -1212,19 +1330,19 @@ export class App {
       this.pintarCorte();
       return;
     }
-    this.activarCorte(cajaDeBBox(b, this.modelo.marco));
+    this.activarCorte(cajaDeBBox(b, this.vista!));
     this.pintarCorte();
   }
 
   restablecerCorte(): void {
     this.apagarCorte();
     this.corteMensaje = "";
-    if (this.modelo) this.corteTexto = this.textoDeCaja(cajaDeBBox(this.modelo.bbox, this.modelo.marco));
+    if (this.modelo) this.corteTexto = this.textoDeCaja(cajaDeBBox(this.modelo.bbox, this.vista!));
     this.pintarCorte();
   }
 
   private pintarCorte(): void {
-    this.panelCorte.render({ activo: this.corteActivo, caja: this.corteTexto, mensaje: this.corteMensaje, planos: this.cortePlanos.length, ajustarMotivo: this.estadoComando("corte-ajustar").motivo });
+    this.panelCorte.render({ activo: this.corteActivo, caja: this.corteTexto, mensaje: this.corteMensaje, planos: this.cortePlanos.length, ajustarMotivo: this.estadoComando("corte-ajustar").motivo, modo: this.modoCoord() });
   }
 
   // ------------------------------------------------------------------ medición múltiple
@@ -1313,7 +1431,7 @@ export class App {
   }
 
   private async copiarMediciones(): Promise<void> {
-    const texto = formatoTecnico(this.mediciones);
+    const texto = formatoTecnico(this.mediciones, this.vistaMedicion());
     try {
       if (!navigator.clipboard) throw new Error("sin portapapeles");
       await navigator.clipboard.writeText(texto);
@@ -1410,17 +1528,26 @@ export class App {
     if (!b || !this.modelo) return "sin modelo";
     const e = parsearEntrada(texto);
     if (e.tipo === "invalida") {
-      this.mensajes.registrar(CATALOGO.entradaInvalida(texto, AYUDA_ENTRADA));
+      this.mensajes.registrar(CATALOGO.entradaInvalida(texto, ayudaEntrada(this.modoCoord())));
       return `Entrada inválida: ${e.motivo}`;
+    }
+    if (faltaArroba(texto, e, this.modoCoord())) {
+      this.mensajes.registrar(CATALOGO.entradaInvalida(texto, ayudaEntrada(this.modoCoord())));
+      return "Entrada inválida: en coordenadas locales, un punto absoluto se escribe con @ (@x y z). Las coordenadas E N EL no se convierten.";
     }
     const prev = this.ultimoPunto();
     const cursor = this.cursorBoceto ?? prev;
     let p: Vec3 | null = null;
     if (!prev) {
-      if (e.tipo === "absoluto") p = e.p;
-      else return "El primer punto debe ser absoluto (E N EL) o un clic";
+      if (e.tipo === "absoluto") p = this.deVista(e.p);
+      else return `El primer punto debe ser absoluto (${this.modoCoord() === "local" ? "@x y z" : ejesDe(this.modoCoord()).join(" ")}) o un clic`;
     } else if (cursor) {
-      p = aplicarEntrada(e, { prev, cursor });
+      // punto absoluto, incremento y cota se leen en las coordenadas mostradas; largo y pendiente no cambian
+      if (e.tipo === "largo" || e.tipo === "pendiente") p = aplicarEntrada(e, { prev, cursor });
+      else {
+        const q = aplicarEntrada(e, { prev: this.aVista(prev), cursor: this.aVista(cursor) });
+        p = q ? this.deVista(q) : null;
+      }
     }
     if (!p) return "No se puede aplicar: mueve el cursor para definir la dirección";
     b.agregarPunto(p, "", "plano de trabajo", this.diametro);
@@ -1435,12 +1562,15 @@ export class App {
     const m = this.modelo.marco;
     const pos = m.worldAProyectado([this.esc.camara.position.x, this.esc.camara.position.y, this.esc.camara.position.z]);
     const mira = m.worldAProyectado([this.nav.target.x, this.nav.target.y, this.nav.target.z]);
+    const modo = this.modoCoord();
     return this.boceto.exportar({
       linea: this.cfg.linea.toLowerCase(),
       modelo: `${this.cfg.linea.toLowerCase()}-v${this.cfg.version}`,
-      camara: { pos, mira },
+      camara: { pos: this.aVista(pos), mira: this.aVista(mira), marco: modo === "local" ? "LOCAL_M" : "PROYECTADO_ENEL_M" },
+      coordenadas: modo === "local" ? "Local [x, y, z] en m" : modo === "sin-validar" ? "[E, N, EL] en m (sin validar)" : undefined,
+      convertir: (p) => this.aVista(p),
       georeference_id: this.georef?.id ?? null,
-      estado_georreferencia: this.georef?.validacion?.estado ?? "PENDIENTE",
+      estado_georreferencia: this.ctxGeo.estado,
       modelo_version: this.cfg.version,
     });
   }
@@ -1600,7 +1730,9 @@ export class App {
 
   /** Panel de propiedades: todo el texto entra por textContent (un valor con marcado se muestra como texto, no se interpreta). */
   mostrarPropiedades(e: ElementoModelo | null, seleccion: readonly string[] = e ? [e.jej_id] : []): void {
-    reemplazar($("propiedades"), ...contenidoPropiedades(e, seleccion, { copiar: (t) => this.copiarTexto(t) }));
+    const modo = this.modoCoord();
+    const ejes = modo === "sin-validar" ? ["E (sin validar)", "N (sin validar)", "EL (sin validar)"] : modo === "local" ? ["x local", "y local", "z local"] : ["E", "N", "EL"];
+    reemplazar($("propiedades"), ...contenidoPropiedades(e ? this.elementoEnVista(e) : null, seleccion, { copiar: (t) => this.copiarTexto(t) }, ejes));
   }
 
   private pintarMedicion(): void {
@@ -1615,6 +1747,9 @@ export class App {
     // D-9: tres columnas nombre / valor / unidad; el valor va a la derecha con cifras tabulares (la coma queda alineada)
     const fila = (nombre: string, valor: string | null, unidad: string) =>
       el("tr", {}, el("th", { scope: "row", class: "prop-nombre" }, nombre), el("td", { class: "prop-valor num" }, valor ?? sinDato()), el("td", { class: "prop-unidad" }, valor === null ? "" : unidad));
+    const delta = (x: Medicion) => medir(this.aVista(x.a), this.aVista(x.b));
+    const d = delta(m!);
+    const [de, dn, dz] = this.modoCoord() === "local" ? ["Δx", "Δy", "Δz"] : ["ΔE", "ΔN", "ΔZ"];
     const ultima = el(
       "table",
       { id: "resultado-medicion", class: "rejilla-prop", "aria-label": `Última medición (${rotuloMedicion(n - 1)})` },
@@ -1624,20 +1759,20 @@ export class App {
         {},
         fila("Distancia 3D", fmt(m!.L3d_m), "m"),
         fila("Horizontal", fmt(m!.Lh_m), "m"),
-        fila("ΔE", fmt(m!.dE_m), "m"),
-        fila("ΔN", fmt(m!.dN_m), "m"),
-        fila("ΔZ", fmt(m!.dZ_m), "m"),
+        fila(de, fmt(d.dE_m), "m"),
+        fila(dn, fmt(d.dN_m), "m"),
+        fila(dz, fmt(d.dZ_m), "m"),
         fila("Pendiente", m!.pend_pct === null ? null : fmt2(m!.pend_pct), "%"),
       ),
     );
     const lista = el("table", { class: "props mono", id: "lista-mediciones" });
     lista.appendChild(el("caption", { class: "solo-lectores" }, "Mediciones de la sesión"));
-    lista.appendChild(el("thead", {}, el("tr", {}, ...["Id", "L3D (m)", "ΔZ (m)", "Pend. (%)", "Acción"].map((t, i) => el("th", { scope: "col", class: i >= 1 && i <= 3 ? "num" : null }, t)))));
+    lista.appendChild(el("thead", {}, el("tr", {}, ...["Id", "L3D (m)", `${dz} (m)`, "Pend. (%)", "Acción"].map((t, i) => el("th", { scope: "col", class: i >= 1 && i <= 3 ? "num" : null }, t)))));
     const cuerpo = el("tbody");
     this.mediciones.forEach((x, i) => {
       const borrar = el("button", { type: "button", "data-borrar-med": i + 1, "aria-label": `Borrar ${rotuloMedicion(i)}` }, "✕");
       borrar.addEventListener("click", () => this.borrarMedicion(i));
-      cuerpo.appendChild(el("tr", {}, el("td", {}, rotuloMedicion(i)), el("td", { class: "num" }, fmt(x.L3d_m)), el("td", { class: "num" }, fmt(x.dZ_m)), el("td", { class: "num" }, fmt2(x.pend_pct)), el("td", {}, borrar)));
+      cuerpo.appendChild(el("tr", {}, el("td", {}, rotuloMedicion(i)), el("td", { class: "num" }, fmt(x.L3d_m)), el("td", { class: "num" }, fmt(delta(x).dZ_m)), el("td", { class: "num" }, fmt2(x.pend_pct)), el("td", {}, borrar)));
     });
     lista.appendChild(cuerpo);
     const copiar = el("button", { type: "button", id: "med-copiar" }, "Copiar (formato técnico)");
@@ -1645,7 +1780,7 @@ export class App {
     const borrarTodas = el("button", { type: "button", id: "med-borrar-todas" }, "Borrar todas");
     borrarTodas.addEventListener("click", () => this.limpiarMedicion());
     const texto = el("textarea", { id: "med-texto", readonly: true, rows: "5", "aria-label": "Mediciones en formato técnico (para copiar)" });
-    texto.value = formatoTecnico(this.mediciones);
+    texto.value = formatoTecnico(this.mediciones, this.vistaMedicion());
     reemplazar(
       cont,
       titulo,
@@ -1714,7 +1849,7 @@ export class App {
         ...param("Pendiente", selPend, "sel-pend"),
         ...param("Ø (mm, FIXTURE)", selDiam, "sel-diam"),
         ...param("Texto de la nota", el("input", { type: "text", id: "nota-texto", placeholder: "Texto de la nota" }), "nota-texto"),
-        ...param("Ruta activa", el("span", { class: "mono", id: "boceto-ruta" }, `${b.activo ? b.activo.puntos.length + " punto(s)" : "—"}${this.cursorBoceto ? ` · cursor ${this.cursorBoceto.map((v) => formatoEsCL(v, 3)).join(" ; ")} (${this.cursorSnap})` : ""}`)),
+        ...param("Ruta activa", el("span", { class: "mono", id: "boceto-ruta" }, `${b.activo ? b.activo.puntos.length + " punto(s)" : "—"}${this.cursorBoceto ? ` · cursor ${this.aVista(this.cursorBoceto).map((v) => formatoEsCL(v, 3)).join(" ; ")} (${this.cursorSnap})` : ""}`)),
       ),
       el("p", { id: "msg-boceto", role: "status" }, this.mensajeBoceto || b.mensaje),
       lista,
@@ -1757,7 +1892,6 @@ export class App {
 
   /** Segmentos de la barra de estado: se crean una vez y se actualizan en el sitio (sin role=status que cambie con el cursor; el movimiento no reconstruye nodos). */
   private segmentos: Record<string, HTMLElement> = {};
-  private georefValidada: boolean | null = null;
   private georefEstado = "";
   private claveModelo = "";
   private textoModelo = "";
@@ -1776,15 +1910,16 @@ export class App {
     copiar.addEventListener("click", async () => {
       if (!this.coordCopia) return;
       const ok = await this.copiarTexto(this.coordCopia.map((v) => textoCopia(v, 3)).join(" "));
-      mostrarTooltip(copiar, ok ? "Copiado: E N EL en metros, punto decimal, sin miles" : "No se pudo copiar");
+      mostrarTooltip(copiar, ok ? TEXTO_COPIA[this.modoCoord()].copiado : "No se pudo copiar");
     });
-    adjuntarTooltip(copiar, () => (this.coordCopia ? "Copia E N EL (m) con punto decimal y sin miles" : "No disponible: mueve el cursor sobre el modelo"));
+    adjuntarTooltip(copiar, () => (this.coordCopia ? TEXTO_COPIA[this.modoCoord()].tooltip : "No disponible: mueve el cursor sobre el modelo"));
     this.segmentos.copiar = copiar;
     reemplazar(
       $("barra-estado"),
       crear("modo"),
       el("span", { class: "seg seg-coord" }, el("span", { id: "estado-coord", class: "mono" }), copiar),
       crear("snap"),
+      crear("marco"),
       crear("epsg"),
       crear("datum"),
       crear("georef-lugar"),
@@ -1802,6 +1937,14 @@ export class App {
     // D-10: la selección es [ícono][prefijo «Selección: »][texto truncable]; el prefijo pasa a solo-lectores cuando la barra es estrecha (el texto accesible no cambia)
     this.selTexto = document.createTextNode("");
     this.segmentos.sel.append(icono("enfocar"), el("span", { class: "trunc" }, el("span", { class: "estado-pref" }, "Selección: "), this.selTexto));
+    // B1: nodos internos fijos; en compacta, « vertical» y « · nombre» pasan a solo-lectores (el textContent no cambia)
+    this.epsgBase = document.createTextNode("");
+    this.epsgNombre = el("span", {});
+    this.segmentos.epsg.append(this.epsgBase, this.epsgNombre);
+    this.datumResto = document.createTextNode("");
+    this.datumVertical = el("span", {});
+    this.datumInicio = document.createTextNode("");
+    this.segmentos.datum.append(el("span", { class: "trunc" }, this.datumInicio, this.datumVertical, this.datumResto));
     // D-10 / C-3: el nivel MÍNIMO sale del ancho (<72 rem selección corta y modelo «v1 · 18 el.»; <48 rem el modelo se reduce a la insignia FIXTURE);
     // pintarBarraEstado lo sube mientras #estado-sel o #estado-modelo desborden (scrollWidth > clientWidth), de modo que el ID y el modelo no se recorten de más
     const barra = $("barra-estado");
@@ -1809,10 +1952,141 @@ export class App {
       this.claveNivel = ""; // el ancho cambió: se reevalúa el nivel
       this.pintarBarraEstado();
     };
-    if (typeof ResizeObserver !== "undefined") new ResizeObserver(medir).observe(barra);
+    let pendiente = false;
+    const alCambiar = () => {
+      if (pendiente) return;
+      pendiente = true;
+      requestAnimationFrame(() => {
+        pendiente = false;
+        if (this.tamanoBarra() !== this.tamanoEvaluado) medir();
+      });
+    };
     medir();
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(alCambiar).observe(barra);
+    adjuntarTooltip(this.segmentos.epsg, () => this.segmentos.epsg.textContent ?? "", false);
+    adjuntarTooltip(this.segmentos.datum, () => this.segmentos.datum.textContent ?? "", false);
+    adjuntarTooltip(this.segmentos.marco, () => this.textoMarcoCompleto, false);
     adjuntarTooltip(this.segmentos.modelo, () => this.textoModelo, false);
     adjuntarTooltip(this.segmentos.sel, () => this.segmentos.sel.textContent ?? "", false);
+  }
+
+  private epsgBase!: Text;
+  private epsgNombre!: HTMLElement;
+  private datumInicio!: Text;
+  private datumVertical!: HTMLElement;
+  private datumResto!: Text;
+
+  /** Segmentos «epsg» y «datum»: solo cambia el texto de sus nodos. */
+  private pintarSistema(): void {
+    const { sistema, datum } = sistemaDe(this.ctxGeo);
+    const corte = sistema.startsWith("Sistema: local") ? sistema.indexOf(" · ") : -1;
+    const base = corte < 0 ? sistema : sistema.slice(0, corte);
+    const nombre = corte < 0 ? "" : sistema.slice(corte);
+    const [inicio, vertical] = ["Datum", " vertical"];
+    const resto = datum.slice((inicio + vertical).length);
+    if (this.epsgBase.data !== base) this.epsgBase.data = base;
+    if (this.epsgNombre.textContent !== nombre) this.epsgNombre.textContent = nombre;
+    if (this.datumInicio.data !== inicio) this.datumInicio.data = inicio;
+    if (this.datumVertical.textContent !== vertical) this.datumVertical.textContent = vertical;
+    if (this.datumResto.data !== resto) this.datumResto.data = resto;
+  }
+
+  /** Paso de compactación de la barra (B1). 0 = textos completos. */
+  private fijarCompacta(c: 0 | 1 | 2 | 3): void {
+    const barra = $("barra-estado");
+    if (c) barra.dataset.compacta = String(c);
+    else delete barra.dataset.compacta;
+    this.datumVertical.classList.toggle("solo-lectores", c > 0);
+    this.epsgNombre.classList.toggle("solo-lectores", c > 0);
+  }
+
+  private fijarNivel(n: number): void {
+    if (n === this.nivelBarra) return;
+    this.nivelBarra = n;
+    $("barra-estado").dataset.nivel = String(n);
+    this.dibujarBarraEstado();
+  }
+
+  /** «Una línea si se puede»: primer paso de la escalera sin recortes en una sola línea. Si ninguno sirve, queda nivel 1 compacta 1. */
+  private ajustarUnaLinea(min: number): boolean {
+    const pasos: [number, 0 | 1 | 2 | 3][] = [[1, 1], [1, 2], [1, 3]];
+    if (min === 0) pasos.unshift([0, 0]);
+    delete $("barra-estado").dataset.envolver;
+    for (const [n, c] of pasos) {
+      this.fijarNivel(n);
+      this.fijarCompacta(c);
+      if (!this.barraDesborda() && this.lineasBarra() === 1) return true;
+    }
+    this.fijarCompacta(1);
+    return false;
+  }
+
+  private tamanoEvaluado = "";
+  /** E24b-D: la barra puede crecer al aparecer una coordenada, pero no se achica solo porque desaparezca. */
+  private altoRetenido = 0;
+  private claveAlto = "";
+
+  /** Sin coordenada ni nivel en la clave: solo un cambio de selección, modelo, modo, marco, sistema, insignia, presentación o tamaño libera el alto. */
+  private retenerAlto(): void {
+    const barra = $("barra-estado");
+    const sg = this.segmentos;
+    const natural = barra.getBoundingClientRect().height;
+    const clave = [barra.clientWidth, getComputedStyle(document.documentElement).fontSize, this.seleccion.join(), this.textoModelo, sg.modo.textContent, sg.marco.textContent, sg.epsg.textContent, sg.datum.textContent, $("estado-georef").textContent, this.presentacion].join("|");
+    const retener = !this.presentacion && this.nivelFijoPrueba === null;
+    this.altoRetenido = retener && clave === this.claveAlto ? Math.max(this.altoRetenido, natural) : natural;
+    this.claveAlto = clave;
+    if (retener && this.altoRetenido - natural > 0.5) barra.style.minHeight = `${this.altoRetenido}px`;
+  }
+
+  private tamanoBarra(): string {
+    const r = $("barra-estado").getBoundingClientRect();
+    return `${r.width}|${r.height}|${getComputedStyle(document.documentElement).fontSize}`;
+  }
+
+  private textoMarcoCompleto = "";
+  private claveMarco = "";
+
+  /** Segmento «Marco» (E24a §4.1): texto, o botón con menú si hay más de un marco. El botón se conserva para no perder el foco. */
+  private pintarSegmentoMarco(): void {
+    const sg = this.segmentos.marco;
+    const marcos = this.paquete.marcos;
+    const elegido = marcos.find((x) => x.id === this.marcoElegido) ?? null;
+    const t = elegido ? textoMarco(elegido, marcos) : null;
+    const varios = marcos.length > 1;
+    const corta = this.nivelBarra >= 1;
+    this.textoMarcoCompleto = elegido ? `${elegido.nombre} · ${elegido.id}` : "Marco: sin dato";
+    const clave = `${elegido?.id ?? ""}|${t?.texto ?? ""}|${varios}|${corta}`;
+    if (clave === this.claveMarco) return;
+    this.claveMarco = clave;
+    const cuerpo = [
+      el("span", { class: corta ? "estado-pref solo-lectores" : "estado-pref" }, "Marco: "),
+      t ? el("span", { class: t.mono ? "mono" : "" }, t.texto) : sinDato(),
+    ];
+    if (!varios) {
+      sg.replaceChildren(...cuerpo);
+      return;
+    }
+    let boton = sg.querySelector<HTMLButtonElement>("button");
+    if (!boton) {
+      const b = el("button", { type: "button", id: "estado-marco-boton", class: "marco-boton", "aria-haspopup": "menu", "aria-expanded": "false" });
+      b.addEventListener("click", () => this.abrirSelectorMarco(b));
+      sg.replaceChildren(b);
+      boton = b;
+    }
+    boton.replaceChildren(...cuerpo, el("span", { "aria-hidden": "true" }, " ▾"));
+  }
+
+  private abrirSelectorMarco(boton: HTMLButtonElement): void {
+    const items = itemsSelector(this.ctxGeo, this.paquete, this.marcoElegido).map((i) => ({
+      etiqueta: i.etiqueta,
+      marcado: i.marcado,
+      motivo: i.motivo,
+      accion: () => {
+        this.marcoElegido = i.id; // solo cambia lo que dice el segmento; permisos y coordenadas son los del marco del modelo
+        this.pintarBarraEstado();
+      },
+    }));
+    abrirMenu(boton, "Marcos del paquete", items, "menu-marcos");
   }
 
   private tituloObservado = false;
@@ -1856,8 +2130,9 @@ export class App {
     this.dibujarBarraEstado();
     if (this.ajustandoNivel) return;
     const sg = this.segmentos;
-    const clave = `${$("barra-estado").clientWidth}|${sg.sel.textContent}|${this.claveModelo}|${$("estado-coord").textContent?.length}|${sg.modo.textContent}|${getComputedStyle(document.documentElement).fontSize}`;
+    const clave = `${$("barra-estado").clientWidth}|${sg.sel.textContent}|${this.claveModelo}|${$("estado-coord").textContent?.length}|${sg.modo.textContent}|${sg.marco.textContent}|${sg.epsg.textContent}|${sg.datum.textContent}|${$("estado-georef").textContent}|${getComputedStyle(document.documentElement).fontSize}`;
     if (clave === this.claveNivel) return; // sin cambios de ancho ni de contenido: no se fuerza layout en cada movimiento del cursor
+    $("barra-estado").style.minHeight = ""; // el alto natural se mide sin la retención
     this.ajustandoNivel = true;
     try {
       // por cada nivel (desde el mínimo por ancho): primero con los segmentos truncables; si desbordan, con la barra envuelta (data-envolver:
@@ -1867,9 +2142,17 @@ export class App {
       delete barra.dataset.ocultaSnap;
       delete barra.dataset.ocultaModo;
       this.marcarModoSoloLectores(barra, false);
-      let n = this.nivelFijoPrueba ?? this.nivelMinimoBarra();
+      this.fijarCompacta(0);
+      const min = this.nivelMinimoBarra();
+      let n = this.nivelFijoPrueba ?? min;
+      let enUnaLinea = false;
+      if (this.nivelFijoPrueba === null && min < 2) {
+        for (const s of barra.querySelectorAll(".seg-inicio-linea")) s.classList.remove("seg-inicio-linea");
+        enUnaLinea = this.ajustarUnaLinea(min);
+        n = 1;
+      }
       let envolver = false;
-      for (;;) {
+      while (!enUnaLinea) {
         if (n !== this.nivelBarra) {
           this.nivelBarra = n;
           barra.dataset.nivel = String(n);
@@ -1886,21 +2169,25 @@ export class App {
         n++;
         envolver = false;
       }
-      if (this.nivelFijoPrueba === null) this.ocultarSegmentosEnteros(barra);
+      if (this.nivelFijoPrueba === null && !enUnaLinea) this.ocultarSegmentosEnteros(barra);
     } finally {
       this.ajustandoNivel = false;
     }
     this.marcarInicioDeLinea();
-    this.claveNivel = `${$("barra-estado").clientWidth}|${sg.sel.textContent}|${this.claveModelo}|${$("estado-coord").textContent?.length}|${sg.modo.textContent}|${getComputedStyle(document.documentElement).fontSize}`;
+    this.retenerAlto();
+    this.tamanoEvaluado = this.tamanoBarra();
+    this.claveNivel = `${$("barra-estado").clientWidth}|${sg.sel.textContent}|${this.claveModelo}|${$("estado-coord").textContent?.length}|${sg.modo.textContent}|${sg.marco.textContent}|${sg.epsg.textContent}|${sg.datum.textContent}|${$("estado-georef").textContent}|${getComputedStyle(document.documentElement).fontSize}`;
   }
 
   // ---------------------------------------------------------------- R-3: popover de georreferencia
   private popGeo: HTMLElement | null = null;
 
-  /** Insignia «Georreferencia NO validada» como botón que abre un popover no modal (aria-haspopup="dialog"). */
-  private crearInsigniaGeorefAviso(): HTMLElement {
-    const ins = insignia("aviso", "Georreferencia NO validada", {}, { palabra: "", clase: "badge-aviso" });
-    const b = el("button", { type: "button", id: "estado-georef", class: `${ins.className} estado-boton`, "aria-haspopup": "dialog", "aria-expanded": "false" }, ...Array.from(ins.childNodes));
+  /** Insignia del estado (E24a §4.2): botón en los seis estados, con ícono y texto; abre un popover no modal. */
+  private crearInsigniaGeoref(estado: EstadoGeorref): HTMLElement {
+    const ok = estado === "EPSG_VALIDADO";
+    const ins = insignia(ok ? "ok" : "aviso", ETIQUETA_ESTADO[estado], {}, { palabra: "", clase: ok ? "badge-ok" : "badge-aviso" });
+    const atributos = { type: "button", id: "estado-georef", class: `${ins.className} estado-boton`, "aria-haspopup": "dialog", "aria-expanded": "false", "aria-label": ok ? null : `${ETIQUETA_ESTADO[estado]}. ${FRASE_NO_VALIDADA}` };
+    const b = el("button", atributos, ...Array.from(ins.childNodes));
     b.addEventListener("click", () => (this.popGeo ? this.cerrarPopoverGeo(true) : this.abrirPopoverGeo()));
     return b;
   }
@@ -1908,17 +2195,22 @@ export class App {
   private abrirPopoverGeo(): void {
     const b = document.getElementById("estado-georef");
     if (!b || this.popGeo) return;
-    const g = this.georef;
-    const epsg = g?.crs_horizontal?.epsg ?? null;
-    const datum = g?.crs_vertical?.modelo_geoide ?? (g?.crs_vertical?.epsg ? `EPSG:${g.crs_vertical.epsg}` : null);
+    const ctx = this.ctxGeo;
+    const ok = ctx.estado === "EPSG_VALIDADO";
     const ver = el("button", { type: "button" }, "Ver mensajes");
     const cerrar = el("button", { type: "button" }, "Cerrar");
+    const ids = this.paquete.marcos.map((m) => m.id);
+    const sinCorte = (t: string) => conIdsEnteros(t, ids).map((x) => (x.id ? el("span", { class: "sin-corte" }, x.texto) : x.texto));
+    const pares = (filas: [string, string][], clase: string) => el("dl", { class: clase }, ...filas.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, ...sinCorte(v))]));
     const pop = el(
       "div",
-      { id: "popover-georef", role: "dialog", "aria-labelledby": "popover-georef-titulo", tabindex: "-1", class: "popover-georef" },
-      el("h2", { id: "popover-georef-titulo" }, "Georreferencia NO validada"),
-      el("p", { class: "mono" }, `EPSG: ${epsg ?? SIN_DATO} · Datum vertical: ${datum ?? SIN_DATO}`),
-      el("p", {}, "Las coordenadas E/N/EL se muestran tal como vienen en el modelo; no están validadas contra un sistema de referencia."),
+      { id: "popover-georef", role: "dialog", "aria-labelledby": "popover-georef-titulo", tabindex: "-1", class: ok ? "popover-georef popover-ok" : "popover-georef" },
+      el("h2", { id: "popover-georef-titulo" }, ETIQUETA_ESTADO[ctx.estado]),
+      ok ? null : el("p", {}, FRASE_NO_VALIDADA),
+      pares(filasCajetin(ctx, this.georef ?? {}), "cajetin"),
+      ...lineasVinculo(ctx).map((l) => el("p", {}, ...sinCorte(l))),
+      el("h3", {}, "Qué permite este estado"),
+      pares(filasPermisos(ctx.estado), "cajetin permisos"),
       el("div", { class: "popover-acciones" }, ver, cerrar),
     );
     ver.addEventListener("click", () => {
@@ -1940,6 +2232,7 @@ export class App {
     const r = b.getBoundingClientRect();
     pop.style.left = `${Math.max(4, Math.min(r.left, window.innerWidth - pop.offsetWidth - 4))}px`;
     pop.style.bottom = `${Math.max(4, window.innerHeight - r.top + 4)}px`;
+    pop.style.maxHeight = `${Math.max(0, r.top - 8)}px`; // cabe entre el borde superior y la insignia; el resto se desplaza
     pop.focus();
   }
 
@@ -2013,10 +2306,8 @@ export class App {
   private dibujarBarraEstado(): void {
     const sg = this.segmentos;
     const g = this.georef;
-    const epsg = g?.crs_horizontal?.epsg ?? null;
-    const datum = g?.crs_vertical?.modelo_geoide ?? (g?.crs_vertical?.epsg ? `EPSG:${g.crs_vertical.epsg}` : null);
-    const validada = g?.validacion?.estado === "VALIDADO";
-    const c = this.cursorEstado;
+    const modo = this.modoCoord();
+    const c = this.cursorEstado ? this.aVista(this.cursorEstado) : null;
     if (c) this.coordCopia = c;
     // T2 (7e): «· paneles ocultos» va en su propio span para que la degradación lo pueda ocultar entero (data-oculta-modo)
     const modoBase = `${this.modo === "nav" ? "Navegación" : this.modo === "medir" ? "Medir" : "Boceto"}${this.nav.esOrtografica ? " · paralela" : ""}${this.xray ? " · Rayos X" : ""}`;
@@ -2026,25 +2317,23 @@ export class App {
       if (nodo.textContent !== t) nodo.textContent = t;
     };
     if (sg.modo.textContent !== modoBase + modoPaneles + modoFin) sg.modo.replaceChildren(modoBase, ...(modoPaneles ? [el("span", { class: "modo-paneles" + ("ocultaModo" in $("barra-estado").dataset ? " solo-lectores" : "") }, modoPaneles)] : []), modoFin);
-    poner($("estado-coord"), c ? `E ${fmt(c[0])} · N ${fmt(c[1])} · EL ${fmt(c[2])} m` : `E ${SIN_DATO} · N ${SIN_DATO} · EL ${SIN_DATO}`);
+    poner($("estado-coord"), textoBarraCoord(modo, c));
+    sg.copiar.setAttribute("aria-label", TEXTO_COPIA[modo].boton);
     if (this.coordCopia) sg.copiar.removeAttribute("aria-disabled");
     poner(sg.snap, `Snap: ${this.snapModo}`);
-    poner(sg.epsg, `EPSG: ${epsg ?? SIN_DATO}`);
-    poner(sg.datum, `Datum vertical: ${datum ?? SIN_DATO}`);
+    this.pintarSistema();
+    this.pintarSegmentoMarco();
     // la insignia de georreferencia solo se reemplaza al cambiar de estado (es la única región viva de la barra)
     // C-8: sin modelo (error de carga) no hay dato que validar: segmento neutro «Georreferencia: sin dato», sin aviso
     const sinModelo = this.errorCarga && !this.modelo;
-    const estadoGeo = sinModelo ? "sin" : validada ? "ok" : "aviso";
+    const estadoGeo = sinModelo ? "sin" : this.ctxGeo.estado;
     if (this.georefEstado !== estadoGeo) {
       this.georefEstado = estadoGeo;
-      this.georefValidada = estadoGeo === "sin" ? null : validada;
       this.cerrarPopoverGeo(false);
       const nueva =
         estadoGeo === "sin"
           ? el("span", { id: "estado-georef", class: "georef-sin-dato" }, "Georreferencia: ", sinDato())
-          : validada
-            ? insignia("ok", "Georreferencia validada", { id: "estado-georef" }, { palabra: "", clase: "badge-ok" })
-            : this.crearInsigniaGeorefAviso();
+          : this.crearInsigniaGeoref(this.ctxGeo.estado);
       const previo = document.getElementById("estado-georef");
       if (previo) previo.replaceWith(nueva);
       else sg["georef-lugar"].replaceChildren(nueva);

@@ -122,27 +122,21 @@ def test_vinculado_exige_vinculo_confirmado_en_tolerancia_hacia_marco_absoluto()
     assert ge.derivar_estado(DECL, LINK, VALID) == "EPSG_DECLARADO"  # el caso A no se vincula
 
 
-def test_georef_fx_validada_es_incoherente_r2():
-    geo = contratos.cargar_json(contratos.DIR_FIXTURES / "visor_fx" / "georef_fx_validada.json")
-    with pytest.raises(ge.ErrorIncoherente):
-        ge.verificar_georeference(geo)
-    geo["validacion"] = {"estado": "PENDIENTE", "validador": None, "fecha": None}
-    assert (
-        ge.verificar_georeference(geo) == "PENDIENTE_DECLARAR"
-    )  # control: sin la afirmación es coherente
-    geo["estado_georreferencia"] = "EPSG_DECLARADO"
-    with pytest.raises(ge.ErrorIncoherente):
-        ge.verificar_georeference(geo)
+def _georef_validada():
+    return contratos.cargar_json(contratos.DIR_FIXTURES / "visor_fx" / "georef_fx_validada.json")
 
 
-def test_georef_fx_validada_es_excepcion_explicita_del_paquete():
-    """H2: el fixture por defecto del visor (georef-validada.json del paquete) es una excepcion conocida a R2:
-    validacion VALIDADO con epsg null. Esta prueba la fija; si alguien corrige el fixture (EPSG_DECLARADO) o lo
-    empeora, debe actualizar este test y la nota de jej_paquete/visor_fx.py a proposito."""
-    geo = contratos.cargar_json(contratos.DIR_FIXTURES / "visor_fx" / "georef_fx_validada.json")
-    assert geo["validacion"]["estado"] == "VALIDADO" and geo["crs_horizontal"]["epsg"] is None
+def test_georef_fx_validada_es_coherente_con_su_marco():
+    geo = _georef_validada()
+    assert geo["marco_levantamiento_id"] == VALID["id"]
+    assert ge.verificar_georeference(geo, VALID) == "EPSG_VALIDADO"
+    contratos.validar("georeference-1", geo)
+
+
+@pytest.mark.parametrize("marco", [None, PEND], ids=["sin_marco", "marco_pendiente"])
+def test_georef_fx_validada_es_incoherente_sin_el_marco_que_la_respalda(marco):
     with pytest.raises(ge.ErrorIncoherente):
-        ge.verificar_georeference(geo)
+        ge.verificar_georeference(_georef_validada(), marco)
 
 
 def test_permisos_por_estado_y_matriz_completa():

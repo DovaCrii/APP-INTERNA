@@ -20,7 +20,9 @@ export interface VMFilaCmp {
 }
 
 export interface VMComparacion {
-  estado: "inactiva" | "activa" | "error";
+  estado: "inactiva" | "activa" | "error" | "no-evaluada";
+  /** Cómo se evaluó la comparación (vínculo o mismo CRS); vacío si es el mismo marco. */
+  nota?: string;
   errores: string[];
   c: ComparacionC1 | null;
   /** Lado al que corresponde el modelo cargado (según el SHA del route-model) o null si no es ni A ni B. */
@@ -97,12 +99,17 @@ export class PanelLeyenda {
   }
 
   private comparacion(v: VMComparacion): HTMLElement {
-    const boton = el("button", { type: "button", id: "btn-comparar", "aria-pressed": String(v.estado === "activa") }, "Comparar A/B");
+    const boton = el("button", { type: "button", id: "btn-comparar", "aria-pressed": String(v.estado === "activa" || v.estado === "no-evaluada") }, "Comparar A/B");
     boton.addEventListener("click", () => this.cb.alComparar());
     const bloque = el("section", { class: "bloque", "aria-label": "Comparación C1" }, el("h3", { class: "sec-titulo" }, "Comparación C1 (diseño contra diseño)"), el("div", { class: "fila" }, boton));
     if (v.estado === "error") {
       bloque.appendChild(mensajeEstado("error", "Comparación rechazada (no se aplicó nada):", { id: "cmp-error", role: "alert" }));
       bloque.appendChild(el("ul", { class: "lista" }, ...v.errores.map((e) => el("li", {}, e))));
+      return bloque;
+    }
+    if (v.estado === "no-evaluada") {
+      bloque.appendChild(el("p", { id: "cmp-estado", role: "status" }, "No evaluado: marcos distintos"));
+      if (v.nota) bloque.appendChild(el("p", { id: "cmp-marcos", class: "nota" }, v.nota));
       return bloque;
     }
     if (v.estado === "inactiva" || !v.c) {
@@ -116,6 +123,7 @@ export class PanelLeyenda {
     bloque.appendChild(
       el("p", { id: "cmp-encabezado", class: "encabezado-cmp" }, `A: ${a} ↔ B: ${b} · tolerancia de posición ${tol.valor} ${tol.unidad} (fuente: ${tol.fuente})`),
     );
+    if (v.nota) bloque.appendChild(el("p", { id: "cmp-nota", class: "nota" }, v.nota));
     if (tol.fuente === "FIXTURE") bloque.appendChild(el("p", { class: "nota" }, "La tolerancia es un valor sintético FIXTURE, pendiente de validar por el usuario."));
     const lado = v.lado
       ? `Vista actual: v${v.versionActual} = lado ${v.lado}. ${v.coloreados} de ${v.totalElementos} elementos 3D coloreados.`

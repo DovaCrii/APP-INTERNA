@@ -62,7 +62,14 @@ button.btn-cinta[hidden] { display: none; }
 /* C-3: si la selección o el modelo desbordan aun en el nivel reducido, no se recortan: la barra salta de línea (data-envolver lo pone app.ts) */
 #barra-estado[data-envolver] #estado-sel, #barra-estado[data-envolver] #estado-modelo { min-width: max-content; }
 #barra-estado .seg-flex .trunc { flex: 0 1 auto; min-width: 0; }
-#barra-estado .seg + .seg { margin-left: var(--esp-3); padding-left: var(--esp-3); border-left: 1px solid var(--on-header-muted); }
+#barra-estado { --sep-seg: var(--esp-3); }
+#barra-estado[data-compacta] { --sep-seg: var(--esp-2); }
+#barra-estado .seg + .seg { margin-left: var(--sep-seg); padding-left: var(--sep-seg); border-left: 1px solid var(--on-header-muted); }
+/* B1 «una línea si se puede»: selección y modelo no se estiran; el datum cede ancho con «…» y luego se oculta el texto del modelo */
+#barra-estado[data-compacta] #estado-sel, #barra-estado[data-compacta] #estado-modelo { flex: 0 0 auto; }
+#barra-estado:is([data-compacta="2"], [data-compacta="3"]) #estado-datum { flex: 1 1 6.5rem; min-width: 0; max-width: max-content; }
+#barra-estado #estado-datum .trunc { flex: 0 1 auto; min-width: 0; }
+#barra-estado[data-compacta="3"] #estado-modelo .trunc { display: none; }
 #barra-estado .seg.seg-inicio-linea { margin-left: 0; padding-left: 0; border-left: 0; } /* C-10: sin separador al inicio de una línea envuelta (app.ts lo marca) */
 #barra-estado button.btn-icono { color: var(--on-header); background: transparent; border-color: transparent; height: var(--objetivo-min); min-height: 0; }
 #barra-estado button[aria-disabled="true"] { opacity: 1; color: var(--on-header-muted); cursor: not-allowed; }
@@ -390,4 +397,12 @@ button.enlace-fila:focus-visible { outline: 2px solid var(--focus); outline-offs
 .popover-georef { position: fixed; z-index: 40; width: min(24rem, calc(100vw - 8px)); display: flex; flex-direction: column; gap: var(--esp-3); padding: var(--esp-4); background: var(--surface); color: var(--text); border: 1px solid var(--aviso-fg); border-radius: var(--radio-3); box-shadow: var(--elev-pop); }
 .popover-georef h2 { margin: 0; font-size: var(--fs-13); }
 .popover-georef p { margin: 0; }
-.popover-georef .popover-acciones { display: flex; gap: var(--esp-3); justify-content: flex-end; }
+.popover-georef { overflow: auto; }
+.popover-georef.popover-ok { border-color: var(--ok-fg); }
+.popover-georef h3 { margin: 0; font-size: var(--fs-12); }
+.popover-georef .cajetin { display: grid; grid-template-columns: auto 1fr; gap: var(--esp-1) var(--esp-3); margin: 0; }
+.popover-georef .cajetin dt { font-weight: 600; }
+.popover-georef .cajetin dd { margin: 0; overflow-wrap: anywhere; }
+#barra-estado button.marco-boton { padding: 0 var(--esp-2); font: inherit; color: var(--on-header); background: transparent; border: 1px solid var(--on-header-muted); cursor: pointer; height: auto; min-height: var(--objetivo-min); }
+.popover-georef .popover-acciones { display: flex; gap: var(--esp-3); justify-content: flex-end; position: sticky; bottom: calc(-1 * var(--esp-4)); padding: var(--esp-2) 0; background: var(--surface); border-top: 1px solid var(--border); }
+.popover-georef .sin-corte { white-space: nowrap; }

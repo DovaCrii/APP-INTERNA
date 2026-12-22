@@ -1,0 +1,50 @@
+{
+  "PENDIENTE_DECLARAR": {
+    "coordenadas_absolutas": "NO",
+    "coordenadas_locales": true,
+    "medir_distancias": true,
+    "coordenadas_mandante": false,
+    "exportar_sig": false,
+    "c1_requiere_mismo_marco_o_vinculo": true
+  },
+  "SIN_GEOREFERENCIA": {
+    "coordenadas_absolutas": "NO",
+    "coordenadas_locales": true,
+    "medir_distancias": true,
+    "coordenadas_mandante": false,
+    "exportar_sig": false,
+    "c1_requiere_mismo_marco_o_vinculo": true
+  },
+  "LOCAL_DECLARADO": {
+    "coordenadas_absolutas": "NO",
+    "coordenadas_locales": true,
+    "medir_distancias": true,
+    "coordenadas_mandante": false,
+    "exportar_sig": false,
+    "c1_requiere_mismo_marco_o_vinculo": true
+  },
+  "VINCULADO": {
+    "coordenadas_absolutas": "SI_CON_AVISO",
+    "coordenadas_locales": false,
+    "medir_distancias": true,
+    "coordenadas_mandante": false,
+    "exportar_sig": false,
+    "c1_requiere_mismo_marco_o_vinculo": true
+  },
+  "EPSG_DECLARADO": {
+    "coordenadas_absolutas": "SI_CON_AVISO",
+    "coordenadas_locales": false,
+    "medir_distancias": true,
+    "coordenadas_mandante": false,
+    "exportar_sig": false,
+    "c1_requiere_mismo_marco_o_vinculo": true
+  },
+  "EPSG_VALIDADO": {
+    "coordenadas_absolutas": "SI",
+    "coordenadas_locales": false,
+    "medir_distancias": true,
+    "coordenadas_mandante": true,
+    "exportar_sig": true,
+    "c1_requiere_mismo_marco_o_vinculo": true
+  }
+}

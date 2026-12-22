@@ -38,7 +38,7 @@ export interface Fila {
   unidad?: string;
 }
 
-const EJES_VECTOR = ["E", "N", "EL"];
+const EJES_VECTOR: readonly string[] = ["E", "N", "EL"];
 
 /** D-2: un vector `*_m` de 3 números se muestra en 3 subfilas E/N/EL, con 3 decimales fijos es-CL y unidad «m» en su columna. */
 function esVectorM(f: Fila): f is Fila & { valor: [number, number, number] } {
@@ -46,8 +46,8 @@ function esVectorM(f: Fila): f is Fila & { valor: [number, number, number] } {
 }
 
 /** Expande los vectores `*_m` en subfilas; el resto de las filas pasa igual. */
-export function expandirVectores(filas: Fila[]): Fila[] {
-  return filas.flatMap((f) => (esVectorM(f) ? f.valor.map((x, i) => ({ nombre: `${f.nombre} · ${EJES_VECTOR[i]}`, valor: x, fijo3: true, unidad: unidadDe(f.nombre) })) : [f]));
+export function expandirVectores(filas: Fila[], ejes: readonly string[] = EJES_VECTOR): Fila[] {
+  return filas.flatMap((f) => (esVectorM(f) ? f.valor.map((x, i) => ({ nombre: `${f.nombre} · ${ejes[i]}`, valor: x, fijo3: true, unidad: unidadDe(f.nombre) })) : [f]));
 }
 
 /** Texto y unidad de una fila ya expandida. C-2: todo número de una fila `_m` (escalar o subfila de vector) lleva 3 decimales fijos es-CL; la unidad sale del nombre original. */
@@ -57,9 +57,9 @@ export function textoYUnidad(f: Fila): { texto: string | null; unidad: string } 
   return { texto, unidad: texto === null ? "" : (f.unidad ?? unidadDe(f.nombre)) };
 }
 
-function tabla(filasOrig: Fila[], etiqueta: string): HTMLTableElement {
+function tabla(filasOrig: Fila[], etiqueta: string, ejes: readonly string[]): HTMLTableElement {
   const cuerpo = el("tbody");
-  for (const f of expandirVectores(filasOrig)) {
+  for (const f of expandirVectores(filasOrig, ejes)) {
     const { texto: t, unidad } = textoYUnidad(f);
     const celda: Hijo = t === null ? sinDato() : f.id ? idTruncado(t) : t;
     cuerpo.append(
@@ -80,8 +80,8 @@ function tabla(filasOrig: Fila[], etiqueta: string): HTMLTableElement {
   );
 }
 
-function categoria(titulo: string, filas: Fila[]): HTMLElement {
-  return el("details", { class: "categoria", open: true, "data-categoria": titulo.toLowerCase() }, el("summary", {}, titulo), tabla(filas, titulo));
+function categoria(titulo: string, filas: Fila[], ejes: readonly string[]): HTMLElement {
+  return el("details", { class: "categoria", open: true, "data-categoria": titulo.toLowerCase() }, el("summary", {}, titulo), tabla(filas, titulo, ejes));
 }
 
 export interface AccionesProp {
@@ -89,7 +89,7 @@ export interface AccionesProp {
 }
 
 /** Contenido completo del panel Propiedades para un elemento (o el estado vacío). `#prop-id` y el texto de las propiedades se conservan para las pruebas. */
-export function contenidoPropiedades(e: ElementoModelo | null, seleccion: readonly string[], acc: AccionesProp): Hijo[] {
+export function contenidoPropiedades(e: ElementoModelo | null, seleccion: readonly string[], acc: AccionesProp, ejes: readonly string[] = EJES_VECTOR): Hijo[] {
   if (!e) return [el("h2", { class: "solo-lectores" }, "Propiedades"), el("p", {}, "Haz clic en una pieza.")];
   const estado = el("span", { id: "prop-copia", class: "solo-lectores", role: "status" });
   const copiar = el("button", { type: "button", id: "prop-copiar", "aria-label": "Copiar jej_id" }, "Copiar");
@@ -114,8 +114,8 @@ export function contenidoPropiedades(e: ElementoModelo | null, seleccion: readon
     el("p", { class: "prop-tipo", id: "prop-tipo" }, e.tipo),
     el("p", { class: "prop-cabecera" }, el("b", { id: "prop-id" }, idTruncado(e.jej_id)), " ", copiar, estado),
     desc,
-    categoria("Identidad", identidad),
-    atributos.length ? categoria("Atributos", atributos) : null,
+    categoria("Identidad", identidad, ejes),
+    atributos.length ? categoria("Atributos", atributos, ejes) : null,
     seleccion.length > 1 ? el("p", {}, `Grupo: ${seleccion.join(", ")}`) : null,
   ];
 }

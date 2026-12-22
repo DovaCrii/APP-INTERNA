@@ -34,7 +34,7 @@ export interface FilaC1 {
 export interface ComparacionC1 {
   schema: "jej.comparison/1";
   tipo: "C1" | "C2" | "C3";
-  entradas: { a: { etiqueta: string; route_sha256: string }; b: { etiqueta: string; route_sha256: string } };
+  entradas: { a: { etiqueta: string; route_sha256: string; georeference_id?: string }; b: { etiqueta: string; route_sha256: string; georeference_id?: string } };
   tolerancias: { c1_tol_pos_mm: { valor: number; unidad: "mm"; fuente: string } };
   resultados: FilaC1[];
   resumen: Record<"agregado" | "quitado" | "desplazado" | "modificado" | "sin_cambio", number>;

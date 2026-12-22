@@ -1,0 +1,650 @@
+[
+  {
+    "a": "FX-MARCO-1",
+    "b": "FX-MARCO-1",
+    "con_vinculo": false,
+    "comparable": true,
+    "via": "MISMO_MARCO",
+    "preliminar": false,
+    "motivo": ""
+  },
+  {
+    "a": "FX-MARCO-1",
+    "b": "FX-MARCO-1",
+    "con_vinculo": true,
+    "comparable": true,
+    "via": "MISMO_MARCO",
+    "preliminar": false,
+    "motivo": ""
+  },
+  {
+    "a": "FX-MARCO-1",
+    "b": "FX-MARCO-2",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-1",
+    "b": "FX-MARCO-2",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-1",
+    "b": "FX-MARCO-3",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-1",
+    "b": "FX-MARCO-3",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-1",
+    "b": "FX-MARCO-4",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-1",
+    "b": "FX-MARCO-4",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-1",
+    "b": "FX-MARCO-5",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-1",
+    "b": "FX-MARCO-5",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-1",
+    "b": "FX-MARCO-6",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-1",
+    "b": "FX-MARCO-6",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-2",
+    "b": "FX-MARCO-1",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-2",
+    "b": "FX-MARCO-1",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-2",
+    "b": "FX-MARCO-2",
+    "con_vinculo": false,
+    "comparable": true,
+    "via": "MISMO_MARCO",
+    "preliminar": false,
+    "motivo": ""
+  },
+  {
+    "a": "FX-MARCO-2",
+    "b": "FX-MARCO-2",
+    "con_vinculo": true,
+    "comparable": true,
+    "via": "MISMO_MARCO",
+    "preliminar": false,
+    "motivo": ""
+  },
+  {
+    "a": "FX-MARCO-2",
+    "b": "FX-MARCO-3",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-2",
+    "b": "FX-MARCO-3",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-2",
+    "b": "FX-MARCO-4",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-2",
+    "b": "FX-MARCO-4",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-2",
+    "b": "FX-MARCO-5",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-2",
+    "b": "FX-MARCO-5",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-2",
+    "b": "FX-MARCO-6",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-2",
+    "b": "FX-MARCO-6",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-3",
+    "b": "FX-MARCO-1",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-3",
+    "b": "FX-MARCO-1",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-3",
+    "b": "FX-MARCO-2",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-3",
+    "b": "FX-MARCO-2",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-3",
+    "b": "FX-MARCO-3",
+    "con_vinculo": false,
+    "comparable": true,
+    "via": "MISMO_MARCO",
+    "preliminar": false,
+    "motivo": ""
+  },
+  {
+    "a": "FX-MARCO-3",
+    "b": "FX-MARCO-3",
+    "con_vinculo": true,
+    "comparable": true,
+    "via": "MISMO_MARCO",
+    "preliminar": false,
+    "motivo": ""
+  },
+  {
+    "a": "FX-MARCO-3",
+    "b": "FX-MARCO-4",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-3",
+    "b": "FX-MARCO-4",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-3",
+    "b": "FX-MARCO-5",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-3",
+    "b": "FX-MARCO-5",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-3",
+    "b": "FX-MARCO-6",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-3",
+    "b": "FX-MARCO-6",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-4",
+    "b": "FX-MARCO-1",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-4",
+    "b": "FX-MARCO-1",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-4",
+    "b": "FX-MARCO-2",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-4",
+    "b": "FX-MARCO-2",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-4",
+    "b": "FX-MARCO-3",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-4",
+    "b": "FX-MARCO-3",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-4",
+    "b": "FX-MARCO-4",
+    "con_vinculo": false,
+    "comparable": true,
+    "via": "MISMO_MARCO",
+    "preliminar": false,
+    "motivo": ""
+  },
+  {
+    "a": "FX-MARCO-4",
+    "b": "FX-MARCO-4",
+    "con_vinculo": true,
+    "comparable": true,
+    "via": "MISMO_MARCO",
+    "preliminar": false,
+    "motivo": ""
+  },
+  {
+    "a": "FX-MARCO-4",
+    "b": "FX-MARCO-5",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-4",
+    "b": "FX-MARCO-5",
+    "con_vinculo": true,
+    "comparable": true,
+    "via": "VINCULO",
+    "preliminar": false,
+    "motivo": ""
+  },
+  {
+    "a": "FX-MARCO-4",
+    "b": "FX-MARCO-6",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-4",
+    "b": "FX-MARCO-6",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-5",
+    "b": "FX-MARCO-1",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-5",
+    "b": "FX-MARCO-1",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-5",
+    "b": "FX-MARCO-2",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-5",
+    "b": "FX-MARCO-2",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-5",
+    "b": "FX-MARCO-3",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-5",
+    "b": "FX-MARCO-3",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-5",
+    "b": "FX-MARCO-4",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-5",
+    "b": "FX-MARCO-4",
+    "con_vinculo": true,
+    "comparable": true,
+    "via": "VINCULO",
+    "preliminar": false,
+    "motivo": ""
+  },
+  {
+    "a": "FX-MARCO-5",
+    "b": "FX-MARCO-5",
+    "con_vinculo": false,
+    "comparable": true,
+    "via": "MISMO_MARCO",
+    "preliminar": false,
+    "motivo": ""
+  },
+  {
+    "a": "FX-MARCO-5",
+    "b": "FX-MARCO-5",
+    "con_vinculo": true,
+    "comparable": true,
+    "via": "MISMO_MARCO",
+    "preliminar": false,
+    "motivo": ""
+  },
+  {
+    "a": "FX-MARCO-5",
+    "b": "FX-MARCO-6",
+    "con_vinculo": false,
+    "comparable": true,
+    "via": "MISMO_CRS",
+    "preliminar": true,
+    "motivo": ""
+  },
+  {
+    "a": "FX-MARCO-5",
+    "b": "FX-MARCO-6",
+    "con_vinculo": true,
+    "comparable": true,
+    "via": "MISMO_CRS",
+    "preliminar": true,
+    "motivo": ""
+  },
+  {
+    "a": "FX-MARCO-6",
+    "b": "FX-MARCO-1",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-6",
+    "b": "FX-MARCO-1",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-6",
+    "b": "FX-MARCO-2",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-6",
+    "b": "FX-MARCO-2",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-6",
+    "b": "FX-MARCO-3",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-6",
+    "b": "FX-MARCO-3",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-6",
+    "b": "FX-MARCO-4",
+    "con_vinculo": false,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-6",
+    "b": "FX-MARCO-4",
+    "con_vinculo": true,
+    "comparable": false,
+    "via": null,
+    "preliminar": false,
+    "motivo": "marcos distintos"
+  },
+  {
+    "a": "FX-MARCO-6",
+    "b": "FX-MARCO-5",
+    "con_vinculo": false,
+    "comparable": true,
+    "via": "MISMO_CRS",
+    "preliminar": true,
+    "motivo": ""
+  },
+  {
+    "a": "FX-MARCO-6",
+    "b": "FX-MARCO-5",
+    "con_vinculo": true,
+    "comparable": true,
+    "via": "MISMO_CRS",
+    "preliminar": true,
+    "motivo": ""
+  },
+  {
+    "a": "FX-MARCO-6",
+    "b": "FX-MARCO-6",
+    "con_vinculo": false,
+    "comparable": true,
+    "via": "MISMO_MARCO",
+    "preliminar": false,
+    "motivo": ""
+  },
+  {
+    "a": "FX-MARCO-6",
+    "b": "FX-MARCO-6",
+    "con_vinculo": true,
+    "comparable": true,
+    "via": "MISMO_MARCO",
+    "preliminar": false,
+    "motivo": ""
+  }
+]

@@ -66,7 +66,7 @@ test("T5: borrar M1 deja M1 (la que era M2) y quita su rótulo; «Borrar todas»
 
 test("T5: el texto técnico es el que sale en el textarea y en el portapapeles (E/N/EL en m, pendiente en %)", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await abrir(page);
+  await abrir(page, "linea=FX-L1&v=1&georef=validada");
   await hook(page, "enfocar", "FX-L1-S01");
   await tecla(page, "M");
   await dosPuntos(page, ESP.a_m, ESP.b_m);

@@ -316,3 +316,232 @@ Mostrar en el visor los centros de foto de un candidato `jej.aerogeo-flight/1` c
 - **D-H2:** qué muestra al hacer clic en una foto: nombre, calidad y E/N/H (según permisos). La miniatura de la foto queda fuera: requiere transportar imágenes del cliente. Recomendación: sin miniatura en E25.
 
 **Efecto en coordenadas:** ninguna transformación de CRS; solo proyectado → escena con la función existente; float64 en CPU y float32 relativo a RTC en GPU.
+
+
+## Parte D. E24b ajustada (Opus 5.6, 2026-12-22)
+
+> Registrada por Sonnet (CLAUDE.md §0). Resuelve el bloqueo de T1; T8 queda «cumplido parcialmente» (U1-A) hasta que el usuario lo acepte; U2 implementado como B en `elegirMarco`.
+
+### Ficha E24b ajustada (Parte D): T1, T3–T6, T9–T11
+Opus 5.6 · 2026-12-22 · rama `encargo-24-visor-marcos`. Las rutas de la ficha son relativas a la raíz del repositorio. Solo leí código: no ejecuté nada.
+
+**Resultado:** el bloqueo se resuelve sin tocar `contracts/`, `reglas.py`, `geo-core` ni pruebas de Python. Quedan dos decisiones del usuario (U1 y U2). Ninguna impide empezar, pero ambas deben cerrarse antes de fusionar.
+
+### 1. Evaluación de la propuesta de Sonnet
+
+| Propuesta | Decisión |
+|---|---|
+| Variantes en `estados/<estado>/` con `page.route` | **Aceptada.** Cada variante será un paquete completo hecho con `armar_fx` y validado por `armar.validar`. |
+| Tercera georef en `archivos` | **Descartada, no hace falta.** Cada variante lleva una sola georef en `actual` y `validada: null`, que el contrato ya admite (`project-package-1.schema.json:41`). |
+| Por defecto, marcos 1 y 6 | **Aceptada solo para los datos del visor** (`datos_locales/visor_fx`), no para `armar_fx()`. |
+| Sin `marcos[]`, «Sin declarar» | **Aceptada** (D-G4). |
+| C1 con los dos archivos existentes | **Aceptada.** `scene-config` trae `georeference` por versión, así que v2 puede apuntar a `georef-validada.json`. |
+
+### 2. Hechos que fijan el diseño
+- [H] `georeference/1` ya admite `marco_levantamiento_id` y `estado_georreferencia` (`georeference-1.schema.json:81-82`). La asociación es versión → `cfg.georeference` → marco, así que **`versiones[].marco_id` no es necesario**.
+- [H] R2 estricta en el paquete por defecto choca con **dos** pruebas:
+  - `test_marcos.py:49` exige que no haya marcos.
+  - `test_armar.py:27-40,61,75` exige la lista exacta de archivos, con `georef-validada.json`.
+- [H] `test_marcos.py:42` exige exactamente 2 marcos con `marcos=True`; no se puede sumar FX-MARCO-6 ahí.
+- [H] No existe ningún comando «Exportar a SIG»; solo `bo-exportar` (`comandos.ts:92`).
+- [H] La Tabla no muestra coordenadas (`tabla/panel.ts:25`). Sí las muestran Propiedades, Corte, Boceto, Medición y el coloreo `cota_eje_m`.
+- [H] El literal vigente para un dato ausente es «sin dato», «nunca vacío ni «—»» (`ui/estado.ts:2`, `estados.spec.ts:90`).
+- [H] Cinco de los seis marcos FX tienen el mismo `nombre`; el nombre no los distingue.
+
+### 3. Decisiones del usuario
+
+**U1. Alcance de R2 en `armar.validar`.** El criterio aprobado de T8 («R2 también a este archivo») no puede cumplirse en el paquete por defecto sin cambiar pruebas de aceptación.
+- **A (recomendada, es la que implementa T1):** R2 se aplica a toda georef cuando el paquete declara `marcos`. Sin esa clave no se aplica, y el visor muestra «Sin declarar» sin otorgar permisos. Es más estricto que hoy y no cambia pruebas.
+- **B:** R2 siempre. Obliga a modificar `test_armar.py` o `test_marcos.py`.
+- Hasta que el usuario acepte A, el informe declara T8 como «cumplido parcialmente».
+
+**U2. Georef que no dice su marco, en un paquete que sí trae marcos.** E24a §4.1 aprobó usar el primero de `marcos[]` con aviso. Eso podría mostrar «Georreferencia validada» sobre un modelo que nadie asoció a ese marco.
+- **A (recomendada):** tratarlo como PENDIENTE_DECLARAR.
+- **B:** mantener lo aprobado. T3 implementa B en una sola función, `elegirMarco`, para que el cambio a A sea mínimo.
+
+**Precisiones de diseño que fijo como Opus (informar al usuario):**
+- Un marco sin vínculo con el del modelo aparece en el selector, pero deshabilitado. Si no, bastaría elegir FX-MARCO-6 para ver coordenadas «validadas».
+- Donde E24a escribe `—`, se usa «sin dato».
+- El selector reutiliza `abrirMenu` (`role=menu`) en vez de crear un listbox.
+
+### 4. Tareas
+
+Antes de empezar, Sonnet agrega esta ficha como «Parte D» en `docs/ux/FICHA_E24_VISOR_MARCOS.md`. Orden: T1 → T3 → T4 → T5 → T6 → T9 → T10 → T11.
+
+#### T1. Datos y R2
+**Archivos:** `server/jej_paquete/armar.py`, `scripts/gen_visor_fx.py`, `server/tests/paquete/test_variantes_visor.py` (nuevo).
+
+1. En `armar.py`, `armar_fx(..., variante: str | None = None)`. Es incompatible con `marcos=True` (`ErrorPaquete`).
+
+| Variante | Marcos, en orden | Vínculo | `actual` → marco | `validada` |
+|---|---|---|---|---|
+| `PENDIENTE_DECLARAR` | 1 | — | 1 | null |
+| `SIN_GEOREFERENCIA` | 2 | — | 2 | null |
+| `LOCAL_DECLARADO` | 3 | — | 3 | null |
+| `VINCULADO` | 4, 5 | FX-VINC-1 | 4 | null |
+| `EPSG_DECLARADO` | 5 | — | 5 | null |
+| `EPSG_VALIDADO` | 6 | — | 6 (contenido de `georef_fx_validada.json`) | null |
+| `VISOR` | 1, 6 | — | 1 | `georef-validada.json` → 6 |
+
+2. Salvo en `EPSG_VALIDADO`, `georef.json` es una copia en memoria de `georef_fx.json`. Se le agregan `marco_levantamiento_id` y `estado_georreferencia`, y `crs_horizontal` y `crs_vertical` se copian del marco. Origen, rotación y escala no cambian. El fixture no se edita.
+3. Con `validada: null` se borra `georef-validada.json` de la salida.
+4. `marcos=True` conserva los marcos 4 y 5 y pasa a `validada: null`. `armar_fx()` sin argumentos no cambia.
+5. `_validar_georreferencias(carpeta, p)`, llamada desde `_validar_contenido`:
+   - sin la clave `marcos`, devuelve `[]`;
+   - con ella, para cada archivo de rol GEORREFERENCIA valida el contrato, exige que `marco_levantamiento_id` (si existe) esté en el paquete y llama a `verificar_georeference(geo, marco, vinculo, destino)`.
+6. En `gen_visor_fx.py`:
+   - arma `VISOR` en una carpeta temporal y la copia sobre `datos_locales/visor_fx`;
+   - arma las seis variantes en `datos_locales/visor_fx/estados/<ESTADO>/`;
+   - antes borra solo `estados/`, `marcos/` y `vinculos/` de esa salida;
+   - todas van con `hidraulica=False`; `perfil-v1.json` se conserva.
+
+**Criterio:**
+- Las 7 variantes dan `validar() == []`, y dos corridas dan el mismo `indice_sha256`.
+- `test_marcos.py`, `test_armar.py` y `test_topografia.py` pasan **sin modificarse**.
+- Controles negativos, con el índice reescrito: quitar el marco 6 de `EPSG_VALIDADO`, cambiar el estado copiado y apuntar a un marco ausente. Los tres fallan.
+
+**Verificación:** `pixi run gen-visor-fx` dos veces; `pixi run test`.
+
+#### T3. Marco activo y selector
+**Archivos:** `web-viewer/src/app/marcos.ts` (nuevo), `app.ts`, `ui/mensajes.ts`, `ui/estilos.css`, `test/marcos.test.ts` (nuevo).
+
+- **Carga:** lee `/datos/paquete.json` y sus marcos y vínculos una vez.
+  - Un 404 equivale a «sin `marcos[]`», sin mensaje de error.
+  - Otra falla, un marco con forma o estado inválido, o VINCULADO sin vínculo CONFIRMADO o sin destino: PENDIENTE_DECLARAR más un mensaje de error. **Nunca impide cargar el modelo.**
+- **`elegirMarco`:** usa `marco_levantamiento_id`. Si falta, toma el primero y registra «El paquete no dice qué marco usa esta versión: se muestra <id>.» (U2). Si el id no está en el paquete: PENDIENTE_DECLARAR más error.
+- **Permisos:** siempre los del marco **del modelo**. Elegir el destino del vínculo nunca los sube.
+- **Segmento `#estado-marco`**, antes de `estado-epsg`:
+  - `Marco: <nombre>` si el nombre es único en el paquete y tiene hasta 24 caracteres; si no, el id en mono con `truncarMedio`.
+  - Con la barra en nivel 1 o 2, el prefijo pasa a `solo-lectores`.
+  - Tooltip: nombre completo e id. El segmento nunca se oculta.
+  - Sin marcos: `Marco: sin dato`.
+- **Selector:** solo con más de un marco. Botón con `aria-haspopup="menu"` y `abrirMenu`. Ítem: `<id> · <nombre> · <etiqueta de estado>`. Sin vínculo confirmado con el marco del modelo, `motivo: "sin vínculo con el marco del modelo"`.
+- La clave de `pintarBarraEstado` incluye los textos de marco, EPSG, datum e insignia.
+
+**Criterio:**
+- Vitest cubre cada rama anterior.
+- E2E: en datos por defecto, FX-MARCO-6 aparece deshabilitado y no se puede activar. En `VINCULADO` se elige FX-MARCO-5 solo con teclado, el foco vuelve al botón y no hay otra petición de GLB.
+- E2E: con `paquete.json` en 404, el modelo carga y dice «Sin declarar».
+
+**Verificación:** `pixi run test-visor`; `pixi run e2e-visor`.
+
+#### T4. Insignia y popover
+**Archivos:** `app.ts`, `ui/estilos.css`, `ui/mensajes.ts`, `e2e/marcos-estados.spec.ts` (nuevo), `e2e/util.ts`.
+
+- `abrirEstado(page, estado)` en `util.ts`: `page.route("**/datos/**")` responde con el archivo homólogo de `estados/<estado>/`; si no existe, 404.
+- **Insignia:** tabla §4.2 de E24a. Es botón en los seis estados. En los cinco de aviso, `aria-label="<etiqueta>. Georreferencia NO validada"`. Sin modelo se mantiene «Georreferencia: sin dato».
+- **Popover:** orden de §4.3.
+  - Caso: «A · EPSG declarado», «B · sin georreferencia» o «C · coordenadas locales».
+  - Fecha: `dd-mm-aaaa HH:mm` en `America/Santiago`.
+  - Sin `marcos[]`: EPSG y datum salen de la georef, con «(de la georreferencia del modelo, no de un marco)».
+  - «Qué permite» sale de `PERMISOS`.
+- **Mensaje de carga:** uno solo por carga en los cinco estados de aviso. «Georreferencia NO validada (<etiqueta>): » seguido de «se muestran coordenadas locales.» o «E, N y EL se muestran sin validar.».
+- Si el estado baja según el orden de `ESTADOS`: «La georreferencia bajó de <A> a <B>.»
+
+**Criterio:** los seis estados con texto, líneas de permisos, Escape y foco; axe con 0 violaciones en 6 estados × 2 temas, a 1280×800 y a 640×400 con raíz de 24 px.
+**Verificación:** `pixi run e2e-visor`.
+
+#### T5. Coordenadas en todas las superficies
+**Archivos:** `marcos.ts`, `app.ts`, `medir/multiple.ts`, `corte/panel.ts`, `ui/propiedades.ts`, `color/coloreo.ts`, `leyenda/panel.ts`, `sketch/boceto.ts` y sus Vitest. `tabla/*` no se toca.
+
+**Mecanismo:** un segundo `MarcoEscena`, `vista`, con el mismo `centroMm` que `modelo.marco`.
+
+| Permiso del marco del modelo | `Marco` de `vista` |
+|---|---|
+| NO | identidad `{0, 0, 0, 0, 1}` |
+| SI_CON_AVISO por vínculo | `componer(marcoModelo, parámetros)` (T7) |
+| Otro SI_CON_AVISO, o SI | el mismo del modelo |
+
+Conversión: `vista.worldAProyectado(modelo.marco.proyectadoAWorld(u))`. Si es el mismo marco, devuelve `u` sin recalcular. **Lo interno no cambia:** mediciones, boceto guardado, vistas guardadas y ganchos `__jej` siguen en el marco del modelo.
+
+| Superficie | NO | SI_CON_AVISO | SI |
+|---|---|---|---|
+| Barra | `Local · x … · y … · z … m` | `E … · N … · EL … m (sin validar)` | como hoy |
+| Copia | tres números; tooltip «x y z (m, local)» | tres números; tooltip «E N EL (m, sin validar)» | como hoy |
+| Medición, panel | Δx, Δy, Δz | ΔE, ΔN, ΔZ | como hoy |
+| Texto técnico, encabezado | «x/y/z locales en m» | «E/N/EL en m (sin validar), ejes proyectados» | idéntico byte a byte |
+| Texto técnico, puntos y deltas | `(x …, y …, z …)`; `dx`, `dy`, `dz` | como hoy | como hoy |
+| Corte | «x mín»…; título «(x/y/z locales, m)» | E/N/EL «(sin validar)» | como hoy |
+| Propiedades, vectores `_m` | subfilas «x local», «y local», «z local» | E, N, EL «(sin validar)» | como hoy |
+| `cota_eje_m` | «Cota z local del eje…», valor local | «Cota EL… (sin validar)» | como hoy |
+| Boceto, `coordenadas` | «Local [x, y, z] en m» | «[E, N, EL] en m (sin validar)» | literal de hoy |
+
+- **Distancia 3D, horizontal y pendiente** salen siempre del marco del modelo. Solo los deltas usan `vista`.
+- **Corte:** la caja se interpreta y se dibuja con `vista`.
+- **Boceto:** los puntos absolutos, la cota y el incremento se interpretan en `vista` y se guardan en el marco del modelo; largo y pendiente no cambian. Al exportar, puntos y cámara van en `vista`, con `camara.marco` (`LOCAL_M` o `PROYECTADO_ENEL_M`) y el estado del marco. El cursor del panel usa `vista`.
+- **`epsg` y `datum`:**
+  - PENDIENTE: «sin dato».
+  - SIN: `Sistema: local`. LOCAL: `Sistema: local · <nombre>`.
+  - VINCULADO: los del marco destino. EPSG_*: los del marco.
+  - Datum: `modelo_geoide`, si no `EPSG:n`, si no `descripcion` distinta de PENDIENTE, si no «sin dato».
+- Al cambiar de `vista` se vacía la coordenada pendiente de copia.
+
+**Criterio:**
+- En PENDIENTE, SIN y LOCAL: 0 coincidencias de `/\bE \d/` y `/\bN \d/` en barra, tabla, propiedades, corte, medición, boceto, leyenda, mensajes y portapapeles.
+- Vértice `[300000, 6000000, 100]`: `0,000 / 0,000 / 0,000` en local. En VINCULADO coincide con `casos[0].compuesto` de `vinculo_kernel.json`, con 3 decimales.
+- Vitest: EPSG_VALIDADO ≤ 1e-9 m respecto de hoy; local y vínculo, también con el marco rotado y escalado de `casos[1]`.
+- El boceto exportado valida `sketch-1` en los seis estados.
+
+**Verificación:** `pixi run test-visor`; `pixi run e2e-visor`; `git diff --stat -- web-viewer/src/geo-core contracts` vacío.
+
+#### T6. C1 y exportación a SIG
+**Archivos:** `comparar/marcos.ts` (nuevo), `app.ts`, `leyenda/panel.ts`, `scripts/gen_visor_fx.py`, `permisos.ts` (regenerado), `test/datos/comparables_kernel.json` y `comparacion_vinculo_kernel.json` (generados), `test/comparables.test.ts` (nuevo), `e2e/v2-comparar-marcos.spec.ts` (nuevo).
+
+- **Generador:**
+  - agrega a `permisos.ts` la tabla `comparacion_marcos_distintos_mismo_crs`;
+  - exporta `comparables()` del kernel para los 36 pares de marcos FX, con y sin FX-VINC-1;
+  - exporta una C1 con vínculo: lleva los nodos de v2 al marco 5 con `vinculo.aplicar` y llama a `comparar_c1_con_marcos(v1, v2p, "FX-MARCO-4", "FX-MARCO-5", …)`.
+- **Marco de cada lado:** `entradas.{a,b}.georeference_id` si existe; si no, el de la georef de esa versión. Sin marcos, se compara el `id` de la georef. La georef efectiva respeta `?georef=validada`.
+- **Resultados en el panel:**
+  - no comparable: estado `no-evaluada`, texto «No evaluado: marcos distintos», sin colorear ni mostrar conteos o tabla;
+  - por vínculo: «Evaluada con el vínculo <id>»;
+  - por mismo CRS: «Preliminar (solo interno)».
+- **SIG:** no se crea ningún botón. El permiso se informa en el popover. Una prueba fija que no existe un comando SIG; quien lo agregue deberá usar `PERMISOS[estado].exportar_sig`.
+
+**Criterio:**
+- Vitest: paridad total con el kernel.
+- La C1 con vínculo valida `comparison-1` y tiene el mismo `resumen` que la C1 base.
+- E2E negativo 1: v2 con `georef-validada.json` da «No evaluado» y 0 piezas coloreadas.
+- E2E negativo 2: la C1 con vínculo servida en los datos por defecto da «No evaluado». El mismo archivo en `VINCULADO` se evalúa.
+- `v2-comparar.spec.ts` pasa sin cambios.
+
+**Verificación:** `pixi run gen-visor-fx`; `pixi run test`; `pixi run test-visor`; `pixi run e2e-visor`.
+
+#### T9. E2E existentes: lista ya revisada
+Solo se autorizan estos cambios:
+
+| Prueba | Cambio |
+|---|---|
+| `barra-estado.spec.ts:9` | agregar `estado-marco` antes de `estado-epsg` |
+| `barra-estado.spec.ts:24,36`; `estado.spec.ts:21`; `v2-corte.spec.ts:63` | abrir con `&georef=validada`; valores esperados intactos |
+| `boceto.spec.ts:26` | ídem; línea 72: `PENDIENTE` → `EPSG_VALIDADO` |
+| `estado.spec.ts:9`; `estados.spec.ts:84`; `v2-presentacion.spec.ts:12` | «Georreferencia NO validada» → «Sin declarar» |
+| `estado.spec.ts:18` | «EPSG: sin dato» → «EPSG: 987654» (dato FIXTURE) |
+| `georef-popover.spec.ts:16-19` | diálogo «Sin declarar», frase «Georreferencia NO validada» y cajetín |
+| `georef-popover.spec.ts:68-71` | EPSG_VALIDADO es botón con popover, sin frase de aviso (D-G5) |
+| `mensajes.spec.ts:36` | texto nuevo de T4 |
+
+**Regla:** si falla otra prueba, Sonnet se detiene y entrega archivo, línea, antes y después. No se tocan umbrales, tolerancias ni oráculos. Si la barra desborda en `barra-nivel` o `legibilidad`, es un problema de diseño y vuelve a Opus.
+**Criterio:** `pixi run e2e-visor` en verde.
+
+#### T10. Capturas
+**Archivo:** `e2e/capturas-marcos.spec.ts` (nuevo, `@capturas`). 6 estados × 2 temas × 2 tamaños (1280×800, y 640×400 con raíz de 24 px) = 24 capturas con el popover abierto. Más 3 a 1280×800: selector por defecto, C1 no evaluada y panel Corte en local.
+**Criterio:** 27 archivos, revisión de Opus y correcciones aplicadas por Sonnet.
+**Verificación:** `pixi run capturas-visor`.
+
+#### T11. Cierre
+**Archivos:** `docs/INFORME_ENCARGO24.md`, `knowledge/ESTADO.md`, el documento de continuidad vigente y `docs/visor/CONTRATO_FUNCIONAL.md` (máximo `VERIFICADA_AUTO`).
+El informe registra U1, U2, las tres precisiones de §3 y los límites de §6. Nunca dice «sin regresiones».
+**Verificación:** `/verificar-cambios` completo y subagente `reviewer`.
+
+### 5. Coordenadas y contratos
+- **Aritmética:** ADR 0004 no cambia. Float64 en CPU; no se modifica la GPU ni el RTC. El cliente no transforma CRS; el vínculo es la similitud del ADR 0032.
+- **Efecto visible:** una georef sin declarar pasa de E/N/EL a coordenadas locales (D-G4, ya aprobada).
+- **Golden:** `golden_geo.json`, `vinculo_kernel.json` y la comparación ≤ 1e-9 m de T5.
+- **Contratos:** ninguno. Si aparece la necesidad de tocar `contracts/`, `reglas.py` o `geo-core`, Sonnet se detiene.
+
+### 6. Riesgos y límites
+- **Barra más larga** con «(sin validar)» y el segmento Marco: NV hasta ejecutar T9.
+- **Boceto y vistas guardadas** se almacenan por línea, sin marco. Si dos versiones usan marcos distintos, pueden quedar mal ubicados. Ya ocurre hoy con georef distintas; queda fuera de E24b y va al informe.
+- **Restricciones E/N/Z del boceto** siguen los ejes del marco del modelo. Con rotación distinta de 0 no coinciden con x/y locales.
+- **La C1 con vínculo** es un FIXTURE de comparación: el GLB de v2 no se regenera en el marco 5, por lo que «Ver B» no colorea.

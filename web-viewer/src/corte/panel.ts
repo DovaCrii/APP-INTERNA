@@ -4,6 +4,7 @@ import { adjuntarTooltip } from "../ui/tooltip";
 import { comando } from "../ui/shell/comandos";
 import { mensajeEstado } from "../ui/estado";
 import { CLAVES_CAJA, type Caja } from "./caja";
+import { ejesDe, type ModoCoord } from "../app/marcos";
 
 export interface EstadoCorte {
   activo: boolean;
@@ -12,6 +13,8 @@ export interface EstadoCorte {
   planos: number;
   /** Motivo por el que «Ajustar a selección» no está disponible (el mismo que en la cinta, de App.estadoComando); sin valor = disponible. */
   ajustarMotivo?: string;
+  /** Cómo se muestran las coordenadas (por defecto, validadas). */
+  modo?: ModoCoord;
 }
 
 export interface CallbacksCorte {
@@ -22,14 +25,16 @@ export interface CallbacksCorte {
   alApagar: () => void;
 }
 
-const ETIQUETAS: Record<keyof Caja, string> = {
-  e_min_m: "E mín",
-  e_max_m: "E máx",
-  n_min_m: "N mín",
-  n_max_m: "N máx",
-  el_min_m: "EL mín",
-  el_max_m: "EL máx",
+const TITULO: Record<ModoCoord, string> = {
+  local: "Caja de sección (x/y/z locales, m)",
+  "sin-validar": "Caja de sección (E/N/EL, m) (sin validar)",
+  validado: "Caja de sección (E/N/EL, m)",
 };
+
+function etiquetas(modo: ModoCoord): Record<keyof Caja, string> {
+  const [x, y, z] = ejesDe(modo);
+  return { e_min_m: `${x} mín`, e_max_m: `${x} máx`, n_min_m: `${y} mín`, n_max_m: `${y} máx`, el_min_m: `${z} mín`, el_max_m: `${z} máx` };
+}
 
 export class PanelCorte {
   private campos = new Map<keyof Caja, HTMLInputElement>();
@@ -45,6 +50,8 @@ export class PanelCorte {
   ) {}
 
   render(e: EstadoCorte): void {
+    const modo = e.modo ?? "validado";
+    const ETIQUETAS = etiquetas(modo);
     this.campos.clear();
     const celdas: HTMLElement[] = [];
     for (const k of CLAVES_CAJA) {
@@ -72,7 +79,7 @@ export class PanelCorte {
       "section",
       { class: "bloque", "aria-label": "Caja de sección" },
       el("h2", { class: "solo-lectores" }, "Corte"),
-      el("h3", { class: "sec-titulo" }, "Caja de sección (E/N/EL, m)"),
+      el("h3", { class: "sec-titulo" }, TITULO[modo]),
       el("label", { class: "fila" }, this.activo, " Corte activo"),
       rejilla,
       el("div", { class: "fila" }, aplicar, ajustar, reset),
