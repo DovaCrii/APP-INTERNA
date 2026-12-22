@@ -323,7 +323,7 @@ Mostrar en el visor los centros de foto de un candidato `jej.aerogeo-flight/1` c
 > Registrada por Sonnet (CLAUDE.md §0). Resuelve el bloqueo de T1; T8 queda «cumplido parcialmente» (U1-A) hasta que el usuario lo acepte; U2 implementado como B en `elegirMarco`.
 
 ### Ficha E24b ajustada (Parte D): T1, T3–T6, T9–T11
-Opus 5.6 · 2026-12-22 · rama `encargo-24-visor-marcos` · worktree `D:\I+D\APP-INTERNA-wt\e24b`. Las rutas de la ficha son relativas a ese worktree. Solo leí código: no ejecuté nada.
+Opus 5.6 · 2026-12-22 · rama `encargo-24-visor-marcos`. Las rutas de la ficha son relativas a la raíz del repositorio. Solo leí código: no ejecuté nada.
 
 **Resultado:** el bloqueo se resuelve sin tocar `contracts/`, `reglas.py`, `geo-core` ni pruebas de Python. Quedan dos decisiones del usuario (U1 y U2). Ninguna impide empezar, pero ambas deben cerrarse antes de fusionar.
 

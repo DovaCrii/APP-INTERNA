@@ -1,8 +1,8 @@
 # Informe Encargo 24 (E24b): marcos de levantamiento en el visor
 
-Rama `encargo-24-visor-marcos` desde `origin/main` (`9fa6ac0`). Ficha: `docs/ux/FICHA_E24_VISOR_MARCOS.md`, Parte D. Implementa `claude-sonnet-5-6`. Sin push ni PR.
+Rama `encargo-24-visor-marcos` desde `origin/main` (`9fa6ac0`). Ficha: `docs/ux/FICHA_E24_VISOR_MARCOS.md`, Parte D. Implementa `claude-sonnet-5-6`.
 
-**Estado (vigente, §9): E24b-D y E24b-E aplicadas; M4 cerrado. Falta una corrida completa de `e2e-visor` sobre el último commit (no se corrió: había otro pytest activo).** §4 y las fallas que describe son la historia de la primera ronda. No se afirma «sin regresiones» (visor reconstruido, ADR 0023).
+**Estado (vigente, §9): E24b-D y E24b-E aplicadas; M4 cerrado. `e2e-visor` completa sobre `4591c26`: 459 de 459.** §4 y las fallas que describe son la historia de la primera ronda. No se afirma «sin regresiones» (visor reconstruido, ADR 0023).
 
 ## 1. Decisiones del usuario (respondidas en el chat, «Aprobar los tres», y transmitidas por el coordinador)
 - **U1 = A.** R2 se aplica a toda georreferencia solo cuando el paquete declara `marcos`. T8 queda cumplido con esta decisión registrada.
