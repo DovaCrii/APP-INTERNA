@@ -3,9 +3,10 @@
 - `tokens.css`: copia BYTE A BYTE de `web-viewer/src/ui/tokens.css` (único origen de los colores; ESPEC v01).
   Se comprueba por SHA-256; la copia nunca se edita.
 - Fuentes autoalojadas (solo latín, `@fontsource`, OFL-1.1): Inter 400/600, Space Grotesk 700, JetBrains Mono 400.
-- Un sprite SVG con 6 íconos Tabler (MIT) de trazo, `currentColor`, para estados y «Copiar».
+- Un sprite SVG con 3 íconos Tabler (MIT) y 4 propios (`server/core/iconos_propios/`), de trazo y `currentColor`,
+  para estados y «Copiar».
 
-Todo sale de `web-viewer/node_modules` (instalado por `pixi run npm-ci`). Sin red, sin CDN. El destino está en
+Salvo los íconos propios, todo sale de `web-viewer/node_modules` (instalado por `pixi run npm-ci`). Sin red, sin CDN. El destino está en
 `.gitignore`: se regenera con `pixi run sync-estaticos`. No modifica el visor.
 """
 
@@ -21,11 +22,14 @@ RAIZ = Path(__file__).resolve().parent.parent
 TOKENS = RAIZ / "web-viewer" / "src" / "ui" / "tokens.css"
 NODE_MODULES = RAIZ / "web-viewer" / "node_modules"
 DESTINO = RAIZ / "server" / "static_gen" / "ui"
+DIR_PROPIOS = RAIZ / "server" / "core" / "iconos_propios"
 
 #: (paquete @fontsource, peso). Solo subconjunto latino, estilo normal.
 FUENTES = (("inter", 400), ("inter", 600), ("space-grotesk", 700), ("jetbrains-mono", 400))
 #: Íconos Tabler de trazo (ADR 0027 §4): estados (ADR 0035) y copiar.
-ICONOS = ("circle-x", "alert-triangle", "circle-check", "info-circle", "flask", "copy")
+ICONOS = ("alert-triangle", "circle-check", "copy")
+#: Formas propias de estado (encargo 27): cada una se reconoce por su silueta, no solo por el color.
+ICONOS_PROPIOS = ("octagono-error", "rombo-info", "cuadro-rayado", "circulo-sin-dato")
 
 _NS = "http://www.w3.org/2000/svg"
 
@@ -77,13 +81,22 @@ def copiar_fuentes(destino: Path, node_modules: Path = NODE_MODULES) -> list[Pat
 
 
 def construir_sprite(
-    destino: Path, node_modules: Path = NODE_MODULES, iconos: tuple[str, ...] = ICONOS
+    destino: Path,
+    node_modules: Path = NODE_MODULES,
+    iconos: tuple[str, ...] = ICONOS,
+    dir_propios: Path = DIR_PROPIOS,
 ) -> Path:
     """Un `<symbol id="<nombre>">` por ícono. El trazo y el relleno los fija `.ico` en gestion.css."""
     ET.register_namespace("", _NS)
     raiz = ET.Element(f"{{{_NS}}}svg")
-    for nombre in iconos:
-        origen = _existe(node_modules / "@tabler" / "icons" / "icons" / "outline" / f"{nombre}.svg")
+    base_tabler = node_modules / "@tabler" / "icons" / "icons" / "outline"
+    origenes = [(n, _existe(base_tabler / f"{n}.svg")) for n in iconos]
+    for nombre in ICONOS_PROPIOS:
+        propio = dir_propios / f"{nombre}.svg"
+        if not propio.is_file():
+            raise FaltaEntrada(f"No existe {propio}: es un ícono propio versionado en el repositorio.")
+        origenes.append((nombre, propio))
+    for nombre, origen in origenes:
         svg = ET.parse(origen).getroot()
         simbolo = ET.SubElement(
             raiz, f"{{{_NS}}}symbol", {"id": nombre, "viewBox": svg.get("viewBox", "0 0 24 24")}

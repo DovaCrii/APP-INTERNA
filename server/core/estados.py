@@ -16,11 +16,11 @@ PALABRAS = {
     "fixture": "FIXTURE",
 }
 ICONOS = {
-    "error": "circle-x",
+    "error": "octagono-error",
     "advertencia": "alert-triangle",
     "correcto": "circle-check",
-    "informacion": "info-circle",
-    "fixture": "flask",
+    "informacion": "rombo-info",
+    "fixture": "cuadro-rayado",
 }
 
 
