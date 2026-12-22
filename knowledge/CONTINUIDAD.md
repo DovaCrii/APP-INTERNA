@@ -19,6 +19,7 @@ Registro vivo para retomar el trabajo; lo mantiene la skill `continuidad-de-proc
 | B4 cadena T02 a RINEX de base (AeroGeo) | **en espera** | AeroGeo | depende de D-7 y D-9 |
 
 ## Ramas y PR
+- Encargo 24 (E24b), rama local `encargo-24-visor-marcos` (desde `9fa6ac0`, worktree `APP-INTERNA-wt/e24b`), sin push: T1 a T10 hechos; `e2e-visor` en rojo por casos fuera de la tabla T9. Próximo paso: Opus decide la barra de estado de dos líneas y el usuario autoriza los cambios de prueba de `docs/INFORME_ENCARGO24.md` §4; luego suite completa, revisión de capturas y `reviewer`.
 - Rama local sin subir: `encargo-23-patrones-ecma` (desde `c9ce80b`; validador ECMA y registro de decisiones). Subir y abrir PR solo con autorización del usuario.
 - `main` en `c9ce80b` desde el PR 33 (antes `950f648`) [H: `git rev-parse origin/main` tras fetch]. Sin PR abiertos [H: `gh pr list --state open` vacío].
 - Rama local sin subir: `docs-continuidad-e2e` (base `950f648`; worktree `APP-INTERNA-wt/continuidad-e2e`; solo `docs/PROTOCOLO_E2E.md` y este archivo). Subir y abrir PR solo con autorización del usuario.

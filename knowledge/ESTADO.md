@@ -1,5 +1,8 @@
 # Estado del proyecto (actualizado 2026-12-15, rama `docs-continuidad-estado`, desde `main` en `40aea3f`)
 
+## Encargo 24 (E24b, marcos en el visor): en curso, E2E del visor en rojo (2026-12-22)
+Rama `encargo-24-visor-marcos`, sin push ni PR. Decisiones del usuario: U1 = A, U2 = A (cambia E24a §4.1), tabla T9 autorizada. Quedan fallas E2E fuera de esa tabla y la revisión de diseño de Opus. Detalle: `docs/INFORME_ENCARGO24.md`.
+
 ## Línea base vigente
 Medida en CI el 2026-12-15 sobre `5d3e955` (rama `docs-skill-bloques`, PR 27; run `49598110607`, 4 jobs verdes; jobs: verificar `152733568602`, e2e-visor `152733568024`, e2e-gestion `152733568451`, linux-pg `152733568417`). Es el último run completo y verde sobre un árbol equivalente a `main` (`40aea3f` fusiona ese commit; entre `8ad5454` y aquí entraron los encargos 19 y 20, el ADR 0044, el bloque `descargas` y las skills) [H]. Los conteos se copiaron de los logs de esos jobs (`gh api .../actions/jobs/<id>/logs`); es UNA corrida y no una garantía estadística de estabilidad. Medida anterior (2026-12-14, `8ad5454`, run `49372849586`): 1268 / 1269 pytest, 693 Vitest, 389 e2e-visor, 56 e2e-gestion.
 
