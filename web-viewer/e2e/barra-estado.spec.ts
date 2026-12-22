@@ -6,7 +6,7 @@ import { abrir, aPantalla, expect, tecla } from "./util";
 test("T11: los segmentos están en el orden de la ficha y la georreferencia NO validada es el único role=status", async ({ page }) => {
   await abrir(page);
   const ids = await page.locator("#barra-estado > .seg").evaluateAll((s) => s.map((x) => x.id || x.querySelector("[id]")?.id));
-  expect(ids).toEqual(["estado-modo", "estado-coord", "estado-snap", "estado-epsg", "estado-datum", "estado-georef-lugar", "estado-sel", "estado-modelo"]);
+  expect(ids).toEqual(["estado-modo", "estado-coord", "estado-snap", "estado-marco", "estado-epsg", "estado-datum", "estado-georef-lugar", "estado-sel", "estado-modelo"]);
   expect(await page.locator("#barra-estado [role=status]").count()).toBe(1);
   await expect(page.locator("#estado-georef-lugar")).toHaveAttribute("role", "status");
   await expect(page.locator("#estado-sel")).toHaveText("Selección: Sin selección"); // a 1280 el nivel sube a 1 (C-3): prefijo oculto y «Sin selección» (C-10)
@@ -14,7 +14,7 @@ test("T11: los segmentos están en el orden de la ficha y la georreferencia NO v
 });
 
 test("T11: mover el cursor actualiza las coordenadas en el sitio, sin reconstruir nodos ni tocar la región viva", async ({ page }) => {
-  await abrir(page);
+  await abrir(page, "linea=FX-L1&v=1&georef=validada");
   await page.evaluate(() => {
     for (const id of ["estado-coord", "estado-georef", "estado-modelo", "barra-estado"]) (document.getElementById(id) as any).__nodo = id;
   });
@@ -28,7 +28,7 @@ test("T11: mover el cursor actualiza las coordenadas en el sitio, sin reconstrui
 
 test("T11: Copiar entrega «E N EL» con punto decimal, sin miles y con el mismo valor que se ve", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await abrir(page);
+  await abrir(page, "linea=FX-L1&v=1&georef=validada");
   await expect(page.locator("#estado-copiar")).toHaveAttribute("aria-disabled", "true"); // aún sin cursor sobre el modelo
   const p = await aPantalla(page, [300000.0, 6000000.0, 100.0]);
   await page.mouse.move(p.x - 3, p.y + 2);

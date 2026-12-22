@@ -6,7 +6,7 @@ test("F-3.2-estado A6: EPSG y datum 'sin dato' y advertencia de georreferencia N
   await abrir(page);
   await expect(page.locator("#estado-epsg")).toHaveText("EPSG: sin dato");
   await expect(page.locator("#estado-datum")).toHaveText("Datum vertical: sin dato");
-  await expect(page.locator("#estado-georef")).toContainText("Georreferencia NO validada");
+  await expect(page.locator("#estado-georef")).toContainText("Sin declarar");
   await expect(page.locator("#estado-georef-lugar")).toHaveAttribute("role", "status");
   await expect(page.locator("#estado-modelo")).toContainText("FIXTURE");
 });
@@ -15,11 +15,11 @@ test("F-3.2-estado A6: con georreferencia validada (control) la advertencia desa
   await abrir(page, "linea=FX-L1&v=1&georef=validada");
   await expect(page.locator("#estado-georef")).toContainText("Georreferencia validada");
   await expect(page.locator("#estado-georef")).not.toContainText("NO validada");
-  await expect(page.locator("#estado-epsg")).toHaveText("EPSG: sin dato"); // el EPSG sigue sin declararse (C-15)
+  await expect(page.locator("#estado-epsg")).toHaveText("EPSG: 987654"); // FIXTURE: el EPSG del marco FX-MARCO-6
 });
 
 test("F-2.2-coordenadas A6: E/N/EL sobre un vértice conocido a ±1 mm", async ({ page }) => {
-  await abrir(page);
+  await abrir(page, "linea=FX-L1&v=1&georef=validada");
   const p = await aPantalla(page, [300000.0, 6000000.0, 100.0]);
   await page.mouse.move(p.x - 3, p.y + 2);
   await page.mouse.move(p.x, p.y);

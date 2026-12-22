@@ -13,10 +13,10 @@ test("R-3: el botón abre el popover con título, valores del estado, texto y bo
   await expect(b).toHaveAttribute("aria-expanded", "false");
   await b.click();
   await expect(b).toHaveAttribute("aria-expanded", "true");
-  const pop = page.getByRole("dialog", { name: "Georreferencia NO validada" });
+  const pop = page.getByRole("dialog", { name: "Sin declarar" });
   await expect(pop).toBeVisible();
-  await expect(pop).toContainText("EPSG: sin dato · Datum vertical: sin dato");
-  await expect(pop).toContainText("Las coordenadas E/N/EL se muestran tal como vienen en el modelo; no están validadas contra un sistema de referencia.");
+  await expect(pop.getByText("Georreferencia NO validada", { exact: true })).toBeVisible();
+  await expect(pop.locator(".cajetin:not(.permisos) dt")).toHaveText(["Marco", "Caso", "EPSG horizontal", "Datum vertical", "Unidad", "Declaró", "Declarado el"]);
   await expect(pop.getByRole("button", { name: "Ver mensajes" })).toBeVisible();
   await expect(pop.getByRole("button", { name: "Cerrar" })).toBeVisible();
   // no modal: el resto de la página sigue operable (no hay aria-modal ni inertización)
@@ -65,8 +65,12 @@ test("R-3: axe sin hallazgos serious o critical con el popover abierto", async (
   expect(graves.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
 });
 
-test("R-3 negativo: con georreferencia validada no hay botón ni popover", async ({ page }) => {
+test("R-3 negativo: con georreferencia validada el popover no lleva la frase de aviso", async ({ page }) => {
   await abrir(page, "linea=FX-L1&v=1&georef=validada");
-  expect(await page.locator("#estado-georef").evaluate((e) => e.tagName)).toBe("SPAN");
-  await expect(page.locator("#estado-georef")).not.toHaveAttribute("aria-haspopup", /./);
+  const b = page.locator("#estado-georef");
+  expect(await b.evaluate((e) => e.tagName)).toBe("BUTTON");
+  await b.click();
+  const pop = page.getByRole("dialog", { name: "Georreferencia validada" });
+  await expect(pop).toBeVisible();
+  await expect(pop).not.toContainText("NO validada");
 });

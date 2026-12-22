@@ -33,7 +33,7 @@ test("D-12: columnas Hora · Nivel (ícono + palabra) · Origen · Mensaje, cont
   expect(await page.locator("#mensajes-tabla thead th").allInnerTexts()).toEqual(["Hora", "Nivel", "Origen", "Mensaje"]);
   const fila = page.locator("#mensajes-tabla tbody tr").first();
   await expect(fila.locator("td").first()).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
-  await expect(page.locator("#mensajes-tabla tbody tr", { hasText: "Georreferencia NO validada: E, N y EL provienen del archivo de georreferencia del modelo y no han sido validadas." })).toHaveCount(1);
+  await expect(page.locator("#mensajes-tabla tbody tr", { hasText: "Georreferencia NO validada (Sin declarar): se muestran coordenadas locales." })).toHaveCount(1);
   await expect(page.locator('#mensajes-tabla tr[data-nivel="info"] svg')).not.toHaveCount(0);
   await expect(page.locator('#mensajes-tabla tr[data-nivel="info"] td').nth(1)).toContainText("Información");
   await expect(page.locator("#mensajes-conteo")).toHaveText(/^2 de 2 mensajes$/);

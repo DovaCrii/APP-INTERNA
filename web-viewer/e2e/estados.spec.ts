@@ -81,7 +81,7 @@ const tieneIconoYPalabra = (page: Page, sel: string, palabra: RegExp) =>
 
 test("T-t3: advertencia de georreferencia, FIXTURE y «sin dato» con ícono + palabra (no solo color)", async ({ page }) => {
   await abrir(page);
-  expect(await tieneIconoYPalabra(page, "#estado-georef", /NO validada/)).toEqual({ icono: true, palabra: true, ariaHidden: "true" });
+  expect(await tieneIconoYPalabra(page, "#estado-georef", /Sin declarar/)).toEqual({ icono: true, palabra: true, ariaHidden: "true" });
   expect(await tieneIconoYPalabra(page, "#estado-modelo .estado-fixture", /FIXTURE/)).toEqual({ icono: true, palabra: true, ariaHidden: "true" });
   // FIXTURE: neutro, borde discontinuo e ícono matraz
   const fx = page.locator("#estado-modelo .estado-fixture");

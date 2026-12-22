@@ -9,7 +9,7 @@ test("T9: T entra y sale; en presentación no hay paneles, controles de cabecera
   expect((await estado(page)).presentacion).toBe(true);
   for (const id of ["#panel-izq", "#panel-der", "#tema", "#versiones", "#barra-cad"]) await expect(page.locator(id)).toBeHidden();
   await expect(page.locator("#estado-georef")).toBeVisible();
-  await expect(page.locator("#estado-georef")).toContainText("Georreferencia NO validada");
+  await expect(page.locator("#estado-georef")).toContainText("Sin declarar");
   await expect(page.locator("#estado-epsg")).toBeVisible();
   await expect(page.locator("#aviso-presentacion")).toBeVisible();
   await expect(page.locator("#aviso-presentacion")).toContainText("Esc para salir");

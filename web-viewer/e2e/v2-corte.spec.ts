@@ -61,7 +61,7 @@ test("T4: corte apagado por defecto = 0 planos en todas las capas", async ({ pag
 });
 
 test("T4: «Ajustar a selección» activa 6 planos en cada capa, rellena E/N/EL en m y dibuja la caja", async ({ page }) => {
-  await abrir(page, "linea=FX-L1&v=1&pieza=FX-L1-S01");
+  await abrir(page, "linea=FX-L1&v=1&pieza=FX-L1-S01&georef=validada");
   await tab(page, "Corte").click();
   await tab(page, "Leyenda").click().catch(() => {});
   await page.locator("#corte-ajustar").click();
