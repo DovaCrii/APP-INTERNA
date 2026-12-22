@@ -32,7 +32,7 @@ Fuente de verdad del estado: la línea `Estado` de cada archivo. Este índice lo
 | 0042 | Presentación del Mandante y evidencia | aceptado (2026-12-15) | `0042-presentacion-mandante-y-evidencia.md` |
 | 0043 | Aislamiento entre proyectos y membresías | aceptado (2026-12-15) | `0043-aislamiento-y-membresias.md` |
 | 0044 | Conexión a proveedores GNSS: el descargador vive en AeroGeo y la plataforma ingiere por manifiesto | propuesto (2026-12-15; decide el usuario) | `0044-conexion-a-proveedores-gnss.md` |
-| 0045 | Vuelo AeroGeo como candidato: la plataforma ingiere la salida `vuelo-ppk` por manifiesto y SHA-256 | propuesto (2026-12-17; dirección aprobada por el usuario, D-A1) | `0045-vuelo-aerogeo-como-candidato.md` |
+| 0045 | Vuelo AeroGeo como candidato: la plataforma ingiere la salida `vuelo-ppk` por manifiesto y SHA-256 | aceptado (2026-12-22; D-E5, «Aprobar todo») | `0045-vuelo-aerogeo-como-candidato.md` |
 
 ## Planificados que NO existen (títulos del plan v2, `knowledge/archivo/PLAN_V2_2026-12-09.md` línea 214)
 No hay archivo; no se deben citar como vigentes. Si se redactan, conservan el número.
