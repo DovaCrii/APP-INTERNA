@@ -198,6 +198,32 @@ function pixel(page: Page, png: Buffer, x: number, y: number): Promise<string> {
   );
 }
 
+/** Fondo calculado y punto de fondo (sin texto ni borde) de la cabecera y del estado correcto; colores de referencia resueltos. */
+function medirFondos(page: Page) {
+  return page.evaluate(() => {
+    const resolver = (valor: string) => {
+      const s = document.createElement("span");
+      s.style.backgroundColor = valor;
+      document.body.append(s);
+      const c = getComputedStyle(s).backgroundColor;
+      s.remove();
+      return c;
+    };
+    const cab = document.querySelector(".cabecera")!;
+    const est = document.querySelector(".cifras .estado--correcto")!;
+    const c = cab.getBoundingClientRect();
+    const e = est.getBoundingClientRect();
+    return {
+      forzado: matchMedia("(forced-colors: active)").matches,
+      canvas: resolver("Canvas"),
+      header: resolver("var(--header)"),
+      ok: resolver("var(--ok-bg)"),
+      cabecera: { x: Math.floor(c.left) + 3, y: Math.floor(c.top) + 3, fondo: getComputedStyle(cab).backgroundColor },
+      estado: { x: Math.floor(e.left) + 4, y: Math.round(e.top + e.height / 2), fondo: getComputedStyle(est).backgroundColor },
+    };
+  });
+}
+
 test("E27 forced-colors: tarjetas con borde CanvasText, «sin dato» visible y franja en borde doble", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1400 });
   await page.emulateMedia({ forcedColors: "active" });
@@ -214,27 +240,28 @@ test("E27 forced-colors: tarjetas con borde CanvasText, «sin dato» visible y f
   expect(m.bordes.every((b) => b === m.texto)).toBe(true);
   // sin fullPage: la captura de página completa no conserva la emulación de colores forzados
   const png = await page.screenshot({ path: `${CARPETA}/e27-1280x1400-forced-colors-control.png` });
-  // puntos de fondo, sin texto ni borde: esquina de la cabecera y relleno izquierdo del estado
-  const puntos = await page.evaluate(() => {
-    const s = document.createElement("span");
-    s.style.backgroundColor = "Canvas";
-    document.body.append(s);
-    const canvas = getComputedStyle(s).backgroundColor;
-    s.remove();
-    const c = document.querySelector(".cabecera")!.getBoundingClientRect();
-    const e = document.querySelector(".cifras .estado--correcto")!.getBoundingClientRect();
-    return {
-      canvas,
-      cabecera: { x: Math.floor(c.left) + 3, y: Math.floor(c.top) + 3 },
-      estado: { x: Math.floor(e.left) + 4, y: Math.round(e.top + e.height / 2) },
-    };
-  });
-  expect(await pixel(page, png, puntos.cabecera.x, puntos.cabecera.y), "fondo de la cabecera").toBe(puntos.canvas);
-  expect(await pixel(page, png, puntos.estado.x, puntos.estado.y), "fondo del estado correcto").toBe(puntos.canvas);
-  // control negativo: sin ajuste forzado la cabecera conserva su color y el píxel deja de ser Canvas
+  const f = await medirFondos(page);
+  expect(f.forzado).toBe(true);
+  expect(f.cabecera.fondo, "fondo calculado de la cabecera").toBe(f.canvas);
+  expect(await pixel(page, png, f.cabecera.x, f.cabecera.y), "fondo de la cabecera").toBe(f.canvas);
+  expect(await pixel(page, png, f.estado.x, f.estado.y), "fondo del estado correcto").toBe(f.canvas);
+
+  // negativo 1 (valor calculado): una exclusión en la cabecera se detecta; el píxel no la refleja en Chrome (informe 27)
   const estilo = await page.addStyleTag({ content: ".cabecera { forced-color-adjust: none !important; }" });
-  expect(await pixel(page, await page.screenshot(), puntos.cabecera.x, puntos.cabecera.y)).not.toBe(puntos.canvas);
+  expect((await medirFondos(page)).cabecera.fondo).not.toBe(f.canvas);
   await estilo.evaluate((e) => (e as HTMLStyleElement).remove());
+
+  // negativo 2 (píxel): si la captura pierde la emulación, los mismos puntos muestran los colores del tema
+  await page.emulateMedia({ forcedColors: "none" });
+  await entrar(page, `${ORIGEN}?pestana=control`);
+  const n = await medirFondos(page);
+  expect(n.forzado).toBe(false);
+  expect(n.header).not.toBe(n.canvas);
+  expect(n.ok).not.toBe(n.canvas);
+  const pngN = await page.screenshot();
+  expect(await pixel(page, pngN, n.cabecera.x, n.cabecera.y), "negativo: cabecera").toBe(n.header);
+  expect(await pixel(page, pngN, n.estado.x, n.estado.y), "negativo: estado correcto").toBe(n.ok);
+  await page.emulateMedia({ forcedColors: "active" });
 
   await entrar(page, `${ORIGEN}?pestana=resumen`);
   await expect(page.locator(".estado--sin-dato .palabra").first()).toBeVisible();
