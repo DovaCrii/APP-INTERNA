@@ -1,9 +1,9 @@
 ---
 name: reviewer
-description: Revisor rutinario en Sonnet 5.5 de un diff, rama o tarea contra la ficha y las reglas del repositorio. Úsalo antes de cerrar una tarea, un encargo o un PR. Informa hallazgos; no corrige.
+description: Revisor rutinario en Sonnet 5.6 de un diff, rama o tarea contra la ficha y las reglas del repositorio. Úsalo antes de cerrar una tarea, un encargo o un PR. Informa hallazgos; no corrige.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: medium
 color: green
 hooks:
