@@ -2,7 +2,7 @@
 name: ficha-encargo
 description: Plantilla de ficha de planificación Opus→Sonnet para un encargo o tarea de APP-INTERNA, con tareas verificables y cierre con informe. Úsala al planificar en Plan Mode o desde el agente planner.
 ---
-# Ficha — Encargo <n>: <título>  (Opus 5.5 · fecha · rama)
+# Ficha — Encargo <n>: <título>  (Opus 5.6 · fecha · rama)
 1. Objetivo y fuera de alcance.
 2. Hechos y supuestos: [H] con fuente · [E] · [S] · NV.
 3. Decisiones del usuario requeridas (opciones + recomendación); qué se bloquea sin ellas.

@@ -7,7 +7,7 @@ Modo de trabajo: bloques encadenados, todo local, parada solo en puertas de revi
 ## 1. Antes de empezar (una sola vez)
 1. Exige un plan escrito por bloques (B1..Bn). Si no existe, para y pide a Opus (`planner`) la ficha; no improvises el plan.
 2. Cada bloque debe declarar: alcance (archivos), dependencia, criterio de aceptación medible y control negativo. Si falta alguno, el bloque no arranca.
-3. Confirma el modelo: Sonnet 5.5 implementa; Opus solo planifica y revisa diseño.
+3. Confirma el modelo: Sonnet 5.6 implementa; Opus solo planifica y revisa diseño.
 4. Fija la lista de bloques con `update_plan`. Un solo agente escribe a la vez por carpeta o aplicación.
 5. Respaldo previo si el destino no es un repo Git (ZIP con SHA-256 fuera del destino). Rama o worktree nuevo desde `origin/main` si es Git.
 

@@ -1,9 +1,9 @@
 ---
 name: planner
-description: Planificador de arquitectura en Opus 5.5 y solo lectura. Úsalo para diseñar un encargo, resolver un bloqueo arquitectónico o comparar opciones antes de implementar. Devuelve una ficha ejecutable para Sonnet; nunca edita ni ejecuta comandos.
+description: Planificador de arquitectura en Opus 5.6 y solo lectura. Úsalo para diseñar un encargo, resolver un bloqueo arquitectónico o comparar opciones antes de implementar. Devuelve una ficha ejecutable para Sonnet; nunca edita ni ejecuta comandos.
 tools: Read, Grep, Glob, WebFetch, WebSearch
 disallowedTools: Edit, Write, NotebookEdit, Bash, PowerShell
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: medium
 skills:
   - ficha-encargo
