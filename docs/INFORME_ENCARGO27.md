@@ -39,6 +39,7 @@ Sin efecto: solo presentación. No se tocó `contracts/`, `server/jej_kernel/`, 
 - Un «· sin dato» concatenado a la persona (declaración sin fecha) no recibe la clase `sin-dato`.
 - «Correcto» compara con una tolerancia FIXTURE; no es aprobación de ingeniería ni cumplimiento de norma.
 - No se prueba lector de pantalla ni alto contraste real; no se afirma cumplimiento WCAG ni «sin regresiones».
+- `origin/main` avanzó durante el encargo a `9fa6ac0` (PR 34, encargo 23: validador de patrones). La rama no se rebasó ni se verificó sobre esa base; una fusión de prueba solo da conflicto en `knowledge/ESTADO.md`.
 
 ## Capturas para revisión
 En `web-viewer/capturas/gestion/` del worktree (no versionadas): `{360x800,1280x800}-{light,dark}-{resumen,control}.png`, `1280x800-forced-colors-resumen.png` y `e27-1280x800-forced-colors-control.png`.
