@@ -83,6 +83,31 @@ describe("carga del paquete", () => {
   });
 });
 
+describe("forma del vínculo (frame-link/1)", () => {
+  const cargar = (v: unknown) => cargarPaquete("/datos", servidor({ "paquete.json": { marcos: ["o.json", "d.json"], vinculos: ["v.json"] }, "o.json": vinculado, "d.json": declarado, "v.json": v }));
+  const { delta_h_m: _, ...sinDelta } = vinculo.parametros;
+
+  it("acepta vinculo_fx y máximos de comprobación null", async () => {
+    for (const v of [vinculo, { ...vinculo, maximos: { ...vinculo.maximos, comprobacion_2d_mm: null, comprobacion_h_mm: null } }]) {
+      const p = await cargar(v);
+      expect([p.vinculos.length, p.errores]).toEqual([1, []]);
+      expect(contextoGeo(geoDe("FX-MARCO-4"), p).estado).toBe("VINCULADO");
+    }
+  });
+
+  it.each([
+    ["parámetro ausente", { parametros: sinDelta }],
+    ["parámetro como texto", { parametros: { ...vinculo.parametros, rotacion_deg: "0.5" } }],
+    ["escala 1000", { parametros: { ...vinculo.parametros, factor_escala: 1000 } }],
+    ["puntos [null]", { puntos: [null] }],
+    ["RMS ausente", { rms: {} }],
+  ])("negativo: %s deja 0 vínculos, un error de carga y «Sin declarar»", async (_n, cambio) => {
+    const p = await cargar({ ...vinculo, ...cambio });
+    expect([p.vinculos.length, p.errores.length]).toEqual([0, 1]);
+    expect(contextoGeo(geoDe("FX-MARCO-4"), p).estado).toBe("PENDIENTE_DECLARAR");
+  });
+});
+
 describe("elección del marco y estado", () => {
   it("usa marco_levantamiento_id; sin él no supone ninguno y avisa (U2 = A); desconocido es error", () => {
     expect(elegirMarco(geoDe("FX-MARCO-6"), M)).toEqual({ id: "FX-MARCO-6", aviso: null, error: null });

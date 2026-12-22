@@ -27,6 +27,17 @@ test("v2 con otra georreferencia: «No evaluado», sin colores ni tabla", async 
 
 const servirC1Vinculada = (page: any) => page.route("**/comparacion-v1-v2.json", (r: any) => r.fulfill({ contentType: "application/json", body: C1_VINCULO }));
 
+test("«No evaluado» queda a la vista con los marcos de A y B, sin desplazar desde la prueba", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await abrir(page);
+  await servirC1Vinculada(page);
+  await comparar(page);
+  await expect(page.locator("#cmp-estado")).toBeInViewport({ ratio: 0.99 });
+  await expect(page.locator("#cmp-marcos")).toBeInViewport({ ratio: 0.99 });
+  await page.locator("#dock-inf-cuerpo").evaluate((e) => (e.scrollTop = 0));
+  await expect(page.locator("#cmp-marcos")).not.toBeInViewport({ ratio: 0.99 });
+});
+
 test("C1 con vínculo sobre datos sin ese vínculo: «No evaluado»", async ({ page }) => {
   await abrir(page);
   await servirC1Vinculada(page);

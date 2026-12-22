@@ -64,3 +64,26 @@ test("gemela de v2-color: clases de la cota en z local", async ({ page }) => {
   const filas = (await page.locator("#leyenda-clases li").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
   expect(filas).toEqual(["-0.95 a -0.75 m n = 3", "-0.65 a -0.55 m n = 3", "-0.45 a -0.375 m n = 2", "-0.325 a -0.25 m n = 3", "-0.15 a -0.05 m n = 2", "sin dato n = 5"]);
 });
+
+test("ayuda y primer punto del boceto en local: x y z y @x y z", async ({ page }) => {
+  await abrir(page);
+  await tecla(page, "?");
+  const ayuda = page.locator("#ayuda");
+  await expect(ayuda).toContainText("dx dy dz");
+  await expect(ayuda).toContainText("@x y z");
+  await expect(ayuda).not.toContainText("dE dN dZ");
+  await expect(ayuda).not.toContainText("E N EL");
+  await page.keyboard.press("Escape");
+  await tecla(page, "d");
+  expect(await hook<string>(page, "aplicarEntrada", "0 0 0")).toBe("El primer punto debe ser absoluto (@x y z) o un clic");
+  await expect(page.locator("#boceto-ruta")).toHaveText(/^—/);
+  expect(await hook<string>(page, "aplicarEntrada", "@0 0 0")).toBe("");
+  await expect(page.locator("#boceto-ruta")).toContainText("1 punto(s)");
+});
+
+test("control negativo: con georreferencia validada la ayuda conserva E N EL", async ({ page }) => {
+  await abrir(page, "linea=FX-L1&v=1&georef=validada");
+  await tecla(page, "?");
+  await expect(page.locator("#ayuda")).toContainText("dE dN dZ");
+  await expect(page.locator("#ayuda")).toContainText("E N EL");
+});

@@ -2,7 +2,9 @@
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { abrir, abrirEstado, clicEn, tecla } from "./util";
+import { aplicarVinculo } from "../src/app/vinculo";
+import { formatoEsCL } from "../src/ui/formato";
+import { abrir, abrirEstado, aPantalla, clicEn, tecla } from "./util";
 import { tab } from "./util-v2";
 
 const ESTADOS: Array<[string, string, string, string, string]> = [
@@ -88,6 +90,49 @@ for (const estado of ["PENDIENTE_DECLARAR", "SIN_GEOREFERENCIA", "LOCAL_DECLARAD
     expect([boceto.camara.marco, boceto.coordenadas, boceto._jej.estado_georreferencia]).toEqual(["LOCAL_M", "Local [x, y, z] en m", estado]);
   });
 }
+
+const V = JSON.parse(readFileSync(new URL("../test/datos/vinculo_kernel.json", import.meta.url), "utf-8"));
+const VERTICE = [300000, 6000000, 100];
+
+/** Cursor sobre el vértice conocido y copia desde la barra (con teclado, sin mover el puntero del lienzo). */
+async function barraYCopia(page: Page) {
+  const s = await aPantalla(page, VERTICE);
+  await page.mouse.move(s.x - 3, s.y + 2);
+  await page.mouse.move(s.x, s.y);
+  await expect(page.locator("#estado-coord")).toContainText(" m");
+  const barra = (await page.locator("#estado-coord").textContent())!;
+  await page.locator("#estado-copiar").focus();
+  await page.keyboard.press("Enter");
+  return { barra, copia: await page.evaluate(() => navigator.clipboard.readText()) };
+}
+
+test("VINCULADO: barra, copia y medición muestran el vértice conocido en el marco de destino", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await abrirEstado(page, "VINCULADO");
+  const c = V.casos[0].compuesto;
+  const esperado = [c.e0_m, c.n0_m, c.h0_m] as number[];
+  const { barra, copia } = await barraYCopia(page);
+  for (const v of esperado) expect(barra).toContain(formatoEsCL(v, 3));
+  expect(barra).toContain("(sin validar)");
+  expect(copia).toBe(esperado.map((v) => v.toFixed(3)).join(" "));
+  await tecla(page, "m");
+  await clicEn(page, MED.a_m);
+  await clicEn(page, MED.b_m);
+  await tab(page, "Medición").click();
+  const texto = await page.locator("#med-texto").inputValue();
+  const puntos = [...texto.matchAll(/[AB]=\(E (-?[\d.]+), N (-?[\d.]+), EL (-?[\d.]+)\)/g)].map((m) => m.slice(1).map(Number));
+  expect(puntos).toHaveLength(2);
+  [MED.a_m, MED.b_m].forEach((p, i) => aplicarVinculo(V.parametros, p).forEach((v, k) => expect(Math.abs(puntos[i][k] - v)).toBeLessThanOrEqual(0.001)));
+  await page.locator("#med-copiar").click();
+  await expect(page.locator("#med-estado")).toContainText("Copiadas 1 mediciones");
+  expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, "\n")).toBe(texto);
+});
+
+test("control negativo: en EPSG_DECLARADO el mismo vértice no se transforma", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await abrirEstado(page, "EPSG_DECLARADO");
+  expect((await barraYCopia(page)).copia).toBe("300000.000 6000000.000 100.000");
+});
 
 test("datos por defecto: marco único activo y el otro sin vínculo, deshabilitado", async ({ page }) => {
   await abrir(page);

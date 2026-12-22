@@ -60,8 +60,18 @@ function marcoValido(x: unknown): x is MarcoDoc {
   return esObj(x) && esTexto(x.id) && esTexto(x.nombre) && (ESTADOS as readonly string[]).includes(x.estado_georreferencia) && esObj(x.crs_horizontal) && esObj(x.crs_vertical);
 }
 
+const esFinito = (x: unknown): x is number => Number.isFinite(x);
+
+/** Lo que el visor usa de `frame-link/1`: parámetros finitos (escala en (0,9; 1,1), como el esquema), puntos con uso, RMS y máximos de comprobación. */
 function vinculoValido(x: unknown): x is VinculoDoc {
-  return esObj(x) && esTexto(x.id) && esTexto(x.marco_origen_id) && esTexto(x.marco_destino_id) && esObj(x.parametros) && Array.isArray(x.puntos) && esObj(x.rms) && esObj(x.maximos);
+  if (!(esObj(x) && esTexto(x.id) && esTexto(x.marco_origen_id) && esTexto(x.marco_destino_id))) return false;
+  const { parametros: p, puntos, rms, maximos: m } = x;
+  return (
+    esObj(p) && [p.traslacion_e_m, p.traslacion_n_m, p.delta_h_m, p.rotacion_deg, p.factor_escala].every(esFinito) && p.factor_escala > 0.9 && p.factor_escala < 1.1 &&
+    Array.isArray(puntos) && puntos.every((q) => esObj(q) && (q.uso === "AJUSTE" || q.uso === "COMPROBACION")) &&
+    esObj(rms) && esFinito(rms.ajuste_2d_mm) && esFinito(rms.ajuste_h_mm) &&
+    esObj(m) && [m.comprobacion_2d_mm, m.comprobacion_h_mm].every((v) => v === null || esFinito(v))
+  );
 }
 
 export type Buscar = (url: string) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;

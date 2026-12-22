@@ -1051,7 +1051,7 @@ export class App {
       el("p", {}, "Rueda: zoom hacia el cursor · Botón central: desplazar · Shift+central: orbitar · Izquierdo: orbitar · Shift/Ctrl+izquierdo o derecho: desplazar · Doble clic en pieza: enfocar · Doble clic central: zoom extensión."),
       el("p", {}, ...teclas(l.general)),
       el("p", {}, "En modo boceto: ", ...teclas(l.boceto)),
-      el("p", {}, "Entrada numérica: ", el("code", {}, "3.5"), " largo · ", el("code", {}, "-1%"), " pendiente · ", el("code", {}, "EL 99.9"), " cota · ", el("code", {}, "dE dN dZ"), " incremento · ", el("code", {}, "E N EL"), " absoluto."),
+      el("p", {}, "Entrada numérica: ", el("code", {}, "3.5"), " largo · ", el("code", {}, "-1%"), " pendiente · ", el("code", {}, "EL 99.9"), " cota · ", el("code", {}, this.modoCoord() === "local" ? "dx dy dz" : "dE dN dZ"), " incremento · ", el("code", {}, this.modoCoord() === "local" ? "@x y z" : "E N EL"), " absoluto."),
       el("p", {}, "Paneles: en cada panel, las flechas ←/→ cambian de pestaña. Estructura: ↑/↓ recorren el árbol, →/← abren y cierran, Enter selecciona."),
       cerrar,
     );
@@ -1191,7 +1191,7 @@ export class App {
       this.cmp = { ...this.cmp, estado: "error", errores: v.errores, c: null, fila: null };
     }
     this.aplicarColorActual();
-    document.getElementById("cmp-estado")?.scrollIntoView({ block: "nearest" });
+    (document.getElementById("cmp-marcos") ?? document.getElementById("cmp-estado"))?.scrollIntoView({ block: "nearest" });
     return v;
   }
 
@@ -1536,7 +1536,7 @@ export class App {
     let p: Vec3 | null = null;
     if (!prev) {
       if (e.tipo === "absoluto") p = this.deVista(e.p);
-      else return `El primer punto debe ser absoluto (${ejesDe(this.modoCoord()).join(" ")}) o un clic`;
+      else return `El primer punto debe ser absoluto (${this.modoCoord() === "local" ? "@x y z" : ejesDe(this.modoCoord()).join(" ")}) o un clic`;
     } else if (cursor) {
       // punto absoluto, incremento y cota se leen en las coordenadas mostradas; largo y pendiente no cambian
       if (e.tipo === "largo" || e.tipo === "pendiente") p = aplicarEntrada(e, { prev, cursor });

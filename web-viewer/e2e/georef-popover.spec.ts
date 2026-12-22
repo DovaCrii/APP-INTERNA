@@ -1,8 +1,9 @@
 // Visor v3 R-3 (ficha 7d): la insignia «Georreferencia NO validada» es un botón (aria-haspopup="dialog", aria-expanded) que abre un popover no modal anclado.
 import AxeBuilder from "@axe-core/playwright";
-import { test, type Page } from "@playwright/test";
+import { test, type Locator, type Page } from "@playwright/test";
 import { abrir, expect } from "./util";
 
+const valor = (pop: Locator, etiqueta: string) => pop.locator(`.cajetin:not(.permisos) dt:text-is("${etiqueta}") + dd`);
 const totalMensajes = async (page: Page) => page.evaluate(() => (window as any).__jej.mensajes().lista.length);
 
 test("R-3: el botón abre el popover con título, valores del estado, texto y botones; Esc cierra y devuelve el foco", async ({ page }) => {
@@ -17,6 +18,8 @@ test("R-3: el botón abre el popover con título, valores del estado, texto y bo
   await expect(pop).toBeVisible();
   await expect(pop.getByText("Georreferencia NO validada", { exact: true })).toBeVisible();
   await expect(pop.locator(".cajetin:not(.permisos) dt")).toHaveText(["Marco", "Caso", "EPSG horizontal", "Datum vertical", "Unidad", "Declaró", "Declarado el"]);
+  await expect(valor(pop, "EPSG horizontal")).toHaveText("sin dato");
+  await expect(valor(pop, "Datum vertical")).toHaveText("sin dato");
   await expect(pop.getByRole("button", { name: "Ver mensajes" })).toBeVisible();
   await expect(pop.getByRole("button", { name: "Cerrar" })).toBeVisible();
   // no modal: el resto de la página sigue operable (no hay aria-modal ni inertización)
@@ -73,4 +76,6 @@ test("R-3 negativo: con georreferencia validada el popover no lleva la frase de 
   const pop = page.getByRole("dialog", { name: "Georreferencia validada" });
   await expect(pop).toBeVisible();
   await expect(pop).not.toContainText("NO validada");
+  await expect(valor(pop, "EPSG horizontal")).toHaveText("987654");
+  await expect(valor(pop, "Datum vertical")).toHaveText("FIXTURE: datum vertical sintético");
 });
