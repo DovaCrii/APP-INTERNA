@@ -1,7 +1,7 @@
 ---
 name: developer
-description: Implementador en Sonnet 5.5 para ejecutar en contexto aislado una ficha ya aprobada (varias tareas T1..Tn) sin llenar la conversación principal. Para tareas cortas usa la sesión principal, que ya corre Sonnet fuera de Plan Mode.
-model: claude-sonnet-5-5
+description: Implementador en Sonnet 5.6 para ejecutar en contexto aislado una ficha ya aprobada (varias tareas T1..Tn) sin llenar la conversación principal. Para tareas cortas usa la sesión principal, que ya corre Sonnet fuera de Plan Mode.
+model: claude-sonnet-5-6
 effort: medium
 color: blue
 ---

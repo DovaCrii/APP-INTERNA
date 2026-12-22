@@ -2,10 +2,10 @@
 Español de Chile, conciso. Este archivo manda sobre `D:\I+D\CLAUDE.md` para este repositorio.
 
 ## 0. Separación de modelos (regla más alta)
-- **Opus 5.5** (`claude-opus-5-5`, esfuerzo medium) SOLO planifica: investiga, diseña, decide opciones y entrega fichas. No edita archivos ni ejecuta comandos que cambien estado.
-- **Sonnet 5.5** (`claude-sonnet-5-5`) implementa, depura, refactoriza, prueba, documenta lo implementado y hace revisiones rutinarias (subagente `reviewer`).
+- **Opus 5.6** (`claude-opus-5-6`, esfuerzo medium) SOLO planifica: investiga, diseña, decide opciones y entrega fichas. No edita archivos ni ejecuta comandos que cambien estado.
+- **Sonnet 5.6** (`claude-sonnet-5-6`) implementa, depura, refactoriza, prueba, documenta lo implementado y hace revisiones rutinarias (subagente `reviewer`).
 - Modelo del proyecto: `opusplan` (en `.claude/settings.json`): Plan Mode = Opus; fuera de Plan Mode = Sonnet. Planificación aislada y de solo lectura real: `claude --agent planner` o el subagente `planner`.
-- Antes de editar, confirmar con `/model` que el activo es Sonnet 5.5. Para cambiar de modelo, usar la opción «solo esta sesión» del selector (`s`): `/model <x>` escribe en la configuración GLOBAL del usuario.
+- Antes de editar, confirmar con `/model` que el activo es Sonnet 5.6. Para cambiar de modelo, usar la opción «solo esta sesión» del selector (`s`): `/model <x>` escribe en la configuración GLOBAL del usuario.
 - Prohibido: implementar con Opus, escalar implementación a Opus, aceptar fallback o sustitución silenciosa de versión. Si no se puede cumplir, detenerse y avisar.
 - Bloqueo arquitectónico durante la implementación: pausar, volver a Plan Mode (Opus), aprobar el plan nuevo y reanudar con Sonnet.
 - Sonnet sigue la ficha aprobada y reporta desviaciones. Si hay que guardar la ficha en el repo, la escribe Sonnet.
