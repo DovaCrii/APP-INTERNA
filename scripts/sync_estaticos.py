@@ -94,7 +94,9 @@ def construir_sprite(
     for nombre in ICONOS_PROPIOS:
         propio = dir_propios / f"{nombre}.svg"
         if not propio.is_file():
-            raise FaltaEntrada(f"No existe {propio}: es un ícono propio versionado en el repositorio.")
+            raise FaltaEntrada(
+                f"No existe {propio}: es un ícono propio versionado en el repositorio."
+            )
         origenes.append((nombre, propio))
     for nombre, origen in origenes:
         svg = ET.parse(origen).getroot()

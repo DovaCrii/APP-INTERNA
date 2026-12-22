@@ -571,7 +571,9 @@ def test_e27_las_etapas_sin_dato_usan_el_nivel_neutro_y_no_informacion(client, s
         assert 'data-nivel="sin-dato"' in filas[etapa], etapa
         assert _texto_visible(filas[etapa]).count("sin dato") == 1
         assert "Información" not in _texto_visible(filas[etapa])
-    assert 'data-nivel="correcto"' in filas["Cabecera leída"]  # control negativo: con dato no es neutro
+    assert (
+        'data-nivel="correcto"' in filas["Cabecera leída"]
+    )  # control negativo: con dato no es neutro
 
 
 def test_e27_georreferencia_marca_los_sin_dato_con_su_clase(client, sembrado):

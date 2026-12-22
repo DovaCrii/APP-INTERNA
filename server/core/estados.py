@@ -43,6 +43,8 @@ def contexto_estado(
         "icono": ICONOS[nivel],
         "texto": "" if texto == PALABRAS[nivel] else texto,  # no se repite la palabra
         "detalle": detalle,
-        "no_verificado": True if nivel == "fixture" else nivel != "sin-dato" and bool(no_verificado),
+        "no_verificado": True
+        if nivel == "fixture"
+        else nivel != "sin-dato" and bool(no_verificado),
         "mono": bool(mono),  # el detalle es un identificador o enum técnico: va en monoespaciada
     }
