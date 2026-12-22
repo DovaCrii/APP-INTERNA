@@ -243,6 +243,25 @@ def puntos_control(marco: MarcoLevantamiento | None) -> dict | None:
     }
 
 
+def resumen_comprobacion(filas: list[dict]) -> dict:
+    """Resumen de los `resultado.nivel` ya calculados por fila; no compara ni recalcula nada."""
+    niveles = [f["resultado"]["nivel"] for f in filas if f["resultado"]["nivel"]]
+    if not niveles:
+        return {"nivel": "sin-dato", "texto": SIN_DATO, "detalle": ""}
+    fuera = niveles.count("error")
+    if fuera:
+        return {
+            "nivel": "error",
+            "texto": "Fuera de la tolerancia",
+            "detalle": f"{fuera} de {len(niveles)}",
+        }
+    return {
+        "nivel": "correcto",
+        "texto": "Dentro de la tolerancia",
+        "detalle": f"{len(niveles)} de {len(niveles)}",
+    }
+
+
 def historial(lev: Levantamiento) -> list[dict]:
     """Todas las versiones del marco, la vigente primero."""
     return [

@@ -536,6 +536,38 @@ button:disabled:hover {
   align-items: baseline;
 }
 
+/* ---- cifras del control: tarjetas planas antes de la tabla (encargo 27) ---- */
+.cifras > .lista-datos--fuente {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--esp-3);
+}
+.cifras > .lista-datos--fuente > div {
+  display: grid;
+  grid-column: auto;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--esp-1);
+  min-inline-size: 0;
+  padding: var(--esp-4);
+  background-color: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radio-2);
+}
+.cifras > .lista-datos--fuente > div:first-child {
+  grid-column: span 2;
+}
+.cifras > .lista-datos--fuente dt {
+  font-size: var(--fs-12);
+}
+.cifras > .lista-datos--fuente dd.num {
+  font-size: var(--fs-24);
+  font-weight: 600;
+  text-align: left;
+}
+.cifras > .lista-datos--fuente dd.muted {
+  font-size: var(--fs-12);
+}
+
 /* ---- tablas ---- */
 .tabla-region {
   position: relative; /* contiene los .solo-lectores absolutos de las celdas: sin esto ensanchan la página */
@@ -658,6 +690,9 @@ th .mono {
   .cajetin {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
+  .cifras > .lista-datos--fuente {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 @media (max-width: 40rem) {
   main {
@@ -728,7 +763,8 @@ th .mono {
   }
   .tabla-region,
   .cajetin,
-  .cajetin > div {
+  .cajetin > div,
+  .cifras > .lista-datos--fuente > div {
     border-color: CanvasText;
   }
 }
