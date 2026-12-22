@@ -99,6 +99,9 @@ test("M4 local: E N EL sin @ se rechaza sin agregar ni convertir; @x y z e incre
   await abrir(page);
   await tecla(page, "d");
   const ruta = page.locator("#boceto-ruta");
+  await enviar(page, "1 2 3"); // terna pequeña como primer punto: el rechazo de siempre
+  await expect(page.locator("#msg-boceto")).toHaveText("El primer punto debe ser absoluto (@x y z) o un clic");
+  await expect(ruta).toHaveText(/^—/);
   const antes = await errores(page);
   await enviar(page, "300000 6000000 100");
   await expect(page.locator("#msg-boceto")).toHaveText(RECHAZO);
