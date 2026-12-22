@@ -1,24 +1,24 @@
 {
   "schema": "jej.georeference/1",
   "id": "FX-GEO-1",
-  "nombre": "FIXTURE marco sintético (control: marcado VALIDADO)",
+  "nombre": "FIXTURE georreferencia sintética respaldada por FX-MARCO-6 (EPSG_VALIDADO)",
   "es_fixture": true,
   "tipo_coordenadas": {
-    "valor": "PENDIENTE",
-    "estado": "PENDIENTE"
+    "valor": "UTM_CUADRICULA",
+    "estado": "VALIDADO"
   },
   "crs_horizontal": {
-    "epsg": null,
-    "wkt": null,
-    "estado": "PENDIENTE",
-    "fuente": ""
+    "epsg": 987654,
+    "wkt": "FIXTURE: CRS sintético",
+    "estado": "VALIDADO",
+    "fuente": "FIXTURE: carta sintética"
   },
   "crs_vertical": {
-    "descripcion": "PENDIENTE",
+    "descripcion": "FIXTURE: datum vertical sintético",
     "epsg": null,
     "modelo_geoide": null,
-    "estado": "PENDIENTE",
-    "fuente": ""
+    "estado": "VALIDADO",
+    "fuente": "FIXTURE: carta sintética"
   },
   "origen": {
     "e_m": 300000.0,
@@ -37,8 +37,8 @@
   "puntos_comprobacion": [],
   "validacion": {
     "estado": "VALIDADO",
-    "validador": "FIXTURE",
-    "fecha": "2026-12-09T00:00:00Z"
+    "validador": "U-0003",
+    "fecha": "2026-12-11T12:00:00Z"
   },
   "relojes": {
     "diseno": {
@@ -61,5 +61,7 @@
       "procedencia": "NO_APLICA",
       "fuente": ""
     }
-  }
+  },
+  "estado_georreferencia": "EPSG_VALIDADO",
+  "marco_levantamiento_id": "FX-MARCO-6"
 }
