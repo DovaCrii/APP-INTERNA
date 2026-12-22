@@ -2,7 +2,7 @@
 
 Rama `encargo-24-visor-marcos` desde `origin/main` (`9fa6ac0`). Ficha: `docs/ux/FICHA_E24_VISOR_MARCOS.md`, Parte D. Implementa `claude-sonnet-5-6`. Sin push ni PR.
 
-**Estado (vigente, §6): `e2e-visor` completa en verde (447 pasan, 0 fallan). Pendiente la revisión de Opus de las capturas y los hallazgos del `reviewer`.** §4 y las fallas que describe son la historia de la primera ronda. No se afirma «sin regresiones» (visor reconstruido, ADR 0023).
+**Estado (vigente, §7): `e2e-visor` completa en verde (452 pasan, 0 fallan). Abierto: T5 (la barra mueve el lienzo a 640×400) vuelve a Opus, y M4 espera decisión del usuario.** §4 y las fallas que describe son la historia de la primera ronda. No se afirma «sin regresiones» (visor reconstruido, ADR 0023).
 
 ## 1. Decisiones del usuario (respondidas en el chat, «Aprobar los tres», y transmitidas por el coordinador)
 - **U1 = A.** R2 se aplica a toda georreferencia solo cuando el paquete declara `marcos`. T8 queda cumplido con esta decisión registrada.
@@ -96,3 +96,35 @@ Ejecutor: claude-sonnet-5-6. Reemplaza lo que §4 y §5 dicen sobre fallas abier
 **Hallazgos del `reviewer` sin corregir (vuelven a Opus):** ningún cambio sin autorización; (media) no hay E2E que compruebe los valores mostrados o copiados en VINCULADO con el vértice conocido (T5); (baja) `vinculoValido` (`app/marcos.ts`) no exige parámetros finitos ni la forma de `puntos[]`, por lo que un vínculo mal formado daría NaN en vez de «Sin declarar»; (baja) `georef-popover.spec.ts` comprueba etiquetas y ya no los valores de EPSG y datum; (baja) el diálogo de ayuda citado en M3.
 
 **Archivos tocados:** `git diff --stat origin/main...HEAD`. Principales: `web-viewer/src/app/{app,marcos,permisos,vinculo}.ts`, `src/comparar/marcos.ts`, `src/ui/estilos.css`, `scripts/gen_visor_fx.py`, `server/jej_paquete/armar.py`, pruebas en `server/tests/`, `web-viewer/{test,e2e}/`, y el fixture aprobado de `contracts/`.
+
+## 7. Correcciones E24b-C (revisión de Opus: aprobado con correcciones)
+
+Ejecutor: claude-sonnet-5-6. Cierra los hallazgos del `reviewer` citados en §6.
+
+| Tarea | Estado |
+|---|---|
+| T1 E2E de VINCULADO | Barra, copia y medición contra `vinculo_kernel.json`; control negativo en EPSG_DECLARADO. Mutación temporal (`marcoDeVista` devuelve null): la prueba falla («248.641,745» esperado, «300.000,000» obtenido); revertida |
+| T2 forma del vínculo | `vinculoValido` exige parámetros finitos, escala en (0,9; 1,1), uso de cada punto, RMS y máximos de comprobación; negativos y positivos en Vitest. No replica todo el esquema (mínimo de puntos, rangos de rotación y de RMS) |
+| T3 comparación a la vista | Desplaza hasta `#cmp-marcos`; E2E a 1280×800 con contraprueba |
+| T4 ayuda en local | «dx dy dz» y «@x y z» en la ayuda y en el mensaje del primer punto; popover con valores de EPSG y datum |
+| T5 diagnóstico | **Confirmado; no se corrigió** (medidas abajo) |
+
+**M5 (definición):** los identificadores de marco no se parten entre líneas en el popover (`.sin-corte`).
+
+**T5, medidas a 640×400 con raíz de 24 px** (sonda temporal, borrada):
+
+| Estado | Cursor | `#barra-estado` | `#lienzo` alto | Vértice en pantalla | `#estado-coord` |
+|---|---|---|---|---|---|
+| VINCULADO | antes | 139,3 | 68,7 | (303,3; 177,9) | «sin dato», ancho 314,7 |
+| VINCULADO | 1.er movimiento | 166,6 | 41,4 | (310,1; 166,8) | coordenada «(sin validar)», ancho 580,6 |
+| VINCULADO | 2.º movimiento, sobre el punto original | 139,3 | 68,7 | (303,3; 177,9) | «sin dato» |
+| EPSG_DECLARADO | antes | 126,6 | 81,4 | (300,4; 183,0) | «sin dato» |
+| EPSG_DECLARADO | 1.er movimiento | 153,9 | 54,1 | (306,9; 172,0) | coordenada «(sin validar)» |
+| EPSG_DECLARADO | 2.º movimiento | 126,6 | 81,4 | (300,4; 183,0) | «sin dato» |
+
+Los valores a +300 ms son iguales a los inmediatos. La coordenada larga agrega 27,3 px a la barra, el lienzo se achica y el vértice se corre; el movimiento siguiente cae fuera de la geometría y la barra vuelve a su alto anterior. Es un defecto de la interfaz, no de la captura: no se tocó `conCursor`.
+
+**Verificación:** `pixi run lint` verde; `pixi run test` 1614 pytest (11 omitidas, 2 fuera de selección) y 727 Vitest (731 tras agregar los cuatro negativos que pidió el `reviewer`); `pixi run build-visor` verde; `e2e-visor` 452 pasadas en el puerto 5174; 35 capturas regeneradas (`c1-no-evaluada.png` muestra ambos marcos). Sin cambios en `contracts/` ni `src/geo-core/` en esta ronda.
+
+**Límites:** en el E2E de medición el valor esperado usa `aplicarVinculo` (su paridad con el kernel la fija `test/vinculo.test.ts`); el control negativo de EPSG_DECLARADO comprueba la copia, no la medición. M4 sigue abierto (ficha aparte, decisión del usuario).
+

@@ -101,6 +101,10 @@ describe("forma del vínculo (frame-link/1)", () => {
     ["escala 1000", { parametros: { ...vinculo.parametros, factor_escala: 1000 } }],
     ["puntos [null]", { puntos: [null] }],
     ["RMS ausente", { rms: {} }],
+    ["máximo de comprobación como texto", { maximos: { ...vinculo.maximos, comprobacion_2d_mm: "1" } }],
+    ["uso de punto inválido", { puntos: [{ uso: "OTRO" }] }],
+    ["escala 0,9 (borde excluido)", { parametros: { ...vinculo.parametros, factor_escala: 0.9 } }],
+    ["escala 1,1 (borde excluido)", { parametros: { ...vinculo.parametros, factor_escala: 1.1 } }],
   ])("negativo: %s deja 0 vínculos, un error de carga y «Sin declarar»", async (_n, cambio) => {
     const p = await cargar({ ...vinculo, ...cambio });
     expect([p.vinculos.length, p.errores.length]).toEqual([0, 1]);
