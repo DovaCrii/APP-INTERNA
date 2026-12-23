@@ -4,5 +4,6 @@
 <div class="pagina">
   <h1 class="solo-lectores">Acceso</h1>
   {% include "core/_error.html" with titulo="Su rol no permite abrir esta sección." detalle="Pida acceso al coordinador del proyecto." %}
+  {% url "portal:inicio" as inicio %}{% if inicio %}<p><a href="{{ inicio }}">Ir a Inicio</a></p>{% endif %}
 </div>
 {% endblock %}

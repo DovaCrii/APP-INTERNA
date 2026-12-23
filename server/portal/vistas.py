@@ -23,7 +23,7 @@ from portal.formularios import LARGO_USUARIO_MAX, FormularioIngreso
 
 MSJ_CREDENCIALES = "Usuario o contraseña incorrectos."
 MSJ_BLOQUEO = (
-    "Demasiados intentos fallidos con este usuario. Espere {n} minutos o pida ayuda al "
+    "Demasiados intentos fallidos con este usuario. Espere {n} {unidad} o pida ayuda al "
     "administrador."
 )
 MSJ_CSRF = "El formulario venció o se abrió en otra pestaña. Vuelva a cargar la página e inténtelo de nuevo."
