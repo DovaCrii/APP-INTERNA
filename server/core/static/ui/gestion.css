@@ -2312,6 +2312,22 @@ main.ingreso {
   .seg-marca--hueca {
     fill: Canvas;
   }
+  .seg-barra__tarea {
+    fill: CanvasText;
+  }
+  .seg-barra__corte,
+  .seg-barra__base,
+  .seg-grilla {
+    stroke: CanvasText;
+  }
+  .seg-curva text {
+    fill: CanvasText;
+  }
+  tr.sel,
+  .seg-tramo[aria-current="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
   .barra-lateral .ramo::before {
     background: Highlight;
   }
