@@ -345,7 +345,7 @@ def _nombres_en_notas(historial) -> dict[str, str]:
 
 
 def contexto_detalle(request, project, rol: str, inc, enviado: dict) -> dict:
-    historial = list(inc.historial.select_related("actor").order_by("id"))
+    historial = list(inc.historial.select_related("actor").order_by("-id"))  # lo último primero
     nombres = _nombres_en_notas([e for e in historial if e.accion == "REASIGNAR"])
     eventos = [
         {

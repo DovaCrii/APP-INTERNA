@@ -187,3 +187,13 @@ def test_boton_primario_solo_en_las_acciones_que_avanzan():
     primarios = re.findall(r'class="boton--primario">([^<]+)</button>', html)
     assert primarios == ["Iniciar"]
     assert '<button type="submit">Descartar</button>' in html
+
+
+def test_el_historial_va_de_lo_mas_reciente_a_lo_mas_antiguo():
+    call_command("sembrar_seguimiento_fx", stdout=StringIO())
+    c = Client()
+    c.force_login(User.objects.get(username="fx-coordinador"))
+    inc = Incidencia.objects.filter(estado="CERRADA").first()
+    r = c.get(reverse("seg:incidencia", kwargs={"codigo": "FX-P1", "numero": inc.numero}))
+    hechos = [h["hecho"] for h in r.context["historial"]]
+    assert len(hechos) > 1 and hechos[-1] == "Creada"
