@@ -54,16 +54,16 @@ def test_200_para_topografo_revisor_y_coordinacion(client, sembrado, usuario):
     assert sembrado["origen"].nombre in r.content.decode()
 
 
-def test_403_para_el_mandante_hasta_t13_y_la_pagina_no_revela_nada(client, sembrado):
+def test_404_para_el_mandante_hasta_t13_y_la_pagina_no_revela_nada(client, sembrado):
     r = _como(client, "fx-mandante").get(_url(sembrado["origen"]))
-    assert r.status_code == 403
+    assert r.status_code == 404
     html = r.content.decode()
-    assert "No tiene acceso a la topografía de este proyecto." in html
+    assert "Página no encontrada." in html
     assert sembrado["origen"].nombre not in html and sembrado["origen"].sha256 not in html
 
 
-def test_403_sin_sesion_y_404_sin_membresia_o_con_ids_ajenos(client, sembrado):
-    assert client.get(_url(sembrado["origen"])).status_code == 403
+def test_302_sin_sesion_y_404_sin_membresia_o_con_ids_ajenos(client, sembrado):
+    assert client.get(_url(sembrado["origen"])).status_code == 302
     User.objects.create_user("ajeno", password="x")
     assert (
         _como(client, "ajeno").get(_url(sembrado["origen"])).status_code == 404

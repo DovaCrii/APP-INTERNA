@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block titulo %}Sin permiso · Plataforma J.E.J.{% endblock %}
+{% block contenido %}
+<div class="pagina">
+  <h1 class="solo-lectores">Acceso</h1>
+  {% include "core/_error.html" with titulo="Su rol no permite abrir esta sección." detalle="Pida acceso al coordinador del proyecto." %}
+</div>
+{% endblock %}

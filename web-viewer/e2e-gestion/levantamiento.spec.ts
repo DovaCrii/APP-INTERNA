@@ -245,14 +245,15 @@ test("copiar entrega el SHA completo y los puntos exactos; la lectura de coorden
   expect(celdas.some((c) => /\d\.\d{3},/.test(c))).toBe(false); // ninguna cifra agrupa miles
 });
 
-test("Mandante: 403 sin datos del levantamiento; sin sesión: 403", async ({ page, browser }) => {
+test("Mandante: 404 sin datos del levantamiento; sin sesión: 302 a ingresar", async ({ page, browser }) => {
   const r = await page.goto(`/_e2e/login/fx-mandante/?next=${encodeURIComponent(ORIGEN)}`);
-  expect(r!.status()).toBe(403);
-  await expect(page.locator("body")).toContainText("No tiene acceso a la topografía de este proyecto.");
+  expect(r!.status()).toBe(404);
+  await expect(page.locator("body")).toContainText("Página no encontrada.");
   await expect(page.locator("body")).not.toContainText("Nube FX patio norte");
   const ctx = await browser.newContext();
-  const p2 = await ctx.newPage();
-  expect((await p2.goto(`http://127.0.0.1:8791${ORIGEN}`))!.status()).toBe(403);
+  const sin = await ctx.request.get(`http://127.0.0.1:8791${ORIGEN}`, { maxRedirects: 0 });
+  expect(sin.status()).toBe(302);
+  expect(sin.headers()["location"]).toBe(`/ingresar/?next=${ORIGEN}`);
   await ctx.close();
 });
 

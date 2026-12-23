@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titulo %}Página no encontrada · Plataforma J.E.J.{% endblock %}
+{% block contenido %}
+<div class="pagina">
+  <h1 class="solo-lectores">Acceso</h1>
+  {% include "core/_error.html" with titulo="Página no encontrada." detalle="La dirección no existe o no tiene acceso a ella." %}
+  {% url "portal:inicio" as inicio %}{% if inicio %}<p><a href="{{ inicio }}">Ir a Inicio</a></p>{% endif %}
+</div>
+{% endblock %}

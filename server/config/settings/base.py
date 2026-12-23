@@ -30,6 +30,7 @@ INSTALLED_APPS = [
     "registro",
     "seguimiento",
     "topografia",
+    "portal",
     "jej_worker",
 ]
 AUTH_USER_MODEL = "accounts.User"
@@ -40,6 +41,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "portal.acceso.sin_cache_con_sesion",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django.middleware.csp.ContentSecurityPolicyMiddleware",

@@ -1,26 +1,21 @@
 """Vistas de Topografía (ADR 0035, ficha G-V1). Solo lectura: ninguna escribe, ni siquiera el estado derivado.
 
 Detalle del levantamiento: `GET /proyectos/<codigo>/topografia/<id>/?pestana=…&derivados=…`.
-Acceso (G7): 200 con `topo.ver` (TOPOGRAFO, REVISOR, coordinación, proyectistas, ADMIN); 403 para quien es miembro
-sin esa acción (Mandante / CLIENTE_OBSERVADOR hasta T13); 404 si el proyecto o el levantamiento no existen o
-la persona no es miembro (no se revela qué proyectos existen); 403 sin sesión.
+Acceso (`portal.acceso`, encargo 31): 200 con `topo.ver` (TOPOGRAFO, REVISOR, coordinación, proyectistas, ADMIN);
+sin sesión, 302 a ingresar; 404 si el proyecto o el levantamiento no existen, la persona no es miembro o es
+Mandante (G7 enmendada por ADR 0040 §9).
 """
 
 from __future__ import annotations
 
-from accounts import roles
-from accounts.acceso import rol_de
 from core import formato, modulos
 from core.formato import SIN_DATO
-from django.http import Http404
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_safe
-from projects.models import Project
+from portal.acceso import vista_proyecto
 
 from topografia import presentacion, servicios
 from topografia.models import Levantamiento
-
-MSJ_SIN_ACCESO = "No tiene acceso a la topografía de este proyecto."
 
 #: (clave en ?pestana=, etiqueta). Procesamiento y Publicar no se muestran: no hay función que las respalde (ADR 0027 §7).
 PESTANAS = (
@@ -29,10 +24,6 @@ PESTANAS = (
     ("control", "Control"),
     ("derivados", "Derivados"),
 )
-
-
-def _sin_acceso(request):
-    return render(request, "core/error.html", {"titulo": MSJ_SIN_ACCESO, "detalle": ""}, status=403)
 
 
 def _pestana_pedida(request) -> str:
@@ -154,15 +145,8 @@ def _etapas(lev, marco, puntos, derivados_total) -> list[dict]:
 
 
 @require_safe
-def detalle_levantamiento(request, codigo, pk):
-    project = get_object_or_404(Project, codigo=codigo)
-    if not getattr(request.user, "is_authenticated", False):
-        return _sin_acceso(request)
-    rol = rol_de(request.user, project)
-    if rol is None:
-        raise Http404
-    if not roles.puede(rol, "topo.ver"):
-        return _sin_acceso(request)
+@vista_proyecto("topo.ver")
+def detalle_levantamiento(request, project, rol, pk):
     lev = get_object_or_404(Levantamiento, pk=pk, project=project)
 
     marco = servicios.vigente(lev)
