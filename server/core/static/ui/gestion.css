@@ -1560,6 +1560,152 @@ tbody tr.sel > .col-id {
   inline-size: 100%;
   min-block-size: 5rem;
 }
+/* avance (T8): lecturas, tramos, curva y barras. Los tres estados de tramo se distinguen por forma */
+.seg-lecturas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--esp-4);
+  margin: 0;
+}
+.seg-lecturas dt {
+  font-size: var(--fs-13);
+  color: var(--text-muted);
+}
+.seg-lecturas dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.seg-lecturas dd.mono {
+  font-size: var(--fs-20);
+}
+.seg-subtitulo {
+  font-size: var(--fs-14);
+  margin: 0 0 var(--esp-3);
+}
+.seg-tramos,
+.seg-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.seg-leyenda li {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  font-size: var(--fs-13);
+  color: var(--text-muted);
+}
+.seg-tramo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  min-inline-size: 5rem;
+  min-block-size: var(--objetivo-min);
+  padding: var(--esp-2);
+  color: var(--text);
+  text-decoration: none;
+  border-radius: var(--radio-2);
+  font-size: var(--fs-12);
+}
+.seg-tramo:hover,
+.seg-tramo[aria-current="true"] {
+  background: var(--sel-bg);
+}
+.seg-segmento {
+  display: block;
+  block-size: 0.875rem;
+  min-inline-size: 1.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radio-1);
+}
+.seg-segmento--1 {
+  border: 3px dashed var(--primary);
+}
+.seg-segmento--2 {
+  border-color: var(--ok-fg);
+  background: var(--ok-fg);
+}
+.seg-curva-region {
+  overflow-x: auto;
+}
+.seg-curva {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 28rem;
+}
+.seg-curva text {
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+  fill: var(--text-muted);
+}
+.seg-grilla {
+  stroke: var(--border);
+  fill: none;
+}
+.seg-serie {
+  fill: none;
+  stroke-width: 2;
+}
+.seg-serie--prog {
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+}
+.seg-serie--decl {
+  stroke: var(--primary);
+  stroke-width: 2.5;
+  stroke-dasharray: 7 4;
+}
+.seg-serie--veri {
+  stroke: var(--ok-fg);
+  stroke-width: 3;
+}
+.seg-marca {
+  stroke-width: 2;
+}
+.seg-marca--prog {
+  fill: var(--text-muted);
+  stroke: var(--text-muted);
+}
+.seg-marca--decl {
+  fill: var(--primary);
+  stroke: var(--primary);
+}
+.seg-marca--veri {
+  fill: var(--ok-fg);
+  stroke: var(--ok-fg);
+}
+.seg-marca--hueca {
+  fill: var(--surface);
+}
+.seg-muestra {
+  inline-size: 1.75rem;
+  block-size: 0.5rem;
+}
+.seg-barra {
+  display: block;
+  inline-size: 12.5rem;
+  block-size: 1.125rem;
+}
+.seg-barra__fondo {
+  fill: var(--surface-2);
+  stroke: var(--border);
+}
+.seg-barra__tarea {
+  fill: var(--text-muted);
+}
+.seg-barra__corte,
+.seg-barra__base {
+  stroke: var(--primary);
+  stroke-width: 2;
+  fill: none;
+}
+.seg-barra__base {
+  stroke-dasharray: 2 2;
+}
+
 .paginacion {
   display: flex;
   flex-wrap: wrap;
@@ -1931,5 +2077,25 @@ main.ingreso {
   .barra-lateral .ico,
   .linea-marco .ico {
     color: CanvasText;
+  }
+  .seg-segmento--1 {
+    border: 3px dashed CanvasText;
+  }
+  .seg-segmento--2 {
+    border-color: CanvasText;
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+  .seg-serie,
+  .seg-marca {
+    stroke: CanvasText;
+  }
+  .seg-marca--decl,
+  .seg-marca--veri,
+  .seg-marca--prog {
+    fill: CanvasText;
+  }
+  .seg-marca--hueca {
+    fill: Canvas;
   }
 }

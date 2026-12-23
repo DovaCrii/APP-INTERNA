@@ -231,6 +231,15 @@ Los textos de estado, tipo, prioridad e historial salen de `server/seguimiento/p
 | Próximos 7 días | Tramo de la bandeja: de 1 a 7 días | Esta semana |
 | Más adelante | Tramo de la bandeja: más de 7 días | Futuras |
 | Sin fecha | Tramo de la bandeja: sin vencimiento | Sin plazo |
+| Lecturas | Cifras globales del avance | KPI |
+| Corte de avance | Resultado de avance emitido a una fecha; siempre con «de avance» | Corte (es la caja de sección del visor) |
+| Vista previa | Cálculo a una fecha sin emitir: puede cambiar | Borrador |
+| Curva de avance | Programado, declarado y verificado por corte de avance | Curva S |
+| Tareas | Tareas del cronograma con sus fechas y avance | Actividades |
+| Alertas | Avisos del cálculo de avance | Errores |
+| Historia del elemento | Todo lo registrado sobre un tramo | Bitácora |
+| Declarado, sin evidencia | Estado de un tramo declarado y no verificado | Avance real |
+| Declarado y verificado por revisor | Estado de un tramo verificado por otra persona | Comprobado en terreno |
 | Volver a la lista | Enlace del detalle en pantallas angostas | Atrás |
 | Filtrar | Aplica los filtros de la lista | Buscar |
 | Quitar filtros | Vuelve a la lista completa | Limpiar |

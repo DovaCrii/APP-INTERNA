@@ -1,0 +1,21 @@
+{% load formato %}
+<aside class="seccion seccion--panel seg-detalle" aria-labelledby="h-historia">
+  {% if not historia %}
+  <header><h2 id="h-historia">Historia del elemento</h2></header>
+  <p class="panel-cuerpo muted">Elija un tramo para ver todo lo ocurrido con él.</p>
+  {% else %}
+  <header><h2 id="h-historia"><span class="mono">{{ historia.elemento }}</span></h2><a href="{{ historia.quitar }}">Quitar selección</a></header>
+  <div class="panel-cuerpo">
+    <h3>Estado en cada corte de avance</h3>
+    {% if historia.cortes %}
+    <dl>{% for c in historia.cortes %}<dt class="mono">{{ c.fecha }}</dt><dd>{{ c.estado }}{% if c.previa %} (vista previa){% endif %}</dd>{% endfor %}</dl>
+    {% else %}<p class="muted">Sin cortes de avance.</p>{% endif %}
+    <h3>Historia</h3>
+    {% if historia.eventos %}
+    <ol class="seg-hechos">
+      {% for e in historia.eventos %}<li>{% if e.numero %}<a href="{% url 'seg:incidencia' project.codigo e.numero %}">{{ e.texto }}</a>{% else %}{{ e.texto }}{% endif %}<br><span class="muted">{{ e.hecho|date:'d-m-Y' }} · {{ e.quien }}{% if e.hecho != e.registro_fecha %} · registrado el {{ e.registro_fecha|date:'d-m-Y' }}{% endif %}</span></li>{% endfor %}
+    </ol>
+    {% else %}<p class="muted">Sin registros.</p>{% endif %}
+  </div>
+  {% endif %}
+</aside>

@@ -1,0 +1,141 @@
+"""Avance en pantalla (encargo 30, T8). Datos FIXTURE de `sembrar_seguimiento_fx`."""
+
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+from io import StringIO
+
+import pytest
+from accounts.models import Membership, User
+from django.core.management import call_command
+from django.test import Client
+from django.urls import reverse
+from projects.models import Project, ProjectParameters
+from seguimiento import curva
+from seguimiento.models import CorteAvance, Cronograma
+
+pytestmark = pytest.mark.django_db
+
+
+def _sha(texto: str) -> str:
+    return hashlib.sha256(texto.encode()).hexdigest()
+
+
+def _cliente(nombre="fx-coordinador") -> Client:
+    c = Client()
+    c.force_login(User.objects.get(username=nombre))
+    return c
+
+
+def _url(codigo="FX-P1", consulta="") -> str:
+    return reverse("seg:avance", kwargs={"codigo": codigo}) + consulta
+
+
+@pytest.fixture
+def sembrado():
+    call_command("sembrar_seguimiento_fx", stdout=StringIO())
+    return Project.objects.get(codigo="FX-P1")
+
+
+def test_las_cifras_son_las_del_corte_guardado(sembrado):
+    r = _cliente().get(_url(consulta="?ver=2026-12-18"))
+    g = CorteAvance.objects.get(fecha_corte="2026-12-18").resultado["global"]
+    html = r.content.decode()
+    assert r.context["res"]["global"] == g
+    for texto in ("36,4 %", "27,3 %", "9,1 %", "−9,1 pp"):
+        assert texto in html, texto
+    assert "Emitido: no se recalcula" in html and r.context["base"] == "2026-12-11"
+    assert "desde el 11-12-2026" in html
+
+
+def test_la_vista_previa_dice_que_puede_cambiar_y_no_crea_filas(sembrado):
+    antes = CorteAvance.objects.count()
+    r = _cliente().get(_url(consulta="?ver=previa&fecha=2026-12-22&base=2026-12-18"))
+    assert r.status_code == 200 and "Sin emitir: puede cambiar" in r.content.decode()
+    assert CorteAvance.objects.count() == antes
+    assert [t for g in r.context["grupos"] for t in g["tramos"] if t["nota"] == "cambió"]
+
+
+def test_cada_tramo_es_un_enlace_a_su_historia_y_dice_su_estado(sembrado):
+    r = _cliente().get(_url(consulta="?ver=2026-12-18"))
+    html = r.content.decode()
+    assert (
+        'FX-L1-S01</span><span class="solo-lectores">: declarado y verificado por revisor' in html
+    )
+    assert 'FX-L1-S02</span><span class="solo-lectores">: declarado, sin evidencia' in html
+    assert "linea-marco" not in html and 'href=""' not in html
+    tramo = next(t for g in r.context["grupos"] for t in g["tramos"] if t["id"] == "FX-L1-S01")
+    h = _cliente().get(tramo["url"])
+    assert h.context["historia"]["elemento"] == "FX-L1-S01"
+    assert "Avance verificado en FX-L1-S01" in h.content.decode()
+
+
+def test_sin_estilos_en_linea_ni_colores_literales(sembrado):
+    html = _cliente().get(_url(consulta="?ver=2026-12-18")).content.decode()
+    assert 'style="' not in html and " title=" not in html and "#1" not in html.split("<main")[1]
+
+
+def test_la_curva_es_determinista_y_un_punto_no_divide_por_cero():
+    puntos = [
+        {"fecha": "2026-12-11", "programado_pct": 10.0, "real_declarado_pct": 5.0, "real_verificado_pct": 0.0},
+        {"fecha": "2026-12-18", "programado_pct": 30.0, "real_declarado_pct": 25.0, "real_verificado_pct": 10.0},
+    ]  # fmt: skip
+    assert _sha(curva.curva_svg(puntos)) == _sha(curva.curva_svg([dict(p) for p in puntos]))
+    otro = [puntos[0], {**puntos[1], "real_declarado_pct": 26.0}]
+    assert _sha(curva.curva_svg(otro)) != _sha(curva.curva_svg(puntos))
+    uno = curva.curva_svg(puntos[:1], previa=True)
+    assert uno.count("seg-marca--hueca") == 3 and "polyline" not in uno
+    sin_programa = curva.curva_svg([{**p, "programado_pct": None} for p in puntos])
+    assert "seg-serie--prog" not in sin_programa
+    assert curva.curva_svg([]) == ""
+
+
+def test_sin_metodo_declarado_lo_dice_y_no_muestra_cero(sembrado):
+    par = ProjectParameters.objects.get(project=sembrado, estado="VIGENTE")
+    datos = par.datos
+    datos["parametros"].pop("c3_distribucion_plan")
+    ProjectParameters.objects.filter(pk=par.pk).update(datos=datos)
+    r = _cliente().get(_url(consulta="?ver=previa&fecha=2026-12-22"))
+    assert r.status_code == 200
+    programado = r.context["lecturas"][0]
+    assert programado["valor"] == "sin método declarado"
+    assert r.context["lecturas"][3]["valor"] == "sin método declarado"
+
+
+def _proyecto_vacio(codigo="FX-VACIO"):
+    p = Project.objects.create(codigo=codigo, nombre="Vacío FIXTURE")
+    u = User.objects.create_user(f"co-{codigo.lower()}", password=None)
+    Membership.objects.create(user=u, project=p, rol="COORDINADOR")
+    return p, u.username
+
+
+def test_sin_linea_sin_cronograma_y_sin_version_con_texto_propio():
+    from design.models import Line
+
+    p, u = _proyecto_vacio()
+    r = _cliente(u).get(_url(p.codigo))
+    assert r.status_code == 200 and "aún no tiene líneas" in r.content.decode()
+    Line.objects.create(project=p, codigo="FX-L9", dueno="PLATAFORMA")
+    html = _cliente(u).get(_url(p.codigo)).content.decode()
+    assert "Sin cronograma." in html and "0,0 %" not in html
+    Cronograma.objects.create(
+        project=p, version=1, sha256="b" * 64, nombre_original="fx.csv",
+        importado_por=User.objects.get(username=u), es_fixture=True,
+    )  # fmt: skip
+    r = _cliente(u).get(_url(p.codigo))
+    assert r.status_code == 200
+    assert "no tiene una versión de diseño vigente" in r.content.decode()
+
+
+@pytest.mark.parametrize(
+    "consulta", ["?linea=NO", "?cronograma=9", "?ver=2020-01-01", "?fecha=ayer", "?base=x"]
+)
+def test_un_parametro_invalido_no_rompe_y_se_avisa(sembrado, consulta):
+    r = _cliente().get(_url(consulta=consulta))
+    assert r.status_code == 200 and "Un parámetro no es válido" in r.content.decode()
+
+
+def test_vista_previa_en_fecha_anterior_a_todo(sembrado):
+    fecha = dt.date(2026, 1, 2).isoformat()
+    assert _cliente().get(_url(consulta=f"?ver=previa&fecha={fecha}")).status_code == 200

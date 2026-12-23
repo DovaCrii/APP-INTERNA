@@ -20,6 +20,8 @@ const PANTALLAS: [string, string, string][] = [
   ["detalle-reasignar", "fx-coordinador", `${SEG}/incidencias/2/`],
   ["nueva", "fx-coordinador", `${SEG}/incidencias/nueva/`],
   ["bandeja", "fx-coordinador", `${SEG}/bandeja/`],
+  ["avance", "fx-coordinador", `${SEG}/avance/?ver=2026-12-18&elemento=FX-L1-S01`],
+  ["avance-previa", "fx-revisor", `${SEG}/avance/?ver=previa&fecha=2026-12-22&base=2026-12-18&elemento=FX-L1-S05`],
 ];
 
 async function abrir(page: Page, usuario: string, ruta: string) {
@@ -114,4 +116,33 @@ test("nueva incidencia: el segundo envío se descarta", async ({ page }) => {
     return [1, 2].map(() => !f.dispatchEvent(new Event("submit", { cancelable: true })));
   });
   expect(cancelados).toEqual([false, true]);
+});
+
+test("avance: 200 tramos sintéticos no desbordan", async ({ page }) => {
+  await abrir(page, "fx-coordinador", `${SEG}/avance/?ver=2026-12-18`);
+  await page.evaluate(() => {
+    const lista = document.querySelector(".seg-tramos")!;
+    for (let i = 0; i < 200; i++) lista.append(lista.firstElementChild!.cloneNode(true));
+  });
+  for (const ancho of ANCHOS) {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    const d = await desborde(page);
+    expect(d.scrollWidth, `${ancho} px`).toBeLessThanOrEqual(d.innerWidth);
+  }
+});
+
+test("avance: los tres estados de tramo se distinguen por forma con colores forzados", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await abrir(page, "fx-coordinador", `${SEG}/avance/?ver=2026-12-18`);
+  const formas = () =>
+    page.locator(".seg-leyenda .seg-segmento").evaluateAll((els) =>
+      els.map((e) => {
+        const s = getComputedStyle(e);
+        return `${s.borderTopStyle} ${s.borderTopWidth} ${s.backgroundColor}`;
+      }),
+    );
+  expect(new Set(await formas()).size).toBe(3);
+  // control negativo: dibujados iguales, la prueba de forma lo detecta
+  await page.addStyleTag({ content: ".seg-segmento { border: 1px solid CanvasText !important; background: transparent !important; forced-color-adjust: none !important; }" });
+  expect(new Set(await formas()).size).toBe(1);
 });
