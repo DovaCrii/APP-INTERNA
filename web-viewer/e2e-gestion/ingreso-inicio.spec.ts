@@ -182,9 +182,22 @@ for (const esquema of ESQUEMAS) {
   test(`capturas ${esquema}: ingreso con error y bloqueado, y 403 con una respuesta de prueba`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: esquema, reducedMotion: "reduce" });
     // ninguna ruta real produce 403 hoy: se dibuja la plantilla en el proceso de pruebas y se sirve desde una ruta interceptada
+    const codigo = [
+      "import sys",
+      "from accounts.models import User",
+      "from django.test import RequestFactory",
+      "from portal.acceso import pagina_403",
+      "r = RequestFactory().get('/')",
+      "r.user = User(username='fx-modelador')", // sin guardar: solo para dibujar la cabecera real
+      "sys.stdout.buffer.write(pagina_403(r).content)",
+    ].join("; ");
+    const externas: string[] = [];
+    page.on("request", (q) => {
+      if (!q.url().startsWith(BASE) && !q.url().startsWith("data:")) externas.push(q.url());
+    });
     const html = execFileSync(
       "python",
-      ["manage.py", "shell", "-v", "0", "-c", "from django.template.loader import render_to_string; import sys; sys.stdout.buffer.write(render_to_string('core/403.html').encode())"],
+      ["manage.py", "shell", "-v", "0", "-c", codigo],
       { cwd: "../server", env: { ...process.env, DJANGO_SETTINGS_MODULE: "config.settings.e2e", JEJ_E2E_LOGIN: "1", PYTHONPATH: "." } },
     ).toString("utf8");
     await page.route("**/_captura403/", (r) => r.fulfill({ status: 403, contentType: "text/html; charset=utf-8", body: html }));
@@ -192,6 +205,8 @@ for (const esquema of ESQUEMAS) {
       await page.setViewportSize({ width: ancho, height: 800 });
       await page.goto("/_captura403/");
       await expect(page.getByText("Su rol no permite abrir esta sección.")).toBeVisible();
+      await expect(page.locator(".barra-lateral, .pie-marco, #boton-menu")).toHaveCount(0);
+      expect(externas).toEqual([]);
       expect(await violaciones(page)).toEqual([]);
       await page.screenshot({ path: `${CARPETA}/${ancho}x800-${esquema}-403.png`, fullPage: true });
 
