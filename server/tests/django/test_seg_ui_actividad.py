@@ -68,3 +68,9 @@ def test_cada_hecho_lleva_icono_y_tipo_para_lectores(sembrado):
     for tipo in ("Avance", "Incidencias", "Cronograma y cortes", "Diseño"):
         assert f'<span class="solo-lectores">{tipo}: </span>' in html
     assert html.count('class="seg-evento"') == html.count('class="seg-evento__texto"') > 0
+
+
+def test_marca_fixture_en_actividad(sembrado):
+    assert _ver().context["hay_fixture"] is True
+    Incidencia.objects.filter(project__codigo="FX-P1").update(es_fixture=False)
+    assert _ver().context["hay_fixture"] is False

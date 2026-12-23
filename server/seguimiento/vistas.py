@@ -1022,6 +1022,7 @@ def actividad(request, project, rol):
             "tipos": historia.TIPOS.items(),
             "lineas": lineas,
             "puede_crear": _opera(rol),
+            "hay_fixture": Incidencia.objects.filter(project=project, es_fixture=True).exists(),
         }
     )
     return render(request, "seguimiento/actividad.html", contexto)
