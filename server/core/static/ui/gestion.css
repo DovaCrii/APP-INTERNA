@@ -1236,6 +1236,14 @@ th .mono {
   margin: 0;
   min-inline-size: 0;
 }
+/* panel, como `.pan` de la maqueta D2; sin sombra: `--elev-panel` está reservada a cuatro paneles (E28) */
+.ultimo > .seccion {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+}
+.ultimo > .seccion > header {
+  border-width: 0 0 1px;
+}
 .ultimo > .seccion:only-child {
   grid-column: 1 / -1;
 }

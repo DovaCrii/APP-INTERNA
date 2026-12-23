@@ -228,3 +228,27 @@ for (const esquema of ESQUEMAS) {
     }
   });
 }
+
+/** Fondo de los dos paneles del último levantamiento, comparado con el color que resuelve `--surface`. */
+const fondosDePanel = (page: Page) =>
+  page.evaluate(() => {
+    const sonda = document.body.appendChild(document.createElement("div"));
+    sonda.style.background = "var(--surface)";
+    const surface = getComputedStyle(sonda).backgroundColor;
+    sonda.remove();
+    const paneles = [...document.querySelectorAll(".ultimo > .seccion")].map((e) => getComputedStyle(e).backgroundColor);
+    return { surface, paneles };
+  });
+
+for (const esquema of ESQUEMAS) {
+  test(`Inicio ${esquema}: «Último levantamiento» y «Puntos de control» son paneles sobre --surface`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: esquema });
+    await abrir(page, "fx-dos-proyectos", "/inicio/");
+    const antes = await fondosDePanel(page);
+    expect(antes.paneles).toEqual([antes.surface, antes.surface]);
+    // control negativo: sin la regla del panel, el contenido queda sobre el fondo de la página
+    await page.addStyleTag({ content: ".ultimo > .seccion { background: transparent !important; }" });
+    const sin = await fondosDePanel(page);
+    expect(sin.paneles).not.toEqual([sin.surface, sin.surface]);
+  });
+}
