@@ -7,9 +7,12 @@ from __future__ import annotations
 
 from datetime import date
 
+from design.models import DesignVersion
 from django.db.models import Q, QuerySet
 from jej_kernel import bandeja as kbandeja
+from jej_kernel import comparar
 from jej_kernel import seguimiento as kernel
+from projects.models import ProjectParameters
 
 from seguimiento import contrato, servicios
 from seguimiento.models import Incidencia
@@ -67,6 +70,52 @@ def acciones(datos: dict, perfil: str, persona: str) -> list[dict]:
         d = kernel.evaluar(datos["estado"], a, perfil, rel, datos["visibilidad"])
         salida.append({"accion": a, "permitida": d.permitido, "motivo": d.motivo})
     return salida
+
+
+def avisos_ancla(project, incidencias) -> dict[int, dict]:
+    """{pk: aviso} de las pendientes cuyo elemento cambió entre su versión de diseño y la vigente.
+
+    Mismo resultado que `servicios.ancla_obsoleta`, pero C1 se calcula una sola vez por par de versiones y
+    el número de consultas no depende de las filas. Nunca cambia la incidencia.
+    """
+    pendientes = [i for i in incidencias if i.estado in kbandeja.PENDIENTES]
+    if not pendientes:
+        return {}
+    vigentes = {
+        v.line_id: v for v in DesignVersion.objects.filter(line__project=project, estado="VIGENTE")
+    }
+    atrasadas = [
+        i
+        for i in pendientes
+        if i.line_id in vigentes and vigentes[i.line_id].pk != i.design_version_id
+    ]
+    if not atrasadas:
+        return {}
+    par = ProjectParameters.objects.filter(project=project, estado="VIGENTE").first()
+    tol = par.datos["parametros"].get("c1_tol_pos_mm") if par else None
+    if not tol:
+        sin = {"categoria": "NO_EVALUADO", "motivo": "sin tolerancia c1_tol_pos_mm vigente"}
+        return {i.pk: dict(sin) for i in atrasadas}
+    anclas = DesignVersion.objects.in_bulk({i.design_version_id for i in atrasadas})
+    comparaciones: dict[tuple[int, int], dict] = {}
+    avisos = {}
+    for i in atrasadas:
+        ancla, vigente = anclas[i.design_version_id], vigentes[i.line_id]
+        clave = (ancla.pk, vigente.pk)
+        if clave not in comparaciones:
+            c1 = comparar.comparar_c1(
+                ancla.route_model, vigente.route_model, tol["valor"], tol["fuente"],
+                f"v{ancla.numero}", f"v{vigente.numero}",
+            )  # fmt: skip
+            comparaciones[clave] = {r["elemento_id"]: r["categoria"] for r in c1["resultados"]}
+        categoria = comparaciones[clave].get(i.jej_id)
+        if categoria and categoria != "SIN_CAMBIO":
+            avisos[i.pk] = {
+                "categoria": categoria,
+                "version_ancla": ancla.numero,
+                "version_vigente": vigente.numero,
+            }
+    return avisos
 
 
 def bandeja(project, user, perfil: str, hoy: date) -> tuple[dict, dict]:

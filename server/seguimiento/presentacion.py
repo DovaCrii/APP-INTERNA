@@ -74,3 +74,18 @@ def conflicto(estado_actual: str, persona: str) -> str:
         f"La incidencia cambió mientras la editaba: ahora está {ESTADOS[estado_actual][2]} "
         f"(cambio de {persona}). Recargue la página para ver el cambio."
     )
+
+
+_CAMBIOS = {"QUITADO": "quitado", "MODIFICADO": "modificado", "DESPLAZADO": "desplazado"}
+
+
+def aviso_ancla(aviso: dict | None) -> str:
+    """Texto del aviso por versión nueva; vacío si no hay."""
+    if not aviso:
+        return ""
+    if aviso["categoria"] == "NO_EVALUADO":
+        return "Cambio no evaluado: falta la tolerancia de comparación."
+    return (
+        f"El elemento cambió en la versión de diseño {aviso['version_vigente']} "
+        f"({_CAMBIOS.get(aviso['categoria'], 'cambió')})."
+    )

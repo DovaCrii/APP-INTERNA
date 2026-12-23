@@ -243,6 +243,7 @@ Los textos de estado, tipo, prioridad e historial salen de `server/seguimiento/p
 | Emitir corte de avance | Guarda el cálculo a la fecha; no se recalcula | Cerrar semana |
 | Verificar avance | Un Revisor confirma una declaración | Aprobar |
 | Actividad del proyecto | Hechos registrados, por día, sin comentarios | Bitácora |
+| El elemento cambió | Aviso: el elemento difiere en la versión de diseño vigente; no cambia la incidencia | Obsoleta |
 | Volver a la lista | Enlace del detalle en pantallas angostas | Atrás |
 | Filtrar | Aplica los filtros de la lista | Buscar |
 | Quitar filtros | Vuelve a la lista completa | Limpiar |

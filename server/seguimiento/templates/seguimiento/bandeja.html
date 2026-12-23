@@ -14,7 +14,7 @@
         {% for f in t.filas %}
         <tr>
           <td class="col-id mono"><a href="{% url 'seg:incidencia' project.codigo f.inc.numero %}">{{ f.codigo }}</a></td>
-          <td class="col-titulo">{{ f.inc.titulo }}</td>
+          <td class="col-titulo">{{ f.inc.titulo }}{% if f.aviso %}<br><span class="muted">{{ f.aviso }}</span>{% endif %}</td>
           <td><span class="mono">{{ f.inc.jej_id }}</span></td>
           <td>{{ f.prioridad }}</td>
           <td>{% include "core/_estado_linea.html" with e=f.estado %}</td>

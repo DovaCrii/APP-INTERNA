@@ -8,6 +8,7 @@ vencimientos de las incidencias son relativos a hoy.
 from __future__ import annotations
 
 import datetime as dt
+import json
 
 from accounts.models import Membership, User
 from design import services as diseno
@@ -192,6 +193,22 @@ def _incidencias(project, linea, gente) -> None:
             )
 
 
+def _version_2(linea, gente) -> bool:
+    """Publica una v2 FIXTURE que cambia `spec_ref` de S05 (aviso por versión nueva). False si la QA la rechaza."""
+    vigente = DesignVersion.objects.get(line=linea, estado="VIGENTE")
+    if vigente.numero != 1:
+        return True
+    ruta = json.loads(json.dumps(vigente.route_model))
+    next(t for t in ruta["tramos"] if t["id"] == f"{LINEA}-S05")["spec_ref"] = "FX-SPEC@2"
+    try:
+        with transaction.atomic():
+            _publicar(linea, ruta, gente, "fixture:v2", base=vigente)
+    except Exception as e:  # la siembra sigue sin v2 y lo dice
+        print(f"sembrar_seguimiento_fx: sin v2 ({type(e).__name__}: {e})")
+        return False
+    return True
+
+
 class Command(BaseCommand):
     help = "Siembra datos FIXTURE de Seguimiento en FX-P1 (desarrollo, pruebas y capturas)."
 
@@ -202,6 +219,7 @@ class Command(BaseCommand):
         linea = _linea(project, gente)
         _avance(project, linea, gente)
         _incidencias(project, linea, gente)
+        _version_2(linea, gente)
         self.stdout.write(
             f"sembrar_seguimiento_fx: {Incidencia.objects.filter(project=project).count()} incidencias, "
             f"{CorteAvance.objects.filter(project=project).count()} cortes FIXTURE."

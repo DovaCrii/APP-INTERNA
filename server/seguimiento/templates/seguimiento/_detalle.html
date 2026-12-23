@@ -5,6 +5,7 @@
   <div class="panel-cuerpo">
     {% if error %}<p class="aviso" role="alert">{{ error }}</p>{% endif %}
     <p>{% include "core/_estado_linea.html" with e=f.estado %}</p>
+    {% if f.aviso %}<p class="aviso">{{ f.aviso }} El estado de la incidencia no cambió.</p>{% endif %}
     <dl>
       <dt>Tipo</dt><dd>{{ f.tipo }}</dd>
       <dt>Prioridad</dt><dd>{{ f.prioridad }}</dd>

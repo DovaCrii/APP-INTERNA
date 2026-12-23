@@ -121,6 +121,14 @@ def fila(inc, hoy) -> dict:
     }
 
 
+def _con_avisos(project, filas: list[dict]) -> list[dict]:
+    """Agrega a cada fila el aviso por versión nueva (una comparación por par de versiones)."""
+    avisos = consultas.avisos_ancla(project, [f["inc"] for f in filas])
+    for f in filas:
+        f["aviso"] = presentacion.aviso_ancla(avisos.get(f["inc"].pk))
+    return filas
+
+
 def lista_incidencias(request, project, rol: str) -> dict:
     """Lista filtrada y paginada: el número de consultas no depende de las filas."""
     perfil = roles.perfil_kernel(rol)
@@ -162,12 +170,10 @@ def lista_incidencias(request, project, rol: str) -> dict:
     pagina = max(pagina, 1)
     desde = (pagina - 1) * FILAS_POR_PAGINA
     hoy = servicios.hoy_santiago()
-    filas = [
-        fila(i, hoy)
-        for i in filtrado.select_related("responsable").order_by("numero")[
-            desde : desde + FILAS_POR_PAGINA
-        ]
-    ]
+    pagina_de_incidencias = list(
+        filtrado.select_related("responsable").order_by("numero")[desde : desde + FILAS_POR_PAGINA]
+    )
+    filas = _con_avisos(project, [fila(i, hoy) for i in pagina_de_incidencias])
     consulta = urlencode(filtros)
     return {
         "filas": filas,
@@ -331,7 +337,7 @@ def contexto_detalle(request, project, rol: str, inc, enviado: dict) -> dict:
     acciones = _acciones(inc, project, rol, request.user, enviado)
     return {
         "inc": inc,
-        "f": fila(inc, servicios.hoy_santiago()),
+        "f": _con_avisos(project, [fila(inc, servicios.hoy_santiago())])[0],
         "tiene_punto": bool(inc.punto or inc.camara),
         "autor": nombre_persona(inc.autor),
         "historial": eventos,
@@ -472,6 +478,7 @@ def bandeja(request, project, rol):
             "project", "responsable"
         )
     }
+    _con_avisos(project, list(filas.values()))
     tramos = [
         {
             "clave": t,
