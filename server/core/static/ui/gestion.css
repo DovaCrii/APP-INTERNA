@@ -1199,6 +1199,20 @@ th .mono {
   color: var(--on-header-muted);
   white-space: nowrap;
 }
+/* hasta 40rem el aviso sale de la cabecera (fila única) y va en el menú de usuario */
+.entorno-menu {
+  display: none;
+  font-size: var(--fs-12);
+  color: var(--text-muted);
+}
+@media (max-width: 40rem) {
+  .cabecera > .entorno {
+    display: none;
+  }
+  .entorno-menu {
+    display: block;
+  }
+}
 
 /* estado en línea (pantallas nuevas, encargo 31): ícono y texto, sin fondo ni franja */
 .estado.estado--linea {

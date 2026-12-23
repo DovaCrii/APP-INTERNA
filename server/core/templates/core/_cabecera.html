@@ -5,6 +5,7 @@
   <div class="menu-usuario__panel">
     <button type="button" id="boton-tema" hidden>Tema: automático</button>
     <button type="button" id="boton-densidad" hidden>Densidad: compacta</button>
+    {% if entorno_prueba %}<p class="entorno-menu">Entorno de prueba</p>{% endif %}
     {% if user.is_authenticated %}{% url "portal:salir" as salir %}
     <form method="post" action="{{ salir }}">{% csrf_token %}<button type="submit">Cerrar sesión</button></form>
     {% endif %}

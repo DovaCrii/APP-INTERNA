@@ -252,3 +252,30 @@ for (const esquema of ESQUEMAS) {
     expect(sin.paneles).not.toEqual([sin.surface, sin.surface]);
   });
 }
+
+for (const esquema of ESQUEMAS) {
+  test(`«Entorno de prueba» ${esquema}: a 360 solo en el menú de usuario; a 1280 solo en la cabecera`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: esquema, reducedMotion: "reduce" });
+    const cabecera = page.locator(".cabecera > .entorno");
+    const enMenu = page.locator(".entorno-menu");
+    await page.setViewportSize({ width: 360, height: 800 });
+    await abrir(page, "fx-dos-proyectos", "/inicio/");
+    await expect(cabecera).toBeHidden();
+    await expect(enMenu).toBeHidden();
+    await page.locator(".menu-usuario > summary").click();
+    await expect(enMenu).toBeVisible();
+    expect(await violaciones(page)).toEqual([]);
+    await page.screenshot({ path: `${CARPETA}/360x800-${esquema}-menu-usuario.png` });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(cabecera).toBeVisible();
+    await expect(enMenu).toBeHidden();
+  });
+
+  test(`captura ${esquema}: levantamiento a 1024 con la barra plegada`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: esquema, reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await abrir(page, "fx-topografo", "/proyectos/FX-P1/topografia/2/");
+    await expect(page.locator(".barra-lateral__cerrar")).toBeHidden();
+    await page.screenshot({ path: `${CARPETA}/1024x800-${esquema}-levantamiento.png` });
+  });
+}
