@@ -114,7 +114,7 @@ El número 31 está libre según lo que revisé [S]; Sonnet lo confirma con `git
 | Campo vacío | 200 | «Ingrese su usuario.» · «Ingrese su contraseña.» |
 | Clave mala, usuario inexistente o cuenta desactivada | 200 | «Usuario o contraseña incorrectos.» |
 | Bloqueo, incluido el intento que lo provoca | 429 | «Demasiados intentos fallidos con este usuario. Espere {n} minutos o pida ayuda al administrador.» |
-| CSRF inválido | 403 | «El formulario venció o se abrió en otra pestaña. Vuelva a cargar la página e inténtelo de nuevo.» |
+| CSRF inválido | 403 | «El formulario venció o se abrió en otra pestaña. Vuelva a abrir la página e inténtelo de nuevo.» |
 | Llega con `next` | 200 | «Ingrese para continuar.» |
 | Tras salir | 200 | «Sesión cerrada.» |
 
@@ -310,3 +310,9 @@ Cualquier otra falla se informa; no se ajusta el valor esperado.
 - `docs\ux\ERRATAS_FICHAS_PILOTO_LAN_2026-12-14.md`
 - `docs\ux\maqueta_D2_2026-12-22.html`
 - `docs\ux\FICHA_E30_seguimiento_2026-12-22.md`
+
+## Enmiendas del 2026-12-23 (revisión de Opus)
+Aprobación del usuario comunicada al ejecutor por la sesión coordinadora.
+- **§7 ampliada:** `test_navegacion_d.py` (Mandante 404, anónimo 302), `test_barra_lateral.py` (404 del Mandante y catálogo con la URLconf real), `test_rutas_protegidas.py` (el 403 sin barra ni migas), `sistema-d.spec.ts` T6 (404 del Mandante) y `barra-lateral.spec.ts` S3 (reescrita a 1024 px).
+- **§4, texto de CSRF:** «Vuelva a abrir la página» en lugar de «Vuelva a cargar la página», más el enlace «Ir a Ingresar».
+- **Otros:** «Ir a Inicio» en el 403; «1 minuto» en singular; hasta 40rem «Entorno de prueba» va en el menú de usuario.

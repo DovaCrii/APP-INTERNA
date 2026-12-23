@@ -37,7 +37,7 @@
       </form>
       <footer class="ingreso__pie">
         {% if entorno_prueba %}<p>Entorno de prueba, solo datos sintéticos.</p>{% endif %}
-        <p>Tras {{ max_fallos }} intentos fallidos el ingreso se bloquea {{ minutos_bloqueo }} minutos. Las cuentas las crea y restablece un administrador; no hay registro abierto.</p>
+        <p>Tras {{ max_fallos }} intentos fallidos el ingreso se bloquea {{ minutos_bloqueo }} minuto{{ minutos_bloqueo|pluralize }}. Las cuentas las crea y restablece un administrador; no hay registro abierto.</p>
       </footer>
     </section>
   </div>

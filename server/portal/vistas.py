@@ -26,7 +26,7 @@ MSJ_BLOQUEO = (
     "Demasiados intentos fallidos con este usuario. Espere {n} {unidad} o pida ayuda al "
     "administrador."
 )
-MSJ_CSRF = "El formulario venció o se abrió en otra pestaña. Vuelva a cargar la página e inténtelo de nuevo."
+MSJ_CSRF = "El formulario venció o se abrió en otra pestaña. Vuelva a abrir la página e inténtelo de nuevo."
 MSJ_CONTINUAR = "Ingrese para continuar."
 MSJ_CERRADA = "Sesión cerrada."
 
@@ -76,7 +76,11 @@ def ingresar(request):
                 login(request, usuario)
                 return redirect(destino or "portal:inicio")
             if bloqueo.esta_bloqueado(nombre):
-                contexto["error"] = MSJ_BLOQUEO.format(n=bloqueo.minutos_restantes(nombre))
+                # el plazo puede vencer entre las dos consultas: nunca «0 minutos»
+                n = max(1, bloqueo.minutos_restantes(nombre))
+                contexto["error"] = MSJ_BLOQUEO.format(
+                    n=n, unidad="minuto" if n == 1 else "minutos"
+                )
                 estado = 429
             else:
                 contexto["error"] = MSJ_CREDENCIALES
@@ -105,7 +109,13 @@ def salir(request):
 
 def fallo_csrf(request, reason=""):
     """`CSRF_FAILURE_VIEW`: texto propio, sin el motivo técnico."""
-    return render(request, "core/error.html", {"titulo": MSJ_CSRF, "detalle": ""}, status=403)
+    contexto = {
+        "titulo": MSJ_CSRF,
+        "detalle": "",
+        "salida": reverse("portal:ingresar"),
+        "salida_texto": "Ir a Ingresar",
+    }
+    return render(request, "core/error.html", contexto, status=403)
 
 
 def barra_de_plataforma(seccion: str) -> dict:

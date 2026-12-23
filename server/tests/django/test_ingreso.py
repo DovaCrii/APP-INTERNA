@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import re
+from datetime import timedelta
 
 import pytest
+from accounts import bloqueo
 from accounts.models import IntentoLogin, User
 from django.conf import settings
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
 CLAVE = "clave-de-prueba-larga-7421"
 MALA = "clave-equivocada-0000"
@@ -132,6 +135,19 @@ def test_nombre_con_nulo_o_demasiado_largo_no_da_500(client, db, nombre):
     assert "\x00" not in r.content.decode() and MALA not in r.content.decode()
 
 
+@pytest.mark.parametrize(
+    ("segundos", "texto"), [(30, "Espere 1 minuto o"), (90, "Espere 2 minutos o")]
+)
+def test_el_plazo_del_bloqueo_en_singular_y_plural(client, db, segundos, texto):
+    IntentoLogin.objects.create(
+        clave=bloqueo.clave_de("fx-plazo"),
+        bloqueado_hasta=timezone.now() + timedelta(seconds=segundos),
+    )
+    r = _enviar(client, "fx-plazo", MALA)
+    html = r.content.decode()
+    assert r.status_code == 429 and texto in html and "1 minutos" not in html
+
+
 def test_get_salir_da_405_y_no_cierra(client, usuario):
     client.force_login(usuario)
     assert client.get(reverse("portal:salir")).status_code == 405
@@ -152,7 +168,10 @@ def test_post_sin_csrf_da_403_con_texto_propio(usuario, ruta):
     c.force_login(usuario)
     r = c.post(reverse(ruta), {"username": "fx-ingreso", "password": CLAVE})
     assert r.status_code == 403
-    assert "El formulario venció o se abrió en otra pestaña." in r.content.decode()
+    html = r.content.decode()
+    assert "El formulario venció o se abrió en otra pestaña." in html
+    assert "Vuelva a abrir la página e inténtelo de nuevo." in html
+    assert f'<a href="{reverse("portal:ingresar")}">Ir a Ingresar</a>' in html
     assert "_auth_user_id" in c.session
 
 
