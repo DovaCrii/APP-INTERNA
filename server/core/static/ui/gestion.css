@@ -1222,6 +1222,231 @@ th .mono {
   color: var(--text-muted);
 }
 
+/* ---- último levantamiento: cadena de etapas y plano de control (encargo 31, B2 y B3 de D2) ---- */
+.ultimo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  gap: var(--esp-5);
+  align-items: start;
+}
+.ultimo > .seccion {
+  margin: 0;
+  min-inline-size: 0;
+}
+.ultimo > .seccion:only-child {
+  grid-column: 1 / -1;
+}
+.ultimo header {
+  flex-wrap: wrap;
+}
+.cadena {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: var(--esp-4) var(--esp-3) 0;
+}
+.cadena__etapa {
+  min-inline-size: 0;
+  text-align: center;
+  font-size: var(--fs-13);
+  overflow-wrap: break-word;
+}
+.cadena__texto > * {
+  display: block;
+}
+.cadena__texto strong {
+  font-weight: 600;
+}
+.cadena__detalle {
+  color: var(--text-muted);
+  font-size: var(--fs-12);
+}
+.dib {
+  display: block;
+  inline-size: 100%;
+  block-size: 9rem;
+  padding: 0 var(--esp-3);
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dib .ba {
+  fill: var(--surface-2);
+  stroke: var(--border-panel);
+}
+.dib .pt {
+  stroke-width: 2.2;
+}
+.dib .f {
+  stroke: var(--primary);
+  stroke-width: 1.6;
+}
+.dib .r {
+  fill: var(--surface);
+}
+.dib .tubo {
+  stroke: var(--primary);
+  stroke-width: 7;
+}
+.dib .tubo-interior {
+  stroke: var(--surface);
+  stroke-width: 4;
+}
+.dib text {
+  fill: var(--text-muted);
+  stroke: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+  font-weight: 500;
+}
+.riel {
+  position: relative;
+  display: grid;
+  place-items: center;
+  block-size: 1.625rem;
+  margin: var(--esp-3) 0;
+  color: var(--text-muted);
+}
+.riel b {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  inline-size: 1.625rem;
+  block-size: 1.625rem;
+  border: 1.5px solid currentcolor;
+  border-radius: 50%;
+  background: var(--surface);
+}
+.riel--correcto {
+  color: var(--ok-fg);
+}
+.riel--advertencia {
+  color: var(--aviso-fg);
+}
+.riel--error {
+  color: var(--error-fg);
+}
+.riel i {
+  position: absolute;
+  inset-inline-start: calc(50% + 0.8125rem);
+  inset-block-start: 0.75rem;
+  inline-size: calc(100% - 1.625rem);
+  border-block-start: 2px dashed currentcolor;
+  transform-origin: 0 50%;
+}
+.riel--correcto i {
+  border-block-start-style: solid;
+}
+.cadena__leyenda,
+.ultimo__nota {
+  padding: var(--esp-3) var(--esp-4);
+  font-size: var(--fs-12);
+  color: var(--text-muted);
+}
+.cadena__leyenda {
+  margin-block-start: var(--esp-4);
+  border-block-start: 1px solid var(--divisor);
+}
+.plano {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 20rem;
+  margin: 0 auto;
+}
+.plano text {
+  fill: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+}
+.plano .plano__id {
+  fill: var(--text);
+  font-weight: 500;
+}
+.plano__cuadricula {
+  fill: none;
+  stroke: var(--divisor);
+}
+.plano__marco {
+  fill: none;
+  stroke: var(--border-strong);
+}
+.plano__poligono {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1.25;
+  stroke-dasharray: 6 4;
+}
+.plano__ajuste {
+  fill: var(--surface);
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+.plano__comprobacion {
+  fill: var(--primary);
+}
+.plano__anillo,
+.plano__flecha {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 1.5;
+}
+.ultimo__marco {
+  padding: var(--esp-3) var(--esp-4);
+  border-block-start: 1px solid var(--divisor);
+  font-size: var(--fs-12);
+}
+.ultimo__marco .linea-marco {
+  flex-wrap: wrap;
+}
+.d015 {
+  --d: 0.15s;
+}
+.d065 {
+  --d: 0.65s;
+}
+.d090 {
+  --d: 0.9s;
+}
+.d115 {
+  --d: 1.15s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .riel i {
+    animation: tender 0.3s ease-out var(--d, 0s) backwards;
+  }
+}
+@keyframes tender {
+  from {
+    transform: scaleX(0);
+  }
+}
+@media (max-width: 63.99rem) {
+  .ultimo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cadena {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--esp-4);
+  }
+  .cadena__etapa {
+    display: grid;
+    grid-template-columns: 1.625rem minmax(0, 1fr);
+    gap: var(--esp-4);
+    text-align: start;
+  }
+  .cadena__etapa .dib,
+  .cadena__etapa .riel i {
+    display: none;
+  }
+  .cadena__etapa .riel {
+    margin: 0;
+  }
+}
+
 /* ---- ingreso (encargo 31, B1 de D2): escena decorativa a la izquierda y columna de 528 px; sin cabecera ni barra ---- */
 .ingreso {
   flex: 1 1 auto;

@@ -46,6 +46,35 @@
     <header><h2 id="h-recientes">Levantamientos registrados recientemente</h2></header>
     {% include "portal/_levantamientos.html" with filas=recientes etiqueta="Levantamientos registrados recientemente" con_proyecto=True %}
   </section>
+
+  {% with u=ultimo.fila %}{% url "topografia:levantamiento" u.lev.project.codigo u.lev.pk as detalle %}
+  <div class="ultimo">
+    <section class="seccion" aria-labelledby="h-ultimo">
+      <header>
+        <h2 id="h-ultimo">Último levantamiento</h2>
+        <span class="mono">{{ u.codigo }}</span>
+        <span class="muted">{{ u.lev.nombre }}</span>
+        {% if u.lev.es_fixture %}{% include "core/_estado_linea.html" with e=fixture %}{% endif %}
+        <a href="{{ detalle }}">Ver levantamiento</a>
+      </header>
+      {% include "topografia/_cadena.html" with etapas=ultimo.etapas %}
+    </section>
+    {% if ultimo.plano or ultimo.sin_coordenadas %}
+    <section class="seccion" aria-labelledby="h-plano">
+      <header><h2 id="h-plano">Puntos de control</h2>{% if ultimo.plano %}<span class="muted">Coordenadas en m</span>{% endif %}</header>
+      {% if ultimo.plano %}
+      <div class="ultimo__plano">{% include "topografia/_plano_control.html" with plano=ultimo.plano %}</div>
+      <p class="ultimo__nota">Triángulo, ajuste. Círculo, comprobación. Flecha sin escala.</p>
+      <p class="ultimo__nota"><a href="{{ detalle }}?pestana=control">Ver tabla de control</a></p>
+      <div class="ultimo__marco"><p class="mono">{{ u.codigo }}</p>{% include "core/_linea_marco.html" with linea=ultimo.linea %}</div>
+      {% else %}
+      <p class="ultimo__nota">Este control no incluye coordenadas</p>
+      <p class="ultimo__nota"><a href="{{ detalle }}?pestana=control">Ver tabla de control</a></p>
+      {% endif %}
+    </section>
+    {% endif %}
+  </div>
+  {% endwith %}
   {% else %}
     {% include "core/_vacio.html" with titulo="Aún no hay levantamientos registrados en sus proyectos." motivo="" %}
   {% endif %}

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from accounts.models import Membership, User
 from django.core.management import call_command
@@ -138,7 +140,7 @@ def test_caso_a_con_puntos_muestra_el_numero(client, db):
         },
     )
     html = _inicio(client, _persona("fx-casoa", (p, "TOPOGRAFO")))
-    assert "2 puntos" in html and "en tolerancia" not in html
+    assert "2 puntos" in html and not re.search(r"\d+ de \d+ en tolerancia", html)
 
 
 def _consultas(client, usuario) -> int:

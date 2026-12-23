@@ -118,11 +118,13 @@ def barra_de_plataforma(seccion: str) -> dict:
 def inicio(request):
     proyectos = consultas.proyectos_de(request.user)
     ids = consultas.con_topografia(proyectos)
+    recientes = consultas.levantamientos_recientes(ids)
     contexto = {
         "barra": barra_de_plataforma("inicio"),
         "proyectos": proyectos,
         "ve_topografia": bool(ids),
-        "recientes": consultas.levantamientos_recientes(ids),
+        "recientes": recientes,
+        "ultimo": consultas.ultimo(recientes),
         "fixture": presentacion.en_linea("fixture", "FIXTURE"),
     }
     return render(request, "portal/inicio.html", contexto)

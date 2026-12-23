@@ -6,7 +6,7 @@ from accounts import roles
 from accounts.models import Membership
 from core import formato
 from core.modulos import ETIQUETA_ROL
-from topografia import presentacion
+from topografia import plano_svg, presentacion
 from topografia.models import Levantamiento, MarcoLevantamiento
 
 #: máximo de levantamientos recientes (FIXTURE: valor de interfaz, no de ingeniería)
@@ -71,3 +71,22 @@ def levantamientos_recientes(ids_proyecto: list[int], limite: int = MAX_RECIENTE
         }
         for lev in levs
     ]
+
+
+def ultimo(recientes: list[dict]) -> dict | None:
+    """Cadena de etapas y plano del levantamiento más nuevo de la lista (una consulta: sus derivados)."""
+    if not recientes:
+        return None
+    fila = recientes[0]
+    lev, marco = fila["lev"], fila["marco"]
+    puntos = presentacion.puntos_control(marco)
+    plano = plano_svg.plano(str(lev), puntos)
+    # con vínculo las coordenadas son las del marco de destino; el estado sigue siendo el del levantamiento
+    linea = presentacion.linea_marco(lev, marco, marco.vinculo.marco_destino) if plano else None
+    return {
+        "fila": fila,
+        "etapas": presentacion.etapas_cadena(lev, marco, puntos, list(lev.derivados.all())),
+        "plano": plano,
+        "sin_coordenadas": puntos is not None and plano is None,
+        "linea": linea,
+    }

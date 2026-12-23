@@ -192,6 +192,10 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 | Proyectos | Bloque de Inicio con los proyectos de la persona | Mis proyectos |
 | Nombre | Columna: nombre del proyecto o del levantamiento | Título |
 | Levantamientos registrados recientemente | Bloque de Inicio con los últimos levantamientos | Accesos recientes |
+| Último levantamiento | Bloque de Inicio con las etapas del levantamiento más nuevo | Destacado |
+| Ver levantamiento | Enlace al detalle | Abrir ficha |
+| Puntos de control | Bloque de Inicio con el plano de control | Mapa |
+| Ver tabla de control | Enlace a la pestaña Control | — |
 | Inicio | Página de entrada tras ingresar: proyectos y levantamientos a los que se tiene acceso | Portada, Dashboard |
 | Proyecto | Rótulo del bloque con nombre, código y rol | Faena |
 | Su rol | Antecede al rol de la persona en el proyecto | Su perfil |

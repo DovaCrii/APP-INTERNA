@@ -335,6 +335,62 @@ def control_corto(puntos: dict | None) -> dict:
     return en_linea(resumen["nivel"], f"{resumen['detalle']} {cola}")
 
 
+def _estado_derivados(derivados: list[DerivadoTopo]) -> tuple[str, str, str]:
+    """(nivel, texto, detalle): primero los fallidos, luego lo en curso o pendiente, al final lo terminado."""
+    total = len(derivados)
+    if not total:
+        return "sin-dato", SIN_DATO, ""
+    por_estado = [d.estado for d in derivados]
+    detalle = f"{por_estado.count('TERMINADO')} de {cuenta(total, 'terminado', 'terminados')}"
+    if fallidos := por_estado.count("FALLIDO"):
+        return "error", cuenta(fallidos, "falló", "fallaron"), detalle
+    for estado in ("EN_CURSO", "PENDIENTE"):
+        if estado in por_estado:
+            nivel, palabra = ESTADO_DERIVADO[estado]
+            return nivel, palabra, detalle
+    nivel, palabra = ESTADO_DERIVADO["TERMINADO"]
+    return nivel, palabra, detalle
+
+
+def etapas_cadena(
+    lev: Levantamiento,
+    marco: MarcoLevantamiento | None,
+    puntos: dict | None,
+    derivados: list[DerivadoTopo],
+) -> list[dict]:
+    """Las cinco etapas del último levantamiento en Inicio (encargo 31, B2 de D2). No crea estados nuevos."""
+    georref = georref_corto(marco)
+    control = control_corto(puntos)
+    filas = puntos["filas"] if puntos else []
+    comprobacion = [f["id"] for f in filas if f.get("uso") == ETIQUETA_USO["COMPROBACION"]]
+    nivel_d, texto_d, detalle_d = _estado_derivados(derivados)
+    etapas = [
+        ("nube", "Registro", "correcto", "Registrado", formato.fecha_hora_cl(lev.creado_en), True),
+        ("marco", "Georreferencia", georref["nivel"], georref["texto"],
+         marco.marco_id if marco else "", True),
+        ("control", "Control", control["nivel"], control["texto"],
+         f"Comprobación {', '.join(comprobacion)}" if comprobacion else "", False),
+        ("curvas", "Derivados", nivel_d, texto_d, detalle_d, False),
+        ("visor", "Visor", "sin-dato", "No disponible", MOTIVO_SIN_VISOR, False),
+    ]  # fmt: skip
+    retardos = ("d015", "d040", "d065", "d090", "d115")
+    return [
+        {
+            "dibujo": dibujo,
+            "etapa": etapa,
+            "nivel": nivel,
+            "icono": estados.ICONOS[nivel],
+            "texto": texto,
+            "detalle": detalle,
+            "mono": mono,
+            "retardo": retardo,
+        }
+        for (dibujo, etapa, nivel, texto, detalle, mono), retardo in zip(
+            etapas, retardos, strict=True
+        )
+    ]
+
+
 def historial(lev: Levantamiento) -> list[dict]:
     """Todas las versiones del marco, la vigente primero."""
     return [

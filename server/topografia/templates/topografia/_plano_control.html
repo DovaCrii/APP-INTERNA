@@ -1,0 +1,9 @@
+<svg class="plano" viewBox="0 0 318 282" role="img" aria-label="{{ plano.descripcion }}">
+  {% for v in plano.verticales %}<path class="plano__cuadricula" d="M{{ v.x }} 8V258"/>{% if v.rotulo %}<text x="{{ v.x }}" y="274" text-anchor="middle">{{ v.rotulo }}</text>{% endif %}{% endfor %}
+  {% for h in plano.horizontales %}<path class="plano__cuadricula" d="M50 {{ h.y }}H310"/>{% if h.rotulo %}<text x="44" y="{{ h.yt }}" text-anchor="end">{{ h.rotulo }}</text>{% endif %}{% endfor %}
+  <path class="plano__marco" d="M50 8H310V258H50z"/>
+  <text x="8" y="16">N</text><text x="304" y="274">E</text>
+  {% if plano.poligono %}<path class="plano__poligono" d="{{ plano.poligono }}"/>{% endif %}
+  {% for p in plano.ajuste %}<path class="plano__ajuste" d="{{ p.triangulo }}"/><text class="plano__id" x="{{ p.id_x }}" y="{{ p.id_y }}">{{ p.id }}</text>{% endfor %}
+  {% for p in plano.comprobacion %}<circle class="plano__comprobacion" cx="{{ p.x }}" cy="{{ p.y }}" r="5"/><circle class="plano__anillo" cx="{{ p.x }}" cy="{{ p.y }}" r="10"/><text class="plano__id" x="{{ p.id_x }}" y="{{ p.id_y }}">{{ p.id }}</text>{% if p.flecha %}<path class="plano__flecha" d="{{ p.flecha }}"/>{% endif %}{% if p.residuo %}<text class="plano__id" x="{{ p.res_x }}" y="{{ p.res_y }}">{{ p.residuo }} mm</text>{% endif %}{% endfor %}
+</svg>
