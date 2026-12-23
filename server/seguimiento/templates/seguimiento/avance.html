@@ -82,7 +82,7 @@
       <header><h2 id="h-curva">Curva de avance</h2><span class="conteo">Las líneas unen cortes; no describen los días intermedios</span></header>
       <div class="panel-cuerpo">
         {% if puntos %}
-        <div class="seg-curva-region" role="region" aria-label="Gráfico de la curva de avance" tabindex="0">{{ curva }}</div>
+        <div class="seg-curva-region" role="region" aria-label="Gráfico de la curva de avance" tabindex="0">{{ curva }}{{ curva_angosta }}</div>
         <ul class="seg-leyenda">
           <li><svg class="seg-muestra" viewBox="0 0 28 8" aria-hidden="true" focusable="false"><path class="seg-serie seg-serie--prog" d="M0 4H28"/></svg> Programado</li>
           <li><svg class="seg-muestra" viewBox="0 0 28 8" aria-hidden="true" focusable="false"><path class="seg-serie seg-serie--decl" d="M0 4H28"/></svg> Real declarado (círculo)</li>

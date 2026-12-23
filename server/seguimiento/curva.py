@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from datetime import date
 
-ANCHO, ALTO = 560, 206
-_X0, _X1, _Y0, _Y1 = 52, 540, 22, 172
+ANCHO, ANCHO_ANGOSTO, ALTO = 560, 320, 206
+_X0, _Y0, _Y1 = 52, 22, 172
 SERIES = (
     ("programado_pct", "prog", "Programado"),
     ("real_declarado_pct", "decl", "Real declarado"),
@@ -38,22 +38,28 @@ def _marcador(clase: str, x: float, y: float, hueco: bool) -> str:
     return f'<circle class="{c}" cx="{_n(x)}" cy="{_n(y)}" r="4.5"/>'
 
 
-def curva_svg(puntos: list[dict], previa: bool = False) -> str:
-    """`puntos`: la `curva` de `progress-cut/1`. Con `previa`, el último punto se dibuja hueco."""
+def curva_svg(puntos: list[dict], previa: bool = False, ancho: int = ANCHO) -> str:
+    """`puntos`: la `curva` de `progress-cut/1`. Con `previa`, el último punto se dibuja hueco.
+
+    Con `ancho` menor que el normal se dibuja la variante para pantallas angostas (cabe sin desplazar).
+    """
     if not puntos:
         return ""
     fechas = [date.fromisoformat(p["fecha"]) for p in puntos]
-    xs = [_x(f, fechas[0], fechas[-1], _X0, _X1) for f in fechas]
+    x1 = ancho - 20
+    xs = [_x(f, fechas[0], fechas[-1], _X0, x1) for f in fechas]
+    clase_svg = "seg-curva" if ancho == ANCHO else "seg-curva seg-curva--angosta"
     partes = [
-        f'<svg class="seg-curva" viewBox="0 0 {ANCHO} {ALTO}" role="img" '
+        f'<svg class="{clase_svg}" viewBox="0 0 {ancho} {ALTO}" role="img" '
         'aria-label="Curva de avance por corte. Los valores están en la tabla siguiente.">'
     ]
     for v in (0, 50, 100):
-        partes.append(f'<path class="seg-grilla" d="M{_X0} {_n(_y(v))}H{_X1}"/>')
+        partes.append(f'<path class="seg-grilla" d="M{_X0} {_n(_y(v))}H{x1}"/>')
         partes.append(f'<text x="{_X0 - 8}" y="{_n(_y(v) + 4)}" text-anchor="end">{v} %</text>')
     ultimo = -100.0
     for i, (f, x) in enumerate(zip(fechas, xs, strict=True)):
-        if x - ultimo < 48 and i != len(fechas) - 1:
+        es_ultimo = i == len(fechas) - 1
+        if not es_ultimo and (x - ultimo < 48 or xs[-1] - x < 64):
             continue  # sin rótulos encimados: la tabla trae todas las fechas
         ancla = "end" if i == len(fechas) - 1 and len(fechas) > 1 else "middle"
         partes.append(f'<text x="{_n(x)}" y="196" text-anchor="{ancla}">{f:%d-%m}</text>')

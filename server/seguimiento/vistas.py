@@ -914,6 +914,9 @@ def contexto_avance(request, project, rol: str) -> dict:
             "hay_sin_evaluar": any(t["estado"] == SIN_EVALUAR for g in grupos for t in g["tramos"]),
             "tareas": _tareas(res, p),
             "curva": mark_safe(curva.curva_svg(puntos, previa=p["previa"])),
+            "curva_angosta": mark_safe(
+                curva.curva_svg(puntos, previa=p["previa"], ancho=curva.ANCHO_ANGOSTO)
+            ),
             "puntos": [
                 {
                     "fecha": _dmy(x["fecha"]),

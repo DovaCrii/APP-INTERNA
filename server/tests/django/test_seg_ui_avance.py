@@ -192,3 +192,19 @@ def test_control_con_los_cortes_sembrados_sigue_la_diferencia(sembrado):
     url = reverse("seg:avance", kwargs={"codigo": "FX-P1"})
     html = cliente.get(url + "?ver=2026-12-18&base=2026-12-11").content.decode()
     assert "36,4 pp" in html and "no comparable" not in html and "seg-segmento--3" not in html
+
+
+def test_curva_angosta_cabe_y_conserva_el_ultimo_corte():
+    puntos = [
+        {"fecha": f, "programado_pct": 10.0, "real_declarado_pct": 5.0, "real_verificado_pct": 1.0}
+        for f in ("2026-12-04", "2026-12-18", "2026-12-25")
+    ]
+    ancha = curva.curva_svg(puntos)
+    angosta = curva.curva_svg(puntos, ancho=curva.ANCHO_ANGOSTO)
+    assert 'viewBox="0 0 560 206"' in ancha and "seg-curva--angosta" not in ancha
+    assert 'viewBox="0 0 320 206"' in angosta and "H300" in angosta
+    assert ">25-12</text>" in angosta
+    # la intermedia queda a 83 unidades del último y se rotula; más cerca se omite
+    assert ">18-12</text>" in angosta
+    cerca = [dict(puntos[0]), {**puntos[1], "fecha": "2026-12-24"}, puntos[2]]
+    assert ">24-12</text>" not in curva.curva_svg(cerca, ancho=curva.ANCHO_ANGOSTO)

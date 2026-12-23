@@ -1794,6 +1794,18 @@ tbody tr.sel > .col-id {
     margin-block-start: var(--esp-2);
   }
 }
+.seg-curva.seg-curva--angosta {
+  display: none;
+  min-inline-size: 0;
+}
+@media (max-width: 40rem) {
+  .seg-curva {
+    display: none;
+  }
+  .seg-curva.seg-curva--angosta {
+    display: block;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .riel i {
     animation: tender 0.3s ease-out var(--d, 0s) backwards;
