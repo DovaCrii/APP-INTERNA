@@ -8,6 +8,7 @@ import pytest
 from accounts.models import User
 from django.conf import settings
 from django.contrib.sessions.models import Session
+from django.urls import reverse
 from django.utils import timezone
 
 CLAVE = "clave-de-prueba-larga-7421"
@@ -48,6 +49,7 @@ def test_abrir_paginas_no_extiende_el_vencimiento(client, usuario):
     _entrar(client)
     vence = Session.objects.get().expire_date
     for _ in range(3):
+        assert client.get(reverse("portal:inicio")).status_code == 200
         client.get("/health/")
         client.get("/api/v1/notificaciones")
     assert Session.objects.get().expire_date == vence

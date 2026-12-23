@@ -8,6 +8,7 @@ Las medidas en píxeles son valores de interfaz (maqueta D2 y E28 T1), no de ing
 from __future__ import annotations
 
 import math
+import re
 
 from core import formato
 
@@ -51,8 +52,20 @@ def _numero(n: int) -> str:
     return NUMEROS[n] if n < len(NUMEROS) else str(n)
 
 
+def _consecutivos(ids: list[str]) -> bool:
+    """PC-1, PC-2, PC-3: mismo prefijo y número que sube de uno en uno."""
+    partes = [re.fullmatch(r"(.*?)(\d+)", i) for i in ids]
+    if not all(partes) or len({p[1] for p in partes}) != 1:
+        return False
+    numeros = [int(p[2]) for p in partes]
+    return numeros == list(range(numeros[0], numeros[0] + len(numeros)))
+
+
 def _lista(ids: list[str]) -> str:
-    return " y ".join(ids) if len(ids) < 3 else f"{ids[0]} a {ids[-1]}"
+    """«A a C» solo si el rango nombra a todos; si no, cada identificador."""
+    if len(ids) > 2 and _consecutivos(ids):
+        return f"{ids[0]} a {ids[-1]}"
+    return " y ".join([", ".join(ids[:-1]), ids[-1]] if len(ids) > 1 else ids)
 
 
 def _descripcion(codigo: str, ajuste: list[dict], comprobacion: list[dict]) -> str:

@@ -12,7 +12,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from projects.models import Project
 from topografia.management.commands import sembrar_topo_fx as sem
-from topografia.models import Levantamiento, MarcoLevantamiento
+from topografia.models import Levantamiento, MarcoLevantamiento, VinculoMarcos
 
 SIN_PROYECTOS = "Su cuenta no tiene proyectos asignados."
 SIN_LEVANTAMIENTOS = "Aún no hay levantamientos registrados en sus proyectos."
@@ -26,6 +26,38 @@ def sembrado(db):
 
 def _proyecto(codigo: str, **extra) -> Project:
     return Project.objects.create(codigo=codigo, nombre=f"Proyecto {codigo}", **extra)
+
+
+def _vincular(lev: Levantamiento) -> None:
+    """Marco FIXTURE con vínculo, para que cada fila lea marco, vínculo y marco de destino."""
+    destino = MarcoLevantamiento.objects.create(
+        levantamiento=lev,
+        version=1,
+        marco_id=f"FX-D-{lev.pk}",
+        estado="EPSG_DECLARADO",
+        datos={},
+    )
+    vinculo = VinculoMarcos.objects.create(
+        levantamiento=lev,
+        vinculo_id=f"FX-V-{lev.pk}",
+        marco_origen_id=f"FX-O-{lev.pk}",
+        marco_destino=destino,
+        datos={
+            "residuos": [],
+            "puntos": [],
+            "tolerancias": {},
+            "rms": {},
+            "maximos": {},
+        },
+    )
+    MarcoLevantamiento.objects.create(
+        levantamiento=lev,
+        version=2,
+        marco_id=f"FX-O-{lev.pk}",
+        estado="VINCULADO",
+        datos={},
+        vinculo=vinculo,
+    )
 
 
 def _persona(nombre: str, *membresias) -> User:
@@ -154,7 +186,7 @@ def test_mismas_consultas_con_1_y_con_10_proyectos(client, db):
     def persona(prefijo: str, n: int) -> User:
         proyectos = [_proyecto(f"{prefijo}-{i}") for i in range(n)]
         for p in proyectos:
-            _lev(p, 1)
+            _vincular(_lev(p, 1))
         return _persona(f"fx-{prefijo}", *[(p, "TOPOGRAFO") for p in proyectos])
 
     assert _consultas(client, persona("UNO", 1)) == _consultas(client, persona("DIEZ", 10))
@@ -163,8 +195,8 @@ def test_mismas_consultas_con_1_y_con_10_proyectos(client, db):
 def test_mismas_consultas_con_1_y_con_6_levantamientos(client, db):
     p = _proyecto("FX-CONSULTAS")
     u = _persona("fx-consultas", (p, "TOPOGRAFO"))
-    _lev(p, 1)
+    _vincular(_lev(p, 1))
     con_uno = _consultas(client, u)
     for n in range(2, 7):
-        _lev(p, n)
+        _vincular(_lev(p, n))
     assert _consultas(client, u) == con_uno

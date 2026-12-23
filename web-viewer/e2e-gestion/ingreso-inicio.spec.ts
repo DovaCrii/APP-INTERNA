@@ -202,7 +202,9 @@ for (const esquema of ESQUEMAS) {
       expect(await violaciones(page)).toEqual([]);
       await page.screenshot({ path: `${CARPETA}/${ancho}x800-${esquema}-ingreso-error.png`, fullPage: true });
       for (let i = 0; i < 4; i++) {
+        const respuesta = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/ingresar/"));
         await ingresar(page, nombre, "clave-equivocada-0000");
+        await respuesta;
         await page.waitForLoadState("load");
       }
       await expect(page.getByRole("alert")).toContainText("Demasiados intentos fallidos");

@@ -94,3 +94,18 @@ def test_la_cuadricula_usa_menos_tipografico_en_negativos():
 )
 def test_sin_coordenadas_no_hay_plano(puntos):
     assert p.plano("LEV-1", puntos) is None
+
+
+@pytest.mark.parametrize(
+    ("ids", "esperado"),
+    [
+        (["PC-1", "PC-2", "PC-3"], "PC-1 a PC-3"),
+        (["A", "Q", "B"], "A, Q y B"),
+        (["PC-1", "PC-7", "PC-3"], "PC-1, PC-7 y PC-3"),
+        (["PC-1", "PC-2"], "PC-1 y PC-2"),
+        (["PC-1"], "PC-1"),
+    ],
+)
+def test_la_descripcion_no_omite_puntos(ids, esperado):
+    plano = p.plano("LEV-1", _puntos(*[_fila(i, n, n) for n, i in enumerate(ids)]))
+    assert f"de ajuste, {esperado}. Coordenadas" in plano["descripcion"]
