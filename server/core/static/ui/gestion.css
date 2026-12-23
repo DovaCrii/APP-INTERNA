@@ -1449,7 +1449,7 @@ th .mono {
   margin-block-start: 0;
 }
 .seccion--panel > header {
-  background: transparent;
+  background: var(--surface-3);
   border-width: 0 0 1px;
 }
 .seccion--panel .tabla-region {
@@ -1805,6 +1805,33 @@ tbody tr.sel > .col-id {
   .seg-curva.seg-curva--angosta {
     display: block;
   }
+}
+/* jerarquía (E30): cabecera con superficie propia, aire entre bloques y sección de la que cuelga la página */
+.seccion--panel > header a {
+  color: var(--text);
+}
+.panel-cuerpo > * + dl,
+.panel-cuerpo > * + .seg-lecturas,
+.panel-cuerpo > * + .seg-leyenda {
+  margin-block-start: var(--esp-4);
+}
+.panel-cuerpo > * + h3 {
+  margin-block-start: var(--esp-5);
+}
+form.seg-accion > * + * {
+  margin-block-start: var(--esp-3);
+}
+.barra-lateral .ramo {
+  position: relative;
+  background: var(--divisor);
+}
+.barra-lateral .ramo::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block: 0;
+  inline-size: 3px;
+  background: var(--gestion-acento);
 }
 @media (prefers-reduced-motion: no-preference) {
   .riel i {
@@ -2176,5 +2203,8 @@ main.ingreso {
   }
   .seg-marca--hueca {
     fill: Canvas;
+  }
+  .barra-lateral .ramo::before {
+    background: Highlight;
   }
 }

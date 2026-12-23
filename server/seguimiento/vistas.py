@@ -45,6 +45,8 @@ ACCIONES_PANTALLA = (
     "REABRIR",
     "REASIGNAR",
 )
+#: acciones que avanzan la incidencia: botón primario
+ACCIONES_PRINCIPALES = ("INICIAR", "RESOLVER", "VERIFICAR_CERRAR")
 
 
 def _opera(rol: str) -> bool:
@@ -324,6 +326,7 @@ def _acciones(inc, project, rol: str, user, enviado: dict) -> list[dict]:
                 "motivo": "" if a["permitida"] else presentacion.motivo_accion(clave, perfil, rel),
                 "rotulo": presentacion.TEXTOS[regla.texto][0] if regla.texto else "",
                 "reasignar": clave == "REASIGNAR",
+                "principal": clave in ACCIONES_PRINCIPALES,
                 "abierta": bool(previo),
                 "texto": previo.get("texto", ""),
                 "responsable": previo.get("responsable") or f"U-{inc.responsable_id:04d}",

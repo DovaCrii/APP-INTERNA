@@ -21,7 +21,7 @@
       <input type="hidden" name="declaracion" value="{{ d.pk }}">
       <label class="seg-campo">Fecha de la verificación<input type="date" name="fecha" value="{% if enviado.fecha %}{{ enviado.fecha }}{% else %}{{ hoy }}{% endif %}"></label>
       <label class="seg-campo">Motivo (obligatorio si la fecha es igual o anterior al último corte de avance)<textarea name="motivo">{{ enviado.motivo }}</textarea></label>
-      <button type="submit">Verificar avance</button>
+      <button type="submit" class="boton--primario">Verificar avance</button>
     </form>
     {% else %}
     <p><button type="button" disabled>Verificar avance</button> <span class="muted">{{ d.motivo }}</span></p>

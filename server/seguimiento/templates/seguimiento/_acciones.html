@@ -19,7 +19,7 @@
         {% else %}
         <label class="seg-campo">{{ a.rotulo }}<textarea name="texto">{{ a.texto }}</textarea></label>
         {% endif %}
-        <button type="submit">{{ a.etiqueta }}</button>
+        <button type="submit"{% if a.principal %} class="boton--primario"{% endif %}>{{ a.etiqueta }}</button>
       </form>
     </details>
     {% else %}
@@ -27,7 +27,7 @@
       {% csrf_token %}
       <input type="hidden" name="accion" value="{{ a.accion }}">
       <input type="hidden" name="version" value="{{ inc.version }}">
-      <button type="submit">{{ a.etiqueta }}</button>
+      <button type="submit"{% if a.principal %} class="boton--primario"{% endif %}>{{ a.etiqueta }}</button>
     </form>
     {% endif %}
     {% endfor %}

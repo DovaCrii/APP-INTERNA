@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import re
+from io import StringIO
+
 import pytest
 from accounts.models import Membership, User
+from django.core.management import call_command
 from django.test import Client
 from django.urls import reverse
 from seguimiento import servicios
@@ -171,3 +175,15 @@ def test_punto_guardado_sin_coordenadas(mundo, proyecto, linea):
     html = _cliente(mundo["co"]).get(_url(inc)).content.decode()
     assert "Punto guardado; se verá en el visor." in html
     assert "12.5" not in html and "12,5" not in html and "7,25" not in html
+
+
+def test_boton_primario_solo_en_las_acciones_que_avanzan():
+    call_command("sembrar_seguimiento_fx", stdout=StringIO())
+    c = Client()
+    c.force_login(User.objects.get(username="fx-coordinador"))
+    html = c.get(
+        reverse("seg:incidencia", kwargs={"codigo": "FX-P1", "numero": 2})
+    ).content.decode()
+    primarios = re.findall(r'class="boton--primario">([^<]+)</button>', html)
+    assert primarios == ["Iniciar"]
+    assert '<button type="submit">Descartar</button>' in html
