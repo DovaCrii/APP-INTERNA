@@ -1197,6 +1197,31 @@ th .mono {
   white-space: nowrap;
 }
 
+/* estado en línea (pantallas nuevas, encargo 31): ícono y texto, sin fondo ni franja */
+.estado.estado--linea {
+  flex-wrap: nowrap;
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.estado--linea.estado--error .ico {
+  color: var(--error-fg);
+}
+.estado--linea.estado--advertencia .ico {
+  color: var(--aviso-fg);
+}
+.estado--linea.estado--correcto .ico {
+  color: var(--ok-fg);
+}
+.estado--linea.estado--sin-dato,
+.estado--linea.estado--sin-dato .ico {
+  color: var(--text-muted);
+}
+
 /* ---- ingreso (encargo 31, B1 de D2): escena decorativa a la izquierda y columna de 528 px; sin cabecera ni barra ---- */
 .ingreso {
   flex: 1 1 auto;

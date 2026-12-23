@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load gestion %}
+{% block titulo %}Inicio · Plataforma J.E.J.{% endblock %}
+{% block migas %}
+<nav class="migas" aria-label="Migas de pan">
+  <ol>
+    <li aria-current="page">Inicio</li>
+  </ol>
+</nav>
+{% endblock %}
+{% block contenido %}
+<div class="pagina">
+  <div class="encabezado">
+    <div class="titulo">
+      <h1>Inicio</h1>
+      <p class="muted">Proyectos y levantamientos a los que tiene acceso.</p>
+    </div>
+  </div>
+
+  {% if not proyectos %}
+    {% include "core/_vacio.html" with titulo="Su cuenta no tiene proyectos asignados." motivo="Pida acceso al coordinador del proyecto." %}
+  {% else %}
+  <section class="seccion" aria-labelledby="h-proyectos">
+    <header><h2 id="h-proyectos">Proyectos</h2></header>
+    <div class="tabla-region" role="region" tabindex="0" aria-label="Proyectos">
+      <table>
+        <caption class="solo-lectores">Proyectos</caption>
+        <thead><tr><th scope="col" class="col-id">Código</th><th scope="col">Nombre</th><th scope="col">Su rol</th><th scope="col">Estado</th></tr></thead>
+        <tbody>
+        {% for p in proyectos %}
+          <tr>
+            <th scope="row" class="col-id mono">{% url "portal:resumen" p.codigo as resumen %}{% if resumen %}<a href="{{ resumen }}">{{ p.codigo }}</a>{% else %}{{ p.codigo }}{% endif %}</th>
+            <td>{{ p.nombre }}</td>
+            <td>{{ p.rol_etiqueta }}</td>
+            <td>{{ p.estado }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% if ve_topografia %}
+  {% if recientes %}
+  <section class="seccion" aria-labelledby="h-recientes">
+    <header><h2 id="h-recientes">Levantamientos registrados recientemente</h2></header>
+    {% include "portal/_levantamientos.html" with filas=recientes etiqueta="Levantamientos registrados recientemente" con_proyecto=True %}
+  </section>
+  {% else %}
+    {% include "core/_vacio.html" with titulo="Aún no hay levantamientos registrados en sus proyectos." motivo="" %}
+  {% endif %}
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

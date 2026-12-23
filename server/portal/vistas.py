@@ -5,6 +5,7 @@ from __future__ import annotations
 from urllib.parse import urlsplit
 
 from accounts import bloqueo
+from core import modulos
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
@@ -14,7 +15,9 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
+from topografia import presentacion
 
+from portal import consultas
 from portal.acceso import con_sesion
 from portal.formularios import LARGO_USUARIO_MAX, FormularioIngreso
 
@@ -105,8 +108,21 @@ def fallo_csrf(request, reason=""):
     return render(request, "core/error.html", {"titulo": MSJ_CSRF, "detalle": ""}, status=403)
 
 
+def barra_de_plataforma(seccion: str) -> dict:
+    """Barra lateral fuera de un proyecto: solo las entradas de plataforma."""
+    return {"proyecto": None, "modulos": modulos.modulos_visibles(None, None), "seccion": seccion}
+
+
 @require_safe
 @con_sesion
 def inicio(request):
-    """Provisional de T3 (destino del ingreso); las tablas llegan en T5."""
-    return render(request, "base.html")
+    proyectos = consultas.proyectos_de(request.user)
+    ids = consultas.con_topografia(proyectos)
+    contexto = {
+        "barra": barra_de_plataforma("inicio"),
+        "proyectos": proyectos,
+        "ve_topografia": bool(ids),
+        "recientes": consultas.levantamientos_recientes(ids),
+        "fixture": presentacion.en_linea("fixture", "FIXTURE"),
+    }
+    return render(request, "portal/inicio.html", contexto)

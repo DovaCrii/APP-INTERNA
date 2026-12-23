@@ -16,6 +16,18 @@ from django.urls import NoReverseMatch, reverse
 PLATAFORMA = "plataforma"
 SECCIONES = "secciones"
 
+#: Nombre visible de cada `Membership.rol` (barra lateral e Inicio; maqueta D2). Tabla única.
+ETIQUETA_ROL = {
+    "ADMIN": "Administrador",
+    "DIRECCION": "Dirección",
+    "COORDINADOR": "Coordinador",
+    "ESPECIALISTA": "Especialista",
+    "MODELADOR": "Modelador",
+    "TOPOGRAFO": "Topógrafo",
+    "REVISOR": "Revisor",
+    "CLIENTE_OBSERVADOR": "Mandante",
+}
+
 
 @dataclass(frozen=True)
 class Modulo:
