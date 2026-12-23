@@ -1845,6 +1845,13 @@ tbody tr.sel > .col-id {
   .seg-tabla .col-verificado {
     display: none;
   }
+  .seg-tabla th,
+  .seg-tabla td {
+    padding-inline: var(--esp-2);
+  }
+  .seg-tabla th {
+    white-space: normal;
+  }
   .seg-angosta {
     display: flex;
     flex-direction: column;

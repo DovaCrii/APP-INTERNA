@@ -21,6 +21,7 @@ const PANTALLAS: [string, string, string][] = [
   ["nueva", "fx-coordinador", `${SEG}/incidencias/nueva/`],
   ["bandeja", "fx-coordinador", `${SEG}/bandeja/`],
   ["actividad", "fx-coordinador", `${SEG}/actividad/`],
+  ["bandeja-vencidas", "fx-modelador", `${SEG}/bandeja/`],
   ["avance-verificar", "fx-revisor", `${SEG}/avance/?elemento=FX-L1-S02`],
   ["avance-emitir", "fx-coordinador", `${SEG}/avance/?ver=previa&fecha=2026-12-18`],
   ["avance", "fx-coordinador", `${SEG}/avance/?ver=2026-12-18&elemento=FX-L1-S01`],
@@ -237,4 +238,75 @@ test("control negativo: una columna extra de 400 px corta la tabla", async ({ pa
     document.querySelector(".tabla-region tbody tr")!.append(celda);
   });
   expect((await tablasCortadas(page)).length).toBe(1);
+});
+
+/** Axe y capturas, a 360 y 1280 y en ambos temas, del estado que la página ya muestra (sirve tras un POST). */
+async function capturarEstado(page: Page, nombre: string) {
+  for (const esquema of ESQUEMAS) {
+    await page.emulateMedia({ colorScheme: esquema, reducedMotion: "reduce" });
+    for (const ancho of [360, 1280]) {
+      await page.setViewportSize({ width: ancho, height: 800 });
+      expect(await violaciones(page), `${nombre} ${ancho} ${esquema}`).toEqual([]);
+      const d = await desborde(page);
+      expect(d.scrollWidth, `${nombre} ${ancho}`).toBeLessThanOrEqual(d.innerWidth);
+      await page.screenshot({ path: `${CARPETA}/${ancho}x800-${esquema}-${nombre}.png`, fullPage: true });
+    }
+  }
+}
+
+async function crearIncidencia(page: Page, titulo: string): Promise<string> {
+  await abrir(page, "fx-coordinador", `${SEG}/incidencias/nueva/`);
+  await page.getByLabel("Elemento").fill("FX-L1-S04");
+  await page.getByLabel("Tipo").selectOption("DEFECTO");
+  await page.getByLabel("Título").fill(titulo);
+  await page.getByLabel("Prioridad").selectOption("ALTA");
+  await page.getByLabel("Responsable").selectOption({ label: "fx-modelador" });
+  await page.getByRole("button", { name: "Crear incidencia" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "creada." })).toBeVisible();
+  return new URL(page.url()).pathname;
+}
+
+test("estados: 409 con el texto conservado", async ({ page }) => {
+  const ruta = await crearIncidencia(page, "Conflicto FIXTURE");
+  await abrir(page, "fx-modelador", ruta);
+  await page.getByRole("button", { name: "Iniciar" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "iniciada." })).toBeVisible();
+  const otra = await page.context().newPage();
+  await otra.goto(ruta);
+  for (const [p, texto] of [[page, "Texto que llega tarde (FIXTURE)."], [otra, "Resuelta primero (FIXTURE)."]] as const) {
+    await p.locator("summary", { hasText: "Resolver" }).click();
+    await p.getByLabel("Resolución").fill(texto);
+  }
+  await otra.getByRole("button", { name: "Resolver" }).click();
+  await expect(otra.getByRole("status").filter({ hasText: "resuelta." })).toBeVisible();
+  await page.getByRole("button", { name: "Resolver" }).click();
+  await expect(page.getByLabel("Texto que no se guardó")).toHaveValue("Texto que llega tarde (FIXTURE).");
+  await capturarEstado(page, "error-409");
+});
+
+test("estados: 422, reasignar abierto y nota de reasignación", async ({ page }) => {
+  await abrir(page, "fx-coordinador", await crearIncidencia(page, "Reasignación FIXTURE"));
+  await page.locator("summary", { hasText: "Descartar" }).click();
+  await page.getByRole("button", { name: "Descartar" }).click();
+  await expect(page.getByRole("alert")).toContainText("Escriba el motivo.");
+  await capturarEstado(page, "error-422");
+  await page.locator("summary", { hasText: "Reasignar" }).click();
+  await capturarEstado(page, "reasignar-abierto");
+  await page.locator(".seg-accion select[name=responsable]").selectOption({ label: "fx-especialista" });
+  await page.locator(".seg-accion input[name=vence]").fill("2026-12-30");
+  await page.getByRole("button", { name: "Reasignar" }).click();
+  await expect(page.locator("main")).toContainText("Responsable: antes fx-modelador, ahora fx-especialista.");
+  await capturarEstado(page, "nota-reasignacion");
+});
+
+test("avance a 360: se ve la curva angosta, con su último corte", async ({ page }) => {
+  await abrir(page, "fx-coordinador", `${SEG}/avance/?ver=2026-12-18`);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expect(page.locator("svg.seg-curva--angosta")).toBeVisible();
+  await expect(page.locator("svg.seg-curva").first()).toBeHidden();
+  const region = page.locator(".seg-curva-region");
+  expect(await region.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.locator("svg.seg-curva").first()).toBeVisible();
+  await expect(page.locator("svg.seg-curva--angosta")).toBeHidden();
 });

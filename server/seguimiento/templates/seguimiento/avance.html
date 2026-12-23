@@ -92,7 +92,7 @@
         <details class="seg-accion">
           <summary>Ver valores en tabla</summary>
           <div class="tabla-region" role="region" aria-label="Tabla de la curva" tabindex="0">
-            <table>
+            <table class="seg-tabla">
               <thead><tr><th>Fecha</th><th class="num">Programado</th><th class="num">Real declarado</th><th class="num">Verificado</th></tr></thead>
               <tbody>{% for x in puntos %}<tr><td class="mono">{{ x.fecha }}</td><td class="num">{{ x.programado }}</td><td class="num">{{ x.declarado }}</td><td class="num">{{ x.verificado }}</td></tr>{% endfor %}</tbody>
             </table>
