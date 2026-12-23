@@ -344,7 +344,7 @@ button:disabled:hover {
   align-items: center;
   gap: var(--esp-1) var(--esp-2);
   min-block-size: var(--objetivo-min);
-  padding: 0 var(--esp-3);
+  padding: var(--esp-1) var(--esp-3);
   font-size: var(--fs-13);
   font-weight: 600;
   line-height: var(--lh-tabla);
@@ -353,23 +353,41 @@ button:disabled:hover {
   border: 1px solid currentColor;
   border-radius: var(--radio-2);
 }
+/* fondos por estado: solo `background-color`, porque la abreviada `background` borraría la franja achurada */
 .estado--error {
   color: var(--error-fg);
+  background-color: var(--error-bg);
 }
 .estado--advertencia {
   color: var(--aviso-fg);
+  background-color: var(--aviso-bg);
 }
 .estado--correcto {
   color: var(--ok-fg);
+  background-color: var(--ok-bg);
 }
 .estado--informacion {
   color: var(--info-fg);
+  background-color: var(--info-bg);
 }
 .estado--fixture {
   color: var(--text);
+  background-color: var(--surface);
+}
+.estado--sin-dato {
+  color: var(--text-muted);
+  font-weight: 400;
+  background-color: var(--surface-2);
+  border: 1px dashed var(--border-strong);
 }
 .estado .palabra {
   color: var(--text);
+}
+.estado--sin-dato .palabra {
+  color: var(--text-muted);
+}
+.sin-dato {
+  color: var(--text-muted);
 }
 /* ícono, palabra y detalle nunca se parten; solo el texto corta, entre palabras */
 .estado > .ico,
@@ -518,6 +536,38 @@ button:disabled:hover {
   align-items: baseline;
 }
 
+/* ---- cifras del control: tarjetas planas antes de la tabla (encargo 27) ---- */
+.cifras > .lista-datos--fuente {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--esp-3);
+}
+.cifras > .lista-datos--fuente > div {
+  display: grid;
+  grid-column: auto;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--esp-1);
+  min-inline-size: 0;
+  padding: var(--esp-4);
+  background-color: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radio-2);
+}
+.cifras > .lista-datos--fuente > div:first-child {
+  grid-column: span 2;
+}
+.cifras > .lista-datos--fuente dt {
+  font-size: var(--fs-12);
+}
+.cifras > .lista-datos--fuente dd.num {
+  font-size: var(--fs-24);
+  font-weight: 600;
+  text-align: left;
+}
+.cifras > .lista-datos--fuente dd.muted {
+  font-size: var(--fs-12);
+}
+
 /* ---- tablas ---- */
 .tabla-region {
   position: relative; /* contiene los .solo-lectores absolutos de las celdas: sin esto ensanchan la página */
@@ -525,6 +575,13 @@ button:disabled:hover {
   max-inline-size: 100%;
   border: 1px solid var(--border-strong);
   background: var(--surface);
+}
+.tabla-region--una-linea .estado {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.cifras + .tabla-region {
+  margin-block-start: var(--esp-5);
 }
 table {
   inline-size: 100%;
@@ -640,6 +697,9 @@ th .mono {
   .cajetin {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
+  .cifras > .lista-datos--fuente {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 @media (max-width: 40rem) {
   main {
@@ -710,7 +770,8 @@ th .mono {
   }
   .tabla-region,
   .cajetin,
-  .cajetin > div {
+  .cajetin > div,
+  .cifras > .lista-datos--fuente > div {
     border-color: CanvasText;
   }
 }

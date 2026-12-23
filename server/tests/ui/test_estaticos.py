@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import re
+import shutil
 from pathlib import Path
 
 import pytest
@@ -69,16 +70,34 @@ def test_fuentes_y_sprite_con_origen_sintetico(tmp_path):
         sync.nombre_fuente(p, w) for p, w in sync.FUENTES
     )
     texto = sprite.read_text(encoding="utf-8")
-    for n in sync.ICONOS:
-        assert f'id="{n}"' in texto
-    assert len(sync.ICONOS) == 6
+    nombres = (*sync.ICONOS, *sync.ICONOS_PROPIOS)
+    assert re.findall(r'<symbol id="([^"]+)"', texto) == list(nombres)
+    assert len(sync.ICONOS) == 3 and len(sync.ICONOS_PROPIOS) == 4
+    assert len(set(nombres)) == 7
 
 
 def test_falta_un_icono_es_un_error(tmp_path):
     nm = _falso_node_modules(tmp_path / "nm")
-    (nm / "@tabler" / "icons" / "icons" / "outline" / "flask.svg").unlink()
+    (nm / "@tabler" / "icons" / "icons" / "outline" / "alert-triangle.svg").unlink()
     with pytest.raises(sync.FaltaEntrada):
         sync.construir_sprite(tmp_path / "ui", nm)
+
+
+@pytest.mark.parametrize("nombre", sync.ICONOS_PROPIOS)
+def test_control_negativo_falta_un_icono_propio_es_un_error(tmp_path, nombre):
+    nm = _falso_node_modules(tmp_path / "nm")
+    propios = tmp_path / "propios"
+    shutil.copytree(sync.DIR_PROPIOS, propios)
+    (propios / f"{nombre}.svg").unlink()
+    with pytest.raises(sync.FaltaEntrada, match=nombre):
+        sync.construir_sprite(tmp_path / "ui", nm, dir_propios=propios)
+
+
+def test_los_iconos_propios_no_traen_color_ni_relleno():
+    for n in sync.ICONOS_PROPIOS:
+        texto = (sync.DIR_PROPIOS / f"{n}.svg").read_text(encoding="utf-8")
+        assert 'viewBox="0 0 24 24"' in texto
+        assert not re.search(r"\b(fill|stroke|color|style)=", texto), n
 
 
 @REQUIERE_NODE_MODULES

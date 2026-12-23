@@ -127,6 +127,22 @@ def test_epsg_validado_es_correcto_y_no_lleva_franja():
 def test_sin_marco_es_sin_dato_sin_franja():
     a = presentacion.estado_georref(None)
     assert a["texto"] == "sin dato" and a["no_verificado"] is False
+    assert a["nivel"] == "sin-dato"
+
+
+def test_el_estado_sin_dato_dice_sin_dato_una_sola_vez_y_no_dice_informacion():
+    html = _estado(nivel="sin-dato", texto="sin dato", nv=True)
+    assert _texto_visible(html) == "sin dato"
+    assert "Información" not in html and "no-verificado" not in html
+    # control negativo: un texto distinto de la palabra sí se muestra
+    assert _texto_visible(_estado(nivel="sin-dato", texto="otra cosa")) == "sin dato otra cosa"
+
+
+def test_control_negativo_vinculado_conserva_advertencia_y_franja():
+    a = presentacion.estado_georref("VINCULADO")
+    assert (a["nivel"], a["no_verificado"]) == ("advertencia", True)
+    html = _estado(nivel=a["nivel"], texto=a["texto"], nv=a["no_verificado"])
+    assert "no-verificado" in html and "Advertencia" in html
 
 
 def test_estado_del_derivado_fallido_muestra_el_detalle():
@@ -262,6 +278,7 @@ def test_cajetin_sin_dato_literal_cuando_el_marco_no_trae_el_valor():
     for etiqueta in ("EPSG declarado", "Datum vertical", "Unidad", "Declaró", "Declarado el"):
         assert re.search(rf"{etiqueta} sin dato", html), etiqueta
     assert "nan" not in html.lower().split()
+    assert '<span class="sin-dato">sin dato</span>' in _cajetin(_lev(), _marco())
 
 
 def test_cajetin_franja_en_georreferencia_no_validada_y_en_fixture_solo():

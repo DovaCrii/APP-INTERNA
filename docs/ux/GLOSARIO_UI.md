@@ -170,6 +170,7 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 | RMS de ajuste 2D | Raíz del error cuadrático medio horizontal de los puntos de ajuste, en milímetros | Error medio 2D |
 | RMS de ajuste H | Raíz del error cuadrático medio vertical de los puntos de ajuste, en milímetros | Error medio H |
 | Comprobación independiente, máx. 2D | Mayor residuo horizontal entre los puntos de comprobación, en milímetros | Peor caso |
+| Comprobación independiente, máx. vertical | Mayor residuo vertical entre los puntos de comprobación, en milímetros | Peor caso vertical |
 | Tolerancia 2D | Tolerancia horizontal declarada, con su fuente | Límite 2D |
 | Tolerancia vertical | Tolerancia vertical declarada, con su fuente | Límite vertical |
 | Tolerancia | Tolerancia de la comprobación declarada, con su fuente | Límite |

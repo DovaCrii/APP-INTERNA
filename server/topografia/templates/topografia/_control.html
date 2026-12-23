@@ -1,4 +1,4 @@
-{% load gestion formato %}
+{% load gestion formato control %}
 <section class="seccion" aria-labelledby="h-control">
   <header>
     <h2 id="h-control">Puntos de control</h2>
@@ -12,7 +12,19 @@
   {% if not puntos %}
     {% include "core/_vacio.html" with titulo="Sin puntos de control" motivo="Este marco no tiene vínculo ni puntos de comprobación registrados." %}
   {% elif puntos.tipo == "vinculo" %}
-  <div class="tabla-region" role="region" tabindex="0" aria-label="Puntos de control del vínculo">
+  <div class="cifras">
+  {% resumen_comprobacion puntos.filas as resumen %}
+  <dl class="lista-datos lista-datos--fuente">
+    <div><dt>Resultado</dt><dd>{% estado resumen.nivel texto=resumen.texto detalle=resumen.detalle %}</dd><dd class="muted">2D y vertical, según la tolerancia declarada</dd></div>
+    <div><dt>Comprobación independiente, máx. 2D</dt><dd class="num">{{ puntos.maximos.comprobacion_2d_mm|cifra_mm }}</dd><dd class="muted">{{ puntos.n_comprobacion }} punto{{ puntos.n_comprobacion|pluralize }} de comprobación</dd></div>
+    <div><dt>Comprobación independiente, máx. vertical</dt><dd class="num">{{ puntos.maximos.comprobacion_h_mm|cifra_mm }}</dd><dd class="muted">{{ puntos.n_comprobacion }} punto{{ puntos.n_comprobacion|pluralize }} de comprobación</dd></div>
+    <div><dt>RMS de ajuste 2D</dt><dd class="num">{{ puntos.rms.ajuste_2d_mm|cifra_mm }}</dd><dd class="muted">{{ puntos.n_ajuste }} punto{{ puntos.n_ajuste|pluralize }} de ajuste</dd></div>
+    <div><dt>RMS de ajuste H</dt><dd class="num">{{ puntos.rms.ajuste_h_mm|cifra_mm }}</dd><dd class="muted">{{ puntos.n_ajuste }} punto{{ puntos.n_ajuste|pluralize }} de ajuste</dd></div>
+    <div><dt>Tolerancia 2D</dt><dd class="num">{{ puntos.tolerancias.residuo_2d_mm.valor|cifra_mm }}</dd><dd class="muted">{{ puntos.tolerancias.residuo_2d_mm.fuente }}</dd></div>
+    <div><dt>Tolerancia vertical</dt><dd class="num">{{ puntos.tolerancias.residuo_h_mm.valor|cifra_mm }}</dd><dd class="muted">{{ puntos.tolerancias.residuo_h_mm.fuente }}</dd></div>
+  </dl>
+  </div>
+  <div class="tabla-region tabla-region--una-linea" role="region" tabindex="0" aria-label="Puntos de control del vínculo">
     <table>
       <caption class="solo-lectores">Puntos de control del vínculo</caption>
       <thead><tr>
@@ -33,13 +45,6 @@
       </tbody>
     </table>
   </div>
-  <dl class="lista-datos lista-datos--fuente">
-    <div><dt>RMS de ajuste 2D</dt><dd class="num">{{ puntos.rms.ajuste_2d_mm|es_cl_mm }} mm</dd><dd class="muted">{{ puntos.n_ajuste }} punto{{ puntos.n_ajuste|pluralize }} de ajuste</dd></div>
-    <div><dt>RMS de ajuste H</dt><dd class="num">{{ puntos.rms.ajuste_h_mm|es_cl_mm }} mm</dd><dd class="muted">{{ puntos.n_ajuste }} punto{{ puntos.n_ajuste|pluralize }} de ajuste</dd></div>
-    <div><dt>Comprobación independiente, máx. 2D</dt><dd class="num">{{ puntos.maximos.comprobacion_2d_mm|es_cl_mm }} mm</dd><dd class="muted">{{ puntos.n_comprobacion }} punto{{ puntos.n_comprobacion|pluralize }} de comprobación</dd></div>
-    <div><dt>Tolerancia 2D</dt><dd class="num">{{ puntos.tolerancias.residuo_2d_mm.valor|es_cl_mm }} mm</dd><dd class="muted">{{ puntos.tolerancias.residuo_2d_mm.fuente }}</dd></div>
-    <div><dt>Tolerancia vertical</dt><dd class="num">{{ puntos.tolerancias.residuo_h_mm.valor|es_cl_mm }} mm</dd><dd class="muted">{{ puntos.tolerancias.residuo_h_mm.fuente }}</dd></div>
-  </dl>
   {% else %}
   <div class="tabla-region" role="region" tabindex="0" aria-label="Puntos de comprobación">
     <table>

@@ -82,7 +82,7 @@ def _datos_georref(marco) -> list[tuple[str, Partes]]:
     if val.get("validador"):
         valido.append((f" · {formato.fecha_hora_cl(val.get('fecha'))}", ""))
     vinculo = marco.vinculo.vinculo_id if marco and marco.vinculo else None
-    return [
+    filas: list[tuple[str, Partes]] = [
         ("Caso", [(caso.get(d.get("caso"), SIN_DATO), "")]),
         ("EPSG horizontal", con_fuente(h.get("epsg"), h.get("fuente"))),
         ("Datum vertical", con_fuente(v.get("descripcion"), v.get("fuente"))),
@@ -92,6 +92,10 @@ def _datos_georref(marco) -> list[tuple[str, Partes]]:
         ("Declaró", declaro),
         ("Validó", valido),
         ("Vínculo", [(vinculo, "mono sin-corte")] if vinculo else [(SIN_DATO, "")]),
+    ]
+    return [
+        (etiqueta, [(t, "sin-dato" if t == SIN_DATO else c) for t, c in partes])
+        for etiqueta, partes in filas
     ]
 
 
@@ -116,7 +120,7 @@ def _etapas(lev, marco, puntos, derivados_total) -> list[dict]:
             "etapa": "Cabecera leída",
             # D-U1 (b): solo se sabe SI hay cabecera; su contenido (EPSG) no se lee ni se muestra
             "estado": {
-                "nivel": "correcto" if lev.cabecera_archivo else "informacion",
+                "nivel": "correcto" if lev.cabecera_archivo else "sin-dato",
                 "texto": "Cabecera registrada" if lev.cabecera_archivo else SIN_DATO,
                 "detalle": "",
                 "no_verificado": False,
@@ -127,7 +131,7 @@ def _etapas(lev, marco, puntos, derivados_total) -> list[dict]:
         {
             "etapa": "Control",
             "estado": {
-                "nivel": "informacion",
+                "nivel": "informacion" if puntos else "sin-dato",
                 "texto": _cuenta(len(puntos["filas"]), "punto", "puntos") if puntos else SIN_DATO,
                 "detalle": "",
                 "no_verificado": False,
@@ -137,7 +141,7 @@ def _etapas(lev, marco, puntos, derivados_total) -> list[dict]:
         {
             "etapa": "Derivados",
             "estado": {
-                "nivel": "informacion",
+                "nivel": "informacion" if derivados_total else "sin-dato",
                 "texto": _cuenta(derivados_total, "derivado", "derivados")
                 if derivados_total
                 else SIN_DATO,

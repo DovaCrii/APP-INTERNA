@@ -64,7 +64,7 @@ TODOS = "Todos"
 def estado_georref(estado: str | None) -> dict:
     """Argumentos de `{% estado %}` para el estado de georreferencia. Solo `EPSG_VALIDADO` queda sin franja."""
     if estado is None:
-        return {"nivel": "informacion", "texto": SIN_DATO, "detalle": "", "no_verificado": False}
+        return {"nivel": "sin-dato", "texto": SIN_DATO, "detalle": "", "no_verificado": False}
     if estado == "EPSG_VALIDADO":
         return {
             "nivel": "correcto",
@@ -240,6 +240,25 @@ def puntos_control(marco: MarcoLevantamiento | None) -> dict | None:
         ],
         "copia": "ID\tResiduo (mm)\n" + copia,
         "tolerancia": marco.datos["tolerancias"].get("residuo_mm"),
+    }
+
+
+def resumen_comprobacion(filas: list[dict]) -> dict:
+    """Resumen de los `resultado.nivel` ya calculados por fila; no compara ni recalcula nada."""
+    niveles = [f["resultado"]["nivel"] for f in filas if f["resultado"]["nivel"]]
+    if not niveles:
+        return {"nivel": "sin-dato", "texto": SIN_DATO, "detalle": ""}
+    fuera = niveles.count("error")
+    if fuera:
+        return {
+            "nivel": "error",
+            "texto": "Fuera de la tolerancia",
+            "detalle": f"{fuera} de {len(niveles)}",
+        }
+    return {
+        "nivel": "correcto",
+        "texto": "Dentro de la tolerancia",
+        "detalle": f"{len(niveles)} de {len(niveles)}",
     }
 
 

@@ -51,6 +51,8 @@ export function paresNoTexto(page: Page): Promise<ParNoTexto[]> {
     for (const e of document.querySelectorAll(".no-verificado")) {
       if (!visible(e) || getComputedStyle(e).backgroundImage === "none") continue;
       pares.push({ que: `franja ${nombre(e)}`, fg: aviso, bg: css(fondo(e.parentElement)) });
+      // con fondos por estado (encargo 27) la franja también se lee contra el fondo del propio elemento
+      pares.push({ que: `franja-propia ${nombre(e)}`, fg: aviso, bg: css(fondo(e)) });
     }
     for (const e of document.querySelectorAll("button:not([aria-disabled='true']):not(:disabled), select, input[type='text'], input[type='search']")) {
       if (!visible(e)) continue;

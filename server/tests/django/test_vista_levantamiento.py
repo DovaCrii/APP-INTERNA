@@ -471,6 +471,121 @@ def test_t9_13_plurales_de_conteos_sin_un_puntos_ni_un_derivados():
     )
 
 
+# --- encargo 27: cifras del control ---------------------------------------------------------------------
+TARJETAS = [
+    "Resultado",
+    "Comprobación independiente, máx. 2D",
+    "Comprobación independiente, máx. vertical",
+    "RMS de ajuste 2D",
+    "RMS de ajuste H",
+    "Tolerancia 2D",
+    "Tolerancia vertical",
+]
+
+
+def _cifras(html: str) -> str:
+    return re.search(r'<div class="cifras">(.*?)</dl>\s*</div>', html, re.S).group(1)
+
+
+def _control_con(sembrado, *, tolerancia=None, filas_solo_ajuste=False, maximos=None) -> str:
+    """Renderiza `_control.html` sobre el marco sembrado alterando solo lo que la prueba necesita (FIXTURE)."""
+    from django.template.loader import render_to_string
+    from topografia import presentacion
+
+    marco = svc.vigente(sembrado["origen"])
+    datos = marco.vinculo.datos
+    res = {r["id"]: r for r in datos["residuos"]}
+    tol = datos["tolerancias"]
+    if tolerancia is not None:
+        tol = {
+            k: {"valor": tolerancia, "fuente": "FIXTURE: prueba"}
+            for k in ("residuo_2d_mm", "residuo_h_mm")
+        }
+    puntos = presentacion.puntos_control(marco)
+    puntos["filas"] = [presentacion._fila_punto(p, res.get(p["id"]), tol) for p in datos["puntos"]]
+    puntos["tolerancias"] = tol
+    if filas_solo_ajuste:
+        puntos["filas"] = [f for f in puntos["filas"] if f["uso"] == "Ajuste"]
+    if maximos is not None:
+        puntos["maximos"] = maximos
+    return render_to_string("topografia/_control.html", {"puntos": puntos, "sin_norma": ""})
+
+
+def test_e27_siete_tarjetas_antes_de_la_tabla_en_orden(client, sembrado):
+    html = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["origen"], pestana="control"))
+        .content.decode()
+    )
+    assert _dt_y_th_fila(_cifras(html)) == TARJETAS
+    assert html.index('class="cifras"') < html.index("<table")
+    assert "2D y vertical, según la tolerancia declarada" in html
+    resultado = _cifras(html).split("</div>")[0]
+    assert 'data-nivel="correcto"' in resultado and "Dentro de la tolerancia" in resultado
+    assert re.search(r'<span class="detalle">(\d+) de \1</span>', resultado)
+
+
+def test_e27_control_negativo_tolerancia_cero_da_fuera(sembrado):
+    resultado = _cifras(_control_con(sembrado, tolerancia=0.0)).split("</div>")[0]
+    assert 'data-nivel="error"' in resultado and "Fuera de la tolerancia" in resultado
+    assert re.search(r'<span class="detalle">1 de 1</span>', resultado)
+
+
+def test_e27_control_negativo_solo_puntos_de_ajuste_da_sin_dato(sembrado):
+    resultado = _cifras(_control_con(sembrado, filas_solo_ajuste=True)).split("</div>")[0]
+    assert 'data-nivel="sin-dato"' in resultado
+    assert "tolerancia</span>" not in resultado
+
+
+def test_e27_control_negativo_un_maximo_nulo_no_lleva_unidad(sembrado):
+    cifras = _cifras(
+        _control_con(sembrado, maximos={"comprobacion_2d_mm": None, "comprobacion_h_mm": None})
+    )
+    assert cifras.count('<dd class="num"><span class="sin-dato">sin dato</span></dd>') == 2
+    assert "sin dato mm" not in _texto_visible(cifras)
+
+
+def test_e27_resumen_comprobacion_solo_usa_los_niveles_calculados():
+    from topografia.presentacion import resumen_comprobacion
+
+    def filas(*niveles):
+        return [{"resultado": {"nivel": n, "texto": "x"}} for n in niveles]
+
+    assert resumen_comprobacion(filas("", ""))["nivel"] == "sin-dato"
+    assert resumen_comprobacion([])["nivel"] == "sin-dato"
+    mixto = resumen_comprobacion(filas("", "correcto", "error", "error"))
+    assert (mixto["nivel"], mixto["detalle"]) == ("error", "2 de 3")
+    ok = resumen_comprobacion(filas("", "correcto", "correcto"))
+    assert (ok["nivel"], ok["detalle"]) == ("correcto", "2 de 2")
+
+
+# --- encargo 27: «sin dato» neutro ----------------------------------------------------------------------
+def test_e27_las_etapas_sin_dato_usan_el_nivel_neutro_y_no_informacion(client, sembrado):
+    html = _como(client, "fx-topografo").get(_url(sembrado["destino"])).content.decode()
+    tabla = html.split("<tbody>")[1].split("</tbody>")[0]
+    filas = {
+        _texto_visible(re.search(r"<th[^>]*>(.*?)</th>", f, re.S).group(1)): f
+        for f in re.findall(r"<tr>(.*?)</tr>", tabla, re.S)
+    }
+    for etapa in ("Control", "Derivados"):  # el destino no tiene puntos ni derivados
+        assert 'data-nivel="sin-dato"' in filas[etapa], etapa
+        assert _texto_visible(filas[etapa]).count("sin dato") == 1
+        assert "Información" not in _texto_visible(filas[etapa])
+    assert (
+        'data-nivel="correcto"' in filas["Cabecera leída"]
+    )  # control negativo: con dato no es neutro
+
+
+def test_e27_georreferencia_marca_los_sin_dato_con_su_clase(client, sembrado):
+    html = (
+        _como(client, "fx-topografo")
+        .get(_url(sembrado["destino"], pestana="georreferencia"))
+        .content.decode()
+    )
+    assert '<span class="sin-dato">sin dato</span>' in html
+    assert not re.search(r"<dd>sin dato</dd>", html)
+
+
 # --- estructura, glosario y reglas de estilo -----------------------------------------------------------
 def test_pestanas_implementadas_solo_y_una_activa(client, sembrado):
     for p in PESTANAS:
