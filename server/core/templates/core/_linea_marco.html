@@ -1,0 +1,7 @@
+{% load gestion %}<ul class="linea-marco">
+  <li><span>Marco</span> <span class="{% if linea.marco == "sin dato" %}sin-dato{% else %}mono{% endif %}">{{ linea.marco }}</span></li>
+  <li><span>EPSG</span> <span class="{% if linea.epsg == "sin dato" %}sin-dato{% else %}mono{% endif %}">{{ linea.epsg }}</span></li>
+  <li><span>Datum vertical</span> <span{% if linea.datum == "sin dato" %} class="sin-dato"{% endif %}>{{ linea.datum }}</span></li>
+  <li><span>Unidad</span> <span class="{% if linea.unidad == "sin dato" %}sin-dato{% else %}mono{% endif %}">{{ linea.unidad }}</span></li>
+  <li class="linea-marco__georref linea-marco__georref--{{ linea.nivel }}"><a href="{{ linea.url }}">{% if linea.nivel == "correcto" %}{% icono "circle-check" %}{% elif linea.nivel == "advertencia" %}{% icono "alert-triangle" %}{% else %}{% icono "circulo-sin-dato" %}{% endif %}<span>{{ linea.georref }}</span></a></li>
+</ul>

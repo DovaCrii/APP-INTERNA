@@ -1,5 +1,6 @@
 // Encargo 3: UX/UI del visor (ESPEC UX/UI v01): tamaño del lienzo, contraste real, objetivos, movimiento, estados, marca, tema y foco.
 import { test, type Page } from "@playwright/test";
+import { razon } from "../e2e-gestion/medidas";
 import { abrir, expect, tecla } from "./util";
 
 // Línea base del encargo 2 (760×692 a 1280×800, 3 columnas fijas 220/300). Visor v3 (ficha, D8): el lienzo por defecto es menor porque la cinta, el título y los docks 260/320 con dock inferior plegado ocupan más; medido: 692×644.
@@ -234,15 +235,16 @@ test("UX-8: el tema persiste tras recargar; un valor inválido vuelve a automát
   await page.waitForFunction(() => (window as any).__jej?.listo === true);
   await expect(boton).toHaveText("Tema: oscuro");
   expect(await page.evaluate(() => localStorage.getItem("jej.tema"))).toBe("oscuro");
-  // el tema manual manda sobre prefers-color-scheme (aquí claro): cabecera #0B2F57 del tema oscuro
-  expect(await page.locator("#cabecera").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(11, 47, 87)");
+  await expect(page.locator("html")).toHaveAttribute("data-tema", "oscuro");
+  // el tema manual manda sobre prefers-color-scheme (aquí claro): cabecera #16324A del tema oscuro (D2); sin persistir sería #14293D
+  expect(await page.locator("#cabecera").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(22, 50, 74)");
   // control negativo: valor inválido
   await page.evaluate(() => localStorage.setItem("jej.tema", "rosado"));
   await page.reload();
   await page.waitForFunction(() => (window as any).__jej?.listo === true);
   await expect(boton).toHaveText("Tema: automático");
   await expect(page.locator("html")).not.toHaveAttribute("data-tema", /.*/);
-  expect(await page.locator("#cabecera").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(11, 61, 110)");
+  expect(await page.locator("#cabecera").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(20, 41, 61)"); // #14293D, claro D2
 });
 
 test("UX-9: con Tab el foco es visible (contorno >= 2 px) en cada control, incluido el lienzo", async ({ page }) => {
@@ -263,4 +265,25 @@ test("UX-9: con Tab el foco es visible (contorno >= 2 px) en cada control, inclu
   }
   expect(vistos).toContain("lienzo");
   expect(vistos.length).toBeGreaterThan(15);
+});
+
+// Trasladada desde e2e-gestion (encargo 28, variante A): los colores de datos solo se usan en el visor.
+test("E28 oscuro: las categorías y la comparación mantienen ≥ 3:1 sobre las superficies del visor", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await abrir(page);
+  const datos = [...Array.from({ length: 8 }, (_, i) => `cat-${i + 1}`), "cat-sin-dato", "cmp-agregado", "cmp-quitado", "cmp-desplazado", "cmp-modificado", "cmp-sin-cambio"];
+  const bajos = async () => {
+    const c = await page.evaluate((nombres) => {
+      const s = document.createElement("span");
+      document.body.append(s);
+      const r = nombres.map((n) => { s.style.color = `var(--${n})`; return [n, getComputedStyle(s).color] as const; });
+      s.remove();
+      return Object.fromEntries(r);
+    }, [...datos, "bg", "surface", "surface-2"]);
+    return ["bg", "surface", "surface-2"].flatMap((f) => datos.filter((d) => razon(c[d], c[f]) < 3).map((d) => `${d}/${f}`));
+  };
+  expect(await bajos()).toEqual([]);
+  // negativo: con el panel oscuro de gestión, cat-3 no llega a 3
+  await page.addStyleTag({ content: ":root:root:root { --surface: #25303c; }" });
+  expect(await bajos()).toContain("cat-3/surface");
 });

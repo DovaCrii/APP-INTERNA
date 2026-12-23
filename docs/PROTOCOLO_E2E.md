@@ -47,6 +47,39 @@ Ficha E-H2 (2026-12-14). Aplica a `pixi run e2e-visor` y `pixi run e2e-gestion`,
 | 2026-12-22 | 8e6a2da (6B) | local: Windows 11 | `pixi run e2e-visor` | NV | NV | NV | 0 | log local temporal (no versionado) | entorno: `webServer` superó 60 s; no corrió ninguna prueba; causa del retardo NV |
 | 2026-12-23 | 8e6a2da (7B) | local: Windows 11 | `pixi run e2e-visor` | 389 | 389 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate); pytest ajeno en 26 de 40 muestras |
 | 2026-12-23 | 8e6a2da | local: Windows 11 | `pixi run e2e-gestion` | 67 | 67 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-23 | 728df1c (E28 T0) | local: Windows 11 | `pixi run e2e-gestion` | 67 | 67 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-23 | 728df1c (E28 T0) | local: Windows 11 | `pixi run e2e-visor` | 459 | 459 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-23 | T2 sin commit (IBM Plex) | local: Windows 11 | `pixi run e2e-visor` | 459 | 456 | 3 | 0 | log local temporal (no versionado) | código/prueba [E]: `barra-nivel.spec.ts:292` y `mensajes.spec.ts:175` y `:190`, a 640×400 la degradación ya no llega al paso que esperan |
+| 2026-12-23 | T2 sin commit (IBM Plex) | local: Windows 11 | `pixi run npx playwright test barra-nivel.spec.ts:292 mensajes.spec.ts:175 mensajes.spec.ts:190` | 3 | 0 | 3 | 0 | log local temporal (no versionado) | diagnóstico: la falla se repite; sin procesos ajenos al iniciar |
+| 2026-12-23 | T2 corregida (antes de su commit) | local: Windows 11 | `pixi run npx playwright test zz-sonda` | 2 | 2 | 0 | 0 | log local temporal (no versionado) | sonda temporal C1, no versionada: lo oculto no cambia al redimensionar y volver |
+| 2026-12-23 | T2 corregida (antes de su commit) | local: Windows 11 | `pixi run npx playwright test barra-nivel mensajes --repeat-each=3` | 204 | 204 | 0 | 0 | log local temporal (no versionado) | diagnóstico con repetición declarada |
+| 2026-12-23 | T2 corregida (antes de su commit) | local: Windows 11 | `pixi run e2e-visor` | 460 | 460 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate); tres pruebas cambiaron de escenario (ancho), no de criterio |
+| 2026-12-23 | T4 sin commit (luego 3ddb2ce) | local: Windows 11 | `pixi run e2e-gestion` | 69 | 69 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-23 | S2 sin commit | local: Windows 11 | `pixi run e2e-gestion` | 69 | 69 | 0 | 0 | log local temporal (no versionado) | verde en E2E; 4 casos de pytest en rojo (se resolvió con la corrección S2-a) |
+| 2026-12-23 | S2 antes de su commit | local: Windows 11 | `pixi run e2e-gestion` | 70 | 69 | 1 | 0 | log local temporal (no versionado) | prueba: el control negativo de nombres no cortaba con los de la siembra (spec nuevo) |
+| 2026-12-23 | S2 antes de su commit | local: Windows 11 | `pixi run e2e-gestion` | 70 | 70 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-23 | P1 y P2 antes de sus commits | local: Windows 11 | `pixi run e2e-gestion` | 71 | 71 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-23 | S3 sin commit | local: Windows 11 | `pixi run e2e-gestion` | 85 | 84 | 1 | 0 | log local temporal (no versionado) | prueba: orden de Tab a 360, «Menú» pasa a ser la segunda parada (cambio previsto en la ficha) |
+| 2026-12-23 | S3 antes de su commit | local: Windows 11 | `pixi run e2e-gestion` | 85 | 85 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-23 | T5 antes de su commit | local: Windows 11 | `pixi run e2e-gestion` | 87 | 87 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-23 | T6 sin commit | local: Windows 11 | `pixi run e2e-gestion` | 97 | 97 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-23 | a04877a + T6 sin commit | local: Windows 11 | `pixi run e2e-visor` | 460 | 459 | 1 | 0 | log local temporal (no versionado) | código/prueba: `ux.spec.ts:238` espera el color de cabecera oscura anterior a D2 (T3); no se ajustó |
+| 2026-12-23 | a04877a + T6 sin commit | local: Windows 11 | `pixi run npx playwright test zz-capturas-e28` | 4 | 4 | 0 | 0 | log local temporal (no versionado) | spec temporal de capturas del visor, no versionado |
+| 2026-12-23 | T6 sin commit, capturas ajustadas | local: Windows 11 | `pixi run e2e-gestion` | 97 | 97 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-23 | c697e8f | local: Windows 11 | `pixi run e2e-gestion` | 107 | 105 | 2 | 0 | log local temporal (no versionado) | código/prueba: capturas 1024×800 (prueba nueva), axe `target-size` en Resumen por la línea de marco fija sobre un enlace |
+| 2026-12-23 | c697e8f | local: Windows 11 | `pixi run npx playwright test -c playwright.gestion.config.ts zz-diag (2 corridas)` | 2 | 2 | 0 | 0 | log local temporal (no versionado) | diagnóstico con spec temporal, no versionado |
+| 2026-12-23 | c697e8f | local: Windows 11 | `pixi run e2e-visor` | 460 | 460 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-23 | c697e8f | local: Windows 11 | `pixi run npx playwright test zz-medidas-e28` | 1 | 1 | 0 | 0 | log local temporal (no versionado) | medición con spec temporal, no versionado |
+| 2026-12-23 | dee1689 + F1 sin commit | local: Windows 11 | `pixi run e2e-gestion` | 117 | 117 | 0 | 0 | log local temporal (no versionado) | verde; luego e0b3e4e; local, contexto (no es gate) |
+| 2026-12-23 | 5e6a151 | local: Windows 11 | `pixi run e2e-gestion` | 117 | 117 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-23 | 5e6a151 | local: Windows 11 | `pixi run e2e-visor` | 460 | 460 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-23 | 5e6a151 | local: Windows 11 | `pixi run e2e` | 9 | 2 | 0 | 0 | log local temporal (no versionado) | verde, 7 omitidas; local, contexto (no es gate) |
+| 2026-12-23 | f22bae5 | local: Windows 11 | `pixi run e2e-gestion` | 117 | 117 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-23 | 1debb61 + variante A sin commit | local: Windows 11 | `pixi run e2e-gestion` | 128 | 125 | 3 | 0 | log local temporal (no versionado) | código/prueba: T9-3 360 (ancho del cajetín), recorrido con Tab (anillo del activo) y categorías sobre el panel; corregido según ficha de Opus |
+| 2026-12-23 | 1debb61 | local: Windows 11 | `pixi run npx playwright test -c playwright.gestion.config.ts zz-variantes (2 specs temporales)` | 2 | 2 | 0 | 0 | log local temporal (no versionado) | capturas de variantes, specs no versionados |
+| 2026-12-23 | 7203307 | local: Windows 11 | `pixi run e2e-gestion` | 132 | 132 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-23 | 7203307 | local: Windows 11 | `pixi run e2e-visor` | 461 | 461 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-23 | 7203307 | local: Windows 11 | `pixi run e2e` | 9 | 2 | 0 | 0 | log local temporal (no versionado) | verde, 7 omitidas; local, contexto (no es gate) |
 
 Notas del registro:
 - «Omitidas» = 0 porque el reporte de Playwright de cada job no muestra línea de omitidas; «Total» = pasadas + fallidas [H, derivado del log].

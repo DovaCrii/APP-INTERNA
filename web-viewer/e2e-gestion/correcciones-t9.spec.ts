@@ -105,18 +105,25 @@ test("T9-3 360: Georreferencia y Procedencia ocupan todo el ancho del cajetín; 
   for (const c of m.celdas.filter((c) => !c.estado)) expect(c.w, c.et!).toBeLessThan(m.ancho * 0.6);
   const d = await desborde(page);
   expect(d.scrollWidth).toBeLessThanOrEqual(d.innerWidth);
+  // control negativo: con borde en los cuatro lados del cajetín, las celdas a todo el ancho ya no coinciden
+  await page.addStyleTag({ content: ".cajetin { border: 1px solid !important; }" });
+  const dif = await page.evaluate(() => {
+    const c = document.querySelector(".cajetin")!;
+    return c.getBoundingClientRect().width - c.querySelector(".celda--estado")!.getBoundingClientRect().width;
+  });
+  expect(dif).toBeGreaterThan(1);
 });
 
 // --- T9-4 y T9-5: sin aside; «Qué no demuestra» visible ------------------------------------------------------------
-test("T9-4 1280: la tabla de control mide al menos 1240 px (sin columna lateral)", async ({ page }) => {
+test("T9-4 1280: la tabla de control mide al menos 1024 px (solo la barra lateral de navegación)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await entrar(page, `${ORIGEN}?pestana=control`);
   const w = await page.locator(".tabla-region").first().evaluate((e) => e.getBoundingClientRect().width);
-  expect(w).toBeGreaterThanOrEqual(1240);
+  expect(w).toBeGreaterThanOrEqual(1024);
   expect(await page.locator("aside").count()).toBe(0);
-  // control negativo: con una columna lateral de 20rem (la rejilla anterior) la tabla mediría menos de 1240
+  // control negativo: con una columna lateral de 20rem (la rejilla anterior) la tabla mediría menos de 1024
   await page.addStyleTag({ content: ".cuerpo { display: grid !important; grid-template-columns: minmax(0, 1fr) 20rem !important; }" });
-  expect(await page.locator(".tabla-region").first().evaluate((e) => e.getBoundingClientRect().width)).toBeLessThan(1240);
+  expect(await page.locator(".tabla-region").first().evaluate((e) => e.getBoundingClientRect().width)).toBeLessThan(1024);
 });
 
 for (const ancho of ANCHOS) {

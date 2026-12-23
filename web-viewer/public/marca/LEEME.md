@@ -1,6 +1,6 @@
 # Marca: Levantamiento Digital · LAB (íconos)
 
-Copia byte a byte de dos archivos del kit de marca interno (`D:\I+D\_marca\levantamiento_digital\svg\`), copiados el 2026-12-10.
+Copia byte a byte de dos archivos del kit de marca interno (`levantamiento_digital/svg/`), copiados el 2026-12-10.
 Solo estos dos archivos: el repositorio es público y no incluye nada más del kit (sellos, PNG, firma de correo, script generador).
 
 | Archivo | SHA-256 |
@@ -11,9 +11,9 @@ Solo estos dos archivos: el repositorio es público y no incluye nada más del k
 Los SVG llevan `xmlns="http://www.w3.org/2000/svg"`: es un espacio de nombres, no una petición de red.
 
 ## Reglas de uso (de `README_USO.md` del kit)
-- **Claro u oscuro:** versión **claro** sobre fondos claros; versión **oscuro** sobre fondos oscuros. En el visor: favicon claro; cabecera (siempre azul oscuro en ambos temas) con el ícono oscuro.
+- **Claro u oscuro:** versión **claro** sobre fondos claros; versión **oscuro** sobre fondos oscuros. En el visor: favicon claro; cabecera (siempre azul oscuro en ambos temas) con el ícono oscuro. La cabecera de gestión también usa el ícono oscuro.
 - **Tamaño mínimo:** el sello completo 120 px; bajo eso se usa el **ícono** (aquí 28 px).
 - **Espacio libre:** alrededor, al menos el alto de la banda del nombre.
 - **No deformar ni cambiar los colores** (Blue Marble: océano #0B3D6E / #0B2F57, azul #1F6FA8, atmósfera #58B7E6 / #EAF4FB, tierra #2A9D8F). Sin sombras ni efectos.
 - El sello no reemplaza el logo de la empresa ni el rótulo de las láminas.
-- Tipografía de marca: Space Grotesk Bold (OFL-1.1), autoalojada vía `@fontsource/space-grotesk`.
+- En la aplicación, el nombre va en IBM Plex Sans 600 (OFL-1.1, ADR 0046). El kit original usa Space Grotesk Bold, que aquí ya no se distribuye.

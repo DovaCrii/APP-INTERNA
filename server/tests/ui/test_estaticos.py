@@ -17,7 +17,7 @@ sync = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(sync)
 
 REQUIERE_NODE_MODULES = pytest.mark.skipif(
-    not (sync.NODE_MODULES / "@fontsource" / "inter").is_dir(),
+    not (sync.NODE_MODULES / "@fontsource" / "ibm-plex-sans").is_dir(),
     reason="falta web-viewer/node_modules (pixi run npm-ci)",
 )
 
@@ -50,6 +50,7 @@ def _falso_node_modules(raiz: Path) -> Path:
         f = raiz / "@fontsource" / paquete / "files" / sync.nombre_fuente(paquete, peso)
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_bytes(b"wOF2-sintetico")
+        (f.parent.parent / "LICENSE").write_text(f"OFL sintetica {paquete}", encoding="utf-8")
     base = raiz / "@tabler" / "icons" / "icons" / "outline"
     base.mkdir(parents=True)
     for n in sync.ICONOS:
@@ -72,8 +73,51 @@ def test_fuentes_y_sprite_con_origen_sintetico(tmp_path):
     texto = sprite.read_text(encoding="utf-8")
     nombres = (*sync.ICONOS, *sync.ICONOS_PROPIOS)
     assert re.findall(r'<symbol id="([^"]+)"', texto) == list(nombres)
-    assert len(sync.ICONOS) == 3 and len(sync.ICONOS_PROPIOS) == 4
-    assert len(set(nombres)) == 7
+    assert len(sync.ICONOS) == 12 and len(sync.ICONOS_PROPIOS) == 4
+    assert len(set(nombres)) == 16
+
+
+def _trazos_repetidos(sprite: str, nombres: tuple[str, ...]) -> set[str]:
+    """Atributos `d` que aparecen en más de un ícono de `nombres`."""
+    vistos, repetidos = set(), set()
+    for nombre, cuerpo in re.findall(r'<symbol id="([^"]+)"[^>]*>(.*?)</symbol>', sprite, re.S):
+        if nombre not in nombres:
+            continue
+        trazos = set(re.findall(r'\sd="([^"]+)"', cuerpo)) - {"M0 0h24v24H0z"}
+        repetidos |= trazos & vistos
+        vistos |= trazos
+    return repetidos
+
+
+def test_control_negativo_un_trazo_repetido_entre_dos_iconos_se_detecta():
+    sprite = '<symbol id="a"><path d="M1 1"/></symbol><symbol id="b"><path d="M1 1"/></symbol>'
+    assert _trazos_repetidos(sprite, ("a", "b")) == {"M1 1"}
+
+
+@REQUIERE_NODE_MODULES
+def test_los_iconos_de_navegacion_no_repiten_trazo(tmp_path):
+    texto = sync.construir_sprite(tmp_path).read_text(encoding="utf-8")
+    assert all(f'<symbol id="{n}"' in texto for n in sync.ICONOS_NAV)
+    assert _trazos_repetidos(texto, sync.ICONOS_NAV) == set()
+
+
+def test_licencias_y_marca_se_copian(tmp_path):
+    nm = _falso_node_modules(tmp_path / "nm")
+    destino = tmp_path / "ui"
+    sync.copiar_licencias(destino, nm)
+    sync.copiar_marca(destino)
+    assert sorted(p.name for p in (destino / "licencias").iterdir()) == [
+        "ibm-plex-mono-LICENSE.txt",
+        "ibm-plex-sans-LICENSE.txt",
+    ]
+    assert sorted(p.name for p in (destino / "marca").iterdir()) == sorted(sync.MARCA)
+
+
+def test_control_negativo_sin_license_la_sincronizacion_falla(tmp_path):
+    nm = _falso_node_modules(tmp_path / "nm")
+    (nm / "@fontsource" / "ibm-plex-sans" / "LICENSE").unlink()
+    with pytest.raises(sync.FaltaEntrada, match="LICENSE"):
+        sync.sincronizar(tmp_path / "ui", node_modules=nm)
 
 
 def test_falta_un_icono_es_un_error(tmp_path):
@@ -101,13 +145,16 @@ def test_los_iconos_propios_no_traen_color_ni_relleno():
 
 
 @REQUIERE_NODE_MODULES
-def test_sincronizar_real_deja_los_seis_estaticos(tmp_path):
+def test_sincronizar_real_deja_los_estaticos(tmp_path):
     huellas = sync.sincronizar(tmp_path)
     assert set(huellas) == {
         "tokens.css",
         "iconos.svg",
         *(f"fonts/{sync.nombre_fuente(p, w)}" for p, w in sync.FUENTES),
+        *(f"licencias/{sync.nombre_licencia(p)}" for p, _ in sync.FUENTES),
+        *(f"marca/{n}" for n in sync.MARCA),
     }
+    assert len(sync.FUENTES) == 5
     assert huellas["tokens.css"] == sync.sha256(sync.TOKENS)
 
 

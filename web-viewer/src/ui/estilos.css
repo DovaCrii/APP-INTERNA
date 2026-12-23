@@ -2,7 +2,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { height: 100%; }
-/* v3 T-t1: html sin font-size (raíz 16 px o la del usuario); la escala vive en tokens (rem). Solo pesos 400/600 (Inter) y 700 (Space Grotesk, marca): sin síntesis, sin cursiva ni versalitas. */
+/* v3 T-t1: html sin font-size (raíz 16 px o la del usuario); la escala vive en tokens (rem). Solo pesos 400/600 (IBM Plex Sans, también en la marca): sin síntesis, sin cursiva ni versalitas. */
 body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: var(--fs-13)/var(--lh-ui) var(--font-ui); font-synthesis: none; }
 b, strong, th, h1, h2, h3, h4 { font-weight: 600; }
 em, i, cite, dfn, var, address { font-style: normal; }
@@ -139,7 +139,7 @@ button.riel-tab:hover { background: var(--hover-bg); }
 #riel-der button.riel-tab[aria-current="true"] { background: var(--surface); border-left: 3px solid var(--tab-activa); }
 button.cerrar-hoja { display: none; flex: none; align-items: center; gap: var(--esp-2); }
 #app[data-modo-ancho="hojas"] button.cerrar-hoja { display: inline-flex; }
-.marca { font-family: var(--font-marca); font-weight: 700; font-size: inherit; line-height: inherit; margin: 0; }
+.marca { font-family: var(--font-marca); font-weight: 600; font-size: inherit; line-height: inherit; margin: 0; }
 .logo { display: block; flex: none; }
 h2 { font-size: var(--fs-13); margin: var(--esp-3) 0 var(--esp-2); }
 

@@ -1,11 +1,14 @@
 /*
   Mejoras opcionales de las pantallas de gestión (ADR 0035). Sin JavaScript todo se lee y se filtra igual:
-  esto solo agrega tema, densidad y «Copiar». Mismas claves de localStorage que el visor (web-viewer/src/ui/tema.ts y densidad.ts).
+  esto solo agrega tema, densidad, «Copiar» y el plegado y panel de la barra lateral. Mismas claves de localStorage que el visor (web-viewer/src/ui/tema.ts y densidad.ts).
 */
 (function () {
   "use strict";
   var CLAVE_TEMA = "jej.tema";
   var CLAVE_DENSIDAD = "jej.densidad";
+  var CLAVE_MENU = "jej.menu/1"; // barra lateral: "plegado" o "desplegado"
+  var ANGOSTO = "(max-width: 59.99rem)"; // la barra pasa a un panel modal
+  var INTERMEDIO = "(min-width: 60rem) and (max-width: 79.99rem)"; // parte plegada si no hay preferencia
   var TEMAS = ["auto", "claro", "oscuro"];
   var raiz = document.documentElement;
 
@@ -40,6 +43,63 @@
   var densidadActual = leer(CLAVE_DENSIDAD) === "comoda" ? "comoda" : "compacta";
   aplicarTema(temaActual);
   aplicarDensidad(densidadActual);
+  var menuGuardado = leer(CLAVE_MENU);
+  raiz.dataset.menu =
+    menuGuardado === "plegado" || menuGuardado === "desplegado" ? menuGuardado : window.matchMedia(INTERMEDIO).matches ? "plegado" : "desplegado";
+  if (window.HTMLDialogElement) raiz.dataset.js = ""; // el CSS oculta la barra apilada antes de moverla al panel
+
+  function iniciarBarra() {
+    var barra = document.getElementById("barra-lateral");
+    if (!barra) return;
+    var bPlegar = barra.querySelector(".barra-lateral__plegar");
+    if (bPlegar) {
+      var pintar = function () {
+        var plegado = raiz.dataset.menu === "plegado";
+        var accion = plegado ? "Desplegar" : "Plegar";
+        bPlegar.setAttribute("aria-expanded", String(!plegado));
+        bPlegar.setAttribute("aria-label", accion + " menú");
+        bPlegar.querySelector(".barra-lateral__accion").textContent = accion;
+      };
+      bPlegar.hidden = false;
+      bPlegar.addEventListener("click", function () {
+        raiz.dataset.menu = raiz.dataset.menu === "plegado" ? "desplegado" : "plegado";
+        guardar(CLAVE_MENU, raiz.dataset.menu);
+        pintar();
+      });
+      pintar();
+    }
+
+    var dialogo = document.getElementById("menu-dialogo");
+    var bMenu = document.getElementById("boton-menu");
+    if (!dialogo || !bMenu || !window.HTMLDialogElement) return;
+    var sitio = barra.parentNode;
+    var angosto = window.matchMedia(ANGOSTO);
+    var colocar = function () {
+      if (angosto.matches) {
+        dialogo.appendChild(barra);
+      } else {
+        if (dialogo.open) dialogo.close();
+        sitio.insertBefore(barra, sitio.firstChild);
+      }
+      bMenu.hidden = !angosto.matches;
+    };
+    bMenu.addEventListener("click", function () {
+      dialogo.showModal();
+      bMenu.setAttribute("aria-expanded", "true");
+    });
+    dialogo.addEventListener("close", function () {
+      bMenu.setAttribute("aria-expanded", "false");
+      if (!bMenu.hidden) bMenu.focus();
+    });
+    dialogo.addEventListener("click", function (e) {
+      if (e.target === dialogo) dialogo.close(); // clic en el fondo
+    });
+    barra.querySelector(".barra-lateral__cerrar").addEventListener("click", function () {
+      dialogo.close();
+    });
+    angosto.addEventListener("change", colocar);
+    colocar();
+  }
 
   function etiquetaTema(t) {
     return "Tema: " + (t === "auto" ? "automático" : t);
@@ -49,6 +109,7 @@
   }
 
   function iniciar() {
+    iniciarBarra();
     var bTema = document.getElementById("boton-tema");
     if (bTema) {
       bTema.hidden = false;

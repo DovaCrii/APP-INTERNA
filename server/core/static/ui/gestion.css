@@ -6,32 +6,39 @@
 */
 
 @font-face {
-  font-family: "Inter";
+  font-family: "IBM Plex Sans";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("fonts/inter-latin-400-normal.woff2") format("woff2");
+  src: url("fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2");
 }
 @font-face {
-  font-family: "Inter";
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/ibm-plex-sans-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans";
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url("fonts/inter-latin-600-normal.woff2") format("woff2");
+  src: url("fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2");
 }
 @font-face {
-  font-family: "Space Grotesk";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("fonts/space-grotesk-latin-700-normal.woff2") format("woff2");
-}
-@font-face {
-  font-family: "JetBrains Mono";
+  font-family: "IBM Plex Mono";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2");
+  src: url("fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
 }
 
 :root {
@@ -40,6 +47,42 @@
   --w-prosa: 72ch;
   --w-franja: 6px;
   --w-celda: 12rem;
+}
+
+/* variante A «chasis tinta» (ADR 0046, enmienda 2026-12-23): gestión cambia las superficies; los valores viven en tokens.css */
+:root:root:root {
+  --bg: var(--gestion-bg);
+  --surface: var(--gestion-surface);
+  --surface-2: var(--gestion-surface-2);
+  --zebra: var(--gestion-zebra);
+  --surface-3: var(--gestion-surface-3);
+  --hover-bg: var(--gestion-hover-bg);
+  --divisor: var(--gestion-divisor);
+  --border-panel: var(--gestion-border-panel);
+  --text-muted: var(--gestion-text-muted);
+}
+/* zonas oscuras en ambos temas */
+.barra-lateral,
+.menu-dialogo,
+.pie-marco {
+  --surface-3: var(--gestion-chasis);
+  --text: var(--gestion-chasis-text);
+  --text-muted: var(--gestion-chasis-text-muted);
+  --divisor: var(--gestion-chasis-divisor);
+  --hover-bg: var(--gestion-chasis-divisor);
+  --border-panel: var(--gestion-chasis-border);
+  --primary: var(--gestion-chasis-primary);
+  --aviso-fg: var(--gestion-chasis-aviso);
+  --ok-fg: var(--gestion-chasis-ok);
+  --focus: var(--gestion-chasis-focus);
+  --focus-halo: var(--gestion-chasis);
+}
+/* cabecera de tabla */
+thead {
+  --surface-3: var(--gestion-thead);
+  --text: var(--gestion-thead-text);
+  --text-muted: var(--gestion-thead-text);
+  color: var(--text);
 }
 
 *,
@@ -77,7 +120,7 @@ h3 {
   line-height: var(--lh-ui);
 }
 h1 {
-  font-size: var(--fs-20);
+  font-size: var(--fs-22);
 }
 h2 {
   font-size: var(--fs-16);
@@ -104,7 +147,7 @@ a:hover {
 
 .mono {
   font-family: var(--font-mono);
-  font-size: var(--fs-13);
+  font-size: var(--fs-mono);
   font-weight: 400;
   overflow-wrap: anywhere;
 }
@@ -113,6 +156,8 @@ a:hover {
   overflow-wrap: normal;
 }
 .num {
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
   text-align: right;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -169,43 +214,58 @@ main:focus {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--esp-2) var(--esp-5);
-  min-block-size: var(--h-titulo);
-  padding: var(--esp-2) var(--esp-5);
+  min-block-size: var(--h-cabecera);
+  padding: 0 var(--esp-4);
   background: var(--header);
   color: var(--on-header);
+  border-block-end: 1px solid var(--border-panel);
 }
 .cabecera .marca {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-3);
   font-family: var(--font-marca);
-  font-weight: 700;
-  font-size: var(--fs-16);
+  font-weight: 600;
+  font-size: var(--fs-14);
   color: var(--on-header);
   text-decoration: none;
+  white-space: nowrap;
 }
 .cabecera .espacio {
   flex: 1 1 auto;
 }
-.cabecera .usuario {
-  font-size: var(--fs-13);
-  color: var(--on-header-muted);
-}
-.cabecera button {
-  min-block-size: var(--objetivo-min);
-  padding: 0 var(--esp-3);
-  font: inherit;
-  font-size: var(--fs-13);
-  color: var(--on-header);
-  background: transparent;
-  border: 1px solid var(--on-header-muted);
-  border-radius: var(--radio-2);
-  cursor: pointer;
-}
-.cabecera button:hover {
-  background: var(--header);
-  border-color: var(--on-header);
-}
 .cabecera :focus-visible {
   outline-color: var(--on-header);
   box-shadow: 0 0 0 4px var(--header);
+}
+.menu-usuario {
+  position: relative;
+  font-size: var(--fs-13);
+}
+.menu-usuario > summary {
+  display: list-item;
+  min-block-size: var(--objetivo-min);
+  padding: var(--esp-1) var(--esp-2);
+  color: var(--on-header-muted);
+  cursor: pointer;
+}
+.menu-usuario__panel {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: calc(100% + var(--esp-2));
+  z-index: 3;
+  display: grid;
+  gap: var(--esp-2);
+  padding: var(--esp-3);
+  white-space: nowrap;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radio-2);
+}
+.cabecera .menu-usuario__panel :focus-visible {
+  outline-color: var(--focus);
+  box-shadow: 0 0 0 4px var(--focus-halo);
 }
 
 /* ---- página ---- */
@@ -225,15 +285,18 @@ main {
   display: flex;
   flex-wrap: wrap;
   gap: var(--esp-2);
-  font-size: var(--fs-12);
-  color: var(--text-muted);
+  font-size: var(--fs-13);
+  color: var(--on-header-muted);
 }
 .migas li + li::before {
   content: "/";
   margin-inline-end: var(--esp-2);
+  color: var(--on-header-muted);
+  font-weight: 400;
 }
 .migas [aria-current="page"] {
-  color: var(--text);
+  color: var(--on-header);
+  font-weight: 500;
 }
 
 .encabezado {
@@ -427,7 +490,10 @@ button:disabled:hover {
   margin: 0;
   border-block-start: 1px solid var(--border-strong);
   border-inline-start: 1px solid var(--border-strong);
+  outline: 1px solid var(--border-strong);
+  outline-offset: -1px;
   background: var(--surface);
+  box-shadow: var(--elev-panel);
 }
 .cajetin > div {
   display: grid;
@@ -435,8 +501,8 @@ button:disabled:hover {
   gap: var(--esp-1);
   min-inline-size: 0;
   padding: var(--esp-3) var(--esp-4);
-  border-inline-end: 1px solid var(--border-strong);
-  border-block-end: 1px solid var(--border-strong);
+  border-inline-end: 1px solid var(--divisor);
+  border-block-end: 1px solid var(--divisor);
 }
 .cajetin > div.no-verificado {
   padding-inline-start: var(--esp-3);
@@ -472,7 +538,7 @@ button:disabled:hover {
 }
 .secciones a[aria-current="page"] {
   font-weight: 600;
-  background: var(--sel-bg);
+  background: var(--surface);
   border-block-end-color: var(--tab-activa);
 }
 
@@ -481,6 +547,331 @@ button:disabled:hover {
   font-size: var(--fs-12);
   font-weight: 400;
   color: var(--text-muted);
+}
+
+/* ---- barra lateral (encargo 28, S2): la zona es `--surface-3`; la página actual es un panel con barra de acento ---- */
+.app-cuerpo {
+  flex: 1 1 auto;
+  display: flex;
+  min-inline-size: 0;
+}
+.barra-lateral {
+  flex: 0 0 var(--w-menu-proy);
+  inline-size: var(--w-menu-proy);
+  min-inline-size: 0;
+  background: var(--surface-3);
+  color: var(--text);
+  border-inline-end: 1px solid var(--border-panel);
+  line-height: 1.25rem;
+  font-weight: 500;
+}
+.barra-lateral__interior {
+  position: sticky;
+  inset-block-start: 0;
+  display: flex;
+  flex-direction: column;
+  max-block-size: 100vh;
+  padding: var(--esp-3);
+}
+.barra-lateral__lista {
+  flex: 0 1 auto;
+  min-block-size: 0;
+  overflow: auto;
+}
+.barra-lateral__pie,
+.barra-lateral__cerrar {
+  display: none;
+}
+.barra-lateral:has(.barra-lateral__secciones) .barra-lateral__pie {
+  display: block;
+  margin-block-start: var(--esp-3);
+  padding-block-start: var(--esp-3);
+  border-block-start: 1px solid var(--border-panel);
+}
+.barra-lateral button {
+  inline-size: 100%;
+  min-block-size: 2.25rem;
+  justify-content: flex-start;
+  gap: var(--esp-3);
+  padding: var(--esp-2) var(--esp-3);
+  border: 0;
+  background: transparent;
+  font-size: var(--fs-14);
+  font-weight: 500;
+}
+.barra-lateral button:hover {
+  background: var(--divisor);
+}
+.barra-lateral button[hidden] {
+  display: none;
+}
+.barra-lateral__plegar span {
+  display: inline-flex;
+}
+.barra-lateral__plegar .al-desplegar {
+  display: none;
+}
+@media (pointer: coarse) {
+  .barra-lateral a,
+  .barra-lateral button {
+    min-block-size: 2.75rem;
+  }
+}
+/* plegada (72 px): solo si hay secciones con enlace; el rótulo sigue visible bajo cada ícono (12 px, única excepción) */
+@media (min-width: 60rem) {
+  :root[data-menu="plegado"] .barra-lateral:has(.barra-lateral__secciones) {
+    flex-basis: var(--w-menu-riel);
+    inline-size: var(--w-menu-riel);
+  }
+  :root[data-menu="plegado"] .barra-lateral:has(.barra-lateral__secciones) .barra-lateral__interior {
+    padding: var(--esp-2) var(--esp-1);
+  }
+  :root[data-menu="plegado"] .barra-lateral:has(.barra-lateral__secciones) .barra-lateral__proyecto,
+  :root[data-menu="plegado"] .barra-lateral:has(.barra-lateral__secciones) .barra-lateral__levantamientos,
+  :root[data-menu="plegado"] .barra-lateral:has(.barra-lateral__secciones) .al-plegar {
+    display: none;
+  }
+  :root[data-menu="plegado"] .barra-lateral:has(.barra-lateral__secciones) .al-desplegar {
+    display: inline-flex;
+  }
+  :root[data-menu="plegado"] .barra-lateral:has(.barra-lateral__secciones) a,
+  :root[data-menu="plegado"] .barra-lateral:has(.barra-lateral__secciones) button:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--esp-1);
+    min-block-size: 3.25rem;
+    padding: var(--esp-2) 0;
+    font-size: var(--fs-12);
+    line-height: 1rem;
+    text-align: center;
+  }
+  :root[data-menu="plegado"] .barra-lateral:has(.barra-lateral__secciones) .barra-lateral__cerrar {
+    display: none;
+  }
+}
+/* bajo 60rem la misma barra va dentro de un panel modal */
+.menu-dialogo {
+  position: fixed;
+  inset-block: 0;
+  inset-inline: 0 auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-inline-end: 1px solid var(--border-strong);
+  block-size: 100%;
+  max-block-size: 100%;
+  inline-size: min(20rem, 85vw);
+  max-inline-size: none;
+  background: var(--surface-3);
+  color: var(--text);
+}
+.menu-dialogo::backdrop {
+  background: var(--velo);
+}
+.menu-dialogo .barra-lateral {
+  inline-size: 100%;
+  block-size: 100%;
+  border: 0;
+}
+.menu-dialogo .barra-lateral__interior {
+  position: static;
+  block-size: 100%;
+  max-block-size: 100%;
+}
+.menu-dialogo .barra-lateral__lista {
+  flex: 1 1 auto;
+  margin-block-start: var(--esp-3);
+  padding-block-start: var(--esp-3);
+  border-block-start: 1px solid var(--border-panel);
+}
+.menu-dialogo .barra-lateral__cerrar {
+  display: flex;
+}
+.menu-dialogo .barra-lateral__pie {
+  display: none;
+}
+.cabecera .boton-menu {
+  display: none;
+}
+.barra-lateral__grupo {
+  margin-block-start: var(--esp-5);
+  padding-block-start: var(--esp-3);
+  border-block-start: 1px solid var(--border-panel);
+}
+.barra-lateral ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.barra-lateral p {
+  margin: 0;
+}
+.barra-lateral a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  min-block-size: 2.25rem;
+  padding: var(--esp-2) var(--esp-3);
+  border-radius: var(--radio-2);
+  color: var(--text);
+  text-decoration: none;
+}
+.barra-lateral__filas a {
+  display: block;
+}
+.barra-lateral__filas li + li {
+  margin-block-start: var(--esp-1);
+}
+.barra-lateral a:hover {
+  background: var(--divisor);
+}
+.barra-lateral :focus-visible {
+  outline-offset: -2px;
+}
+.barra-lateral [aria-current="page"] {
+  --surface: var(--gestion-activo-surface);
+  --text: var(--gestion-activo-text);
+  --text-muted: var(--gestion-activo-text-muted);
+  --divisor: var(--gestion-activo-divisor);
+  --primary: var(--gestion-activo-primary);
+  --focus: var(--gestion-activo-focus);
+  background: var(--surface);
+  color: var(--text);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  font-weight: 600;
+}
+.barra-lateral [aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block: 0;
+  inline-size: 3px;
+  background: var(--gestion-acento);
+}
+.barra-lateral [aria-current="page"]:focus-visible::before {
+  inset-block: 2px;
+  inset-inline-start: 2px; /* la barra de acento no tapa el anillo */
+}
+.barra-lateral .ramo {
+  font-weight: 600;
+}
+.barra-lateral .ramo .ico {
+  color: var(--primary);
+}
+.barra-lateral .ico {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  stroke-width: 1.75;
+}
+.barra-lateral__proyecto {
+  display: grid;
+  gap: var(--esp-1);
+  padding: var(--esp-2) var(--esp-3);
+  overflow-wrap: anywhere;
+}
+.barra-lateral__proyecto strong,
+.barra-lateral__rotulo strong {
+  font-weight: 600;
+}
+.barra-lateral__rotulo {
+  padding-inline: var(--esp-3);
+  font-size: var(--fs-13);
+}
+.barra-lateral__proyecto .barra-lateral__rotulo {
+  padding-inline: 0;
+  color: var(--text-muted);
+}
+.barra-lateral__sub {
+  display: block;
+  font-size: var(--fs-13);
+  line-height: 1.125rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.barra-lateral p.barra-lateral__sub {
+  padding: var(--esp-2) var(--esp-3);
+}
+.barra-lateral__estado {
+  display: flex;
+  gap: var(--esp-2);
+  padding: var(--esp-3) var(--esp-3) var(--esp-2);
+  font-size: var(--fs-13);
+  line-height: 1.125rem;
+}
+.barra-lateral__estado .ico {
+  inline-size: var(--icono-s);
+  block-size: var(--icono-s);
+  color: var(--aviso-fg);
+}
+.barra-lateral__estado--validada .ico {
+  color: var(--ok-fg);
+}
+.barra-lateral__nombre {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* ---- línea de marco (encargo 28, T5): 28 px; la posición fija la da `.pie-marco`, para reutilizar el parcial ---- */
+.pie-marco {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 2;
+  background: var(--surface-3);
+  color: var(--text);
+  border-block-start: 1px solid var(--border-strong);
+}
+:root:has(.pie-marco) {
+  /* cubre la línea de marco en dos filas, más el anillo de foco */
+  scroll-padding-block-end: calc(var(--h-marco) + 2rem);
+}
+:root:has(.pie-marco) .barra-lateral__interior {
+  max-block-size: calc(100vh - var(--h-marco));
+}
+.linea-marco {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  min-block-size: var(--h-marco);
+  list-style: none;
+  font-size: var(--fs-12);
+  line-height: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.linea-marco li {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  padding: 0 var(--esp-4);
+  border-inline-end: 1px solid var(--divisor);
+}
+.linea-marco .mono {
+  font-size: var(--fs-12);
+}
+.linea-marco .linea-marco__georref {
+  margin-inline-start: auto;
+  border-inline-end: 0;
+  font-weight: 600;
+}
+.linea-marco a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  min-block-size: var(--objetivo-min);
+  color: var(--text);
+}
+.linea-marco__georref--correcto .ico {
+  color: var(--ok-fg);
+}
+.linea-marco__georref--advertencia .ico {
+  color: var(--aviso-fg);
 }
 
 /* ---- cuerpo: una sola columna (la ficha técnica se eliminó: duplicaba el cajetín) ---- */
@@ -502,8 +893,19 @@ button:disabled:hover {
   align-items: baseline;
   justify-content: space-between;
   gap: var(--esp-2) var(--esp-5);
-  padding-block-end: var(--esp-2);
-  border-block-end: 1px solid var(--divisor);
+  padding: var(--esp-2) var(--esp-3);
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+}
+.seccion > header + .tabla-region {
+  margin-block-start: 0;
+  border-block-start: 0;
+}
+.seccion > header + .lista-datos {
+  padding: var(--esp-3);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-block-start: 0;
 }
 .herramientas {
   display: flex;
@@ -550,7 +952,7 @@ button:disabled:hover {
   min-inline-size: 0;
   padding: var(--esp-4);
   background-color: var(--surface);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-panel);
   border-radius: var(--radio-2);
 }
 .cifras > .lista-datos--fuente > div:first-child {
@@ -564,6 +966,11 @@ button:disabled:hover {
   font-weight: 600;
   text-align: left;
 }
+/* sin máximo: «sin dato» no lleva el tamaño de una cifra (pendiente de E27) */
+.cifras > .lista-datos--fuente dd.num .sin-dato {
+  font-size: var(--fs-14);
+  font-weight: 400;
+}
 .cifras > .lista-datos--fuente dd.muted {
   font-size: var(--fs-12);
 }
@@ -575,6 +982,7 @@ button:disabled:hover {
   max-inline-size: 100%;
   border: 1px solid var(--border-strong);
   background: var(--surface);
+  box-shadow: var(--elev-panel);
 }
 .tabla-region--una-linea .estado {
   flex-wrap: nowrap;
@@ -611,6 +1019,7 @@ thead th {
   background: var(--surface-3);
   font-weight: 600;
   white-space: nowrap;
+  color: var(--text-muted);
 }
 th.num,
 td.num {
@@ -630,6 +1039,7 @@ tbody tr:nth-child(even) .col-id {
 thead th.col-id {
   z-index: 2;
   background: var(--surface-3);
+  font-weight: 600;
 }
 td.col-id,
 th.col-id {
@@ -688,12 +1098,72 @@ th .mono {
 .error-pagina .titulo {
   font-weight: 600;
 }
+.vacio,
+.error-pagina {
+  border-color: var(--border-panel);
+  box-shadow: var(--elev-panel);
+}
 .aviso {
   border-color: var(--aviso-fg);
 }
 
 /* ---- pantallas angostas ---- */
-@media (min-width: 60rem) {
+/* bajo 60rem: sin JS la barra queda apilada; con JS pasa al panel modal de «Menú» */
+@media (max-width: 59.99rem) {
+  .app-cuerpo {
+    flex-direction: column;
+  }
+  .barra-lateral__interior {
+    position: static;
+    max-block-size: none;
+  }
+  .barra-lateral__pie,
+  .barra-lateral:has(.barra-lateral__secciones) .barra-lateral__pie {
+    display: none;
+  }
+  :root[data-js] .app-cuerpo > .barra-lateral {
+    display: none;
+  }
+  /* cabecera angosta en dos filas: migas y usuario comparten la segunda */
+  .cabecera {
+    padding-block: var(--esp-2);
+    gap: var(--esp-2) var(--esp-3);
+  }
+  .cabecera .espacio {
+    display: none;
+  }
+  .cabecera .menu-usuario {
+    margin-inline-start: auto;
+  }
+  .cabecera .boton-menu:not([hidden]) {
+    display: inline-flex;
+    background: transparent;
+    color: var(--on-header);
+    border-color: var(--on-header-muted);
+  }
+  .barra-lateral {
+    flex: none;
+    inline-size: 100%;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--border-panel);
+  }
+}
+/* línea de marco angosta: varias líneas y el estado primero */
+@media (max-width: 40rem) {
+  :root:has(.pie-marco) {
+    scroll-padding-block-end: 7rem;
+  }
+  .linea-marco li {
+    border-inline-end: 0;
+  }
+  .linea-marco .linea-marco__georref {
+    order: -1;
+    flex-basis: 100%;
+    margin-inline-start: 0;
+  }
+}
+/* 73rem = 60 de página + 13 de barra lateral (C4) */
+@media (min-width: 73rem) {
   .cajetin {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
@@ -761,6 +1231,15 @@ th .mono {
     color: GrayText;
     border-color: GrayText;
   }
+  .barra-lateral [aria-current="page"] {
+    border: 1px solid Highlight;
+  }
+  .barra-lateral [aria-current="page"]::before {
+    background: Highlight;
+  }
+  .menu-dialogo {
+    border-inline-end: 1px solid CanvasText;
+  }
   .secciones a {
     border-block-end-color: Canvas; /* el borde transparente se fuerza a un color del sistema: solo la activa se subraya */
   }
@@ -773,5 +1252,12 @@ th .mono {
   .cajetin > div,
   .cifras > .lista-datos--fuente > div {
     border-color: CanvasText;
+  }
+  .cajetin {
+    outline-color: CanvasText;
+  }
+  .barra-lateral .ico,
+  .linea-marco .ico {
+    color: CanvasText;
   }
 }

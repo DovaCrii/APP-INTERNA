@@ -12,6 +12,8 @@ from __future__ import annotations
 from accounts.models import User
 from core import formato
 from core.formato import SIN_DATO
+from django.db.models import OuterRef, Q, Subquery
+from django.urls import NoReverseMatch, reverse
 from jej_kernel import georref_estado
 
 from topografia.models import DerivadoTopo, Levantamiento, MarcoLevantamiento
@@ -59,6 +61,8 @@ MOTIVO_SIN_VISOR = "Sin derivados para el visor: procese el MDT."
 AVISO_FILTRO_INVALIDO = "Filtro no reconocido: se muestran todos los derivados."
 TEXTO_SIN_NORMA = "Este control no afirma cumplimiento de ninguna norma."
 TODOS = "Todos"
+#: máximo de filas de levantamientos en la barra lateral (FIXTURE: valor de interfaz, no de ingeniería)
+MAX_FILAS_BARRA = 6
 
 
 def estado_georref(estado: str | None) -> dict:
@@ -79,6 +83,42 @@ def estado_georref(estado: str | None) -> dict:
         "detalle": estado,
         "no_verificado": True,
         "mono": True,
+    }
+
+
+def linea_marco(
+    lev: Levantamiento,
+    marco: MarcoLevantamiento | None,
+    marco_coord: MarcoLevantamiento | None = None,
+) -> dict:
+    """Línea de marco (encargo 28, T5): marco, EPSG, datum vertical, unidad y georreferencia.
+
+    `marco_coord` es el marco en que están las coordenadas mostradas cuando no es el propio (pestaña Control de un
+    vinculado: `destino_m`, siempre en metros). El estado de georreferencia es siempre el del propio levantamiento.
+    Los valores salen solo de la declaración del marco, nunca de la cabecera del archivo.
+    """
+    descrito = marco_coord or marco
+    datos = descrito.datos if descrito else {}
+    h = datos.get("crs_horizontal") or {}
+    v = datos.get("crs_vertical") or {}
+    vertical = _valor(v.get("descripcion"))
+    if vertical != SIN_DATO and v.get("epsg"):
+        vertical = f"{vertical} (EPSG {v['epsg']})"
+    nivel = estado_georref(marco.estado if marco else None)["nivel"]
+    palabra = {"correcto": "validada", "advertencia": "NO validada"}.get(nivel, SIN_DATO)
+    return {
+        "marco": descrito.marco_id if descrito else SIN_DATO,
+        "epsg": _valor(h.get("epsg")),
+        "datum": vertical,
+        "unidad": "m"
+        if marco_coord
+        else _valor((datos.get("unidades_lineales") or {}).get("valor")),
+        "nivel": nivel,
+        "georref": f"Georreferencia {palabra}",
+        "url": reverse(
+            "topografia:levantamiento", kwargs={"codigo": lev.project.codigo, "pk": lev.pk}
+        )
+        + "?pestana=georreferencia",
     }
 
 
@@ -304,4 +344,86 @@ def filtrar_derivados(lev: Levantamiento, valor: str | None) -> dict:
         "elegido": elegido,
         "aviso": aviso,
         "opciones": [("", TODOS)] + [(e, ESTADO_DERIVADO[e][1]) for e, _ in DerivadoTopo.ESTADOS],
+    }
+
+
+#: Nombre visible de cada `Membership.rol` (barra lateral; maqueta D2).
+ETIQUETA_ROL = {
+    "ADMIN": "Administrador",
+    "DIRECCION": "Dirección",
+    "COORDINADOR": "Coordinador",
+    "ESPECIALISTA": "Especialista",
+    "MODELADOR": "Modelador",
+    "TOPOGRAFO": "Topógrafo",
+    "REVISOR": "Revisor",
+    "CLIENTE_OBSERVADOR": "Mandante",
+}
+
+
+def levantamientos_por_georreferencia(project, actual: Levantamiento | None = None) -> dict:
+    """Árbol de la barra lateral (encargo 28, S1): grupos «NO validada» y «Validada», del más nuevo al más antiguo.
+
+    Solo `EPSG_VALIDADO` en el marco vigente cae en «Validada»; sin marco va en «NO validada». Se listan los no
+    archivados y, si lo está, también el actual. `conteo` es el total del grupo; las filas son `MAX_FILAS_BARRA`
+    entre ambos, siempre con el actual y con al menos el más nuevo de cada grupo. Una sola consulta, sea cual
+    sea la cantidad de levantamientos.
+    """
+    vigente = (
+        MarcoLevantamiento.objects.filter(levantamiento=OuterRef("pk"))
+        .order_by("-version")
+        .values("estado")[:1]
+    )
+    actual_pk = actual.pk if actual else None
+    visibles = Q(archivado=False)
+    if actual_pk:
+        visibles |= Q(pk=actual_pk)
+    levs = (
+        Levantamiento.objects.filter(visibles, project=project)
+        .annotate(estado_vigente=Subquery(vigente))
+        .order_by("-creado_en", "-pk")
+        .values("pk", "nombre", "tipo", "archivado", "estado_vigente")
+    )
+    grupos = {"no-validada": [], "validada": []}
+    for lev in levs:
+        grupos["validada" if lev["estado_vigente"] == "EPSG_VALIDADO" else "no-validada"].append(
+            lev
+        )
+    orden = grupos["no-validada"] + grupos["validada"]
+    el_actual = next((x for x in orden if x["pk"] == actual_pk), None)
+    # cada grupo con levantamientos muestra al menos el más nuevo, y siempre el actual; el resto completa el tope
+    fijos = [g[0] for g in grupos.values() if g]
+    if el_actual is not None and el_actual not in fijos:
+        fijos.append(el_actual)
+    resto = [x for x in orden if x not in fijos]
+    mostrados = {x["pk"] for x in (fijos + resto)[:MAX_FILAS_BARRA]}
+
+    def fila(x: dict) -> dict:
+        return {
+            "nombre": x["nombre"],
+            "codigo": f"LEV-{x['pk']}",
+            "tipo": ETIQUETA_TIPO[x["tipo"]],
+            "url": reverse(
+                "topografia:levantamiento", kwargs={"codigo": project.codigo, "pk": x["pk"]}
+            ),
+            "actual": x["pk"] == actual_pk,
+            "archivado": x["archivado"],
+        }
+
+    try:
+        ver_todos = reverse("topografia:lista", kwargs={"codigo": project.codigo})
+    except NoReverseMatch:
+        ver_todos = None
+    return {
+        "grupos": [
+            {
+                "clave": clave,
+                "titulo": titulo,
+                "conteo": len(grupos[clave]),
+                "filas": [fila(x) for x in grupos[clave] if x["pk"] in mostrados],
+            }
+            for clave, titulo in (("no-validada", "NO validada"), ("validada", "Validada"))
+            if grupos[clave]
+        ],
+        "total": len(orden),
+        "ver_todos": ver_todos,
     }

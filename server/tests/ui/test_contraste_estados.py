@@ -67,6 +67,18 @@ def test_objetos_no_textuales_al_menos_3(tema, objeto, fondo):
     assert razon(t[objeto], t[fondo]) >= 3, (tema, objeto, fondo, razon(t[objeto], t[fondo]))
 
 
+#: superficies de lectura de la paleta D2 (encargo 28)
+SUPERFICIES = ("bg", "surface", "surface-2", "surface-3", "sel-bg")
+
+
+@pytest.mark.parametrize("tema", ["claro", "oscuro"])
+@pytest.mark.parametrize("superficie", SUPERFICIES)
+def test_colores_de_estado_sobre_las_superficies_al_menos_4_5(tema, superficie):
+    t = _temas()[tema]
+    for _, propio in FONDOS:
+        assert razon(t[propio], t[superficie]) >= 4.5, (tema, propio, superficie)
+
+
 def test_control_negativo_el_acento_como_texto_sobre_ok_bg_claro_falla():
     t = _temas()["claro"]
     assert razon(t["accent"], t["ok-bg"]) < 4.5

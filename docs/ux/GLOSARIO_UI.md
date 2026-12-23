@@ -182,6 +182,23 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 | Densidad | Alterna compacta y cómoda (clave `jej.densidad`, como el visor) | Tamaño |
 | Ir al contenido | Enlace para saltar la cabecera | Saltar |
 
+### Barra lateral
+
+| Término | Uso | No usar |
+|---|---|---|
+| Navegación | Nombre accesible de la barra lateral | Sidebar |
+| Proyecto | Rótulo del bloque con nombre, código y rol | Faena |
+| Su rol | Antecede al rol de la persona en el proyecto | Su perfil |
+| Modo lectura | Antecede a «Mandante» | Solo lectura |
+| Levantamientos | Rótulo de la lista, agrupada por georreferencia validada o no validada, con su total | Escaneos |
+| Archivado | Marca de un levantamiento retirado con motivo | Borrado |
+| Secciones del proyecto | Nombre accesible de la lista de secciones | Módulos |
+| Ver todos | Enlace a la lista completa, con su total | Mostrar más |
+| Menú | Botón de la cabecera que abre la barra bajo 60rem | Hamburguesa |
+| Cerrar menú | Botón que cierra el panel | Ocultar panel lateral |
+| Plegar | Reduce la barra a íconos con rótulo | Colapsar |
+| Desplegar | Devuelve la barra a su ancho completo | Expandir |
+
 ## Topografía · cadenas del servidor
 
 Fuente: `server/topografia/textos.py`. Texto exacto; las plantillas llevan `{marcador}`. Lo comprueba `server/tests/django/test_glosario_topografia.py` en ambos sentidos.

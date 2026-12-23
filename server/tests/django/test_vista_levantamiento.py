@@ -592,7 +592,7 @@ def test_pestanas_implementadas_solo_y_una_activa(client, sembrado):
         html = (
             _como(client, "fx-topografo").get(_url(sembrado["origen"], pestana=p)).content.decode()
         )
-        assert html.count('aria-current="page"') == 2  # miga y pestaña
+        assert html.count('aria-current="page"') == 3  # miga, pestaña y barra lateral
         assert re.search(rf'href="[^"]*pestana={p}" aria-current="page"', html)
     assert "Procesamiento" not in html and "Publicar" not in html
 
@@ -605,13 +605,41 @@ def test_abrir_en_el_visor_deshabilitado_con_el_motivo_visible(client, sembrado)
     assert 'id="motivo-visor"' in html and "Sin derivados para el visor: procese el MDT." in html
 
 
-@pytest.mark.parametrize("pestana", PESTANAS)
-def test_etiquetas_en_el_glosario_y_sin_terminos_no_usar(client, sembrado, pestana):
-    html = (
-        _como(client, "fx-topografo")
-        .get(_url(sembrado["origen"], pestana=pestana))
-        .content.decode()
+# filas de la barra lateral: su texto son datos (nombre, código y tipo), no etiquetas (corrección S2-a)
+_FILAS_BARRA = re.compile(r'<ul class="barra-lateral__filas"[^>]*>.*?</ul>', re.S)
+_ROTULOS_BARRA = (
+    "Navegación",
+    "Proyecto",
+    "Su rol",
+    "Modo lectura",
+    "Levantamientos",
+    "Archivado",
+    "Secciones del proyecto",
+    "Ver todos",
+)
+
+
+def _filas_esperadas(sembrado) -> list[str]:
+    return sorted(
+        [
+            f"Nube FX patio norte LEV-{sembrado['origen'].pk} COPC",
+            f"Ortomosaico FX acceso LEV-{sembrado['destino'].pk} GeoTIFF",
+        ]
     )
+
+
+def _revisar_glosario(html: str, sembrado) -> list[str]:
+    """Lista de problemas de la página frente al glosario; vacía si cumple."""
+    problemas = []
+    listas = _FILAS_BARRA.findall(html)
+    filas = sorted(
+        _texto_visible(m)
+        for lista in listas
+        for m in re.findall(r"<a\b[^>]*>(.*?)</a>", lista, re.S)
+    )
+    if not listas or filas != _filas_esperadas(sembrado):
+        problemas.append(f"filas de la barra: {filas}")
+    sin_filas = _FILAS_BARRA.sub("", html)
     etiquetas = set()
     for tag in (
         "h1",
@@ -621,7 +649,7 @@ def test_etiquetas_en_el_glosario_y_sin_terminos_no_usar(client, sembrado, pesta
         "button",
         "a",
     ):  # filas de datos (th scope=row) quedan fuera
-        for m in re.finditer(rf"<{tag}\b[^>]*>(.*?)</{tag}>", html, re.S):
+        for m in re.finditer(rf"<{tag}\b[^>]*>(.*?)</{tag}>", sin_filas, re.S):
             texto = _texto_visible(m.group(1))
             if tag == "h1" or not texto or (tag == "th" and 'scope="row"' in m.group(0)):
                 continue
@@ -630,8 +658,50 @@ def test_etiquetas_en_el_glosario_y_sin_terminos_no_usar(client, sembrado, pesta
         r"^(Ir a (Resumen|Georreferencia|Control|Derivados)|(Tema|Densidad): .+|Copiar .+)$"
     )
     fuera = sorted(e for e in etiquetas if e not in TERMINOS and not dinamicas.match(e))
-    assert fuera == [], (pestana, fuera)
-    assert _contiene_prohibido(_texto_visible(html)) == [], pestana
+    if fuera:
+        problemas.append(f"fuera del glosario: {fuera}")
+    prohibidos = _contiene_prohibido(_texto_visible(html))  # sobre la página completa
+    if prohibidos:
+        problemas.append(f"no usar: {prohibidos}")
+    return problemas
+
+
+def _pagina_glosario(client, sembrado, pestana="resumen") -> str:
+    r = _como(client, "fx-topografo").get(_url(sembrado["origen"], pestana=pestana))
+    return r.content.decode()
+
+
+@pytest.mark.parametrize("pestana", PESTANAS)
+def test_etiquetas_en_el_glosario_y_sin_terminos_no_usar(client, sembrado, pestana):
+    assert _revisar_glosario(_pagina_glosario(client, sembrado, pestana), sembrado) == []
+    assert [r for r in _ROTULOS_BARRA if r not in TERMINOS] == []
+
+
+@pytest.mark.parametrize(
+    ("marca", "inyeccion", "problema"),
+    [
+        (
+            '<div class="barra-lateral__lista">',
+            '<ul class="barra-lateral__enlaces"><li><a href="#">Estado secreto</a></li></ul>',
+            "fuera del glosario",
+        ),
+        (
+            '<ul class="barra-lateral__filas" aria-labelledby="menu-grupo-no-validada">',
+            '<li><a href="#">Estado secreto</a></li>',
+            "filas de la barra",
+        ),
+        (
+            '<ul class="barra-lateral__filas" aria-labelledby="menu-grupo-no-validada">',
+            "<li>Warning</li>",
+            "no usar",
+        ),
+    ],
+)
+def test_control_negativo_el_glosario_de_la_barra(client, sembrado, marca, inyeccion, problema):
+    html = _pagina_glosario(client, sembrado)
+    assert html.count(marca) == 1
+    salida = _revisar_glosario(html.replace(marca, marca + inyeccion), sembrado)
+    assert any(p.startswith(problema) for p in salida), salida
 
 
 def test_sin_title_ni_urls_remotas_ni_cdn(client, sembrado):
@@ -647,3 +717,44 @@ def test_sin_title_ni_urls_remotas_ni_cdn(client, sembrado):
 
 def test_la_lista_no_usar_se_cargo():
     assert {"Info", "Warning", "Demo"} <= set(NO_USAR)
+
+
+# --- encargo 28 (C4): una fecha ausente lleva el tono neutro, igual que los demás «sin dato» ------------
+def _partes_de_quien(datos: dict) -> dict:
+    from types import SimpleNamespace
+
+    from topografia import vistas
+
+    return dict(vistas._datos_georref(SimpleNamespace(datos=datos, vinculo=None)))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("fecha", [None, "2026-01-02T03:04:00Z"])
+def test_fecha_de_declaracion_y_validacion_ausente_se_marca_sin_dato(fecha):
+    partes = _partes_de_quien(
+        {
+            "declaracion": {"persona": "U-999999", "fecha": fecha},
+            "validacion": {"validador": "U-999999", "fecha": fecha},
+        }
+    )
+    for etiqueta in ("Declaró", "Validó"):
+        clases = [c for _, c in partes[etiqueta]]
+        texto = "".join(t for t, _ in partes[etiqueta])
+        if fecha is None:
+            assert texto == "U-999999 · sin dato" and partes[etiqueta][-1] == (
+                "sin dato",
+                "sin-dato",
+            )
+        else:  # control negativo: con fecha no aparece la clase
+            assert "sin-dato" not in clases and texto.startswith("U-999999 · 0")
+
+
+# --- encargo 28 (P1): plural del historial del marco -----------------------------------------------------
+@pytest.mark.parametrize(("total", "texto"), [(1, "1 versión"), (3, "3 versiones")])
+def test_el_conteo_del_historial_concuerda(total, texto):
+    from django.template.loader import render_to_string
+
+    historial = [{"version": n} for n in range(1, total + 1)]
+    html = render_to_string("topografia/_georreferencia.html", {"historial": historial})
+    assert f'<span class="conteo">{texto}</span>' in html
+    assert "versiónes" not in html

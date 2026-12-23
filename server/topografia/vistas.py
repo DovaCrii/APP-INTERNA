@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from accounts import roles
 from accounts.acceso import rol_de
-from core import formato
+from core import formato, modulos
 from core.formato import SIN_DATO
 from django.http import Http404
 from django.shortcuts import get_object_or_404, render
@@ -73,14 +73,14 @@ def _datos_georref(marco) -> list[tuple[str, Partes]]:
     caso = {"A": "A · EPSG declarado", "B": "B · sin georreferencia", "C": "C · local de obra"}
     declaro: Partes = _persona(decl.get("persona"))
     if decl:
-        declaro.append((f" · {formato.fecha_hora_cl(decl.get('fecha'))}", ""))
+        declaro.extend([(" · ", ""), (formato.fecha_hora_cl(decl.get("fecha")), "")])
     canal = decl.get("canal")
     if canal:
         declaro.append((f" · {presentacion.ETIQUETA_CANAL.get(canal, canal)} ", ""))
         declaro.append((canal, "mono muted sin-corte"))
     valido: Partes = _persona(val.get("validador"))
     if val.get("validador"):
-        valido.append((f" · {formato.fecha_hora_cl(val.get('fecha'))}", ""))
+        valido.extend([(" · ", ""), (formato.fecha_hora_cl(val.get("fecha")), "")])
     vinculo = marco.vinculo.vinculo_id if marco and marco.vinculo else None
     filas: list[tuple[str, Partes]] = [
         ("Caso", [(caso.get(d.get("caso"), SIN_DATO), "")]),
@@ -170,10 +170,25 @@ def detalle_levantamiento(request, codigo, pk):
     puntos = presentacion.puntos_control(marco)
     der = presentacion.filtrar_derivados(lev, request.GET.get("derivados"))
     base = request.path
+    # en Control, las coordenadas de un vinculado son `destino_m`: la línea de marco describe el marco de destino
+    marco_coord = (
+        marco.vinculo.marco_destino if pestana == "control" and marco and marco.vinculo else None
+    )
+    visibles = modulos.modulos_visibles(rol, project.codigo)
     contexto = {
         "project": project,
         "lev": lev,
+        "barra": {
+            "proyecto": project,
+            "rol": rol,
+            "rol_etiqueta": presentacion.ETIQUETA_ROL.get(rol, rol),
+            "modulos": visibles,
+            "secciones": [m for m in visibles if m["zona"] == modulos.SECCIONES],
+            "seccion": "topografia",
+            "levantamientos": presentacion.levantamientos_por_georreferencia(project, lev),
+        },
         "marco": marco,
+        "linea": presentacion.linea_marco(lev, marco, marco_coord),
         "celdas": presentacion.celdas_cajetin(lev, marco),
         "que_no_demuestra": marco.datos.get("que_no_demuestra", []) if marco else [],
         "pestanas": [

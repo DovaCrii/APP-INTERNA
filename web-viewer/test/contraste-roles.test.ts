@@ -31,17 +31,16 @@ const PERMITIDAS: Record<string, readonly string[]> = {
   "text-muted": SUPERFICIES,
   "text-subtle": SUPERFICIES,
   primary: ["bg", "surface", "surface-2", "hover-bg", "zebra"], // enlaces y pestañas con texto: no sobre cabeceras ni selección
-  "accent-text": ["bg", "surface"], // 4,35 sobre surface-2 y 4,40 sobre hover-bg en claro: solo sobre bg y surface
-  "error-fg": [], // los colores de estado van solo sobre su fondo --*-bg (ver el test de estados)
-  "aviso-fg": [],
-  "ok-fg": [],
-  "info-fg": [],
+  "accent-text": SUPERFICIES, // E28 (D2): el acento de texto y los estados alcanzan 4,5 en todas las superficies
+  "error-fg": SUPERFICIES,
+  "aviso-fg": SUPERFICIES,
+  "ok-fg": SUPERFICIES,
+  "info-fg": SUPERFICIES,
 };
 
 /** Pares que la ficha nombra como PROHIBIDOS (tema claro), con su razón medida. */
 const PROHIBIDOS_FICHA: Array<{ fg: string; bg: string; tema: string; ratio: number }> = [
-  { fg: "accent-text", bg: "surface-2", tema: "claro", ratio: 4.35 },
-  { fg: "accent", bg: "surface-2", tema: "claro", ratio: 2.98 },
+  { fg: "accent", bg: "surface-2", tema: "claro", ratio: 2.95 },
 ];
 
 for (const [tema, t] of Object.entries(TEMAS)) {

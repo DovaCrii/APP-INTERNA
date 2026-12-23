@@ -30,7 +30,7 @@ export function rasgosGsub(ruta: string): string[] {
 
 async function cargarFaces(page: Page): Promise<void> {
   await page.evaluate(async () => {
-    await Promise.all(["400 16px Inter", "600 16px Inter", "700 16px 'Space Grotesk'"].map((f) => document.fonts.load(f)));
+    await Promise.all(["400 16px 'IBM Plex Sans'", "600 16px 'IBM Plex Sans'"].map((f) => document.fonts.load(f)));
     await document.fonts.ready;
   });
 }
@@ -72,55 +72,53 @@ async function efectoVisible(page: Page, texto: string, fuente: string, rasgo: s
   return sin !== con;
 }
 
-test("T-t0: Inter 400 y 600 y Space Grotesk 700 están disponibles y 500 cae a 400", async ({ page }) => {
+const SANS = "'IBM Plex Sans'";
+
+test("T-t0: IBM Plex Sans 400 y 600 están disponibles y 500 cae a 400", async ({ page }) => {
   await abrir(page);
   await cargarFaces(page);
   const faces = await page.evaluate(() => [...document.fonts].filter((f) => f.status === "loaded").map((f) => `${f.family.replace(/"/g, "")} ${f.weight}`).sort());
-  expect(faces).toEqual(expect.arrayContaining(["Inter 400", "Inter 600", "Space Grotesk 700"]));
+  expect(faces).toEqual(expect.arrayContaining(["IBM Plex Sans 400", "IBM Plex Sans 600"]));
   const texto = "Distancia 3D Elevación";
-  const [w400, w500, w600] = await Promise.all([400, 500, 600].map((p) => ancho(page, texto, `${p} 24px Inter`)));
+  const [w400, w500, w600] = await Promise.all([400, 500, 600].map((p) => ancho(page, texto, `${p} 24px ${SANS}`)));
   expect(w500, "500 debe resolverse a la cara 400").toBe(w400);
   expect(w600).toBeGreaterThan(w400); // la cara 600 es distinta de la 400 (control: el detector sí distingue caras)
   test.info().annotations.push({ type: "caras", description: faces.join(", ") });
 });
 
-test("T-t0: tnum iguala el ancho de «111111» y «000000»; sin tnum difieren (control negativo)", async ({ page }) => {
+test("T-t0: las cifras de Plex Sans tienen ancho uniforme; «iiiiii» y «MMMMMM» difieren (control negativo)", async ({ page }) => {
   await abrir(page);
   await cargarFaces(page);
-  const f = "400 24px Inter";
-  const [con1, con0] = await Promise.all([ancho(page, "111111", f, '"tnum" 1'), ancho(page, "000000", f, '"tnum" 1')]);
-  expect(Math.abs(con1 - con0)).toBeLessThan(0.01);
-  const [sin1, sin0] = await Promise.all([ancho(page, "111111", f, '"tnum" 0'), ancho(page, "000000", f, '"tnum" 0')]);
-  expect(Math.abs(sin1 - sin0), "sin tnum los dígitos son proporcionales").toBeGreaterThan(0.5);
+  for (const peso of [400, 600]) {
+    const f = `${peso} 24px ${SANS}`;
+    const [uno, cero] = await Promise.all([ancho(page, "111111", f), ancho(page, "000000", f)]);
+    expect(Math.abs(uno - cero), `cifras de Plex Sans ${peso}`).toBeLessThan(0.01);
+    const [i, m] = await Promise.all([ancho(page, "iiiiii", f), ancho(page, "MMMMMM", f)]);
+    expect(Math.abs(i - m), `el detector distingue anchos en ${peso}`).toBeGreaterThan(0.5);
+  }
 });
 
-test("T-t0: rasgos OpenType zero, ss02, cv05 y c2sc de Inter (se informan; la cifra tabular es obligatoria)", async ({ page }) => {
+test("T-t0: rasgos OpenType de IBM Plex Sans (solo se informan)", async ({ page }) => {
   await abrir(page);
   await cargarFaces(page);
   const rasgos = ["tnum", "zero", "ss02", "cv05", "c2sc"] as const;
-  const resultado: Record<string, { enArchivo: boolean; efecto: boolean }> = {};
+  const muestra = { tnum: "1234567890", zero: "0O 0Q", ss02: "Il1 0O", cv05: "l1Ilil", c2sc: "ABCDEFG" } as const;
+  const informe: string[] = [];
   for (const peso of [400, 600]) {
-    const tags = rasgosGsub(archivoWoff("inter", peso));
-    const muestra = { tnum: "1234567890", zero: "0O 0Q", ss02: "Il1 0O", cv05: "l1Ilil", c2sc: "ABCDEFG" } as const;
+    const tags = rasgosGsub(archivoWoff("ibm-plex-sans", peso));
+    expect(tags.length, `tabla GSUB leída (${peso})`).toBeGreaterThan(0);
     for (const r of rasgos) {
-      const efecto = tags.includes(r) ? await efectoVisible(page, muestra[r], `${peso} 28px Inter`, r) : false;
-      resultado[`Inter ${peso} ${r}`] = { enArchivo: tags.includes(r), efecto };
+      const efecto = tags.includes(r) ? await efectoVisible(page, muestra[r], `${peso} 28px ${SANS}`, r) : false;
+      informe.push(`Plex Sans ${peso} ${r}: archivo=${tags.includes(r) ? "sí" : "no"} efecto=${efecto ? "sí" : "no"}`);
     }
   }
-  const tags400 = rasgosGsub(archivoWoff("inter", 400));
-  const informe = Object.entries(resultado).map(([k, v]) => `${k}: archivo=${v.enArchivo ? "sí" : "no"} efecto=${v.efecto ? "sí" : "no"}`);
-  test.info().annotations.push({ type: "rasgos GSUB Inter 400 (subconjunto latín)", description: tags400.join(" ") });
   test.info().annotations.push({ type: "rasgos medidos", description: informe.join(" | ") });
-  console.log(`T-t0 rasgos GSUB Inter 400: ${tags400.join(" ")}`);
   for (const l of informe) console.log(`T-t0 ${l}`);
-  // las cifras tabulares son imprescindibles (valores numéricos alineados): deben existir y tener efecto en ambas caras
-  expect(resultado["Inter 400 tnum"]).toEqual({ enArchivo: true, efecto: true });
-  expect(resultado["Inter 600 tnum"]).toEqual({ enArchivo: true, efecto: true });
 });
 
 test("T-t0 control negativo: el lector de rasgos rechaza un archivo que no es WOFF y un rasgo inexistente no tiene efecto", async ({ page }) => {
   expect(() => rasgosGsub(resolve(RAIZ, "package.json"))).toThrow();
   await abrir(page);
   await cargarFaces(page);
-  expect(await efectoVisible(page, "1234567890", "400 28px Inter", "xxxx")).toBe(false);
+  expect(await efectoVisible(page, "1234567890", `400 28px ${SANS}`, "xxxx")).toBe(false);
 });

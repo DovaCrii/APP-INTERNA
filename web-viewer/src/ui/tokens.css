@@ -3,41 +3,75 @@
   ÚNICO archivo con literales de color del visor: estilos.css solo usa var(--…).
   Los valores sin marca provienen de la ESPEC v01; lo no especificado lleva «fuera de ESPEC v01: motivo».
   Los dos bloques oscuros deben ser idénticos (test/contraste.test.ts lo comprueba).
+  Encargo 28 (ADR 0046): superficies, bordes, texto y estados toman la paleta D2 aprobada, que reemplaza los valores de la ESPEC v01.
 */
 :root {
   color-scheme: light;
 
   /* superficies y texto (ESPEC §2) */
-  --bg: #f5f8fb;
+  --bg: #e6ecf2;
   --surface: #ffffff;
-  --surface-2: #eaf4fb;
-  --header: #0b3d6e;
+  --surface-2: #eef2f6;
+  --header: #14293d;
   --on-header: #ffffff;
-  --text: #1a2b3c;
-  --text-muted: #4a5b6e;
-  --text-subtle: #5b6b7c;
+  --text: #0e1721;
+  --text-muted: #33404e;
+  --text-subtle: #465462;
 
   /* marca y acento */
-  --primary: #1f6fa8;
+  --primary: #155a8f;
   --on-primary: #ffffff;
   --accent: #2a9d8f; /* solo relleno/gráfico (3,32:1): nunca como texto */
-  --accent-text: #1e7f72;
+  --accent-text: #125f54;
 
   /* bordes y foco */
-  --border: #c8d3de; /* decorativo (1,52:1) */
-  --border-strong: #6b7c8f; /* controles (WCAG 1.4.11) */
-  --focus: #1f6fa8;
+  --border: #bcc7d2;
+  --border-strong: #566475;
+  --border-panel: #8494a5;
+  --elev-panel: 0 1px 2px rgb(14 23 33 / 16%), 0 3px 8px rgb(14 23 33 / 7%);
+  --velo: rgb(5 10 15 / 55%); /* velo del panel modal de gestión; vale para ambos temas (E28, V3) */
+  --focus: #155a8f;
   --focus-halo: #ffffff;
 
   /* estados: siempre ícono + palabra (ESPEC §2) */
-  --error-fg: #b42318;
+  --error-fg: #961f17;
   --error-bg: #fee4e2;
-  --aviso-fg: #b54708;
+  --aviso-fg: #743d00;
   --aviso-bg: #fef0c7;
-  --ok-fg: #067647;
+  --ok-fg: #0f5535;
   --ok-bg: #dcfae6;
-  --info-fg: #175cd3;
+  --info-fg: #134fb8;
   --info-bg: #d1e9ff;
+
+  /* gestión, variante A «chasis tinta» (ADR 0046, enmienda 2026-12-23): solo gestion.css usa estos tokens; el visor sigue en D2 */
+  --gestion-bg: #d9e0e8;
+  --gestion-surface: #ffffff;
+  --gestion-surface-2: #e9eef3;
+  --gestion-zebra: #e9eef3;
+  --gestion-surface-3: #c2cdd8;
+  --gestion-hover-bg: #c4d0dc;
+  --gestion-divisor: #a9b6c3;
+  --gestion-border-panel: #8494a5;
+  --gestion-text-muted: #2c3845;
+  --gestion-activo-surface: #ffffff;
+  --gestion-activo-text: #0e1721;
+  --gestion-activo-text-muted: #2c3845;
+  --gestion-activo-divisor: #eef2f6;
+  --gestion-activo-focus: #4a90c8;
+  --gestion-activo-primary: #155a8f;
+  --gestion-thead: #34495d;
+  /* zonas oscuras de gestión en ambos temas */
+  --gestion-chasis: #1f3a52;
+  --gestion-chasis-text: #ffffff;
+  --gestion-chasis-text-muted: #c3d3e2;
+  --gestion-chasis-divisor: #2f4d68;
+  --gestion-chasis-border: #6f8aa3;
+  --gestion-chasis-primary: #7fc4f2;
+  --gestion-chasis-aviso: #ffc46b;
+  --gestion-chasis-ok: #7fddaa;
+  --gestion-chasis-focus: #ffffff;
+  --gestion-thead-text: #ffffff;
+  --gestion-acento: #7fc4f2;
 
   /* lienzo 3D neutro e independiente del tema (ESPEC §2) */
   --lienzo: #d5dbe1;
@@ -47,18 +81,18 @@
   --lienzo-escena: #d5dbe1;
 
   /* ---- visor v3 (encargo 10): fuera de ESPEC v01 salvo donde se indica; pares verificados en test/contraste.test.ts ---- */
-  --surface-3: #e3eef7; /* tercera elevación de superficie (cabeceras de tabla y de dock) */
-  --hover-bg: #eef5fb; /* fondo de hover */
-  --sel-bg: #e0ecf6; /* fila o elemento seleccionado (siempre con borde y aria-selected, no solo color); lo bastante claro para que text-subtle llegue a 4,5 */
-  --sel-borde: #1f6fa8;
-  --pulsado-bg: #d3e3f1; /* botón en :active */
-  --tab-activa: #1f6fa8; /* borde inferior de 3 px de la pestaña activa */
-  --divisor: #c8d3de;
-  --divisor-activo: #1f6fa8;
+  --surface-3: #d0dae4;
+  --hover-bg: #d0dae4;
+  --sel-bg: #c7ddf0;
+  --sel-borde: #155a8f;
+  --pulsado-bg: #bcc7d2;
+  --tab-activa: #155a8f;
+  --divisor: #bcc7d2;
+  --divisor-activo: #155a8f;
   --tooltip-bg: #0b3d6e; /* tooltip sobre --header (ficha: tooltip 12 px sobre --header) */
   --tooltip-fg: #ffffff;
   --tooltip-borde: #6b7c8f;
-  --zebra: #f1f6fa; /* filas alternas de tabla */
+  --zebra: #eef2f6;
   --deshabilitado-fg: #6e7c8c; /* control deshabilitado (exento de 1.4.3; siempre con motivo en texto) */
   --on-header-muted: #b8cde0; /* texto secundario sobre --header */
 
@@ -133,16 +167,18 @@
   --elev-2: 0 4px 12px rgb(11 26 46 / 28%);
 
   /* tipografía: escala 12/13/14/16/20/24/32 (ESPEC §2); pila de sistema de respaldo fuera de ESPEC v01: mientras la fuente carga o si falta */
-  --font-ui: "Inter", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-marca: "Space Grotesk", "Inter", system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-ui: "IBM Plex Sans", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-marca: "IBM Plex Sans", system-ui, "Segoe UI", Roboto, Arial, sans-serif;
   /* v3 T-t1: escala en rem sobre la raíz del navegador (16 px); el mínimo es 0,75 rem = 12 px (ficha D-T3, sin 11 px) */
   --fs-12: 0.75rem;
   --fs-13: 0.8125rem;
   --fs-14: 0.875rem;
   --fs-16: 1rem;
   --fs-20: 1.25rem;
+  --fs-22: 1.375rem;
   --fs-24: 1.5rem;
   --fs-32: 2rem;
+  --fs-mono: 0.78125rem;
   --lh-ui: 1.4;
   --lh-tabla: 1.25;
 
@@ -166,10 +202,15 @@
   --h-fila: 1.5rem;
   --w-riel: 1.75rem; /* riel de pestañas del dock lateral oculto (modos «uno» y «hojas»; D-3) */
   --h-cabecera-tabla: 1.5rem;
+  /* encargo 28 (D2): cabecera y línea de marco de gestión, y anchos de la barra lateral */
+  --h-cabecera: 2.75rem;
+  --h-marco: 1.75rem;
+  --w-menu-proy: 13rem;
+  --w-menu-riel: 4.5rem;
   --divisor-w: 0.25rem;
   --icono: 1.25rem;
   --icono-s: 1rem;
-  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
   --elev-pop: 0 6px 16px rgb(11 26 46 / 32%); /* popover y tooltip */
 }
 
@@ -184,87 +225,123 @@ html[data-densidad="comoda"] {
 @media (prefers-color-scheme: dark) {
   :root:not([data-tema="claro"]) {
     color-scheme: dark;
-    --bg: #0b1a2e;
-    --surface: #0f2238;
-    --surface-2: #152b45;
-    --header: #0b2f57;
+    --bg: #0a0e13;
+    --surface: #1a222b;
+    --surface-2: #212b36;
+    --header: #16324a;
     --on-header: #ffffff;
-    --text: #e6edf3;
-    --text-muted: #a9b8c8;
-    --text-subtle: #9cb0c4; /* fuera de ESPEC v01: la ESPEC no lo define en oscuro; derivado de --text-muted con contraste >= 4,5 sobre las 3 superficies */
-    --primary: #58b7e6;
-    --on-primary: #0b1a2e;
+    --text: #f2f5f8;
+    --text-muted: #c3cdd8;
+    --text-subtle: #aebac7;
+    --primary: #7fc4f2;
+    --on-primary: #08141f;
     --accent-text: #5cc4b6;
-    --border: #2a4562; /* fuera de ESPEC v01: borde decorativo oscuro no definido */
-    --border-strong: #6f89a3;
-    --focus: #58b7e6;
-    --focus-halo: #0f2238;
-    --error-fg: #f97066;
+    --border: #3d4b5a;
+    --border-strong: #8e9dad;
+    --border-panel: #5f7183;
+    --elev-panel: 0 1px 2px rgb(0 0 0 / 50%);
+    --focus: #7fc4f2;
+    --focus-halo: #171c22;
+    --error-fg: #ffaca3;
     --error-bg: #3b1512; /* fuera de ESPEC v01: fondos de estado oscuros no definidos */
-    --aviso-fg: #fdb022;
+    --aviso-fg: #ffc46b;
     --aviso-bg: #3a2a07; /* fuera de ESPEC v01: ídem */
-    --ok-fg: #47cd89;
+    --ok-fg: #7fddaa;
     --ok-bg: #0b2e1f; /* fuera de ESPEC v01: ídem */
     --info-fg: #84caff;
     --info-bg: #0b2a4d; /* fuera de ESPEC v01: ídem */
-    --surface-3: #1c3856; /* v3, fuera de ESPEC v01: tercera elevación de superficie oscura (cabeceras de tabla y de dock) */
-    --hover-bg: #1a3350; /* v3, fuera de ESPEC v01: fondo de hover sobre superficies oscuras */
-    --sel-bg: #1b3f63; /* v3, fuera de ESPEC v01: fila o elemento seleccionado (se acompaña de borde y de aria-selected) */
-    --sel-borde: #84caff;
-    --pulsado-bg: #26527e; /* v3, fuera de ESPEC v01: botón en :active */
-    --tab-activa: #58b7e6; /* v3: borde inferior de 3 px de la pestaña activa */
-    --divisor: #2a4562;
-    --divisor-activo: #58b7e6;
+    --surface-3: #2a3643;
+    --hover-bg: #2a3643;
+    --sel-bg: #1b3d5a;
+    --sel-borde: #7fc4f2;
+    --pulsado-bg: #3d4b5a;
+    --tab-activa: #7fc4f2;
+    --divisor: #3d4b5a;
+    --divisor-activo: #7fc4f2;
     --tooltip-bg: #e6edf3; /* v3, fuera de ESPEC v01: tooltip invertido respecto del tema oscuro */
     --tooltip-fg: #0b1a2e;
     --tooltip-borde: #6f89a3;
-    --zebra: #112840; /* v3, fuera de ESPEC v01: filas alternas de tabla */
+    --zebra: #212b36;
     --deshabilitado-fg: #8095aa; /* v3: control deshabilitado (exento de 1.4.3; se acompaña de motivo en texto) */
     --on-header-muted: #b8cde0; /* v3, fuera de ESPEC v01: texto secundario sobre --header */
     --lienzo: #1b1f24;
+    --gestion-bg: #10161d;
+    --gestion-surface: #25303c;
+    --gestion-surface-2: #2e3a47;
+    --gestion-zebra: #2e3a47;
+    --gestion-surface-3: #354352;
+    --gestion-hover-bg: #3a4a5a;
+    --gestion-divisor: #4b5b6b;
+    --gestion-border-panel: #6b7d90;
+    --gestion-text-muted: #d3dce5;
+    --gestion-activo-surface: #10161d;
+    --gestion-activo-text: #ffffff;
+    --gestion-activo-text-muted: #d3dce5;
+    --gestion-activo-divisor: #25303c;
+    --gestion-activo-focus: #7fc4f2;
+    --gestion-activo-primary: #7fc4f2;
+    --gestion-thead: #4a5f74;
   }
 }
 
 :root[data-tema="oscuro"] {
   color-scheme: dark;
-  --bg: #0b1a2e;
-  --surface: #0f2238;
-  --surface-2: #152b45;
-  --header: #0b2f57;
+  --bg: #0a0e13;
+  --surface: #1a222b;
+  --surface-2: #212b36;
+  --header: #16324a;
   --on-header: #ffffff;
-  --text: #e6edf3;
-  --text-muted: #a9b8c8;
-  --text-subtle: #9cb0c4; /* fuera de ESPEC v01: la ESPEC no lo define en oscuro; derivado de --text-muted con contraste >= 4,5 sobre las 3 superficies */
-  --primary: #58b7e6;
-  --on-primary: #0b1a2e;
+  --text: #f2f5f8;
+  --text-muted: #c3cdd8;
+  --text-subtle: #aebac7;
+  --primary: #7fc4f2;
+  --on-primary: #08141f;
   --accent-text: #5cc4b6;
-  --border: #2a4562; /* fuera de ESPEC v01: borde decorativo oscuro no definido */
-  --border-strong: #6f89a3;
-  --focus: #58b7e6;
-  --focus-halo: #0f2238;
-  --error-fg: #f97066;
+  --border: #3d4b5a;
+  --border-strong: #8e9dad;
+  --border-panel: #5f7183;
+  --elev-panel: 0 1px 2px rgb(0 0 0 / 50%);
+  --focus: #7fc4f2;
+  --focus-halo: #171c22;
+  --error-fg: #ffaca3;
   --error-bg: #3b1512; /* fuera de ESPEC v01: fondos de estado oscuros no definidos */
-  --aviso-fg: #fdb022;
+  --aviso-fg: #ffc46b;
   --aviso-bg: #3a2a07; /* fuera de ESPEC v01: ídem */
-  --ok-fg: #47cd89;
+  --ok-fg: #7fddaa;
   --ok-bg: #0b2e1f; /* fuera de ESPEC v01: ídem */
   --info-fg: #84caff;
   --info-bg: #0b2a4d; /* fuera de ESPEC v01: ídem */
-  --surface-3: #1c3856; /* v3, fuera de ESPEC v01: tercera elevación de superficie oscura (cabeceras de tabla y de dock) */
-  --hover-bg: #1a3350; /* v3, fuera de ESPEC v01: fondo de hover sobre superficies oscuras */
-  --sel-bg: #1b3f63; /* v3, fuera de ESPEC v01: fila o elemento seleccionado (se acompaña de borde y de aria-selected) */
-  --sel-borde: #84caff;
-  --pulsado-bg: #26527e; /* v3, fuera de ESPEC v01: botón en :active */
-  --tab-activa: #58b7e6; /* v3: borde inferior de 3 px de la pestaña activa */
-  --divisor: #2a4562;
-  --divisor-activo: #58b7e6;
+  --surface-3: #2a3643;
+  --hover-bg: #2a3643;
+  --sel-bg: #1b3d5a;
+  --sel-borde: #7fc4f2;
+  --pulsado-bg: #3d4b5a;
+  --tab-activa: #7fc4f2;
+  --divisor: #3d4b5a;
+  --divisor-activo: #7fc4f2;
   --tooltip-bg: #e6edf3; /* v3, fuera de ESPEC v01: tooltip invertido respecto del tema oscuro */
   --tooltip-fg: #0b1a2e;
   --tooltip-borde: #6f89a3;
-  --zebra: #112840; /* v3, fuera de ESPEC v01: filas alternas de tabla */
+  --zebra: #212b36;
   --deshabilitado-fg: #8095aa; /* v3: control deshabilitado (exento de 1.4.3; se acompaña de motivo en texto) */
   --on-header-muted: #b8cde0; /* v3, fuera de ESPEC v01: texto secundario sobre --header */
   --lienzo: #1b1f24;
+  --gestion-bg: #10161d;
+  --gestion-surface: #25303c;
+  --gestion-surface-2: #2e3a47;
+  --gestion-zebra: #2e3a47;
+  --gestion-surface-3: #354352;
+  --gestion-hover-bg: #3a4a5a;
+  --gestion-divisor: #4b5b6b;
+  --gestion-border-panel: #6b7d90;
+  --gestion-text-muted: #d3dce5;
+  --gestion-activo-surface: #10161d;
+  --gestion-activo-text: #ffffff;
+  --gestion-activo-text-muted: #d3dce5;
+  --gestion-activo-divisor: #25303c;
+  --gestion-activo-focus: #7fc4f2;
+  --gestion-activo-primary: #7fc4f2;
+  --gestion-thead: #4a5f74;
 }
 
 /* táctil: objetivos de 44 px (ESPEC §6); fuera de ESPEC v01: el selector pointer:coarse no se puede emular de forma fiable en el E2E */
@@ -275,6 +352,8 @@ html[data-densidad="comoda"] {
     --h-fila: 2.75rem;
     --h-banda: 3.5rem;
     --h-titulo: 3rem;
+    --h-cabecera: 3rem;
+    --h-marco: 2.75rem;
     --h-tabs-cinta: 2.75rem;
     --h-estado: 2.25rem;
     --h-dock-inf-plegado: 3rem; /* botón táctil 2.75rem + 2 px redondeado a 3rem */

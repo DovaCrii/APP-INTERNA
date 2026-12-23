@@ -1,4 +1,4 @@
-{% load static %}<!doctype html>
+{% load static gestion %}<!doctype html>
 <html lang="es-CL">
 <head>
   <meta charset="utf-8">
@@ -11,15 +11,19 @@
 <body>
   <a class="saltar" href="#contenido">Ir al contenido</a>
   <header class="cabecera">
-    <span class="marca">Plataforma J.E.J.</span>
-    <span class="espacio"></span>
-    <button type="button" id="boton-tema" hidden>Tema: automático</button>
-    <button type="button" id="boton-densidad" hidden>Densidad: compacta</button>
-    {% if user.is_authenticated %}<span class="usuario">Usuario: {{ user.get_username }}</span>{% endif %}
+    {% if barra %}<button type="button" class="boton-menu" id="boton-menu" aria-controls="menu-dialogo" aria-expanded="false" hidden>{% icono "menu-2" %}<span>Menú</span></button>{% endif %}
+    <span class="marca"><img class="logo" src="{% static 'ui/marca/LD_icono_oscuro.svg' %}" alt="" width="28" height="28">Levantamiento Digital</span>
+    {% block migas %}{% endblock %}
+    {% include "core/_cabecera.html" %}
   </header>
-  <main id="contenido" tabindex="-1">
-    {% block contenido %}{% endblock %}
-  </main>
+  <div class="app-cuerpo">
+    {% if barra %}{% include "core/_menu.html" %}{% endif %}
+    <main id="contenido" tabindex="-1">
+      {% block contenido %}{% endblock %}
+    </main>
+  </div>
+  {% if linea %}<footer class="pie-marco" aria-label="Marco">{% include "core/_linea_marco.html" %}</footer>{% endif %}
+  {% if barra %}<dialog class="menu-dialogo" id="menu-dialogo" aria-label="Menú"></dialog>{% endif %}
   <p id="estado-copia" class="solo-lectores" role="status"></p>
 </body>
 </html>

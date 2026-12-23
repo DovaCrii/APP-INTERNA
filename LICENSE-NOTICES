@@ -57,3 +57,9 @@ SOFTWARE.
 No se portó código de AeroControl. El docstring de `server/registro/almacen.py` lo nombra solo porque el
 `storage.py` de AeroBim dice haber heredado de allí el criterio de validación de archivos; aquí no se copió
 ningún archivo de AeroControl (por eso no hay fila en `docs/PROCEDENCIA.md`).
+
+## Fuentes IBM Plex Sans e IBM Plex Mono
+
+SIL Open Font License 1.1, vía `@fontsource/ibm-plex-sans` y `@fontsource/ibm-plex-mono` (autoalojadas, sin CDN).
+El texto de la licencia se distribuye con las fuentes: `web-viewer/public/licencias/OFL-IBM-Plex.txt` en el visor y
+`ui/licencias/` en los estáticos de gestión (`pixi run sync-estaticos`).
