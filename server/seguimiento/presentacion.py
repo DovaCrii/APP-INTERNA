@@ -89,3 +89,32 @@ def aviso_ancla(aviso: dict | None) -> str:
         f"El elemento cambió en la versión de diseño {aviso['version_vigente']} "
         f"({_CAMBIOS.get(aviso['categoria'], 'cambió')})."
     )
+
+
+def aviso_ancla_corto(aviso: dict | None) -> str:
+    """Marca de la lista: nunca afirma un cambio que no se evaluó."""
+    if not aviso:
+        return ""
+    return "Cambio no evaluado" if aviso["categoria"] == "NO_EVALUADO" else "El elemento cambió"
+
+
+def nota_reasignacion(nota: str, nombres: dict[str, str]) -> str:
+    """La nota del kernel (`responsable U-0002 -> U-0003; vence None -> 2026-12-30`) en texto de pantalla."""
+
+    def fecha(v: str) -> str:
+        partes = v.split("-")
+        return "sin fecha" if v == "None" else "-".join(reversed(partes))
+
+    salida = []
+    for parte in nota.split("; "):
+        campo, _, cambio = parte.partition(" ")
+        antes, flecha, ahora = cambio.partition(" -> ")
+        if flecha and campo == "responsable":
+            salida.append(
+                f"Responsable: de {nombres.get(antes, antes)} a {nombres.get(ahora, ahora)}"
+            )
+        elif flecha and campo == "vence":
+            salida.append(f"Vencimiento: de {fecha(antes)} a {fecha(ahora)}")
+        else:
+            salida.append(parte)
+    return "; ".join(salida)

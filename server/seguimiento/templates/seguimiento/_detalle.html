@@ -4,6 +4,7 @@
   <header><h2 id="h-detalle"><span class="mono">{{ inc.codigo }}</span> {{ inc.titulo }}</h2></header>
   <div class="panel-cuerpo">
     {% if error %}<p class="aviso" role="alert">{{ error }}</p>{% endif %}
+    {% if texto_perdido %}<label class="seg-campo">Texto que no se guardó<textarea readonly>{{ texto_perdido }}</textarea></label>{% endif %}
     <p>{% include "core/_estado_linea.html" with e=f.estado %}</p>
     {% if f.aviso %}<p class="aviso">{{ f.aviso }} El estado de la incidencia no cambió.</p>{% endif %}
     <dl>

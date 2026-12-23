@@ -125,7 +125,9 @@ def _con_avisos(project, filas: list[dict]) -> list[dict]:
     """Agrega a cada fila el aviso por versión nueva (una comparación por par de versiones)."""
     avisos = consultas.avisos_ancla(project, [f["inc"] for f in filas])
     for f in filas:
-        f["aviso"] = presentacion.aviso_ancla(avisos.get(f["inc"].pk))
+        aviso = avisos.get(f["inc"].pk)
+        f["aviso"] = presentacion.aviso_ancla(aviso)
+        f["aviso_corto"] = presentacion.aviso_ancla_corto(aviso)
     return filas
 
 
@@ -156,7 +158,7 @@ def lista_incidencias(request, project, rol: str) -> dict:
             filtros[campo] = valor
         else:
             invalido = True
-    texto = request.GET.get("q", "").strip()
+    texto = request.GET.get("q", "").replace("\x00", "").strip()
     if texto:
         filtros["q"] = texto[:200]
     if invalido:
@@ -166,7 +168,7 @@ def lista_incidencias(request, project, rol: str) -> dict:
     n = filtrado.count() if filtros else total
     paginas = max(1, -(-n // FILAS_POR_PAGINA))
     pedida = request.GET.get("pagina", "1")
-    pagina = min(int(pedida), paginas) if pedida.isdigit() and len(pedida) < 9 else 1
+    pagina = min(int(pedida), paginas) if pedida.isdecimal() and len(pedida) < 9 else 1
     pagina = max(pagina, 1)
     desde = (pagina - 1) * FILAS_POR_PAGINA
     hoy = servicios.hoy_santiago()
@@ -252,8 +254,14 @@ def _datos_de_accion(inc, accion: str, post) -> dict:
     return datos
 
 
+def _sin_nulos(post) -> None:
+    """PostgreSQL no admite el byte NUL en texto: se rechaza antes de llegar a la base."""
+    _exigir(not any("\x00" in v for v in post.values()), "El texto tiene un carácter no permitido.")
+
+
 def _actuar(request, inc, rol: str) -> str:
     """Ejecuta el formulario enviado. Devuelve el aviso de éxito o lanza `Rechazo` sin cambiar nada."""
+    _sin_nulos(request.POST)
     accion = request.POST.get("accion", "")
     perfil = roles.perfil_kernel(rol)
     if accion == "COMENTAR":
@@ -267,7 +275,7 @@ def _actuar(request, inc, rol: str) -> str:
     if accion not in ACCIONES_PANTALLA:
         raise Rechazo(422, "Esa acción no está disponible en esta pantalla.")
     version = request.POST.get("version", "")
-    if not (version.isdigit() and len(version) < 9):
+    if not (version.isdecimal() and len(version) < 9):
         raise Rechazo(422, "Falta la versión de la incidencia. Recargue la página.")
     try:
         servicios.transicionar(
@@ -324,18 +332,36 @@ def _acciones(inc, project, rol: str, user, enviado: dict) -> list[dict]:
     return salida
 
 
+def _nombres_en_notas(historial) -> dict[str, str]:
+    """{id `U-nnnn`: nombre} de las personas citadas en las notas de reasignación."""
+    ids = {int(n) for e in historial for n in re.findall(r"U-(\d+)", e.nota or "")}
+    return {f"U-{u.pk:04d}": nombre_persona(u) for u in User.objects.filter(pk__in=ids)}
+
+
 def contexto_detalle(request, project, rol: str, inc, enviado: dict) -> dict:
+    historial = list(inc.historial.select_related("actor").order_by("id"))
+    nombres = _nombres_en_notas([e for e in historial if e.accion == "REASIGNAR"])
     eventos = [
         {
             "hecho": presentacion.HECHOS[e.accion],
             "quien": nombre_persona(e.actor),
             "ts": e.ts,
-            "nota": e.nota,
+            "nota": presentacion.nota_reasignacion(e.nota, nombres)
+            if e.accion == "REASIGNAR"
+            else e.nota,
         }
-        for e in inc.historial.select_related("actor").order_by("id")
+        for e in historial
     ]
     acciones = _acciones(inc, project, rol, request.user, enviado)
+    personas = responsables(project) if any(a["reasignar"] for a in acciones) else []
+    actual = f"U-{inc.responsable_id:04d}"
+    if personas and actual not in dict(personas):
+        # sin esta opción el navegador enviaría la primera y reasignaría sin que se pida
+        personas.append((actual, f"{nombre_persona(inc.responsable)} (ya no opera)"))
+    ofrecidas = {a["accion"] for a in acciones if a["permitida"]}
+    perdido = enviado.get("texto", "") if enviado.get("accion") in ACCIONES_PANTALLA else ""
     return {
+        "texto_perdido": "" if enviado.get("accion") in ofrecidas else perdido,
         "inc": inc,
         "f": _con_avisos(project, [fila(inc, servicios.hoy_santiago())])[0],
         "tiene_punto": bool(inc.punto or inc.camara),
@@ -347,7 +373,7 @@ def contexto_detalle(request, project, rol: str, inc, enviado: dict) -> dict:
         ],
         "acciones": acciones,
         "opera": _opera(rol),
-        "responsables": responsables(project) if any(a["reasignar"] for a in acciones) else [],
+        "responsables": personas,
         "comentario": enviado.get("texto", "") if enviado.get("accion") == "COMENTAR" else "",
     }
 
@@ -387,6 +413,7 @@ def _exigir(condicion, mensaje: str) -> None:
 def _crear(request, project) -> Incidencia:
     """Valida el formulario y crea por el servicio; un error no consume correlativo."""
     p = request.POST
+    _sin_nulos(p)
     titulo = p.get("titulo", "").strip()
     linea = Line.objects.filter(project=project, codigo=p.get("linea", "")).first()
     _exigir(linea, "Elija la línea.")
@@ -757,7 +784,7 @@ def _por_verificar(project, rol: str, user, linea, elemento: str) -> list[dict]:
 
 def _verificar(request, project, rol: str) -> str:
     pk = request.POST.get("declaracion", "")
-    if not (pk.isdigit() and len(pk) < 12):
+    if not (pk.isdecimal() and len(pk) < 12):
         raise Http404
     a = get_object_or_404(
         AvanceElemento.objects.select_related("line__project"), pk=int(pk), line__project=project
@@ -791,7 +818,7 @@ def _emitir(request, project, rol: str) -> dt.date:
     post = request.POST
     linea = get_object_or_404(Line, project=project, codigo=post.get("linea", ""))
     version = post.get("cronograma", "")
-    if not (version.isdigit() and len(version) < 9):
+    if not (version.isdecimal() and len(version) < 9):
         raise Http404
     cron = get_object_or_404(Cronograma, project=project, version=int(version))
     if not roles.puede(rol, "seguimiento.emitir_corte"):
@@ -813,7 +840,7 @@ def _emitir(request, project, rol: str) -> dt.date:
 
 def contexto_avance(request, project, rol: str) -> dict:
     p = parametros_avance(request, project)
-    elemento = request.GET.get("elemento", "")[:64]
+    elemento = request.GET.get("elemento", "").replace("\x00", "")[:64]
     res, motivo = _resultado(request, project, p)
     contexto = contexto_base(project, rol, "avance")
     contexto.update(p)
@@ -906,14 +933,14 @@ def actividad(request, project, rol):
             invalido = True
         elif valor:
             filtros[campo] = valor
-    elemento = q.get("elemento", "").strip()[:64]
+    elemento = q.get("elemento", "").replace("\x00", "").strip()[:64]
     if elemento:
         filtros["elemento"] = elemento
     if invalido:
         filtros = {}  # un filtro inválido muestra todo (y lo dice)
     pagina = q.get("pagina", "1")
     r = historia.eventos(
-        project, pagina=int(pagina) if pagina.isdigit() and len(pagina) < 9 else 1, **filtros
+        project, pagina=int(pagina) if pagina.isdecimal() and len(pagina) < 9 else 1, **filtros
     )
     dias = [
         {"fecha": fecha, "eventos": list(grupo)}

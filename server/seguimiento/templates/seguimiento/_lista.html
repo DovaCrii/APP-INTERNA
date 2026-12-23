@@ -35,7 +35,7 @@
         {% for f in filas %}
         <tr{% if inc.pk == f.inc.pk %} class="sel"{% endif %}>
           <td class="col-id mono"><a href="{% url 'seg:incidencia' project.codigo f.inc.numero %}{% if consulta_pagina %}?{{ consulta_pagina }}{% endif %}"{% if inc.pk == f.inc.pk %} aria-current="true"{% endif %}>{{ f.codigo }}</a></td>
-          <td class="col-titulo">{{ f.inc.titulo }}{% if f.aviso %}<br><span class="estado estado--linea estado--advertencia">{% icono "alert-triangle" %}El elemento cambió</span>{% endif %}</td>
+          <td class="col-titulo">{{ f.inc.titulo }}{% if f.aviso %}<br><span class="estado estado--linea estado--advertencia">{% icono "alert-triangle" %}{{ f.aviso_corto }}</span>{% endif %}</td>
           <td><span class="mono">{{ f.inc.jej_id }}</span></td>
           <td>{{ f.prioridad }}</td>
           <td>{% include "core/_estado_linea.html" with e=f.estado %}</td>
