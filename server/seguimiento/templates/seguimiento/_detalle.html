@@ -1,0 +1,49 @@
+{% load formato %}
+<p class="solo-angosto"><a href="{% url 'seg:incidencias' project.codigo %}{% if consulta_pagina %}?{{ consulta_pagina }}{% endif %}">Volver a la lista</a></p>
+<section class="seccion seccion--panel seg-detalle" aria-labelledby="h-detalle">
+  <header><h2 id="h-detalle"><span class="mono">{{ inc.codigo }}</span> {{ inc.titulo }}</h2></header>
+  <div class="panel-cuerpo">
+    {% if error %}<p class="aviso" role="alert">{{ error }}</p>{% endif %}
+    <p>{% include "core/_estado_linea.html" with e=f.estado %}</p>
+    <dl>
+      <dt>Tipo</dt><dd>{{ f.tipo }}</dd>
+      <dt>Prioridad</dt><dd>{{ f.prioridad }}</dd>
+      <dt>Responsable</dt><dd>{{ f.responsable }}</dd>
+      <dt>Vence</dt><dd>{{ f.vence }}</dd>
+      <dt>Elemento</dt><dd><span class="mono">{{ inc.jej_id }}</span></dd>
+      <dt>Línea</dt><dd><span class="mono">{{ inc.line.codigo }}</span>, diseño v{{ inc.design_version.numero }}</dd>
+      <dt>Autor</dt><dd>{{ autor }}</dd>
+    </dl>
+    {% if inc.descripcion %}<p class="seg-texto">{{ inc.descripcion }}</p>{% endif %}
+    {% if inc.resolucion %}<h3>Resolución</h3><p class="seg-texto">{{ inc.resolucion }}</p>{% endif %}
+    {% if inc.motivo %}<h3>Motivo</h3><p class="seg-texto">{{ inc.motivo }}</p>{% endif %}
+    {% if tiene_punto %}<p>Punto guardado; se verá en el visor.</p>{% endif %}
+  </div>
+</section>
+{% if acciones %}{% include "seguimiento/_acciones.html" %}{% endif %}
+<section class="seccion seccion--panel seg-detalle" aria-labelledby="h-historial">
+  <header><h2 id="h-historial">Historial</h2></header>
+  <div class="panel-cuerpo">
+    <ol class="seg-hechos">
+      {% for h in historial %}<li>{{ h.hecho }} · {{ h.quien }} · {{ h.ts|fecha_cl }}{% if h.nota %}<br><span class="muted">{{ h.nota }}</span>{% endif %}</li>{% endfor %}
+    </ol>
+  </div>
+</section>
+<section class="seccion seccion--panel seg-detalle" aria-labelledby="h-comentarios">
+  <header><h2 id="h-comentarios">Comentarios internos</h2></header>
+  <div class="panel-cuerpo">
+    {% if comentarios %}
+    <ol class="seg-hechos">
+      {% for c in comentarios %}<li>{{ c.quien }} · {{ c.ts|fecha_cl }}<br><span class="seg-texto">{{ c.texto }}</span></li>{% endfor %}
+    </ol>
+    {% else %}<p class="muted">Sin comentarios.</p>{% endif %}
+    {% if opera %}
+    <form class="seg-accion" method="post">
+      {% csrf_token %}
+      <input type="hidden" name="accion" value="COMENTAR">
+      <label class="seg-campo">Comentario<textarea name="texto">{{ comentario }}</textarea></label>
+      <button type="submit">Comentar</button>
+    </form>
+    {% endif %}
+  </div>
+</section>

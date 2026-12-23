@@ -2,26 +2,40 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 from urllib.parse import urlencode
 
 from accounts import roles
-from accounts.models import User
+from accounts.acceso import SinPermiso
+from accounts.models import Membership, User
 from core import modulos
 from design.models import Line
-from django.shortcuts import render
+from django.contrib import messages
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import NoReverseMatch, reverse
-from django.views.decorators.http import require_safe
+from django.views.decorators.http import require_http_methods, require_safe
 from jej_kernel import bandeja as kbandeja
 from jej_kernel import seguimiento as kernel
 from portal.acceso import vista_proyecto
 from topografia.presentacion import en_linea
 
-from seguimiento import consultas, presentacion, servicios
+from seguimiento import consultas, contrato, presentacion, servicios
+from seguimiento.models import Incidencia
 
 #: filas por página de la lista de incidencias (valor de interfaz, no de ingeniería)
 FILAS_POR_PAGINA = 50
 _PERSONA = re.compile(r"U-\d{1,12}")
+#: acciones que ofrece la pantalla (compartir queda fuera de este encargo)
+ACCIONES_PANTALLA = (
+    "INICIAR",
+    "RESOLVER",
+    "VERIFICAR_CERRAR",
+    "RECHAZAR_RESOLUCION",
+    "DESCARTAR",
+    "REABRIR",
+    "REASIGNAR",
+)
 
 
 def _opera(rol: str) -> bool:
@@ -171,3 +185,178 @@ def incidencias(request, project, rol):
     contexto = contexto_base(project, rol, "incidencias")
     contexto.update(lista_incidencias(request, project, rol))
     return render(request, "seguimiento/incidencias.html", contexto)
+
+
+def responsables(project) -> list[tuple[str, str]]:
+    """Miembros que operan incidencias: (id `U-nnnn`, nombre)."""
+    ms = (
+        Membership.objects.filter(project=project).select_related("user").order_by("user__username")
+    )
+    return [(f"U-{m.user_id:04d}", nombre_persona(m.user)) for m in ms if _opera(m.rol)]
+
+
+class Rechazo(Exception):
+    def __init__(self, estado: int, mensaje: str):
+        super().__init__(mensaje)
+        self.estado = estado
+        self.mensaje = mensaje
+
+
+def _relaciones(inc, user) -> frozenset:
+    return kernel.relaciones_de(contrato.a_contrato(inc), f"U-{user.pk:04d}")
+
+
+def _conflicto(pk: int) -> Rechazo:
+    inc = Incidencia.objects.get(pk=pk)
+    ultimo = inc.historial.select_related("actor").order_by("-id").first()
+    return Rechazo(409, presentacion.conflicto(inc.estado, nombre_persona(ultimo.actor)))
+
+
+def _fecha(valor: str) -> str | None:
+    if not valor:
+        return None
+    try:
+        return dt.date.fromisoformat(valor).isoformat()
+    except ValueError:
+        raise Rechazo(422, "La fecha no es válida.") from None
+
+
+def _datos_de_accion(inc, accion: str, post) -> dict:
+    regla = kernel.TRANSICIONES[accion]
+    datos = {}
+    if regla.texto:
+        datos[regla.texto] = post.get("texto", "")
+    if accion == "REASIGNAR":
+        responsable = post.get("responsable", "")
+        if responsable and responsable != f"U-{inc.responsable_id:04d}":
+            datos["responsable"] = responsable
+        vence = _fecha(post.get("vence", ""))
+        if vence != (inc.vence.isoformat() if inc.vence else None):
+            datos["vence"] = vence
+    return datos
+
+
+def _actuar(request, inc, rol: str) -> str:
+    """Ejecuta el formulario enviado. Devuelve el aviso de éxito o lanza `Rechazo` sin cambiar nada."""
+    accion = request.POST.get("accion", "")
+    perfil = roles.perfil_kernel(rol)
+    if accion == "COMENTAR":
+        try:
+            servicios.comentar(inc, request.user, request.POST.get("texto", ""))
+        except SinPermiso:
+            raise Rechazo(403, presentacion.MSJ_SIN_PERMISO) from None
+        except servicios.DatoInvalido:
+            raise Rechazo(422, presentacion.MSJ_COMENTARIO_VACIO) from None
+        return f"{inc.codigo}: comentario agregado."
+    if accion not in ACCIONES_PANTALLA:
+        raise Rechazo(422, "Esa acción no está disponible en esta pantalla.")
+    version = request.POST.get("version", "")
+    if not (version.isdigit() and len(version) < 9):
+        raise Rechazo(422, "Falta la versión de la incidencia. Recargue la página.")
+    try:
+        servicios.transicionar(
+            inc, request.user, accion, int(version), _datos_de_accion(inc, accion, request.POST)
+        )
+    except servicios.ConflictoVersion:
+        raise _conflicto(inc.pk) from None
+    except servicios.TransicionNoPermitida as e:
+        if e.causa == "PERMISO":
+            motivo = presentacion.motivo_accion(accion, perfil, _relaciones(inc, request.user))
+            raise Rechazo(403, motivo) from None
+        if e.causa == "ESTADO":
+            raise _conflicto(inc.pk) from None
+        regla = kernel.TRANSICIONES[accion]
+        mensaje = (
+            presentacion.TEXTOS[regla.texto][1]
+            if regla.texto
+            else presentacion.MSJ_REASIGNAR_SIN_CAMBIO
+        )
+        raise Rechazo(422, mensaje) from None
+    except servicios.DatoInvalido as e:
+        raise Rechazo(422, str(e)) from None
+    return f"{inc.codigo}: {presentacion.HECHOS[accion].lower()}."
+
+
+def _acciones(inc, project, rol: str, user, enviado: dict) -> list[dict]:
+    """Acciones del estado actual, con su motivo cuando no se permiten. ADMIN y Mandante: ninguna."""
+    perfil = roles.perfil_kernel(rol)
+    if perfil not in kernel.OPERAN:
+        return []
+    datos = contrato.a_contrato(inc)
+    rel = kernel.relaciones_de(datos, f"U-{user.pk:04d}")
+    salida = []
+    for a in consultas.acciones(datos, perfil, f"U-{user.pk:04d}"):
+        clave = a["accion"]
+        if clave not in ACCIONES_PANTALLA:
+            continue
+        regla = kernel.TRANSICIONES[clave]
+        previo = enviado if enviado.get("accion") == clave else {}
+        salida.append(
+            {
+                "accion": clave,
+                "etiqueta": regla.etiqueta,
+                "permitida": a["permitida"],
+                "motivo": "" if a["permitida"] else presentacion.motivo_accion(clave, perfil, rel),
+                "rotulo": presentacion.TEXTOS[regla.texto][0] if regla.texto else "",
+                "reasignar": clave == "REASIGNAR",
+                "abierta": bool(previo),
+                "texto": previo.get("texto", ""),
+                "responsable": previo.get("responsable") or f"U-{inc.responsable_id:04d}",
+                "vence": previo.get("vence", inc.vence.isoformat() if inc.vence else ""),
+            }
+        )
+    return salida
+
+
+def contexto_detalle(request, project, rol: str, inc, enviado: dict) -> dict:
+    eventos = [
+        {
+            "hecho": presentacion.HECHOS[e.accion],
+            "quien": nombre_persona(e.actor),
+            "ts": e.ts,
+            "nota": e.nota,
+        }
+        for e in inc.historial.select_related("actor").order_by("id")
+    ]
+    acciones = _acciones(inc, project, rol, request.user, enviado)
+    return {
+        "inc": inc,
+        "f": fila(inc, servicios.hoy_santiago()),
+        "tiene_punto": bool(inc.punto or inc.camara),
+        "autor": nombre_persona(inc.autor),
+        "historial": eventos,
+        "comentarios": [
+            {"quien": nombre_persona(c.autor), "ts": c.creado_en, "texto": c.texto}
+            for c in inc.comentarios.select_related("autor").order_by("id")
+        ],
+        "acciones": acciones,
+        "opera": _opera(rol),
+        "responsables": responsables(project) if any(a["reasignar"] for a in acciones) else [],
+        "comentario": enviado.get("texto", "") if enviado.get("accion") == "COMENTAR" else "",
+    }
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@vista_proyecto(solo_internos=True)
+def incidencia(request, project, rol, numero: int):
+    consulta = Incidencia.objects.select_related(
+        "project", "line", "design_version", "autor", "responsable"
+    )
+    inc = get_object_or_404(consulta, project=project, numero=numero)
+    error, estado, enviado = "", 200, {}
+    if request.method == "POST":
+        try:
+            aviso = _actuar(request, inc, rol)
+        except Rechazo as r:
+            error, estado, enviado = r.mensaje, r.estado, request.POST.dict()
+            inc = consulta.get(pk=inc.pk)
+        else:
+            messages.success(request, aviso)
+            return redirect(request.get_full_path())
+    contexto = contexto_base(project, rol, "incidencias")
+    contexto["barra"]["seccion_es_pagina"] = False
+    contexto.update(lista_incidencias(request, project, rol))
+    contexto.update(contexto_detalle(request, project, rol, inc, enviado))
+    contexto["error"] = error
+    contexto["hay_fixture"] = contexto["hay_fixture"] or inc.es_fixture
+    return render(request, "seguimiento/incidencia.html", contexto, status=estado)

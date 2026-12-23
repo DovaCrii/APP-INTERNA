@@ -1,7 +1,7 @@
 <section class="seccion seccion--panel" aria-labelledby="h-lista">
   <header><h2 id="h-lista">Incidencias</h2><span class="conteo" role="status">{{ n }} de {{ total }}</span></header>
   {% if total %}
-  <form class="filtros panel-cuerpo" method="get">
+  <form class="filtros panel-cuerpo" method="get" action="{% url 'seg:incidencias' project.codigo %}">
     <label>Estado
       <select name="estado"><option value="">Todos</option>{% for v, t in opciones.estado %}<option value="{{ v }}"{% if filtros.estado == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
     </label>
@@ -33,8 +33,8 @@
       </thead>
       <tbody>
         {% for f in filas %}
-        <tr>
-          <td class="col-id mono">{{ f.codigo }}</td>
+        <tr{% if inc.pk == f.inc.pk %} class="sel"{% endif %}>
+          <td class="col-id mono"><a href="{% url 'seg:incidencia' project.codigo f.inc.numero %}{% if consulta_pagina %}?{{ consulta_pagina }}{% endif %}"{% if inc.pk == f.inc.pk %} aria-current="true"{% endif %}>{{ f.codigo }}</a></td>
           <td class="col-titulo">{{ f.inc.titulo }}</td>
           <td><span class="mono">{{ f.inc.jej_id }}</span></td>
           <td>{{ f.prioridad }}</td>
@@ -53,9 +53,9 @@
   {% endif %}
   {% if paginas > 1 %}
   <nav class="paginacion panel-cuerpo" aria-label="Páginas de la lista">
-    {% if consulta_previa is not None %}<a href="?{{ consulta_previa }}">Anteriores</a>{% endif %}
+    {% if consulta_previa is not None %}<a href="{% url 'seg:incidencias' project.codigo %}?{{ consulta_previa }}">Anteriores</a>{% endif %}
     <span>Página {{ pagina }} de {{ paginas }}</span>
-    {% if consulta_siguiente %}<a href="?{{ consulta_siguiente }}">Siguientes</a>{% endif %}
+    {% if consulta_siguiente %}<a href="{% url 'seg:incidencias' project.codigo %}?{{ consulta_siguiente }}">Siguientes</a>{% endif %}
   </nav>
   {% endif %}
 </section>

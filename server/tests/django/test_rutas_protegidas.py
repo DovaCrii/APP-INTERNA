@@ -15,6 +15,8 @@ from django.test import Client
 from django.urls import URLResolver, get_resolver, reverse
 from portal.urls_proyecto import CodigoProyecto
 from projects.models import Project
+from seguimiento import servicios
+from seguimiento.management.commands.sembrar_seguimiento_fx import _linea, _parametros
 from topografia.models import Levantamiento
 
 #: Fuera de la matriz: API, admin, salud y el ingreso de prueba del E2E (con sus propias pruebas).
@@ -38,6 +40,7 @@ INTERNOS = set(roles.ROLES) - {roles.CLIENTE_OBSERVADOR}
 TABLA = {
     "topografia:levantamiento": _por_rol(INTERNOS),
     "seg:incidencias": _por_rol(INTERNOS),
+    "seg:incidencia": _por_rol(INTERNOS),
     "portal:inicio": {r: 200 for r in [*roles.ROLES, NO_MIEMBRO]},  # basta con tener sesión
     "portal:resumen": _por_rol(set(roles.ROLES)),  # cualquier miembro
 }
@@ -76,11 +79,26 @@ def mundo(db):
         Membership.objects.create(user=u, project=project, rol=rol)
         actores[rol] = u
     actores[NO_MIEMBRO] = User.objects.create_user("fx-ajeno", password=None)
-    return {"project": project, "lev": lev, "actores": actores}
+    return {
+        "project": project,
+        "lev": lev,
+        "actores": actores,
+        "numero": _incidencia(project, actores),
+    }
 
 
-def _url(nombre: str, argumentos: list[str], codigo: str, pk: int) -> str:
-    valores = {"codigo": codigo, "pk": pk}
+def _incidencia(project, actores) -> int:
+    """Incidencia FIXTURE para las rutas con `numero` (encargo 30)."""
+    gente = {"modelador": actores["MODELADOR"], "revisor": actores["REVISOR"]}
+    _parametros(project)
+    return servicios.crear_incidencia(
+        project, actores["COORDINADOR"], _linea(project, gente), "FX-L1-S01", "TAREA",
+        "Caso FIXTURE matriz", "BAJA", gente["modelador"], es_fixture=True,
+    ).numero  # fmt: skip
+
+
+def _url(nombre: str, argumentos: list[str], codigo: str, pk: int, numero: int = 1) -> str:
+    valores = {"codigo": codigo, "pk": pk, "numero": numero}
     return reverse(nombre, kwargs={a: valores[a] for a in argumentos})
 
 
@@ -97,7 +115,7 @@ def _problemas(mundo, tabla: dict) -> list[str]:
     for nombre, argumentos in rutas_de_producto().items():
         if nombre in PUBLICAS:
             continue
-        url = _url(nombre, argumentos, project.codigo, lev.pk)
+        url = _url(nombre, argumentos, project.codigo, lev.pk, mundo["numero"])
         r = _cliente().get(url)
         if r.status_code != 302 or not r["Location"].startswith(reverse("portal:ingresar")):
             problemas.append(f"{nombre} {ANONIMO}: {r.status_code}")
