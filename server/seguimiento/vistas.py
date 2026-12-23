@@ -531,6 +531,8 @@ def bandeja(request, project, rol):
 
 #: estado de un tramo (0, 1, 2) en texto; el dibujo nunca es la única señal
 ESTADOS_TRAMO = ("pendiente", "declarado, sin evidencia", "declarado y verificado por revisor")
+#: cuarta forma: tramo de una tarea que la lectura no evaluó (identificadores tomados de la lectura base)
+SIN_EVALUAR = 3
 _SEVERIDAD = {"ERROR": "Error", "AVISO": "Advertencia"}
 
 
@@ -655,24 +657,36 @@ def _lecturas(res: dict, comp: dict | None, base: str) -> list[dict]:
         nota = ""
         if comp and comp["global"][campo] is not None:
             nota = f"{_pp(comp['global'][campo])} desde el {_dmy(base)}"
+        elif comp and not comp["global_comparable"]:
+            nota = f"no comparable con el {_dmy(base)}"
         filas.append({"titulo": titulo, "valor": valor, "nota": nota})
     return filas
 
 
+def _nombres_tareas(res: dict, base: dict, ids: list[str]) -> list[str]:
+    nombres = {t["id_externo"]: t["nombre"] for r in (base, res) for t in r.get("tareas", [])}
+    return [nombres.get(i, i) for i in ids]
+
+
 def _grupos(
-    res: dict, comp: dict | None, pendientes: dict, project, p, elemento: str
+    res: dict, comp: dict | None, pendientes: dict, project, p, elemento: str, base: dict | None
 ) -> list[dict]:
+    de_la_base = {t["id_externo"]: t["elementos"] for t in (base or {}).get("tareas", [])}
     grupos = []
     for t in res["tareas"]:
         tramos = []
-        for e in t["elementos"]:
+        sin_evaluar = t["estado"] != "EVALUADO" and not t["elementos"]
+        for e in de_la_base.get(t["id_externo"], []) if sin_evaluar else t["elementos"]:
             estado = 2 if e["verificado"] else (1 if e["completado"] else 0)
+            if sin_evaluar:
+                estado = SIN_EVALUAR
             cambio = comp["tramos"].get(e["id"], {}).get("cambio") if comp else None
             nota = {"CAMBIO": "cambió", historia.NO_COMPARABLE: "no comparable"}.get(cambio, "")
             n = pendientes.get(e["id"], 0)
             tramos.append(
                 {
-                    "id": e["id"], "estado": estado, "estado_texto": ESTADOS_TRAMO[estado],
+                    "id": e["id"], "estado": estado,
+                    "estado_texto": "sin evaluar" if sin_evaluar else ESTADOS_TRAMO[estado],
                     "nota": nota, "incidencias": n, "elegido": e["id"] == elemento,
                     "url": _url_avance(project, p, elemento=e["id"]) + "#h-historia",
                 }
@@ -862,19 +876,41 @@ def contexto_avance(request, project, rol: str) -> dict:
         return contexto
     if p["previa"]:
         contexto["emision"] = _emision(project, rol, p)
-    comp = None
+    comp, base = None, None
     if p["base"]:
-        comp = historia.comparar_cortes(p["por_fecha"][p["base"]].resultado, res)
+        base = p["por_fecha"][p["base"]].resultado
+        comp = historia.comparar_cortes(base, res)
     corte = None if p["previa"] else p["por_fecha"][p["ver"]]
     puntos = res["curva"]
+    dibujadas = {x["fecha"] for x in puntos}
+    pesos = [
+        historia.pesos_evaluados(c.resultado)
+        for c in p["cortes"]
+        if c.fecha_corte.isoformat() in dibujadas and c.fecha_corte.isoformat() < p["mostrada"]
+    ] + [historia.pesos_evaluados(res)]
+    evaluadas = sum(t["estado"] == "EVALUADO" for t in res["tareas"])
     contexto.update(
         {
             "corte": corte,
             "comparacion": comp,
             "lecturas": _lecturas(res, comp, p["base"]),
-            "grupos": _grupos(
-                res, comp, _pendientes_por_elemento(project, p["linea"]), project, p, elemento
+            "no_comparables": _nombres_tareas(res, base, comp["difieren"])
+            if comp and not comp["global_comparable"]
+            else [],
+            "evaluadas": evaluadas,
+            "curva_mezcla": any(w != pesos[-1] for w in pesos),
+            "grupos": (
+                grupos := _grupos(
+                    res,
+                    comp,
+                    _pendientes_por_elemento(project, p["linea"]),
+                    project,
+                    p,
+                    elemento,
+                    base,
+                )
             ),
+            "hay_sin_evaluar": any(t["estado"] == SIN_EVALUAR for g in grupos for t in g["tramos"]),
             "tareas": _tareas(res, p),
             "curva": mark_safe(curva.curva_svg(puntos, previa=p["previa"])),
             "puntos": [

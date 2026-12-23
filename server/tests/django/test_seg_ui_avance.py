@@ -139,3 +139,56 @@ def test_un_parametro_invalido_no_rompe_y_se_avisa(sembrado, consulta):
 def test_vista_previa_en_fecha_anterior_a_todo(sembrado):
     fecha = dt.date(2026, 1, 2).isoformat()
     assert _cliente().get(_url(consulta=f"?ver=previa&fecha={fecha}")).status_code == 200
+
+
+def _ver_con(monkeypatch, cambia_base: bool, cambiar) -> str:
+    """Pantalla del corte 18-12 comparado con el 11-12, alterando en memoria una de las dos lecturas."""
+    from seguimiento import vistas
+
+    original = vistas._cortes
+
+    def alterados(project, linea):
+        cortes = original(project, linea)
+        c = cortes[0 if cambia_base else 1]
+        tarea, *resto = c.resultado["tareas"]
+        c.resultado = {**c.resultado, "estado": "PARCIAL", "tareas": [cambiar(tarea), *resto]}
+        return cortes
+
+    monkeypatch.setattr(vistas, "_cortes", alterados)
+    cliente = Client()
+    cliente.force_login(User.objects.get(username="fx-coordinador"))
+    url = reverse("seg:avance", kwargs={"codigo": "FX-P1"})
+    return cliente.get(url + "?ver=2026-12-18&base=2026-12-11").content.decode()
+
+
+@pytest.mark.parametrize("cambia_base", [True, False])
+@pytest.mark.parametrize(
+    "cambiar",
+    [
+        lambda t: {**t, "estado": "NO_EVALUADO", "elementos": [], "motivos": ["FIXTURE"]},
+        lambda t: {**t, "peso_valor": t["peso_valor"] + 1},
+    ],
+    ids=["sin-evaluar", "otro-peso"],
+)
+def test_total_no_comparable_en_pantalla(sembrado, monkeypatch, cambia_base, cambiar):
+    html = _ver_con(monkeypatch, cambia_base, cambiar)
+    assert "desde el" not in html and "no comparable con el 11-12-2026" in html
+    assert "Diferencia total no comparable" in html
+    assert "pendiente entre ellos no representa solo avance" in html
+
+
+def test_tarea_sin_evaluar_conserva_sus_tramos_de_la_base(sembrado, monkeypatch):
+    html = _ver_con(
+        monkeypatch, False,
+        lambda t: {**t, "estado": "NO_EVALUADO", "elementos": [], "motivos": ["FIXTURE"]},
+    )  # fmt: skip
+    assert "seg-segmento--3" in html and ": sin evaluar</span>" in html and "FX-L1-S01" in html
+    assert "de 2 tareas evaluadas. El total no incluye las demás." in html
+
+
+def test_control_con_los_cortes_sembrados_sigue_la_diferencia(sembrado):
+    cliente = Client()
+    cliente.force_login(User.objects.get(username="fx-coordinador"))
+    url = reverse("seg:avance", kwargs={"codigo": "FX-P1"})
+    html = cliente.get(url + "?ver=2026-12-18&base=2026-12-11").content.decode()
+    assert "36,4 pp" in html and "no comparable" not in html and "seg-segmento--3" not in html

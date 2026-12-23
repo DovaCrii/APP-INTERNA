@@ -94,3 +94,25 @@ def test_no_evaluado_o_ausente_se_lee_no_comparable(sembrado):
         assert c["tramos"][tramo]["cambio"] == historia.NO_COMPARABLE
     distinto = {**base, "entradas": {**base["entradas"], "design_version_numero": 9}}
     assert historia.comparar_cortes(base, distinto)["distinto_diseno"]
+
+
+def _variantes(resultado: dict) -> list[dict]:
+    """La misma lectura con una tarea sin evaluar y con un peso distinto."""
+    tarea, *resto = resultado["tareas"]
+    sin = {**tarea, "estado": "NO_EVALUADO", "elementos": []}
+    otro_peso = {**tarea, "peso_valor": tarea["peso_valor"] + 1}
+    return [{**resultado, "tareas": [t, *resto]} for t in (sin, otro_peso)]
+
+
+def test_el_total_solo_se_resta_con_las_mismas_tareas_y_pesos(sembrado):
+    a, b = (CorteAvance.objects.get(fecha_corte=f"2026-12-{d}").resultado for d in (11, 18))
+    tid = b["tareas"][0]["id_externo"]
+    casos = [(x, b) for x in _variantes(a)] + [(a, x) for x in _variantes(b)]
+    casos.append((a, {**b, "global": None}))
+    for base, actual in casos:
+        c = historia.comparar_cortes(base, actual)
+        assert not c["global_comparable"] and set(c["global"].values()) == {None}
+    assert historia.comparar_cortes(a, casos[2][1])["difieren"] == [tid]
+    # control: con los dos cortes sembrados la diferencia sigue
+    c = historia.comparar_cortes(a, b)
+    assert c["global_comparable"] and c["global"]["programado_pct"] == 36.3636

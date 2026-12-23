@@ -168,6 +168,15 @@ def _resta(antes, ahora):
     return None if antes is None or ahora is None else round(ahora - antes, 4)
 
 
+def pesos_evaluados(resultado: dict) -> dict[str, float]:
+    """{tarea: peso} de las tareas evaluadas: el conjunto sobre el que se calculó el total."""
+    return {
+        t["id_externo"]: t["peso_valor"]
+        for t in resultado.get("tareas", [])
+        if t["estado"] == "EVALUADO"
+    }
+
+
 def comparar_cortes(base: dict, actual: dict) -> dict:
     """Diferencias entre dos resultados ya calculados. Lo que falta en uno es «no comparable», nunca «sin cambio»."""
     g_a, g_b = base.get("global") or {}, actual.get("global") or {}
@@ -190,8 +199,13 @@ def comparar_cortes(base: dict, actual: dict) -> dict:
             cambio = "IGUAL" if antes == ahora else "CAMBIO"
         tramos[tid] = {"antes": antes, "ahora": ahora, "cambio": cambio}
     ent_a, ent_b = base.get("entradas", {}), actual.get("entradas", {})
+    # el total solo se resta si ambos se calcularon sobre las mismas tareas con el mismo peso
+    w_a, w_b = pesos_evaluados(base), pesos_evaluados(actual)
+    comparable = w_a == w_b and bool(g_a) and bool(g_b)
     return {
-        "global": {c: _resta(g_a.get(c), g_b.get(c)) for c in CAMPOS},
+        "global": {c: _resta(g_a.get(c), g_b.get(c)) if comparable else None for c in CAMPOS},
+        "global_comparable": comparable,
+        "difieren": sorted(k for k in set(w_a) | set(w_b) if w_a.get(k) != w_b.get(k)),
         "tareas": tareas,
         "tramos": tramos,
         "distinto_diseno": ent_a.get("design_version_numero") != ent_b.get("design_version_numero"),

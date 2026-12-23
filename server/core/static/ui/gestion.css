@@ -1638,6 +1638,11 @@ tbody tr.sel > .col-id {
   border-color: var(--ok-fg);
   background: var(--ok-fg);
 }
+.seg-segmento--3 {
+  border: 0;
+  border-block-end: 2px dotted var(--text-muted);
+  border-radius: 0;
+}
 .seg-curva-region {
   overflow-x: auto;
 }
@@ -2093,6 +2098,9 @@ main.ingreso {
   }
   .seg-segmento--1 {
     border: 3px dashed CanvasText;
+  }
+  .seg-segmento--3 {
+    border-block-end-color: CanvasText;
   }
   .seg-segmento--2 {
     border-color: CanvasText;
