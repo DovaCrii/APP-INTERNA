@@ -116,3 +116,7 @@ def test_el_total_solo_se_resta_con_las_mismas_tareas_y_pesos(sembrado):
     # control: con los dos cortes sembrados la diferencia sigue
     c = historia.comparar_cortes(a, b)
     assert c["global_comparable"] and c["global"]["programado_pct"] == 36.3636
+
+
+def test_solo_baja_la_primera_letra():
+    assert historia._minuscula_inicial("Compartida con el Mandante") == "compartida con el Mandante"

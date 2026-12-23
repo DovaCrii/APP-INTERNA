@@ -83,6 +83,11 @@ def _avance(project, linea, elemento):
         )  # fmt: skip
 
 
+def _minuscula_inicial(texto: str) -> str:
+    """Solo la primera letra: «Compartida con el Mandante» conserva la mayúscula del nombre."""
+    return texto[:1].lower() + texto[1:]
+
+
 def _incidencias(project, linea, elemento):
     qs = HistorialIncidencia.objects.filter(incidencia__project=project)
     if linea:
@@ -93,7 +98,7 @@ def _incidencias(project, linea, elemento):
         i = h.incidencia
         yield _evento(
             "INCIDENCIA", h.ts, h.actor,
-            f"{i.codigo} {presentacion.HECHOS[h.accion].lower()}: {i.titulo}",
+            f"{i.codigo} {_minuscula_inicial(presentacion.HECHOS[h.accion])}: {i.titulo}",
             jej_id=i.jej_id, numero=i.numero,
         )  # fmt: skip
 
