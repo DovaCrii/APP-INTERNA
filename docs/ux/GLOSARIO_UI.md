@@ -129,7 +129,7 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 | Declaró | Persona que declaró la georreferencia | Autor |
 | Declarado el | Fecha y hora de la declaración de la georreferencia (hora de Chile); etiqueta del cajetín | Creado |
 | Registrado | Fecha y hora en que se registró una versión del marco (columna del historial; hora de Chile) | Creado |
-| Resumen | Sección: etapas y avisos | Inicio |
+| Resumen | Sección: etapas y avisos | — |
 | Control | Sección: puntos de control | Verificación |
 | Derivados | Sección: productos de procesamiento, con filtro por estado | Salidas |
 | Ficha técnica | Retirada del detalle del levantamiento en T9 (duplicaba el cajetín); el término se conserva por compatibilidad | Metadatos |
@@ -187,6 +187,7 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 | Término | Uso | No usar |
 |---|---|---|
 | Navegación | Nombre accesible de la barra lateral | Sidebar |
+| Inicio | Página de entrada tras ingresar: proyectos y levantamientos a los que se tiene acceso | Portada, Dashboard |
 | Proyecto | Rótulo del bloque con nombre, código y rol | Faena |
 | Su rol | Antecede al rol de la persona en el proyecto | Su perfil |
 | Modo lectura | Antecede a «Mandante» | Solo lectura |

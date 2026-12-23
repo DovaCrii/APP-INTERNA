@@ -1,12 +1,103 @@
-"""Pantallas de entrada (encargo 31)."""
+"""Pantallas de entrada (encargo 31; ADR 0040 §2 con la precisión del 2026-12-22)."""
 
 from __future__ import annotations
 
-from django.http import HttpResponse
-from django.views.decorators.http import require_safe
+from urllib.parse import urlsplit
+
+from accounts import bloqueo
+from django.contrib import messages
+from django.contrib.auth import authenticate, login, logout
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
+from django.views.decorators.http import require_http_methods, require_POST, require_safe
+
+from portal.acceso import con_sesion
+from portal.formularios import LARGO_USUARIO_MAX, FormularioIngreso
+
+MSJ_CREDENCIALES = "Usuario o contraseña incorrectos."
+MSJ_BLOQUEO = (
+    "Demasiados intentos fallidos con este usuario. Espere {n} minutos o pida ayuda al "
+    "administrador."
+)
+MSJ_CSRF = "El formulario venció o se abrió en otra pestaña. Vuelva a cargar la página e inténtelo de nuevo."
+MSJ_CONTINUAR = "Ingrese para continuar."
+MSJ_CERRADA = "Sesión cerrada."
+
+
+def destino_valido(request, destino: str) -> str | None:
+    """`next` del mismo host, que empieza con «/» y no es la portada ni las rutas de entrada y salida."""
+    if not destino.startswith("/") or not url_has_allowed_host_and_scheme(
+        destino, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return None
+    propias = {reverse(f"portal:{n}") for n in ("portada", "ingresar", "salir")}
+    return None if urlsplit(destino).path in propias else destino
+
+
+@sensitive_post_parameters("password")
+@never_cache
+@require_http_methods(["GET", "HEAD", "POST"])
+def ingresar(request):
+    es_envio = request.method == "POST"
+    destino = destino_valido(request, (request.POST if es_envio else request.GET).get("next", ""))
+    if request.user.is_authenticated:
+        return redirect(destino or "portal:inicio")
+
+    contexto = {"destino": destino or "", "usuario": "", "errores": {}, "error": ""}
+    estado = 200
+    if es_envio:
+        formulario = FormularioIngreso(request.POST)
+        valido = formulario.is_valid()
+        nombre = formulario.cleaned_data.get("username", "")
+        if len(nombre) <= LARGO_USUARIO_MAX:
+            contexto["usuario"] = nombre
+        faltan = {
+            campo: formulario.errors[campo][0]
+            for campo in formulario.fields
+            if formulario.has_error(campo, code="required")
+        }
+        if faltan:
+            contexto["errores"] = faltan
+        elif not valido or len(nombre) > LARGO_USUARIO_MAX:
+            contexto["error"] = (
+                MSJ_CREDENCIALES  # carácter nulo o demasiado largo: no es una cuenta
+            )
+        else:
+            clave = formulario.cleaned_data["password"]
+            usuario = authenticate(request, username=nombre, password=clave)
+            if usuario is not None:
+                login(request, usuario)
+                return redirect(destino or "portal:inicio")
+            if bloqueo.esta_bloqueado(nombre):
+                contexto["error"] = MSJ_BLOQUEO.format(n=bloqueo.minutos_restantes(nombre))
+                estado = 429
+            else:
+                contexto["error"] = MSJ_CREDENCIALES
+
+    contexto["avisos"] = [str(m) for m in messages.get_messages(request)]
+    if destino and not es_envio:
+        contexto["avisos"].append(MSJ_CONTINUAR)
+    return render(request, "portal/ingreso.html", contexto, status=estado)
+
+
+@require_POST
+@never_cache
+def salir(request):
+    logout(request)
+    messages.info(request, MSJ_CERRADA)
+    return redirect("portal:ingresar")
+
+
+def fallo_csrf(request, reason=""):
+    """`CSRF_FAILURE_VIEW`: texto propio, sin el motivo técnico."""
+    return render(request, "core/error.html", {"titulo": MSJ_CSRF, "detalle": ""}, status=403)
 
 
 @require_safe
-def ingresar(request):
-    """Provisional de T2 para que `LOGIN_URL` resuelva; el formulario llega en T3."""
-    return HttpResponse("Ingresar")
+@con_sesion
+def inicio(request):
+    """Provisional de T3 (destino del ingreso); las tablas llegan en T5."""
+    return render(request, "base.html")

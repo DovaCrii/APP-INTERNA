@@ -1,0 +1,28 @@
+{% load static %}<!doctype html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ingresar · Plataforma J.E.J.</title>
+  <link rel="stylesheet" href="{% static 'ui/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'ui/gestion.css' %}">
+</head>
+<body>
+  <main id="contenido">
+    <h1>Ingresar</h1>
+    {% for a in avisos %}<p role="status">{{ a }}</p>{% endfor %}
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+    <form method="post" action="{% url 'portal:ingresar' %}" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ destino }}">
+      <label for="us">Usuario</label>
+      <input id="us" name="username" type="text" autocomplete="username" value="{{ usuario }}" spellcheck="false">
+      {% if errores.username %}<p>{{ errores.username }}</p>{% endif %}
+      <label for="cl">Contraseña</label>
+      <input id="cl" name="password" type="password" autocomplete="current-password">
+      {% if errores.password %}<p>{{ errores.password }}</p>{% endif %}
+      <button type="submit">Ingresar</button>
+    </form>
+  </main>
+</body>
+</html>

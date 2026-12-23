@@ -4,7 +4,7 @@
   <div class="barra-lateral__lista">
     {% for m in barra.modulos %}{% if m.zona == "plataforma" %}
     <ul class="barra-lateral__enlaces">
-      <li><a href="{{ m.url }}">{% icono "home" %}<span>{{ m.etiqueta }}</span></a></li>
+      <li><a href="{{ m.url }}"{% if barra.seccion == m.clave %} aria-current="page"{% endif %}>{% icono "home" %}<span>{{ m.etiqueta }}</span></a></li>
     </ul>
     {% endif %}{% endfor %}
     <div class="barra-lateral__proyecto">

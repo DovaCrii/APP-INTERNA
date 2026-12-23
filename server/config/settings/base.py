@@ -112,6 +112,7 @@ LOGIN_BLOQUEO_SEGUNDOS = int(os.environ.get("JEJ_LOGIN_BLOQUEO_SEGUNDOS", "900")
 SESSION_COOKIE_AGE = int(os.environ.get("JEJ_SESION_SEGUNDOS", "43200"))
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 LOGIN_URL = "portal:ingresar"
+CSRF_FAILURE_VIEW = "portal.vistas.fallo_csrf"
 
 # Entorno declarado: mientras sea PRUEBA las páginas lo anuncian. Obligatorio en producción (ver `prod.py`).
 ENTORNO = os.environ.get("JEJ_ENTORNO", "PRUEBA")
