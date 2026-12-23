@@ -39,6 +39,14 @@ Ficha E-H2 (2026-12-14). Aplica a `pixi run e2e-visor` y `pixi run e2e-gestion`,
 | 2026-12-22 | 82284db + mutación M1 | local: Windows 11 | `pixi run e2e-gestion -g "forced-colors: tarjetas"` | 1 | 0 | 1 | 0 | log local temporal (no versionado) | mutación temporal, rojo esperado |
 | 2026-12-22 | 82284db + mutación M1b | local: Windows 11 | `pixi run e2e-gestion -g "forced-colors: tarjetas"` | 1 | 0 | 1 | 0 | log local temporal (no versionado) | mutación temporal, rojo esperado |
 | 2026-12-22 | 82284db + mutación M2 | local: Windows 11 | `pixi run e2e-gestion -g "forced-colors: tarjetas"` | 1 | 0 | 1 | 0 | log local temporal (no versionado) | mutación temporal, rojo esperado |
+| 2026-12-22 | 6551f80 (bloque 1A) | local: Windows 11 | `pixi run npx playwright test a11y-v3 -g "T14 .dark" --repeat-each=5 --timeout=180000` | 10 | 10 | 0 | 0 | log local temporal (no versionado) | diagnóstico (límite 180 s, no es verde); 2 de 10 sobre 60 s [E]; sin pruebas ajenas |
+| 2026-12-22 | 8e6a2da (bloque 2B) | local: Windows 11 | `pixi run npx playwright test a11y-v3 -g "T14 .dark" --repeat-each=5 --timeout=180000` | 10 | 10 | 0 | 0 | log local temporal (no versionado) | diagnóstico; con pytest ajeno activo |
+| 2026-12-22 | 8e6a2da (bloque 3B) | local: Windows 11 | `pixi run npx playwright test a11y-v3 -g "T14 .dark" --repeat-each=5 --timeout=180000` | 10 | 10 | 0 | 0 | log local temporal (no versionado) | diagnóstico; con pytest ajeno activo |
+| 2026-12-22 | 6551f80 (bloque 4A) | local: Windows 11 | `pixi run npx playwright test a11y-v3 -g "T14 .dark" --repeat-each=5 --timeout=180000` | 10 | 10 | 0 | 0 | log local temporal (no versionado) | diagnóstico; con pytest ajeno activo |
+| 2026-12-22 | 8e6a2da (5B) | local: Windows 11 | `pixi run e2e-visor` | 389 | 387 | 2 | 0 | log local temporal (no versionado) | entorno [E]: T14 light compacta y cómoda, cierre de contexto sobre 60 s; pytest ajeno en 78 de 80 muestras |
+| 2026-12-22 | 8e6a2da (6B) | local: Windows 11 | `pixi run e2e-visor` | NV | NV | NV | 0 | log local temporal (no versionado) | entorno: `webServer` superó 60 s; no corrió ninguna prueba; causa del retardo NV |
+| 2026-12-23 | 8e6a2da (7B) | local: Windows 11 | `pixi run e2e-visor` | 389 | 389 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate); pytest ajeno en 26 de 40 muestras |
+| 2026-12-23 | 8e6a2da | local: Windows 11 | `pixi run e2e-gestion` | 67 | 67 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
 
 Notas del registro:
 - «Omitidas» = 0 porque el reporte de Playwright de cada job no muestra línea de omitidas; «Total» = pasadas + fallidas [H, derivado del log].
