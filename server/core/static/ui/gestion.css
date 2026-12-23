@@ -1559,6 +1559,40 @@ tbody tr.sel > .col-id {
 .seg-dia {
   font-size: var(--fs-14);
   margin: 0;
+  margin-block-start: var(--esp-4);
+  padding: var(--esp-2) var(--esp-3);
+  background: var(--surface-2);
+}
+.seg-evento {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: var(--esp-1) var(--esp-3);
+  align-items: start;
+}
+.seg-evento .ico {
+  grid-row: 1 / span 3;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+.seg-evento > span {
+  grid-column: 2;
+}
+@media (min-width: 40rem) {
+  .seg-evento {
+    grid-template-columns: 1.25rem minmax(0, 1fr) 10rem 13rem;
+  }
+  .seg-evento .ico {
+    grid-row: auto;
+  }
+  .seg-evento > .seg-evento__texto {
+    grid-column: 2;
+  }
+  .seg-evento > .seg-evento__quien {
+    grid-column: 3;
+  }
+  .seg-evento > .seg-evento__registro {
+    grid-column: 4;
+  }
 }
 .seg-casilla {
   display: flex;

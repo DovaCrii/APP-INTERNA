@@ -1,4 +1,5 @@
 {% extends "seguimiento/base_seguimiento.html" %}
+{% load gestion %}
 {% block cuerpo %}
 <section class="seccion seccion--panel seg-detalle" aria-labelledby="h-actividad">
   <header><h2 id="h-actividad">Actividad del proyecto</h2><span class="conteo" role="status">{{ total }} registros</span></header>
@@ -21,7 +22,12 @@
     <h3 class="seg-dia">{{ d.fecha|date:'d-m-Y' }}</h3>
     <ul class="seg-hechos">
       {% for e in d.eventos %}
-      <li>{% if e.numero %}<a href="{% url 'seg:incidencia' project.codigo e.numero %}">{{ e.texto }}</a>{% else %}{{ e.texto }}{% endif %}<br><span class="muted">{{ e.quien }}{% if e.hecho != e.registro_fecha %} · registrado el {{ e.registro_fecha|date:'d-m-Y' }}{% endif %}</span></li>
+      <li class="seg-evento">
+        {% if e.tipo == "AVANCE" %}{% icono "flag" %}{% elif e.tipo == "INCIDENCIA" %}{% icono "list-check" %}{% elif e.tipo == "CORTE" %}{% icono "clock" %}{% else %}{% icono "versions" %}{% endif %}
+        <span class="seg-evento__texto"><span class="solo-lectores">{{ e.tipo_texto }}: </span>{% if e.numero %}<a href="{% url 'seg:incidencia' project.codigo e.numero %}">{{ e.texto }}</a>{% else %}{{ e.texto }}{% endif %}</span>
+        <span class="seg-evento__quien muted">{{ e.quien }}</span>
+        <span class="seg-evento__registro muted">{% if e.hecho != e.registro_fecha %}registrado el <span class="sin-corte">{{ e.registro_fecha|date:'d-m-Y' }}</span>{% endif %}</span>
+      </li>
       {% endfor %}
     </ul>
     {% empty %}<p class="muted">Sin registros para estos filtros.</p>{% endfor %}

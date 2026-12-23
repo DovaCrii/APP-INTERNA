@@ -985,6 +985,8 @@ def actividad(request, project, rol):
     r = historia.eventos(
         project, pagina=int(pagina) if pagina.isdecimal() and len(pagina) < 9 else 1, **filtros
     )
+    for e in r["eventos"]:
+        e["tipo_texto"] = historia.TIPOS[e["tipo"]]
     dias = [
         {"fecha": fecha, "eventos": list(grupo)}
         for fecha, grupo in groupby(r["eventos"], key=lambda e: e["hecho"])

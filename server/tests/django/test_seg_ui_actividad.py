@@ -61,3 +61,10 @@ def test_administrador_403_mandante_404(sembrado):
     Membership.objects.create(user=admin, project=Project.objects.get(codigo="FX-P1"), rol="ADMIN")
     assert _ver(usuario="fx-admin-act").status_code == 403
     assert _ver(usuario="fx-mandante").status_code == 404
+
+
+def test_cada_hecho_lleva_icono_y_tipo_para_lectores(sembrado):
+    html = _ver().content.decode()
+    for tipo in ("Avance", "Incidencias", "Cronograma y cortes", "Diseño"):
+        assert f'<span class="solo-lectores">{tipo}: </span>' in html
+    assert html.count('class="seg-evento"') == html.count('class="seg-evento__texto"') > 0
