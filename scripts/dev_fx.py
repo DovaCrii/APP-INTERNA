@@ -27,7 +27,12 @@ def main() -> int:
     for sufijo in ("", "-wal", "-shm"):
         Path(SERVER / ".local" / f"e2e.sqlite3{sufijo}").unlink(missing_ok=True)
     (SERVER / ".local").mkdir(exist_ok=True)
-    for comando in (["migrate", "-v", "0"], ["sembrar_topo_fx"], ["sembrar_acceso_fx"]):
+    for comando in (
+        ["migrate", "-v", "0"],
+        ["sembrar_topo_fx"],
+        ["sembrar_acceso_fx"],
+        ["sembrar_seguimiento_fx"],
+    ):
         r = subprocess.run([sys.executable, "manage.py", *comando], cwd=SERVER, env=env)
         if r.returncode:
             return r.returncode
