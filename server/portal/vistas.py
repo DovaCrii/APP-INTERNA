@@ -151,6 +151,7 @@ def resumen(request, project, rol):
             "modulos": visibles,
             "secciones": secciones,
             "seccion": "resumen",
+            "seccion_es_pagina": True,  # la sección es la página misma: `aria-current`, no solo «ramo»
             "levantamientos": presentacion.levantamientos_por_georreferencia(project)
             if interno
             else None,

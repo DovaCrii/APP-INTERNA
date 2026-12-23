@@ -60,6 +60,15 @@ def test_los_enlaces_por_rol_son_los_de_la_tabla(client, mundo, rol):
     assert not re.search("próximamente|en construcción", html, re.IGNORECASE)
 
 
+@pytest.mark.parametrize("rol", [roles.TOPOGRAFO, roles.CLIENTE_OBSERVADOR])
+def test_la_barra_marca_resumen_como_pagina_actual(client, mundo, rol):
+    project, _ = mundo
+    html = _pagina(client, project, rol)
+    barra = html.split('id="barra-lateral"', 1)[1].split("</nav>")[0]
+    actuales = re.findall(r'<a href="([^"]+)" aria-current="page"', barra)
+    assert actuales == [f"/proyectos/{project.codigo}/"] and barra.count("aria-current") == 1
+
+
 def test_el_mandante_no_recibe_nada_interno(client, mundo):
     project, lev = mundo
     html = _pagina(client, project, roles.CLIENTE_OBSERVADOR)
