@@ -2,7 +2,8 @@
 
 - Sin sesión: 401, igual con proyecto real o inexistente.
 - No miembro o proyecto inexistente: 404 con cuerpo idéntico en las dos API.
-- Miembro sin la acción: 403, como antes. Miembro con la acción: ni 401 ni 403.
+- Miembro sin la acción: 403, como antes. Miembro con la acción: ni 401, ni 403, ni el 404 de no miembro
+  (salvo el Mandante en `_OCULTAS_AL_MANDANTE`).
 
 Toda ruta publicada debe estar en `RUTAS` o en `SIN_PROYECTO`: una ruta nueva sin clasificar hace fallar.
 Todo FIXTURE: contenidos sintéticos, sin datos reales.
@@ -20,6 +21,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import JsonResponse
 from django.test import Client
 from jej_kernel import contratos
+from projects.models import Project
 from registro import servicios as registro
 from registro.api import api as api_registro
 from seguimiento import cronograma as crono
@@ -107,6 +109,16 @@ RUTAS: dict[tuple[str, str], tuple[dict | None, set[str]]] = {
     ("get", _S + "/cortes/{linea}/{fecha}"): (None, _sin("seguimiento.ver_avance")),
 }
 
+#: El Mandante es miembro, pero una incidencia no compartida le da el mismo 404 (ADR 0030).
+_OCULTAS_AL_MANDANTE = {
+    ("get", _I),
+    ("post", _I + "/acciones/{accion}"),
+    ("post", _I + "/comentarios"),
+}
+
+#: Actores que deben recibir el 404 de no miembro.
+AJENOS = ("NO_MIEMBRO", "SUPERUSUARIO_SIN_MEMBRESIA", "MIEMBRO_DE_OTRO_PROYECTO")
+
 #: Rutas que no reciben un proyecto: (método, ruta) -> exige sesión.
 SIN_PROYECTO: dict[tuple[str, str], bool] = {
     ("get", "/api/auth/csrf"): False,
@@ -151,6 +163,8 @@ def mundo(proyecto, linea, dv1, autor, coordinador):
     actores = {r: _usuario(f"m-{r.lower()}", proyecto, r) for r in roles.ROLES}
     actores["NO_MIEMBRO"] = _usuario("ajeno")
     actores["SUPERUSUARIO_SIN_MEMBRESIA"] = _usuario("super", is_superuser=True, is_staff=True)
+    otro = Project.objects.create(codigo="FX-OTRO", nombre="Otro (FIXTURE)")
+    actores["MIEMBRO_DE_OTRO_PROYECTO"] = _usuario("de-otro", otro, roles.ADMIN)
     return {
         "codigo": proyecto.codigo,
         "actores": actores,
@@ -215,7 +229,7 @@ def test_sin_sesion_401_sin_mirar_el_proyecto(mundo, ruta):
 
 @pytest.mark.parametrize("ruta", list(RUTAS), ids=lambda r: f"{r[0]} {r[1]}")
 def test_no_miembro_404_igual_a_proyecto_inexistente(mundo, ruta):
-    for actor in ("NO_MIEMBRO", "SUPERUSUARIO_SIN_MEMBRESIA"):
+    for actor in AJENOS:
         _verificar_aislamiento(mundo, ruta, actor)
 
 
@@ -224,11 +238,15 @@ def test_miembro_403_solo_sin_la_accion(mundo, ruta):
     denegados = RUTAS[ruta][1]
     for rol in roles.ROLES:
         cliente = _cliente(mundo["actores"][rol])
-        estado = _pedir(cliente, mundo, ruta).status_code
+        real = _pedir(cliente, mundo, ruta)
+        estado = real.status_code
         if rol in denegados:
             assert estado == 403, f"{rol} {ruta}: {estado}"
         else:
             assert estado not in (401, 403), f"{rol} {ruta}: {estado}"
+            no_encontrada = estado == 404 and real.json() == NO_ENCONTRADA
+            oculta = rol == roles.CLIENTE_OBSERVADOR and ruta in _OCULTAS_AL_MANDANTE
+            assert no_encontrada == oculta, f"{rol} {ruta}: {estado}"
         # miembro que pide un proyecto inexistente: 404, tenga o no la acción en el suyo
         falso = _pedir(cliente, mundo, ruta, codigo="NO-EXISTE")
         assert falso.status_code == 404 and falso.json() == NO_ENCONTRADA, f"{rol} {ruta}"
