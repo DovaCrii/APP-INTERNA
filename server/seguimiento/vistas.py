@@ -363,7 +363,7 @@ def contexto_detalle(request, project, rol: str, inc, enviado: dict) -> dict:
     actual = f"U-{inc.responsable_id:04d}"
     if personas and actual not in dict(personas):
         # sin esta opción el navegador enviaría la primera y reasignaría sin que se pida
-        personas.append((actual, f"{nombre_persona(inc.responsable)} (ya no opera)"))
+        personas.append((actual, f"{nombre_persona(inc.responsable)} (ya no opera incidencias)"))
     ofrecidas = {a["accion"] for a in acciones if a["permitida"]}
     perdido = enviado.get("texto", "") if enviado.get("accion") in ACCIONES_PANTALLA else ""
     return {

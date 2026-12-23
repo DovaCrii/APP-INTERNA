@@ -244,6 +244,11 @@ Los textos de estado, tipo, prioridad e historial salen de `server/seguimiento/p
 | Verificar avance | Un Revisor confirma una declaración | Aprobar |
 | Actividad del proyecto | Hechos registrados, por día, sin comentarios | Bitácora |
 | El elemento cambió | Aviso: el elemento difiere en la versión de diseño vigente; no cambia la incidencia | Obsoleta |
+| Cambio no evaluado | No hay tolerancia de comparación vigente: no se sabe si el elemento cambió | Sin cambio |
+| (ya no opera incidencias) | El responsable actual salió del proyecto o cambió a un rol que no opera | Inactivo |
+| Texto que no se guardó | Lo escrito cuando otra persona cambió la incidencia antes | Borrador |
+| Responsable: antes …, ahora … | Nota de una reasignación, con nombres y fechas | De … a … |
+| Cerrar detalle | Vuelve a la lista sin incidencia elegida | Ocultar |
 | Volver a la lista | Enlace del detalle en pantallas angostas | Atrás |
 | Filtrar | Aplica los filtros de la lista | Buscar |
 | Quitar filtros | Vuelve a la lista completa | Limpiar |

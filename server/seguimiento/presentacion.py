@@ -84,7 +84,7 @@ def aviso_ancla(aviso: dict | None) -> str:
     if not aviso:
         return ""
     if aviso["categoria"] == "NO_EVALUADO":
-        return "Cambio no evaluado: falta la tolerancia de comparación."
+        return "Cambio no evaluado: el proyecto no tiene una tolerancia de comparación vigente."
     return (
         f"El elemento cambió en la versión de diseño {aviso['version_vigente']} "
         f"({_CAMBIOS.get(aviso['categoria'], 'cambió')})."
@@ -107,16 +107,17 @@ def nota_reasignacion(nota: str, nombres: dict[str, str]) -> str:
         partes = v.split("-")
         return "sin fecha" if v == "None" else "-".join(reversed(partes))
 
+    def persona(v: str) -> str:
+        return nombres.get(v, v)
+
     salida = []
     for parte in nota.split("; "):
         campo, _, cambio = parte.partition(" ")
         antes, flecha, ahora = cambio.partition(" -> ")
         if flecha and campo == "responsable":
-            salida.append(
-                f"Responsable: de {nombres.get(antes, antes)} a {nombres.get(ahora, ahora)}"
-            )
+            salida.append(f"Responsable: antes {persona(antes)}, ahora {persona(ahora)}.")
         elif flecha and campo == "vence":
-            salida.append(f"Vencimiento: de {fecha(antes)} a {fecha(ahora)}")
+            salida.append(f"Vencimiento: antes {fecha(antes)}, ahora {fecha(ahora)}.")
         else:
             salida.append(parte)
-    return "; ".join(salida)
+    return " ".join(salida)

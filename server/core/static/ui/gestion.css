@@ -1941,6 +1941,11 @@ form.seg-accion > * + * {
     min-inline-size: 0;
   }
 }
+.seg-aviso-sin-dato {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--esp-3);
+}
 @media (prefers-reduced-motion: no-preference) {
   .riel i {
     animation: tender 0.3s ease-out var(--d, 0s) backwards;

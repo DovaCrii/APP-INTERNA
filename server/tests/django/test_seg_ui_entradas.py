@@ -57,7 +57,7 @@ def test_cambiar_solo_el_vencimiento_no_reasigna_si_el_responsable_ya_no_opera(s
     actual = inc.responsable_id
     Membership.objects.filter(project__codigo="FX-P1", user_id=actual).delete()
     html = _cliente().get(_detalle(inc)).content.decode()
-    assert f'value="U-{actual:04d}" selected' in html and "(ya no opera)" in html
+    assert f'value="U-{actual:04d}" selected' in html and "(ya no opera incidencias)" in html
     r = _cliente().post(
         _detalle(inc),
         {"accion": "REASIGNAR", "version": inc.version, "responsable": f"U-{actual:04d}",
@@ -67,13 +67,13 @@ def test_cambiar_solo_el_vencimiento_no_reasigna_si_el_responsable_ya_no_opera(s
     inc.refresh_from_db()
     assert inc.responsable_id == actual and inc.vence.isoformat() == "2026-12-30"
     html = _cliente().get(_detalle(inc)).content.decode()
-    assert "Vencimiento: de " in html and "-> " not in html and "-&gt;" not in html
+    assert "Vencimiento: antes " in html and "-> " not in html and "-&gt;" not in html
 
 
 def test_nota_de_reasignacion_en_texto():
     nota = "responsable U-0002 -> U-0003; vence None -> 2026-12-30"
     assert presentacion.nota_reasignacion(nota, {"U-0002": "a", "U-0003": "b"}) == (
-        "Responsable: de a a b; Vencimiento: de sin fecha a 30-12-2026"
+        "Responsable: antes a, ahora b. Vencimiento: antes sin fecha, ahora 30-12-2026."
     )
 
 
@@ -100,3 +100,4 @@ def test_en_un_conflicto_no_se_pierde_lo_escrito(sembrado):
     )
     html = r.content.decode()
     assert r.status_code == 409 and "Texto que no se guardó" in html and "Mi texto FIXTURE" in html
+    assert "No quedó registrado. Cópielo si lo necesita." in html

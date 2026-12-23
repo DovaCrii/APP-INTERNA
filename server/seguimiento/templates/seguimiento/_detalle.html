@@ -1,12 +1,14 @@
-{% load formato %}
+{% load formato gestion %}
 <p class="seg-cerrar"><a href="{% url 'seg:incidencias' project.codigo %}{% if consulta_pagina %}?{{ consulta_pagina }}{% endif %}">Cerrar detalle</a></p>
 <section class="seccion seccion--panel seg-detalle" aria-labelledby="h-detalle">
   <header><h2 id="h-detalle"><span class="mono">{{ inc.codigo }}</span> {{ inc.titulo }}</h2></header>
   <div class="panel-cuerpo">
     {% if error %}<p class="aviso" role="alert">{{ error }}</p>{% endif %}
-    {% if texto_perdido %}<label class="seg-campo">Texto que no se guardó<textarea readonly>{{ texto_perdido }}</textarea></label>{% endif %}
+    {% if texto_perdido %}<label class="seg-campo">Texto que no se guardó<textarea readonly aria-describedby="ayuda-perdido">{{ texto_perdido }}</textarea></label>
+    <p class="muted" id="ayuda-perdido">No quedó registrado. Cópielo si lo necesita.</p>{% endif %}
     <p>{% include "core/_estado_linea.html" with e=f.estado %}</p>
-    {% if f.aviso %}<p class="aviso">{{ f.aviso }} El estado de la incidencia no cambió.</p>{% endif %}
+    {% if f.aviso_sin_evaluar %}<p class="seg-aviso-sin-dato muted">{% icono "circulo-sin-dato" %}<span>{{ f.aviso }} El estado de la incidencia no cambió.</span></p>
+    {% elif f.aviso %}<p class="aviso">{{ f.aviso }} El estado de la incidencia no cambió.</p>{% endif %}
     <dl>
       <dt>Tipo</dt><dd>{{ f.tipo }}</dd>
       <dt>Prioridad</dt><dd{% if f.alta %} class="seg-alta"{% endif %}>{{ f.prioridad }}</dd>
