@@ -1556,6 +1556,10 @@ tbody tr.sel > .col-id {
 .seg-campo select {
   inline-size: 100%;
 }
+.seg-dia {
+  font-size: var(--fs-14);
+  margin: 0;
+}
 .seg-casilla {
   display: flex;
   align-items: center;

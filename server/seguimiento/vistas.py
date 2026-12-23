@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 from collections import Counter
+from itertools import groupby
 from urllib.parse import urlencode
 
 from accounts import roles
@@ -882,3 +883,53 @@ def avance(request, project, rol):
     contexto = contexto_avance(request, project, rol)
     contexto.update({"error": error, "enviado": enviado})
     return render(request, "seguimiento/avance.html", contexto, status=estado)
+
+
+@require_safe
+@vista_proyecto("seguimiento.ver_avance")
+def actividad(request, project, rol):
+    q = request.GET
+    lineas = list(
+        Line.objects.filter(project=project).order_by("codigo").values_list("codigo", flat=True)
+    )
+    filtros, invalido = {}, False
+    for campo, validas in (("tipo", historia.TIPOS), ("linea", lineas)):
+        valor = q.get(campo, "")
+        if valor and valor not in validas:
+            invalido = True
+        elif valor:
+            filtros[campo] = valor
+    elemento = q.get("elemento", "").strip()[:64]
+    if elemento:
+        filtros["elemento"] = elemento
+    if invalido:
+        filtros = {}  # un filtro inválido muestra todo (y lo dice)
+    pagina = q.get("pagina", "1")
+    r = historia.eventos(
+        project, pagina=int(pagina) if pagina.isdigit() and len(pagina) < 9 else 1, **filtros
+    )
+    dias = [
+        {"fecha": fecha, "eventos": list(grupo)}
+        for fecha, grupo in groupby(r["eventos"], key=lambda e: e["hecho"])
+    ]
+
+    def consulta(n):
+        return urlencode({**filtros, "pagina": n})
+
+    contexto = contexto_base(project, rol, "actividad")
+    contexto.update(
+        {
+            "dias": dias,
+            "total": r["total"],
+            "pagina": r["pagina"],
+            "paginas": r["paginas"],
+            "previa": consulta(r["pagina"] - 1) if r["pagina"] > 1 else None,
+            "siguiente": consulta(r["pagina"] + 1) if r["pagina"] < r["paginas"] else None,
+            "filtros": filtros,
+            "filtro_invalido": invalido,
+            "tipos": historia.TIPOS.items(),
+            "lineas": lineas,
+            "puede_crear": _opera(rol),
+        }
+    )
+    return render(request, "seguimiento/actividad.html", contexto)
