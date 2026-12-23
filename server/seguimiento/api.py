@@ -1,7 +1,8 @@
 """API django-ninja v1 de seguimiento: incidencias, bandeja, notificaciones, cronograma, avance y cortes.
 
-Códigos: 200/201 ok · 401 sin sesión · 403 sin permiso (rol o no miembro) · 404 el Mandante pide una
-incidencia que no le fue compartida (o no existe) · 409 conflicto de versión o estado · 422 datos inválidos.
+Códigos: 200/201 ok · 401 sin sesión · 403 miembro sin permiso para la acción · 404 no miembro o proyecto
+inexistente (ADR 0043 D1), y el Mandante que pide una incidencia no compartida (o que no existe) ·
+409 conflicto de versión o estado · 422 datos inválidos.
 Las incidencias se devuelven como instancias de `issue/1` y los cortes como `progress-cut/1`.
 """
 
@@ -22,7 +23,6 @@ from jej_kernel import contratos
 from jej_kernel import seguimiento as kernel
 from ninja import NinjaAPI, Query, Schema, Status
 from ninja.security import django_auth
-from projects.models import Project
 
 from seguimiento import contrato, servicios
 from seguimiento import cronograma as crono
@@ -52,6 +52,7 @@ def _h403(request, exc):
     return _json(403, "Sin permiso para esta acción.")
 
 
+@api.exception_handler(acceso.NoMiembro)
 @api.exception_handler(NoEncontrada)
 def _h404(request, exc):
     return _json(404, "No encontrada.")
@@ -86,13 +87,6 @@ def _hcontrato(request, exc):
     return _json(422, str(exc), errores=exc.errores)
 
 
-def _proyecto(codigo: str) -> Project:
-    p = Project.objects.filter(codigo=codigo).first()
-    if p is None:
-        raise acceso.SinPermiso("proyecto desconocido")
-    return p
-
-
 def _perfil(user, project) -> str:
     p = servicios.perfil(user, project)
     if p is None:
@@ -101,7 +95,7 @@ def _perfil(user, project) -> str:
 
 
 def _incidencia_de_proyecto(user, codigo_proyecto: str, codigo: str) -> Incidencia:
-    pr = _proyecto(codigo_proyecto)
+    pr = acceso.proyecto_de_miembro(user, codigo_proyecto)
     p = _perfil(user, pr)
     try:
         numero = int(codigo.removeprefix("INC-"))
@@ -178,7 +172,7 @@ class FiltrosIn(Schema):
 
 @api.get("/proyectos/{codigo}/incidencias")
 def listar_incidencias(request, codigo: str, f: Query[FiltrosIn]):
-    pr = _proyecto(codigo)
+    pr = acceso.proyecto_de_miembro(request.user, codigo)
     p = _perfil(request.user, pr)
     qs = (
         Incidencia.objects.select_related("project", "line", "design_version", "autor")
@@ -233,7 +227,7 @@ class IncidenciaIn(Schema):
 
 @api.post("/proyectos/{codigo}/incidencias", response={201: dict})
 def crear_incidencia(request, codigo: str, datos: IncidenciaIn):
-    pr = _proyecto(codigo)
+    pr = acceso.proyecto_de_miembro(request.user, codigo)
     _perfil(request.user, pr)
     linea = Line.objects.filter(project=pr, codigo=datos.linea).first()
     if linea is None:
@@ -304,7 +298,7 @@ def bandeja(
 ):
     """Bandeja del usuario. Los conteos son de TODA la bandeja; `filas` se pagina por tramo
     (`desde`, `limite`; `limite` no pasa de `BANDEJA_PAGINA_MAX`). Con `tramo` solo se devuelve ese tramo."""
-    pr = _proyecto(codigo)
+    pr = acceso.proyecto_de_miembro(request.user, codigo)
     p = _perfil(request.user, pr)
     if p in ("MA", "AD"):
         raise acceso.SinPermiso("el rol no tiene bandeja")
@@ -406,7 +400,7 @@ class CronogramaIn(Schema):
 
 @api.post("/proyectos/{codigo}/cronogramas", response={201: dict})
 def importar(request, codigo: str, datos: CronogramaIn):
-    pr = _proyecto(codigo)
+    pr = acceso.proyecto_de_miembro(request.user, codigo)
     _perfil(request.user, pr)
     c = crono.importar_cronograma(pr, request.user, datos.contenido, datos.nombre_original)
     return Status(201, {"version": c.version, "sha256": c.sha256, "tareas": c.tareas.count()})
@@ -414,7 +408,7 @@ def importar(request, codigo: str, datos: CronogramaIn):
 
 @api.get("/proyectos/{codigo}/cronogramas")
 def listar_cronogramas(request, codigo: str):
-    pr = _proyecto(codigo)
+    pr = acceso.proyecto_de_miembro(request.user, codigo)
     acceso.exigir(request.user, pr, "seguimiento.ver_avance")
     return [
         {"version": c.version, "sha256": c.sha256, "nombre_original": c.nombre_original}
@@ -432,7 +426,7 @@ class AvanceIn(Schema):
 
 @api.post("/proyectos/{codigo}/avance", response={201: dict})
 def declarar(request, codigo: str, datos: AvanceIn):
-    pr = _proyecto(codigo)
+    pr = acceso.proyecto_de_miembro(request.user, codigo)
     _perfil(request.user, pr)
     linea = Line.objects.filter(project=pr, codigo=datos.linea).first()
     if linea is None:
@@ -450,7 +444,7 @@ class VerificarIn(Schema):
 
 @api.post("/proyectos/{codigo}/avance/{aid}/verificar")
 def verificar(request, codigo: str, aid: int, datos: VerificarIn):
-    pr = _proyecto(codigo)
+    pr = acceso.proyecto_de_miembro(request.user, codigo)
     _perfil(request.user, pr)
     a = (
         AvanceElemento.objects.filter(pk=aid, line__project=pr)
@@ -469,7 +463,7 @@ class AnularIn(Schema):
 
 @api.post("/proyectos/{codigo}/avance/{aid}/anular")
 def anular(request, codigo: str, aid: int, datos: AnularIn):
-    pr = _proyecto(codigo)
+    pr = acceso.proyecto_de_miembro(request.user, codigo)
     _perfil(request.user, pr)
     a = (
         AvanceElemento.objects.filter(pk=aid, line__project=pr)
@@ -483,7 +477,7 @@ def anular(request, codigo: str, aid: int, datos: AnularIn):
 
 
 def _contexto_corte(request, codigo: str, linea: str, version: int):
-    pr = _proyecto(codigo)
+    pr = acceso.proyecto_de_miembro(request.user, codigo)
     _perfil(request.user, pr)
     ln = Line.objects.filter(project=pr, codigo=linea).first()
     cr = Cronograma.objects.filter(project=pr, version=version).first()
@@ -513,7 +507,7 @@ def previa(request, codigo: str, linea: str, cronograma_version: int, fecha_cort
 
 @api.get("/proyectos/{codigo}/cortes")
 def listar_cortes(request, codigo: str):
-    pr = _proyecto(codigo)
+    pr = acceso.proyecto_de_miembro(request.user, codigo)
     acceso.exigir(request.user, pr, "seguimiento.ver_avance")
     return [
         {"linea": c.line.codigo, "fecha_corte": c.fecha_corte.isoformat(), "sha256": c.resultado_sha256, "estado": c.resultado["estado"]}
@@ -523,7 +517,7 @@ def listar_cortes(request, codigo: str):
 
 @api.get("/proyectos/{codigo}/cortes/{linea}/{fecha}")
 def ver_corte(request, codigo: str, linea: str, fecha: dt.date):
-    pr = _proyecto(codigo)
+    pr = acceso.proyecto_de_miembro(request.user, codigo)
     acceso.exigir(request.user, pr, "seguimiento.ver_avance")
     c = CorteAvance.objects.filter(project=pr, line__codigo=linea, fecha_corte=fecha).first()
     if c is None:

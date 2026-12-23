@@ -247,11 +247,11 @@ def test_administrador_lista_y_asigna_sin_crear_cuentas(proyecto, admin, mandant
     assert not User.objects.filter(username="nuevo").exists()
 
 
-def test_no_miembro_proyecto_inexistente_y_entregable_inexistente_dan_403(proyecto, entregable, db):
+def test_no_miembro_y_proyecto_inexistente_404_entregable_inexistente_403(proyecto, entregable, db):
     externo = _usuario("externo", proyecto, None)
     c = _cliente(externo)
-    assert c.get(BASE + "/entregables").status_code == 403
-    assert c.get("/api/proyectos/NO-EXISTE/entregables").status_code == 403
+    assert c.get(BASE + "/entregables").status_code == 404
+    assert c.get("/api/proyectos/NO-EXISTE/entregables").status_code == 404
     coord = _usuario("c2", proyecto, "COORDINADOR")
     assert _cliente(coord).get(BASE + "/entregables/NO-EXISTE/revisiones").status_code == 403
 
