@@ -67,7 +67,7 @@ def test_recorrido_iniciar_resolver_y_cierra_otra_persona(mundo):
     )
     html = r.content.decode()
     assert r.status_code == 200 and "Cerrada (verificada)" in html
-    assert 'role="status">INC-000001: verificada y cerrada.' in html
+    assert "<span>INC-000001: verificada y cerrada." in html
 
 
 def test_el_titulo_con_script_sale_escapado(mundo):
@@ -197,3 +197,15 @@ def test_el_historial_va_de_lo_mas_reciente_a_lo_mas_antiguo():
     r = c.get(reverse("seg:incidencia", kwargs={"codigo": "FX-P1", "numero": inc.numero}))
     hechos = [h["hecho"] for h in r.context["historial"]]
     assert len(hechos) > 1 and hechos[-1] == "Creada"
+
+
+def test_exito_y_error_se_distinguen():
+    call_command("sembrar_seguimiento_fx", stdout=StringIO())
+    c = Client()
+    c.force_login(User.objects.get(username="fx-coordinador"))
+    inc = Incidencia.objects.get(numero=2)
+    url = reverse("seg:incidencia", kwargs={"codigo": "FX-P1", "numero": inc.numero})
+    mal = c.post(url, {"accion": "DESCARTAR", "version": inc.version, "texto": ""}).content.decode()
+    bien = c.post(url, {"accion": "INICIAR", "version": inc.version}, follow=True).content.decode()
+    assert 'seg-aviso--error" role="alert"' in mal and "seg-aviso--ok" not in mal
+    assert 'seg-aviso--ok" role="status"' in bien and "seg-aviso--error" not in bien

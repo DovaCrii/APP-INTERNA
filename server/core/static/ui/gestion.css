@@ -1920,7 +1920,7 @@ form.seg-accion > * + * {
 .seg-alta {
   font-weight: 600;
 }
-.estado.estado--linea.seg-vencida {
+.estado.estado--linea.seg-parte-linea {
   white-space: normal;
 }
 .panel-cuerpo > .aviso {
@@ -1930,6 +1930,21 @@ form.seg-accion > * + * {
   display: flex;
   align-items: flex-start;
   gap: var(--esp-3);
+}
+.aviso.seg-aviso--ok {
+  border-color: var(--ok-fg);
+}
+.aviso.seg-aviso--error {
+  border-color: var(--error-fg);
+}
+.seccion--panel > header .conteo {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+form.seg-accion > input[type="hidden"] + * {
+  margin-block-start: 0;
 }
 .seg-barra-lectura select {
   min-inline-size: 9rem;
@@ -1947,6 +1962,14 @@ form.seg-accion > * + * {
   .filtros.seg-barra-lectura input {
     inline-size: 100%;
     min-inline-size: 0;
+  }
+  .seg-barra-lectura label:has(select[name="ver"]),
+  .seg-barra-lectura label:has(select[name="base"]) {
+    grid-column: 1 / -1;
+  }
+  .seccion--panel > .filtros button,
+  .filtros.seg-barra-lectura button {
+    justify-self: start;
   }
 }
 .seg-aviso-sin-dato {

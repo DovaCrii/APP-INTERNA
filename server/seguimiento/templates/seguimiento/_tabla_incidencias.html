@@ -9,11 +9,11 @@
         <td class="col-id mono"><a href="{% url 'seg:incidencia' project.codigo f.inc.numero %}{% if consulta_pagina %}?{{ consulta_pagina }}{% endif %}"{% if inc.pk == f.inc.pk %} aria-current="true"{% endif %}>{{ f.codigo }}</a></td>
         <td class="col-titulo">
           {{ f.inc.titulo }}<span class="seg-bajo-titulo muted">{{ f.tipo }} · <span class="mono">{{ f.inc.jej_id }}</span></span>
-          {% if f.aviso %}{% if texto_largo and not f.aviso_sin_evaluar %}<span class="seg-bajo-titulo muted">{{ f.aviso }}</span>{% else %}<span class="seg-bajo-titulo">{% include "core/_estado_linea.html" with e=f.aviso_marca %}</span>{% endif %}{% endif %}
+          {% if f.aviso %}{% if texto_largo and not f.aviso_sin_evaluar %}<span class="seg-bajo-titulo"><span class="estado estado--linea estado--advertencia seg-parte-linea">{% icono "alert-triangle" %}<span class="texto">{{ f.aviso }}</span></span></span>{% else %}<span class="seg-bajo-titulo">{% include "core/_estado_linea.html" with e=f.aviso_marca %}</span>{% endif %}{% endif %}
           <span class="seg-angosta">
             {% include "core/_estado_linea.html" with e=f.estado %}
             <span{% if f.alta %} class="seg-alta"{% endif %}>Prioridad {{ f.prioridad }}</span>
-            <span>Vence: {% include "seguimiento/_vence.html" %}</span>
+            <span>{% if f.vence_rotulo %}Vence: {% endif %}{% include "seguimiento/_vence.html" %}</span>
             <span>Responsable: <span class="mono">{{ f.responsable }}</span></span>
           </span>
         </td>

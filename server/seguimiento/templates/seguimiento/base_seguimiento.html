@@ -29,7 +29,7 @@
     </ul>
   </nav>
   <div id="aviso">
-    {% for m in messages %}<p class="aviso" role="status">{{ m }}</p>{% endfor %}
+    {% for m in messages %}<p class="aviso seg-aviso seg-aviso--ok" role="status">{% icono "circle-check" %}<span>{{ m }}</span></p>{% endfor %}
   </div>
   {% block cuerpo %}{% endblock %}
 </div>

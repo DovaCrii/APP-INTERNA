@@ -14,6 +14,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from projects.models import Project
 from seguimiento import servicios
+from seguimiento.models import Incidencia
 
 from tests.ui.test_contraste_estados import _temas, razon
 
@@ -172,5 +173,17 @@ def test_lo_vencido_y_pendiente_se_destaca():
     assert vencidas and all("Vencida" in f["vence"] for f in vencidas)
     assert all(f["inc"].estado in ("ABIERTA", "EN_CURSO", "RESUELTA") for f in vencidas)
     html = r.content.decode()
-    assert html.count("seg-vencida") == 2 * len(vencidas)  # celda y bloque angosto
+    assert html.count("seg-parte-linea") == 2 * len(vencidas)  # celda y bloque angosto
     assert 'class="col-prio seg-alta">Alta<' in html
+
+
+def test_el_rotulo_vence_no_se_repite_y_la_fecha_va_aparte():
+    from seguimiento import vistas
+
+    call_command("sembrar_seguimiento_fx", stdout=StringIO())
+    hoy = servicios.hoy_santiago()
+    for inc in Incidencia.objects.filter(project__codigo="FX-P1"):
+        f = vistas.fila(inc, hoy)
+        assert "(" not in f["vence"]
+        assert f["vence_rotulo"] == (not f["vence"].startswith(("Vence", "Vencida")))
+        assert not f["vence_fecha"] or f["vence_fecha"].startswith("(")

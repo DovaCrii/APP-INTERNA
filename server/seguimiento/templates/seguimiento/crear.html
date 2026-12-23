@@ -1,11 +1,12 @@
 {% extends "seguimiento/base_seguimiento.html" %}
+{% load gestion %}
 {% block cuerpo %}
 <p><a href="{% url 'seg:incidencias' project.codigo %}">Volver a la lista</a></p>
 <section class="seccion seccion--panel seg-detalle seg-formulario" aria-labelledby="h-crear">
   <header><h2 id="h-crear">Nueva incidencia</h2></header>
   <form class="panel-cuerpo" method="post" data-una-vez>
     {% csrf_token %}
-    {% if error %}<p class="aviso" role="alert">{{ error }}</p>{% endif %}
+    {% if error %}<p class="aviso seg-aviso seg-aviso--error" role="alert">{% icono "octagono-error" %}<span>{{ error }}</span></p>{% endif %}
     <label class="seg-campo">Línea
       <select name="linea">{% for c in lineas %}<option value="{{ c }}"{% if v.linea == c %} selected{% endif %}>{{ c }}</option>{% endfor %}</select>
     </label>

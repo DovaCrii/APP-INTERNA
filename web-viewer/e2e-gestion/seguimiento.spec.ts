@@ -317,3 +317,29 @@ test("avance a 360: se ve la curva angosta, con su último corte", async ({ page
   await expect(page.locator("svg.seg-curva").first()).toBeVisible();
   await expect(page.locator("svg.seg-curva--angosta")).toBeHidden();
 });
+
+for (const [nombre, usuario, ruta] of [
+  ["lista", "fx-coordinador", `${SEG}/incidencias/`],
+  ["bandeja", "fx-modelador", `${SEG}/bandeja/`],
+] as const) {
+  test(`${nombre} a 360: el rótulo «Vence» no se repite`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await abrir(page, usuario, ruta);
+    const texto = await page.locator("main#contenido").innerText();
+    expect(texto).toMatch(/Vencida hace|Vence hoy|Vence en/);
+    expect(texto).not.toMatch(/Vence:\s*Venc/);
+  });
+}
+
+test("avance a 360: «Ver» y «Comparar con» ocupan el ancho completo", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await abrir(page, "fx-coordinador", `${SEG}/avance/?ver=2026-12-18&base=2026-12-11`);
+  const faltan = () =>
+    page.locator(".seg-barra-lectura").evaluate((f) =>
+      ["ver", "base"].map((n) => f.clientWidth - f.querySelector(`select[name=${n}]`)!.closest("label")!.getBoundingClientRect().width),
+    );
+  for (const resto of await faltan()) expect(resto).toBeLessThanOrEqual(1);
+  // control negativo: sin la regla, cada selector queda en media fila
+  await page.addStyleTag({ content: ".seg-barra-lectura label { grid-column: auto !important; }" });
+  for (const resto of await faltan()) expect(resto).toBeGreaterThan(100);
+});

@@ -45,7 +45,7 @@ def test_crea_y_lleva_al_detalle(mundo):
     r = _cliente(mundo["co"]).post(_url(), _datos(mundo, vence="2027-01-10"), follow=True)
     inc = Incidencia.objects.get()
     assert r.redirect_chain[-1][0].endswith(f"/incidencias/{inc.numero}/")
-    assert 'role="status">INC-000001: creada.' in r.content.decode()
+    assert "<span>INC-000001: creada.</span>" in r.content.decode()
     assert (inc.estado, inc.prioridad, inc.vence.isoformat()) == ("ABIERTA", "ALTA", "2027-01-10")
 
 

@@ -112,6 +112,8 @@ def vence_texto(inc, hoy) -> str:
 
 
 def fila(inc, hoy) -> dict:
+    # la fecha entre paréntesis va aparte para que no se parta en dos líneas
+    vence, abre, fecha = vence_texto(inc, hoy).partition(" (")
     return {
         "inc": inc,
         "codigo": inc.codigo,
@@ -119,7 +121,10 @@ def fila(inc, hoy) -> dict:
         "prioridad": presentacion.PRIORIDADES[inc.prioridad],
         "estado": presentacion.estado(inc.estado),
         "responsable": nombre_persona(inc.responsable),
-        "vence": vence_texto(inc, hoy),
+        "vence": vence,
+        "vence_fecha": abre.strip() + fecha,
+        # «Vence: » solo cuando el texto no empieza ya por «Vence» o «Vencida»
+        "vence_rotulo": not (inc.estado in kbandeja.PENDIENTES and inc.vence),
         "vencida": inc.estado in kbandeja.PENDIENTES and bool(inc.vence) and inc.vence < hoy,
         "alta": inc.prioridad == "ALTA",
     }
@@ -731,7 +736,7 @@ def _tareas(res: dict, p: dict) -> list[dict]:
                 "programado": _pct(t["programado_pct"], "sin método declarado" if evaluada else "no evaluado"),
                 "declarado": _pct(t["real_declarado_pct"], "no evaluado"),
                 "verificado": _pct(t["real_verificado_pct"], "no evaluado"),
-                "desviacion": _pp(t["desviacion_pct"]) if t["desviacion_pct"] is not None else "sin dato",
+                "desviacion": _pp(t["desviacion_pct"], "sin método declarado" if evaluada else "no evaluado"),
                 "motivos": ", ".join(t["motivos"]),
             }
         )  # fmt: skip

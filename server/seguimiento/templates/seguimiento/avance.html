@@ -28,8 +28,8 @@
   <button type="submit">Ver</button>
 </form>
 {% endif %}
-{% if error %}<p class="aviso" role="alert">{{ error }}</p>{% endif %}
-{% if invalido %}<p class="aviso" role="alert">Un parámetro no es válido: se muestra la lectura por defecto.</p>{% endif %}
+{% if error %}<p class="aviso seg-aviso seg-aviso--error" role="alert">{% icono "octagono-error" %}<span>{{ error }}</span></p>{% endif %}
+{% if invalido %}<p class="aviso seg-aviso seg-aviso--error" role="alert">{% icono "octagono-error" %}<span>Un parámetro no es válido: se muestra la lectura por defecto.</span></p>{% endif %}
 {% if linea_sel and not cortes %}<p>Aún no hay cortes de avance emitidos para la línea {{ linea_sel.codigo }}.</p>{% endif %}
 <div class="seg-cuerpo seg-cuerpo--panel">
   <div class="seg-principal">
@@ -47,13 +47,13 @@
       <div class="panel-cuerpo">
         {% if comparacion.distinto_diseno %}<p class="aviso seg-aviso">{% icono "alert-triangle" %}<span>Las dos lecturas usan distinta versión de diseño (v{{ comparacion.disenos.0 }} y v{{ comparacion.disenos.1 }}).</span></p>{% endif %}
         {% if comparacion.distinto_cronograma %}<p class="aviso seg-aviso">{% icono "alert-triangle" %}<span>Las dos lecturas usan distinto cronograma.</span></p>{% endif %}
-        {% if comparacion and not comparacion.global_comparable and lecturas %}<p class="aviso">Diferencia total no comparable: las tareas evaluadas o sus pesos no son los mismos en ambas lecturas.{% if no_comparables %} Difieren: {{ no_comparables|join:", " }}.{% endif %}</p>{% endif %}
+        {% if comparacion and not comparacion.global_comparable and lecturas %}<p class="aviso seg-aviso">{% icono "alert-triangle" %}<span>Diferencia total no comparable: las tareas evaluadas o sus pesos no son los mismos en ambas lecturas.{% if no_comparables %} Difieren: {{ no_comparables|join:", " }}.{% endif %}</span></p>{% endif %}
         {% if lecturas %}
         <dl class="seg-lecturas">
           {% for l in lecturas %}<div><dt>{{ l.titulo }}</dt><dd class="mono">{{ l.valor }}</dd>{% if l.delta %}<dd class="muted">{{ l.delta }}<br>desde el <span class="sin-corte">{{ l.desde }}</span></dd>{% elif l.no_comparable %}<dd class="muted">no comparable<br>con el <span class="sin-corte">{{ l.desde }}</span></dd>{% endif %}</div>{% endfor %}
         </dl>
         {% else %}<p>Total no evaluado: ninguna tarea se pudo evaluar.</p>{% endif %}
-        {% if res.estado == "PARCIAL" %}<p class="aviso">Lectura parcial: {{ evaluadas }} de {{ res.tareas|length }} tareas evaluadas. El total no incluye las demás.</p>{% endif %}
+        {% if res.estado == "PARCIAL" %}<p class="aviso seg-aviso">{% icono "alert-triangle" %}<span>Lectura parcial: {{ evaluadas }} de {{ res.tareas|length }} tareas evaluadas. El total no incluye las demás.</span></p>{% endif %}
       </div>
     </section>
     {% if previa %}
