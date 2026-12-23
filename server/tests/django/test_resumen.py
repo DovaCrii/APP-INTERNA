@@ -42,15 +42,17 @@ def _enlaces(html: str) -> list[str]:
 def test_los_enlaces_por_rol_son_los_de_la_tabla(client, mundo, rol):
     project, lev = mundo
     detalle = f"/proyectos/FX-RES/topografia/{lev.pk}/"
-    #: tabla escrita a mano; hoy no hay otra sección con ruta (la lista de Topografía no existe)
+    seguimiento = "/proyectos/FX-RES/seguimiento/incidencias/"
+    #: tabla escrita a mano: Seguimiento es la única sección con ruta (la lista de Topografía no existe)
+    interno = [seguimiento, detalle]
     tabla = {
-        "ADMIN": [detalle],
-        "DIRECCION": [detalle],
-        "COORDINADOR": [detalle],
-        "ESPECIALISTA": [detalle],
-        "MODELADOR": [detalle],
-        "TOPOGRAFO": [detalle],
-        "REVISOR": [detalle],
+        "ADMIN": interno,
+        "DIRECCION": interno,
+        "COORDINADOR": interno,
+        "ESPECIALISTA": interno,
+        "MODELADOR": interno,
+        "TOPOGRAFO": interno,
+        "REVISOR": interno,
         "CLIENTE_OBSERVADOR": [],
     }
     html = _pagina(client, project, rol)

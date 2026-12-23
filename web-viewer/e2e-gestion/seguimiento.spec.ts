@@ -1,0 +1,103 @@
+// E2E de Seguimiento (encargo 30). Datos FIXTURE de `sembrar_seguimiento_fx`; entra con la ruta de prueba.
+// Mide desborde, axe en ambos temas y solicitudes externas, con control negativo. No prueba lector de pantalla ni cumplimiento global de WCAG.
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { desborde } from "./medidas";
+
+const BASE = "http://127.0.0.1:8791";
+const CARPETA = "capturas/gestion/e30";
+const ETIQUETAS_AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
+const ANCHOS = [360, 640, 1024, 1280];
+const ESQUEMAS = ["light", "dark"] as const;
+const PROYECTO = "/proyectos/FX-P1";
+const SEG = `${PROYECTO}/seguimiento`;
+
+/** [nombre, usuario, ruta] */
+const PANTALLAS: [string, string, string][] = [
+  ["incidencias", "fx-coordinador", `${SEG}/incidencias/`],
+  ["resumen-interno", "fx-coordinador", `${PROYECTO}/`],
+];
+
+async function abrir(page: Page, usuario: string, ruta: string) {
+  await page.goto(`/_e2e/login/${usuario}/?next=${encodeURIComponent(ruta)}`);
+  await expect(page.locator("main#contenido")).toBeVisible();
+}
+
+const violaciones = async (page: Page) => {
+  const r = await new AxeBuilder({ page }).withTags(ETIQUETAS_AXE).analyze();
+  expect(r.passes.length, "axe no evaluó nada").toBeGreaterThan(5);
+  return r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`);
+};
+
+for (const [nombre, usuario, ruta] of PANTALLAS) {
+  test(`${nombre}: sin desborde a ${ANCHOS.join(", ")} px`, async ({ page }) => {
+    await abrir(page, usuario, ruta);
+    for (const ancho of ANCHOS) {
+      await page.setViewportSize({ width: ancho, height: 800 });
+      const d = await desborde(page);
+      expect(d.scrollWidth, `${ancho} px`).toBeLessThanOrEqual(d.innerWidth);
+    }
+  });
+
+  for (const esquema of ESQUEMAS) {
+    test(`${nombre} ${esquema}: axe sin violaciones, sin solicitudes externas, y capturas`, async ({ page }) => {
+      const externas: string[] = [];
+      page.on("request", (r) => {
+        if (!r.url().startsWith(BASE) && !r.url().startsWith("data:")) externas.push(r.url());
+      });
+      await page.emulateMedia({ colorScheme: esquema, reducedMotion: "reduce" });
+      for (const ancho of [360, 1280]) {
+        await page.setViewportSize({ width: ancho, height: 800 });
+        await abrir(page, usuario, ruta);
+        expect(await violaciones(page)).toEqual([]);
+        await page.screenshot({ path: `${CARPETA}/${ancho}x800-${esquema}-${nombre}.png`, fullPage: true });
+      }
+      expect(externas).toEqual([]);
+    });
+  }
+}
+
+test("menú Seguimiento abre Incidencias; el filtro funciona sin JavaScript", async ({ browser }) => {
+  const ctx = await browser.newContext({ javaScriptEnabled: false, baseURL: BASE });
+  const page = await ctx.newPage();
+  await abrir(page, "fx-coordinador", `${PROYECTO}/`);
+  await page.locator(".barra-lateral").getByRole("link", { name: "Seguimiento" }).click();
+  await expect(page).toHaveURL(`${BASE}${SEG}/incidencias/`);
+  await page.getByLabel("Prioridad").selectOption("ALTA");
+  await page.getByRole("button", { name: "Filtrar" }).click();
+  await expect(page).toHaveURL(/prioridad=ALTA/);
+  await expect(page.getByRole("region", { name: "Tabla de incidencias" }).locator("tbody tr")).not.toHaveCount(0);
+  await ctx.close();
+});
+
+test("control negativo: un nodo de 2000 px desborda", async ({ page }) => {
+  await abrir(page, "fx-coordinador", `${SEG}/incidencias/`);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.evaluate(() => {
+    const d = document.createElement("div");
+    d.style.width = "2000px";
+    d.style.height = "1px";
+    document.querySelector("main")!.append(d);
+  });
+  const d = await desborde(page);
+  expect(d.scrollWidth).toBeGreaterThan(d.innerWidth);
+});
+
+test("Resumen: «Secciones del proyecto» tiene fondo de superficie; sin la clase del panel no", async ({ page }) => {
+  await abrir(page, "fx-coordinador", `${PROYECTO}/`);
+  const seccion = page.locator("section[aria-labelledby='h-secciones']");
+  const fondos = () =>
+    seccion.evaluate((s) => {
+      const sonda = document.createElement("div");
+      sonda.style.background = "var(--surface)";
+      s.append(sonda);
+      const esperado = getComputedStyle(sonda).backgroundColor;
+      sonda.remove();
+      return { esperado, real: getComputedStyle(s).backgroundColor };
+    });
+  const con = await fondos();
+  expect(con.real).toBe(con.esperado);
+  await seccion.evaluate((s) => s.classList.remove("seccion--panel"));
+  const sin = await fondos();
+  expect(sin.real).not.toBe(sin.esperado);
+});

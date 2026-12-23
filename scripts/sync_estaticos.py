@@ -5,7 +5,7 @@
 - Fuentes autoalojadas (solo latín, `@fontsource`, OFL-1.1): IBM Plex Sans 400/500/600 e IBM Plex Mono 400/500, con el
   `LICENSE` de cada paquete en `licencias/`.
 - Los dos íconos LD de `web-viewer/public/marca/`, en `marca/`.
-- Un sprite SVG con 12 íconos Tabler (MIT) y 4 propios (`server/core/iconos_propios/`), de trazo y `currentColor`,
+- Un sprite SVG con 16 íconos Tabler (MIT) y 4 propios (`server/core/iconos_propios/`), de trazo y `currentColor`,
   para estados, «Copiar» y la barra lateral.
 
 Salvo los íconos propios, todo sale de `web-viewer/node_modules` (instalado por `pixi run npm-ci`). Sin red, sin CDN. El destino está en
@@ -48,9 +48,10 @@ ICONOS_NAV = (
     "chevrons-right",
     "menu-2",
     "x",
+    "list-check",
 )
-#: Íconos Tabler de trazo (ADR 0027 §4): estados (ADR 0035), copiar y navegación.
-ICONOS = ("alert-triangle", "circle-check", "copy", *ICONOS_NAV)
+#: Íconos Tabler de trazo (ADR 0027 §4): estados (ADR 0035), copiar, navegación y seguimiento (encargo 30).
+ICONOS = ("alert-triangle", "circle-check", "copy", "clock", "flag", "versions", *ICONOS_NAV)
 #: Formas propias de estado (encargo 27): cada una se reconoce por su silueta, no solo por el color.
 ICONOS_PROPIOS = ("octagono-error", "rombo-info", "cuadro-rayado", "circulo-sin-dato")
 

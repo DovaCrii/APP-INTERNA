@@ -210,6 +210,28 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 | Plegar | Reduce la barra a íconos con rótulo | Colapsar |
 | Desplegar | Devuelve la barra a su ancho completo | Expandir |
 
+### Seguimiento (encargo 30)
+
+Los textos de estado, tipo, prioridad e historial salen de `server/seguimiento/presentacion.py`.
+
+| Término | Uso | No usar |
+|---|---|---|
+| Seguimiento | Sección del proyecto: avance, incidencias, bandeja y actividad | Control de obra |
+| Avance | Vista con lecturas, tramos, curva y tareas | Progreso |
+| Incidencias | Lista de incidencias del proyecto | Tickets, Issues |
+| Incidencia | Hecho que alguien debe atender, asociado a un elemento | Ticket |
+| Bandeja | Lo que espera a la persona, por tramos de fecha | Pendientes |
+| Actividad | Hechos registrados, por día | Bitácora |
+| Detalle | Panel con la incidencia elegida | Ficha |
+| Volver a la lista | Enlace del detalle en pantallas angostas | Atrás |
+| Filtrar | Aplica los filtros de la lista | Buscar |
+| Quitar filtros | Vuelve a la lista completa | Limpiar |
+| Abierta | Estado de una incidencia sin iniciar | Nueva |
+| En curso | Estado de una incidencia iniciada | En proceso |
+| Resuelta, por verificar | Resuelta y sin verificación de otra persona | Terminada |
+| Cerrada (verificada) | Verificada y cerrada | Finalizada |
+| Descartada | Cerrada sin resolución, con motivo | Anulada |
+
 ## Topografía · cadenas del servidor
 
 Fuente: `server/topografia/textos.py`. Texto exacto; las plantillas llevan `{marcador}`. Lo comprueba `server/tests/django/test_glosario_topografia.py` en ambos sentidos.

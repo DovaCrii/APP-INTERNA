@@ -37,14 +37,16 @@ class Modulo:
     etiqueta: str
     ruta: str | None  # None: la ficha aún no fija el nombre de la ruta, así que no aparece
     accion: str | None  # None: basta con estar en la zona (sesión o membresía)
+    solo_internos: bool = False  # el Mandante no la ve aunque no haya acción en la matriz
 
 
 CATALOGO = (
     Modulo("inicio", PLATAFORMA, 1, "Inicio", "portal:inicio", None),
     Modulo("resumen", SECCIONES, 1, "Resumen", "portal:resumen", None),
     Modulo("topografia", SECCIONES, 2, "Topografía", "topografia:lista", "topo.ver"),
-    Modulo("visor", SECCIONES, 3, "Visor 3D", "visor:visor", "visor.ver"),
-    Modulo("personas", SECCIONES, 4, "Personas", None, "administracion.membresias"),
+    Modulo("seguimiento", SECCIONES, 3, "Seguimiento", "seg:incidencias", None, solo_internos=True),
+    Modulo("visor", SECCIONES, 4, "Visor 3D", "visor:visor", "visor.ver"),
+    Modulo("personas", SECCIONES, 5, "Personas", None, "administracion.membresias"),
 )
 
 
@@ -71,6 +73,8 @@ def modulos_visibles(
         if url is None:
             continue
         if m.zona == SECCIONES and rol is None:
+            continue
+        if m.solo_internos and rol == roles.CLIENTE_OBSERVADOR:
             continue
         if m.accion and not roles.puede(rol, m.accion):
             continue

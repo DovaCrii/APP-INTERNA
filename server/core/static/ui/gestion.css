@@ -621,7 +621,7 @@ button:disabled:hover {
     inline-size: var(--w-menu-riel);
   }
   :root[data-menu="plegado"] .barra-lateral:has(.barra-lateral__secciones) .barra-lateral__interior {
-    padding: var(--esp-2) var(--esp-1);
+    padding: var(--esp-2) 0;
   }
   :root[data-menu="plegado"] .barra-lateral:has(.barra-lateral__secciones) .barra-lateral__proyecto,
   :root[data-menu="plegado"] .barra-lateral:has(.barra-lateral__secciones) .barra-lateral__levantamientos,
@@ -1439,6 +1439,87 @@ th .mono {
 .d115 {
   --d: 1.15s;
 }
+/* ---- seguimiento (encargo 30): paneles con superficie y borde, sin sombra (reservada a cuatro paneles, E28) ---- */
+.seccion--panel {
+  min-inline-size: 0;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+}
+.seccion--panel > * + * {
+  margin-block-start: 0;
+}
+.seccion--panel > header {
+  background: transparent;
+  border-width: 0 0 1px;
+}
+.seccion--panel .tabla-region {
+  border-width: 0;
+  box-shadow: none;
+}
+.panel-cuerpo {
+  padding: var(--esp-4);
+}
+.panel-cuerpo > * + * {
+  margin-block-start: var(--esp-3);
+}
+.filtros.panel-cuerpo > * {
+  margin-block-start: 0;
+}
+input[type="date"],
+textarea {
+  font: inherit;
+  font-size: var(--fs-13);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radio-2);
+  padding: var(--esp-2) var(--esp-3);
+}
+input[type="date"] {
+  min-block-size: var(--control-h);
+}
+.col-titulo {
+  min-inline-size: var(--w-celda);
+  overflow-wrap: anywhere;
+}
+.seg-cuerpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--esp-5);
+  align-items: start;
+}
+.seg-principal > * + *,
+.seg-lateral-columna > * + * {
+  margin-block-start: var(--esp-5);
+}
+.seg-principal,
+.seg-lateral {
+  min-inline-size: 0;
+}
+.paginacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-4);
+}
+.paginacion.panel-cuerpo > * {
+  margin-block-start: 0;
+}
+@media (min-width: 73rem) {
+  .seg-cuerpo--panel {
+    grid-template-columns: minmax(0, 1fr) 20.5rem;
+  }
+  .solo-angosto {
+    display: none;
+  }
+}
+@media (max-width: 72.99rem) {
+  .seg-lateral--vacio,
+  .seg-cuerpo--detalle > .seg-principal {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .riel i {
     animation: tender 0.3s ease-out var(--d, 0s) backwards;

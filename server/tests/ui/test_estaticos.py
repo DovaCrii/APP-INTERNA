@@ -73,8 +73,8 @@ def test_fuentes_y_sprite_con_origen_sintetico(tmp_path):
     texto = sprite.read_text(encoding="utf-8")
     nombres = (*sync.ICONOS, *sync.ICONOS_PROPIOS)
     assert re.findall(r'<symbol id="([^"]+)"', texto) == list(nombres)
-    assert len(sync.ICONOS) == 12 and len(sync.ICONOS_PROPIOS) == 4
-    assert len(set(nombres)) == 16
+    assert len(sync.ICONOS) == 16 and len(sync.ICONOS_PROPIOS) == 4
+    assert len(set(nombres)) == 20
 
 
 def _trazos_repetidos(sprite: str, nombres: tuple[str, ...]) -> set[str]:

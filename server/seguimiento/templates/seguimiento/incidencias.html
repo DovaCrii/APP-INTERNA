@@ -1,0 +1,10 @@
+{% extends "seguimiento/base_seguimiento.html" %}
+{% block cuerpo %}
+<div class="seg-cuerpo seg-cuerpo--panel">
+  <div class="seg-principal">{% include "seguimiento/_lista.html" %}</div>
+  <aside class="seccion seccion--panel seg-lateral seg-lateral--vacio" aria-labelledby="h-detalle">
+    <header><h2 id="h-detalle">Detalle</h2></header>
+    <div class="panel-cuerpo"><p class="muted">Elija una incidencia para ver su detalle.</p></div>
+  </aside>
+</div>
+{% endblock %}

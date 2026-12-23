@@ -1,0 +1,61 @@
+<section class="seccion seccion--panel" aria-labelledby="h-lista">
+  <header><h2 id="h-lista">Incidencias</h2><span class="conteo" role="status">{{ n }} de {{ total }}</span></header>
+  {% if total %}
+  <form class="filtros panel-cuerpo" method="get">
+    <label>Estado
+      <select name="estado"><option value="">Todos</option>{% for v, t in opciones.estado %}<option value="{{ v }}"{% if filtros.estado == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    </label>
+    <label>Responsable
+      <select name="responsable"><option value="">Todos</option>{% for v, t in opciones.responsable %}<option value="{{ v }}"{% if filtros.responsable == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    </label>
+    <label>Prioridad
+      <select name="prioridad"><option value="">Todas</option>{% for v, t in opciones.prioridad %}<option value="{{ v }}"{% if filtros.prioridad == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    </label>
+    <label>Tipo
+      <select name="tipo"><option value="">Todos</option>{% for v, t in opciones.tipo %}<option value="{{ v }}"{% if filtros.tipo == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    </label>
+    <label>Línea
+      <select name="linea"><option value="">Todas</option>{% for v, t in opciones.linea %}<option value="{{ v }}"{% if filtros.linea == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    </label>
+    <label>Título contiene
+      <input type="search" name="q" value="{{ filtros.q }}" maxlength="200">
+    </label>
+    <button type="submit">Filtrar</button>
+    {% if filtros or filtro_invalido %}<a href="{% url 'seg:incidencias' project.codigo %}">Quitar filtros</a>{% endif %}
+  </form>
+  {% endif %}
+  {% if filtro_invalido %}<p class="panel-cuerpo" role="alert">Un filtro no es válido: se muestran todas las incidencias.</p>{% endif %}
+  {% if filas %}
+  <div class="tabla-region" role="region" aria-label="Tabla de incidencias" tabindex="0">
+    <table>
+      <thead>
+        <tr><th class="col-id">Código</th><th>Título</th><th>Elemento</th><th>Prioridad</th><th>Estado</th><th>Responsable</th><th>Vence</th></tr>
+      </thead>
+      <tbody>
+        {% for f in filas %}
+        <tr>
+          <td class="col-id mono">{{ f.codigo }}</td>
+          <td class="col-titulo">{{ f.inc.titulo }}</td>
+          <td><span class="mono">{{ f.inc.jej_id }}</span></td>
+          <td>{{ f.prioridad }}</td>
+          <td>{% include "core/_estado_linea.html" with e=f.estado %}</td>
+          <td><span class="mono">{{ f.responsable }}</span></td>
+          <td>{{ f.vence }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% elif total %}
+  <p class="panel-cuerpo">Sin resultados para estos filtros.</p>
+  {% else %}
+  <p class="panel-cuerpo">Aún no hay incidencias en este proyecto.</p>
+  {% endif %}
+  {% if paginas > 1 %}
+  <nav class="paginacion panel-cuerpo" aria-label="Páginas de la lista">
+    {% if consulta_previa is not None %}<a href="?{{ consulta_previa }}">Anteriores</a>{% endif %}
+    <span>Página {{ pagina }} de {{ paginas }}</span>
+    {% if consulta_siguiente %}<a href="?{{ consulta_siguiente }}">Siguientes</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>

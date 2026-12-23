@@ -37,6 +37,7 @@ INTERNOS = set(roles.ROLES) - {roles.CLIENTE_OBSERVADOR}
 #: Tabla escrita a mano: código que recibe cada quien. El anónimo siempre va a ingresar.
 TABLA = {
     "topografia:levantamiento": _por_rol(INTERNOS),
+    "seg:incidencias": _por_rol(INTERNOS),
     "portal:inicio": {r: 200 for r in [*roles.ROLES, NO_MIEMBRO]},  # basta con tener sesión
     "portal:resumen": _por_rol(set(roles.ROLES)),  # cualquier miembro
 }
