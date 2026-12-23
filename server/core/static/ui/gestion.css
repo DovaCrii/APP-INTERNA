@@ -1867,6 +1867,23 @@ form.seg-accion > * + * {
   inline-size: 3px;
   background: var(--gestion-acento);
 }
+.seg-franja {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
+  list-style: none;
+  margin: 0 0 var(--esp-5);
+  padding: 0;
+}
+.seg-franja li {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  padding: var(--esp-2) var(--esp-3);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  font-size: var(--fs-13);
+}
 @media (prefers-reduced-motion: no-preference) {
   .riel i {
     animation: tender 0.3s ease-out var(--d, 0s) backwards;

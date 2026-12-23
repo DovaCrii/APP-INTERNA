@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import datetime as dt
+from io import StringIO
 
 import pytest
 from accounts.models import Membership, User
+from django.core.management import call_command
 from django.test import Client
 from django.urls import reverse
 from seguimiento import servicios
@@ -72,3 +74,27 @@ def test_administrador_403_mandante_404(mundo):
         u = User.objects.create_user(f"fx-{rol.lower()}", password=None)
         Membership.objects.create(user=u, project=mundo["p"], rol=rol)
         assert _cliente(u).get(_url()).status_code == codigo
+
+
+def test_franja_con_los_seis_tramos_y_panel_solo_con_filas():
+    call_command("sembrar_seguimiento_fx", stdout=StringIO())
+    c = Client()
+    c.force_login(User.objects.get(username="fx-coordinador"))
+    r = c.get(reverse("seg:bandeja", kwargs={"codigo": "FX-P1"}))
+    html = r.content.decode()
+    franja = html.split('class="seg-franja"')[1].split("</ul>")[0]
+    assert franja.count("<li>") == 6
+    con_filas = [t for t in r.context["tramos"] if t["filas"]]
+    assert 0 < len(con_filas) < 6
+    assert html.count('class="seccion seccion--panel"') == len(con_filas)
+    assert "No tiene incidencias por atender." not in html
+
+
+def test_sin_nada_que_atender_lo_dice_y_no_dibuja_paneles(proyecto):
+    u = User.objects.create_user("fx-sin-nada", password=None)
+    Membership.objects.create(user=u, project=proyecto, rol="MODELADOR")
+    c = Client()
+    c.force_login(u)
+    html = c.get(reverse("seg:bandeja", kwargs={"codigo": proyecto.codigo})).content.decode()
+    assert "No tiene incidencias por atender." in html and "seccion--panel" not in html
+    assert html.count('<strong class="mono">0</strong>') == 6
