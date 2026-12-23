@@ -30,9 +30,11 @@
     {% endif %}
     <h3>Historia</h3>
     {% if historia.eventos %}
+    <div class="seg-historia" role="region" aria-label="Registros de la historia" tabindex="0">
     <ol class="seg-hechos">
       {% for e in historia.eventos %}<li>{% if e.numero %}<a href="{% url 'seg:incidencia' project.codigo e.numero %}">{{ e.texto }}</a>{% else %}{{ e.texto }}{% endif %}<br><span class="muted">{{ e.hecho|date:'d-m-Y' }} · {{ e.quien }}{% if e.hecho != e.registro_fecha %} · registrado el {{ e.registro_fecha|date:'d-m-Y' }}{% endif %}</span></li>{% endfor %}
     </ol>
+    </div>
     {% else %}<p class="muted">Sin registros.</p>{% endif %}
   </div>
   {% endif %}

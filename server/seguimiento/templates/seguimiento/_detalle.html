@@ -1,5 +1,5 @@
 {% load formato %}
-<p class="solo-angosto"><a href="{% url 'seg:incidencias' project.codigo %}{% if consulta_pagina %}?{{ consulta_pagina }}{% endif %}">Volver a la lista</a></p>
+<p class="seg-cerrar"><a href="{% url 'seg:incidencias' project.codigo %}{% if consulta_pagina %}?{{ consulta_pagina }}{% endif %}">Cerrar detalle</a></p>
 <section class="seccion seccion--panel seg-detalle" aria-labelledby="h-detalle">
   <header><h2 id="h-detalle"><span class="mono">{{ inc.codigo }}</span> {{ inc.titulo }}</h2></header>
   <div class="panel-cuerpo">

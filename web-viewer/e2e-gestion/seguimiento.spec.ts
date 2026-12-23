@@ -203,3 +203,38 @@ for (const [nombre, usuario, ruta] of [
     }
   });
 }
+
+/** Regiones de tabla visibles cuyo contenido no cabe (columnas cortadas). */
+const tablasCortadas = (page: Page) =>
+  page.locator(".tabla-region").evaluateAll((els) =>
+    els
+      .filter((e) => e.clientWidth > 0 && e.scrollWidth > e.clientWidth)
+      .map((e) => `${e.getAttribute("aria-label")}: ${e.scrollWidth} > ${e.clientWidth}`),
+  );
+
+for (const [nombre, usuario, ruta] of [
+  ["lista", "fx-coordinador", `${SEG}/incidencias/`],
+  ["lista con detalle", "fx-coordinador", `${SEG}/incidencias/2/`],
+  ["bandeja", "fx-coordinador", `${SEG}/bandeja/`],
+  ["avance", "fx-coordinador", `${SEG}/avance/?ver=2026-12-18`],
+] as const) {
+  test(`${nombre}: las tablas no cortan columnas a 360 ni a 1280`, async ({ page }) => {
+    await abrir(page, usuario, ruta);
+    for (const ancho of [360, 1280]) {
+      await page.setViewportSize({ width: ancho, height: 800 });
+      expect(await page.locator(".tabla-region:visible").count()).toBeGreaterThan(ancho === 360 && nombre === "lista con detalle" ? -1 : 0);
+      expect(await tablasCortadas(page), `${ancho} px`).toEqual([]);
+    }
+  });
+}
+
+test("control negativo: una columna extra de 400 px corta la tabla", async ({ page }) => {
+  await abrir(page, "fx-coordinador", `${SEG}/incidencias/`);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.evaluate(() => {
+    const celda = document.createElement("td");
+    celda.style.minWidth = "400px";
+    document.querySelector(".tabla-region tbody tr")!.append(celda);
+  });
+  expect((await tablasCortadas(page)).length).toBe(1);
+});

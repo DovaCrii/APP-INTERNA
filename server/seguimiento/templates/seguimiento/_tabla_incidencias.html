@@ -1,0 +1,28 @@
+{% load gestion %}<div class="tabla-region" role="region" aria-label="{{ nombre_tabla }}" tabindex="0">
+  <table class="seg-tabla{% if inc %} seg-tabla--detalle{% endif %}">
+    <thead>
+      <tr><th class="col-id">Código</th><th>Título</th><th class="col-prio">Prioridad</th><th class="col-estado">Estado</th><th class="col-resp">Responsable</th><th class="col-vence">Vence</th></tr>
+    </thead>
+    <tbody>
+      {% for f in filas %}
+      <tr{% if inc.pk == f.inc.pk %} class="sel"{% endif %}>
+        <td class="col-id mono"><a href="{% url 'seg:incidencia' project.codigo f.inc.numero %}{% if consulta_pagina %}?{{ consulta_pagina }}{% endif %}"{% if inc.pk == f.inc.pk %} aria-current="true"{% endif %}>{{ f.codigo }}</a></td>
+        <td class="col-titulo">
+          {{ f.inc.titulo }}<span class="seg-bajo-titulo muted">{{ f.tipo }} · <span class="mono">{{ f.inc.jej_id }}</span></span>
+          {% if f.aviso %}{% if texto_largo and not f.aviso_sin_evaluar %}<span class="seg-bajo-titulo muted">{{ f.aviso }}</span>{% else %}<span class="seg-bajo-titulo">{% include "core/_estado_linea.html" with e=f.aviso_marca %}</span>{% endif %}{% endif %}
+          <span class="seg-angosta">
+            {% include "core/_estado_linea.html" with e=f.estado %}
+            <span>Prioridad {{ f.prioridad }}</span>
+            <span>Vence: {{ f.vence }}</span>
+            <span>Responsable: <span class="mono">{{ f.responsable }}</span></span>
+          </span>
+        </td>
+        <td class="col-prio">{{ f.prioridad }}</td>
+        <td class="col-estado">{% include "core/_estado_linea.html" with e=f.estado %}</td>
+        <td class="col-resp"><span class="mono">{{ f.responsable }}</span></td>
+        <td class="col-vence">{{ f.vence }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

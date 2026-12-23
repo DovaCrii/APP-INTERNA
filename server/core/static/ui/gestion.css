@@ -1734,12 +1734,6 @@ tbody tr.sel > .col-id {
   .seg-cuerpo--panel {
     grid-template-columns: minmax(0, 1fr) 20.5rem;
   }
-  .solo-angosto {
-    display: none;
-  }
-  .seg-lateral > .solo-angosto + * {
-    margin-block-start: 0;
-  }
 }
 @media (max-width: 72.99rem) {
   .seg-lateral--vacio,
@@ -1748,6 +1742,58 @@ tbody tr.sel > .col-id {
   }
 }
 
+/* tablas de seguimiento (E30): columnas según el ancho; nada queda cortado a 360 ni a 1280 */
+.seg-bajo-titulo {
+  display: block;
+}
+.seg-angosta {
+  display: none;
+}
+.seg-tabla .col-vence {
+  min-inline-size: 8rem;
+}
+.seg-lateral > .seg-cerrar + * {
+  margin-block-start: var(--esp-3);
+}
+.seg-abajo {
+  margin-block-start: var(--esp-5);
+}
+.seg-abajo > * + * {
+  margin-block-start: var(--esp-5);
+}
+.seg-historia {
+  max-block-size: 24rem;
+  overflow-y: auto;
+}
+@media (min-width: 73rem) {
+  .seg-tabla--detalle .col-prio,
+  .seg-tabla--detalle .col-resp {
+    display: none;
+  }
+  .seg-tabla--detalle .col-titulo {
+    min-inline-size: 10rem;
+  }
+}
+@media (max-width: 40rem) {
+  .seg-tabla .col-prio,
+  .seg-tabla .col-estado,
+  .seg-tabla .col-resp,
+  .seg-tabla .col-vence,
+  .seg-tabla .col-wbs,
+  .seg-tabla .col-programa,
+  .seg-tabla .col-peso,
+  .seg-tabla .col-programado,
+  .seg-tabla .col-verificado {
+    display: none;
+  }
+  .seg-angosta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--esp-1);
+    margin-block-start: var(--esp-2);
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .riel i {
     animation: tender 0.3s ease-out var(--d, 0s) backwards;

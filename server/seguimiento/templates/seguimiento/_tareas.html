@@ -1,18 +1,26 @@
 <section class="seccion seccion--panel" aria-labelledby="h-tareas">
   <header><h2 id="h-tareas">Tareas</h2><span class="conteo">Barra: fechas del cronograma. Líneas: fechas comparadas</span></header>
   <div class="tabla-region" role="region" aria-label="Tabla de tareas" tabindex="0">
-    <table>
-      <thead><tr><th>WBS</th><th>Tarea</th><th>Programa</th><th class="num">Peso</th><th class="num">Programado</th><th class="num">Real</th><th class="num">Verificado</th><th class="num">Desviación</th></tr></thead>
+    <table class="seg-tabla">
+      <thead><tr><th class="col-wbs">WBS</th><th>Tarea</th><th class="col-programa">Programa</th><th class="num col-peso">Peso</th><th class="num col-programado">Programado</th><th class="num">Real</th><th class="num col-verificado">Verificado</th><th class="num">Desviación</th></tr></thead>
       <tbody>
         {% for t in tareas %}
         <tr>
-          <td class="mono">{{ t.wbs }}</td>
-          <td class="col-titulo">{{ t.nombre }}{% if not t.evaluada %}<br><span class="muted">No evaluada: {{ t.motivos }}</span>{% endif %}</td>
-          <td>{{ t.barra }}<span class="muted">{{ t.fechas }}</span></td>
-          <td class="num">{{ t.peso }} {{ t.unidad }}</td>
-          <td class="num">{{ t.programado }}</td>
+          <td class="mono col-wbs">{{ t.wbs }}</td>
+          <td class="col-titulo">{{ t.nombre }}{% if not t.evaluada %}<span class="seg-bajo-titulo muted">No evaluada: {{ t.motivos }}</span>{% endif %}
+            <span class="seg-angosta muted">
+              <span>WBS <span class="mono">{{ t.wbs }}</span></span>
+              <span>{{ t.fechas }}</span>
+              <span>Peso {{ t.peso }} {{ t.unidad }}</span>
+              <span>Programado {{ t.programado }}</span>
+              <span>Verificado {{ t.verificado }}</span>
+            </span>
+          </td>
+          <td class="col-programa">{{ t.barra }}<span class="muted">{{ t.fechas }}</span></td>
+          <td class="num col-peso">{{ t.peso }} {{ t.unidad }}</td>
+          <td class="num col-programado">{{ t.programado }}</td>
           <td class="num">{{ t.declarado }}</td>
-          <td class="num">{{ t.verificado }}</td>
+          <td class="num col-verificado">{{ t.verificado }}</td>
           <td class="num">{{ t.desviacion }}</td>
         </tr>
         {% endfor %}

@@ -91,11 +91,13 @@ def aviso_ancla(aviso: dict | None) -> str:
     )
 
 
-def aviso_ancla_corto(aviso: dict | None) -> str:
-    """Marca de la lista: nunca afirma un cambio que no se evaluó."""
+def aviso_ancla_marca(aviso: dict | None) -> dict | None:
+    """Marca de las tablas (`core/_estado_linea.html`): nunca afirma un cambio que no se evaluó."""
     if not aviso:
-        return ""
-    return "Cambio no evaluado" if aviso["categoria"] == "NO_EVALUADO" else "El elemento cambió"
+        return None
+    if aviso["categoria"] == "NO_EVALUADO":
+        return {"nivel": "sin-dato", "icono": "circulo-sin-dato", "texto": "Cambio no evaluado"}
+    return {"nivel": "advertencia", "icono": "alert-triangle", "texto": "El elemento cambió"}
 
 
 def nota_reasignacion(nota: str, nombres: dict[str, str]) -> str:

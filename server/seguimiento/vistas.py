@@ -127,7 +127,8 @@ def _con_avisos(project, filas: list[dict]) -> list[dict]:
     for f in filas:
         aviso = avisos.get(f["inc"].pk)
         f["aviso"] = presentacion.aviso_ancla(aviso)
-        f["aviso_corto"] = presentacion.aviso_ancla_corto(aviso)
+        f["aviso_sin_evaluar"] = bool(aviso) and aviso["categoria"] == "NO_EVALUADO"
+        f["aviso_marca"] = presentacion.aviso_ancla_marca(aviso)
     return filas
 
 

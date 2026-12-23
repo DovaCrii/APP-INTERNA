@@ -26,26 +26,7 @@
   {% endif %}
   {% if filtro_invalido %}<p class="panel-cuerpo" role="alert">Un filtro no es válido: se muestran todas las incidencias.</p>{% endif %}
   {% if filas %}
-  <div class="tabla-region" role="region" aria-label="Tabla de incidencias" tabindex="0">
-    <table>
-      <thead>
-        <tr><th class="col-id">Código</th><th>Título</th><th>Elemento</th><th>Prioridad</th><th>Estado</th><th>Responsable</th><th>Vence</th></tr>
-      </thead>
-      <tbody>
-        {% for f in filas %}
-        <tr{% if inc.pk == f.inc.pk %} class="sel"{% endif %}>
-          <td class="col-id mono"><a href="{% url 'seg:incidencia' project.codigo f.inc.numero %}{% if consulta_pagina %}?{{ consulta_pagina }}{% endif %}"{% if inc.pk == f.inc.pk %} aria-current="true"{% endif %}>{{ f.codigo }}</a></td>
-          <td class="col-titulo">{{ f.inc.titulo }}{% if f.aviso %}<br><span class="estado estado--linea estado--advertencia">{% icono "alert-triangle" %}{{ f.aviso_corto }}</span>{% endif %}</td>
-          <td><span class="mono">{{ f.inc.jej_id }}</span></td>
-          <td>{{ f.prioridad }}</td>
-          <td>{% include "core/_estado_linea.html" with e=f.estado %}</td>
-          <td><span class="mono">{{ f.responsable }}</span></td>
-          <td>{{ f.vence }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  {% include "seguimiento/_tabla_incidencias.html" with nombre_tabla="Tabla de incidencias" %}
   {% elif total %}
   <p class="panel-cuerpo">Sin resultados para estos filtros.</p>
   {% else %}

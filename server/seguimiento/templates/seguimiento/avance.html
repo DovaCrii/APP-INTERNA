@@ -102,6 +102,12 @@
         {% else %}<p>Sin puntos para dibujar.</p>{% endif %}
       </div>
     </section>
+    {% endif %}
+  </div>
+  <div class="seg-lateral{% if not historia %} seg-lateral--vacio{% endif %}">{% include "seguimiento/_historia.html" %}</div>
+</div>
+{% if res %}
+<div class="seg-abajo">
     {% include "seguimiento/_tareas.html" %}
     <section class="seccion seccion--panel" aria-labelledby="h-alertas">
       <header><h2 id="h-alertas">Alertas</h2><span class="conteo">{{ alertas|length }}</span></header>
@@ -113,8 +119,6 @@
       <header><h2 id="h-limites">Qué no demuestra</h2></header>
       <ul class="panel-cuerpo">{% for t in res.que_no_demuestra %}<li>{{ t }}</li>{% endfor %}</ul>
     </section>
-    {% endif %}
-  </div>
-  <div class="seg-lateral{% if not historia %} seg-lateral--vacio{% endif %}">{% include "seguimiento/_historia.html" %}</div>
 </div>
+{% endif %}
 {% endblock %}
