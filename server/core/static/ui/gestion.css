@@ -1884,6 +1884,12 @@ form.seg-accion > * + * {
   background: var(--surface);
   font-size: var(--fs-13);
 }
+.seg-alta {
+  font-weight: 600;
+}
+.estado.estado--linea.seg-vencida {
+  white-space: normal;
+}
 @media (prefers-reduced-motion: no-preference) {
   .riel i {
     animation: tender 0.3s ease-out var(--d, 0s) backwards;

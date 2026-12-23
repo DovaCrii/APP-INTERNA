@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import re
+from io import StringIO
 
 import pytest
 from accounts.models import Membership, User
+from django.core.management import call_command
 from django.db import connection
+from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from projects.models import Project
@@ -156,3 +159,18 @@ def test_tramos_y_curva_al_menos_3(tema, superficie):
 def test_control_negativo_el_borde_suave_no_alcanza_3():
     t = _temas()["claro"]
     assert razon(t["border"], t["gestion-surface"]) < 3
+
+
+def test_lo_vencido_y_pendiente_se_destaca():
+    call_command("sembrar_seguimiento_fx", stdout=StringIO())
+    c = Client()
+    c.force_login(User.objects.get(username="fx-coordinador"))
+    url = reverse("seg:incidencias", kwargs={"codigo": "FX-P1"})
+    r = c.get(url)
+    filas = r.context["filas"]
+    vencidas = [f for f in filas if f["vencida"]]
+    assert vencidas and all("Vencida" in f["vence"] for f in vencidas)
+    assert all(f["inc"].estado in ("ABIERTA", "EN_CURSO", "RESUELTA") for f in vencidas)
+    html = r.content.decode()
+    assert html.count("seg-vencida") == 2 * len(vencidas)  # celda y bloque angosto
+    assert 'class="col-prio seg-alta">Alta<' in html

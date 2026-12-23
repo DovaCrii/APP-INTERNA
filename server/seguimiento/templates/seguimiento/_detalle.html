@@ -9,9 +9,9 @@
     {% if f.aviso %}<p class="aviso">{{ f.aviso }} El estado de la incidencia no cambió.</p>{% endif %}
     <dl>
       <dt>Tipo</dt><dd>{{ f.tipo }}</dd>
-      <dt>Prioridad</dt><dd>{{ f.prioridad }}</dd>
+      <dt>Prioridad</dt><dd{% if f.alta %} class="seg-alta"{% endif %}>{{ f.prioridad }}</dd>
       <dt>Responsable</dt><dd>{{ f.responsable }}</dd>
-      <dt>Vence</dt><dd>{{ f.vence }}</dd>
+      <dt>Vence</dt><dd>{% include "seguimiento/_vence.html" %}</dd>
       <dt>Elemento</dt><dd><span class="mono">{{ inc.jej_id }}</span></dd>
       <dt>Línea</dt><dd><span class="mono">{{ inc.line.codigo }}</span>, diseño v{{ inc.design_version.numero }}</dd>
       <dt>Autor</dt><dd>{{ autor }}</dd>

@@ -120,6 +120,8 @@ def fila(inc, hoy) -> dict:
         "estado": presentacion.estado(inc.estado),
         "responsable": nombre_persona(inc.responsable),
         "vence": vence_texto(inc, hoy),
+        "vencida": inc.estado in kbandeja.PENDIENTES and bool(inc.vence) and inc.vence < hoy,
+        "alta": inc.prioridad == "ALTA",
     }
 
 

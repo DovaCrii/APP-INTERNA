@@ -1,0 +1,1 @@
+{% load gestion %}{% if f.vencida %}<span class="estado estado--linea estado--error seg-vencida">{% icono "clock" %}<span class="texto">{{ f.vence }}</span></span>{% else %}{{ f.vence }}{% endif %}

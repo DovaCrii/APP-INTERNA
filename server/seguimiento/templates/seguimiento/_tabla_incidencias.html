@@ -12,15 +12,15 @@
           {% if f.aviso %}{% if texto_largo and not f.aviso_sin_evaluar %}<span class="seg-bajo-titulo muted">{{ f.aviso }}</span>{% else %}<span class="seg-bajo-titulo">{% include "core/_estado_linea.html" with e=f.aviso_marca %}</span>{% endif %}{% endif %}
           <span class="seg-angosta">
             {% include "core/_estado_linea.html" with e=f.estado %}
-            <span>Prioridad {{ f.prioridad }}</span>
-            <span>Vence: {{ f.vence }}</span>
+            <span{% if f.alta %} class="seg-alta"{% endif %}>Prioridad {{ f.prioridad }}</span>
+            <span>Vence: {% include "seguimiento/_vence.html" %}</span>
             <span>Responsable: <span class="mono">{{ f.responsable }}</span></span>
           </span>
         </td>
-        <td class="col-prio">{{ f.prioridad }}</td>
+        <td class="col-prio{% if f.alta %} seg-alta{% endif %}">{{ f.prioridad }}</td>
         <td class="col-estado">{% include "core/_estado_linea.html" with e=f.estado %}</td>
         <td class="col-resp"><span class="mono">{{ f.responsable }}</span></td>
-        <td class="col-vence">{{ f.vence }}</td>
+        <td class="col-vence">{% include "seguimiento/_vence.html" %}</td>
       </tr>
       {% endfor %}
     </tbody>
