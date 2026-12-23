@@ -1549,6 +1549,13 @@ tbody tr.sel > .col-id {
   flex-direction: column;
   gap: var(--esp-2);
 }
+.seg-formulario {
+  max-inline-size: 40rem;
+}
+.seg-campo input,
+.seg-campo select {
+  inline-size: 100%;
+}
 .seg-campo textarea {
   inline-size: 100%;
   min-block-size: 5rem;

@@ -1,0 +1,37 @@
+{% extends "seguimiento/base_seguimiento.html" %}
+{% block cuerpo %}
+<p><a href="{% url 'seg:incidencias' project.codigo %}">Volver a la lista</a></p>
+<section class="seccion seccion--panel seg-detalle seg-formulario" aria-labelledby="h-crear">
+  <header><h2 id="h-crear">Nueva incidencia</h2></header>
+  <form class="panel-cuerpo" method="post" data-una-vez>
+    {% csrf_token %}
+    {% if error %}<p class="aviso" role="alert">{{ error }}</p>{% endif %}
+    <label class="seg-campo">Línea
+      <select name="linea">{% for c in lineas %}<option value="{{ c }}"{% if v.linea == c %} selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+    </label>
+    <label class="seg-campo">Elemento
+      <input type="text" name="jej_id" value="{{ v.jej_id }}" maxlength="64" list="elementos" autocomplete="off">
+    </label>
+    <datalist id="elementos">{% for e in elementos %}<option value="{{ e }}"></option>{% endfor %}</datalist>
+    <label class="seg-campo">Tipo
+      <select name="tipo"><option value="">Elija el tipo</option>{% for c, t in tipos %}<option value="{{ c }}"{% if v.tipo == c %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    </label>
+    <label class="seg-campo">Título
+      <input type="text" name="titulo" value="{{ v.titulo }}" maxlength="200">
+    </label>
+    <label class="seg-campo">Descripción (opcional)
+      <textarea name="descripcion">{{ v.descripcion }}</textarea>
+    </label>
+    <label class="seg-campo">Prioridad
+      <select name="prioridad"><option value="">Elija la prioridad</option>{% for c, t in prioridades %}<option value="{{ c }}"{% if v.prioridad == c %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    </label>
+    <label class="seg-campo">Responsable
+      <select name="responsable"><option value="">Elija el responsable</option>{% for c, t in responsables %}<option value="{{ c }}"{% if v.responsable == c %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    </label>
+    <label class="seg-campo">Vencimiento (opcional)
+      <input type="date" name="vence" value="{{ v.vence }}">
+    </label>
+    <button type="submit">Crear incidencia</button>
+  </form>
+</section>
+{% endblock %}

@@ -18,6 +18,7 @@ const PANTALLAS: [string, string, string][] = [
   ["resumen-interno", "fx-coordinador", `${PROYECTO}/`],
   ["detalle", "fx-coordinador", `${SEG}/incidencias/1/`],
   ["detalle-reasignar", "fx-coordinador", `${SEG}/incidencias/2/`],
+  ["nueva", "fx-coordinador", `${SEG}/incidencias/nueva/`],
 ];
 
 async function abrir(page: Page, usuario: string, ruta: string) {
@@ -102,4 +103,14 @@ test("Resumen: «Secciones del proyecto» tiene fondo de superficie; sin la clas
   await seccion.evaluate((s) => s.classList.remove("seccion--panel"));
   const sin = await fondos();
   expect(sin.real).not.toBe(sin.esperado);
+});
+
+test("nueva incidencia: el segundo envío se descarta", async ({ page }) => {
+  await abrir(page, "fx-coordinador", `${SEG}/incidencias/nueva/`);
+  // un evento sintético no envía el formulario: solo se observa si el manejador lo cancela
+  const cancelados = await page.evaluate(() => {
+    const f = document.querySelector("form[data-una-vez]")!;
+    return [1, 2].map(() => !f.dispatchEvent(new Event("submit", { cancelable: true })));
+  });
+  expect(cancelados).toEqual([false, true]);
 });

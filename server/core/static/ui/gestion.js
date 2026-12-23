@@ -144,9 +144,24 @@
     });
   }
 
+  // formularios que crean un registro: el segundo envío se descarta. Sin JavaScript funcionan igual.
+  function iniciarUnaVez() {
+    var formularios = document.querySelectorAll("form[data-una-vez]");
+    Array.prototype.forEach.call(formularios, function (f) {
+      f.addEventListener("submit", function (e) {
+        if (f.getAttribute("data-enviando")) e.preventDefault();
+        else f.setAttribute("data-enviando", "si");
+      });
+      window.addEventListener("pageshow", function () {
+        f.removeAttribute("data-enviando");
+      });
+    });
+  }
+
   function iniciar() {
     iniciarBarra();
     iniciarIngreso();
+    iniciarUnaVez();
     var bTema = document.getElementById("boton-tema");
     if (bTema) {
       bTema.hidden = false;

@@ -223,6 +223,8 @@ Los textos de estado, tipo, prioridad e historial salen de `server/seguimiento/p
 | Bandeja | Lo que espera a la persona, por tramos de fecha | Pendientes |
 | Actividad | Hechos registrados, por día | Bitácora |
 | Detalle | Panel con la incidencia elegida | Ficha |
+| Nueva incidencia | Abre el formulario de creación | Nuevo ticket |
+| Crear incidencia | Envía el formulario | Guardar |
 | Volver a la lista | Enlace del detalle en pantallas angostas | Atrás |
 | Filtrar | Aplica los filtros de la lista | Buscar |
 | Quitar filtros | Vuelve a la lista completa | Limpiar |

@@ -10,14 +10,14 @@ from accounts import roles
 from accounts.acceso import SinPermiso
 from accounts.models import Membership, User
 from core import modulos
-from design.models import Line
+from design.models import DesignVersion, Line
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import NoReverseMatch, reverse
 from django.views.decorators.http import require_http_methods, require_safe
 from jej_kernel import bandeja as kbandeja
 from jej_kernel import seguimiento as kernel
-from portal.acceso import vista_proyecto
+from portal.acceso import pagina_403, vista_proyecto
 from topografia.presentacion import en_linea
 
 from seguimiento import consultas, contrato, presentacion, servicios
@@ -184,6 +184,7 @@ def lista_incidencias(request, project, rol: str) -> dict:
 def incidencias(request, project, rol):
     contexto = contexto_base(project, rol, "incidencias")
     contexto.update(lista_incidencias(request, project, rol))
+    contexto["puede_crear"] = _opera(rol)
     return render(request, "seguimiento/incidencias.html", contexto)
 
 
@@ -358,5 +359,80 @@ def incidencia(request, project, rol, numero: int):
     contexto.update(lista_incidencias(request, project, rol))
     contexto.update(contexto_detalle(request, project, rol, inc, enviado))
     contexto["error"] = error
+    contexto["puede_crear"] = _opera(rol)
     contexto["hay_fixture"] = contexto["hay_fixture"] or inc.es_fixture
     return render(request, "seguimiento/incidencia.html", contexto, status=estado)
+
+
+def _exigir(condicion, mensaje: str) -> None:
+    if not condicion:
+        raise Rechazo(422, mensaje)
+
+
+def _crear(request, project) -> Incidencia:
+    """Valida el formulario y crea por el servicio; un error no consume correlativo."""
+    p = request.POST
+    titulo = p.get("titulo", "").strip()
+    linea = Line.objects.filter(project=project, codigo=p.get("linea", "")).first()
+    _exigir(linea, "Elija la línea.")
+    jej_id = p.get("jej_id", "").strip()
+    _exigir(jej_id, "Indique el elemento.")
+    _exigir(p.get("tipo") in presentacion.TIPOS, "Elija el tipo.")
+    _exigir(titulo, "Escriba el título.")
+    _exigir(len(titulo) <= 200, "El título admite hasta 200 caracteres.")
+    _exigir(p.get("prioridad") in presentacion.PRIORIDADES, "Elija la prioridad.")
+    _exigir(p.get("responsable"), "Elija el responsable.")
+    vence = _fecha(p.get("vence", ""))
+    try:
+        return servicios.crear_incidencia(
+            project, request.user, linea, jej_id, p["tipo"], titulo, p["prioridad"],
+            p["responsable"], descripcion=p.get("descripcion", "").strip(),
+            vence=dt.date.fromisoformat(vence) if vence else None,
+        )  # fmt: skip
+    except servicios.TransicionNoPermitida:
+        raise Rechazo(403, presentacion.MSJ_SIN_PERMISO) from None
+    except servicios.DatoInvalido as e:
+        mensaje = str(e)
+        raise Rechazo(422, mensaje[:1].upper() + mensaje[1:].rstrip(".") + ".") from None
+
+
+def _elementos(project) -> list[str]:
+    """Identificadores de las versiones vigentes, para sugerir en el formulario."""
+    ids = set()
+    for dv in DesignVersion.objects.filter(line__project=project, estado="VIGENTE"):
+        for coleccion in ("nodos", "tramos", "componentes", "soportes"):
+            ids.update(e["id"] for e in dv.route_model.get(coleccion, []))
+    return sorted(ids)
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@vista_proyecto(solo_internos=True)
+def crear(request, project, rol):
+    if not _opera(rol):
+        return pagina_403(request)
+    error, estado = "", 200
+    if request.method == "POST":
+        try:
+            inc = _crear(request, project)
+        except Rechazo as r:
+            error, estado = r.mensaje, r.estado
+        else:
+            messages.success(request, f"{inc.codigo}: creada.")
+            return redirect("seg:incidencia", codigo=project.codigo, numero=inc.numero)
+    contexto = contexto_base(project, rol, "incidencias")
+    contexto["barra"]["seccion_es_pagina"] = False
+    lineas = list(
+        Line.objects.filter(project=project).order_by("codigo").values_list("codigo", flat=True)
+    )
+    contexto.update(
+        {
+            "lineas": lineas,
+            "elementos": _elementos(project),
+            "tipos": presentacion.TIPOS.items(),
+            "prioridades": presentacion.PRIORIDADES.items(),
+            "responsables": responsables(project),
+            "v": request.POST,
+            "error": error,
+        }
+    )
+    return render(request, "seguimiento/crear.html", contexto, status=estado)
