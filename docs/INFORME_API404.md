@@ -26,7 +26,7 @@ En `test_registro_api.py` además se renombró esa prueba (`..._404_entregable_i
 | Comando | Resultado | Pruebas | Observación |
 |---|---|---|---|
 | `pixi run lint` | verde | - | ruff, esquemas y tsc |
-| `pixi run pytest -m "not e2e"` | verde | 1806 pasan, 13 omitidas | |
+| `pixi run pytest -m "not e2e"` | verde | 1808 pasan, 11 omitidas | |
 | Vitest, `e2e`, `e2e-gestion`, `e2e-visor` | no ejecutados | - | encargo limitado a lint y pytest; no se tocó web ni HTML |
 
 ## Pendientes para decidir (no se cambiaron)
