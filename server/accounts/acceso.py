@@ -17,6 +17,22 @@ def rol_de(user, project) -> str | None:
     return m.rol if m else None
 
 
+class NoMiembro(Exception):
+    """El proyecto no existe o el usuario no es miembro: no se distinguen (ADR 0043 D1, 404)."""
+
+
+def proyecto_de_miembro(user, codigo: str):
+    """Proyecto `codigo` si `user` es miembro; si no, NoMiembro. Una sola consulta para ambos casos."""
+    m = (
+        Membership.objects.select_related("project")
+        .filter(user=user, project__codigo=codigo)
+        .first()
+    )
+    if m is None:
+        raise NoMiembro(codigo)
+    return m.project
+
+
 def exigir(user, project, accion: str) -> str:
     """Devuelve el rol si la acción está permitida; si no, lanza SinPermiso."""
     rol = rol_de(user, project)
