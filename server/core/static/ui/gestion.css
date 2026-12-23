@@ -1903,6 +1903,21 @@ form.seg-accion > * + * {
 .seg-barra-lectura select {
   min-inline-size: 9rem;
 }
+/* filtros de seguimiento en dos columnas en pantallas angostas */
+@media (max-width: 40rem) {
+  .seccion--panel > .filtros,
+  .filtros.seg-barra-lectura {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .seccion--panel > .filtros select,
+  .seccion--panel > .filtros input,
+  .filtros.seg-barra-lectura select,
+  .filtros.seg-barra-lectura input {
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .riel i {
     animation: tender 0.3s ease-out var(--d, 0s) backwards;
