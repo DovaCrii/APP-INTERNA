@@ -1556,6 +1556,12 @@ tbody tr.sel > .col-id {
 .seg-campo select {
   inline-size: 100%;
 }
+.seg-casilla {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  min-block-size: var(--objetivo-min);
+}
 .seg-campo textarea {
   inline-size: 100%;
   min-block-size: 5rem;

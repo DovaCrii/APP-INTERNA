@@ -240,6 +240,8 @@ Los textos de estado, tipo, prioridad e historial salen de `server/seguimiento/p
 | Historia del elemento | Todo lo registrado sobre un tramo | Bitácora |
 | Declarado, sin evidencia | Estado de un tramo declarado y no verificado | Avance real |
 | Declarado y verificado por revisor | Estado de un tramo verificado por otra persona | Comprobado en terreno |
+| Emitir corte de avance | Guarda el cálculo a la fecha; no se recalcula | Cerrar semana |
+| Verificar avance | Un Revisor confirma una declaración | Aprobar |
 | Volver a la lista | Enlace del detalle en pantallas angostas | Atrás |
 | Filtrar | Aplica los filtros de la lista | Buscar |
 | Quitar filtros | Vuelve a la lista completa | Limpiar |

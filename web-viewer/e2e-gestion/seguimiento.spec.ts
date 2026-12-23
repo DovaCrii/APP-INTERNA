@@ -20,6 +20,8 @@ const PANTALLAS: [string, string, string][] = [
   ["detalle-reasignar", "fx-coordinador", `${SEG}/incidencias/2/`],
   ["nueva", "fx-coordinador", `${SEG}/incidencias/nueva/`],
   ["bandeja", "fx-coordinador", `${SEG}/bandeja/`],
+  ["avance-verificar", "fx-revisor", `${SEG}/avance/?elemento=FX-L1-S02`],
+  ["avance-emitir", "fx-coordinador", `${SEG}/avance/?ver=previa&fecha=2026-12-18`],
   ["avance", "fx-coordinador", `${SEG}/avance/?ver=2026-12-18&elemento=FX-L1-S01`],
   ["avance-previa", "fx-revisor", `${SEG}/avance/?ver=previa&fecha=2026-12-22&base=2026-12-18&elemento=FX-L1-S05`],
 ];

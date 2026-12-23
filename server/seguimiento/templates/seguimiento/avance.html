@@ -28,6 +28,7 @@
   <button type="submit">Ver</button>
 </form>
 {% endif %}
+{% if error %}<p class="aviso" role="alert">{{ error }}</p>{% endif %}
 {% if invalido %}<p class="aviso" role="alert">Un parámetro no es válido: se muestra la lectura por defecto.</p>{% endif %}
 {% if linea_sel and not cortes %}<p>Aún no hay cortes de avance emitidos para la línea {{ linea_sel.codigo }}.</p>{% endif %}
 <div class="seg-cuerpo seg-cuerpo--panel">
@@ -54,6 +55,27 @@
         {% if res.estado == "PARCIAL" %}<p>Lectura parcial: hay tareas sin evaluar.</p>{% endif %}
       </div>
     </section>
+    {% if previa %}
+    <section class="seccion seccion--panel" aria-labelledby="h-emitir">
+      <header><h2 id="h-emitir">Emitir corte de avance</h2></header>
+      <div class="panel-cuerpo">
+        {% if emision.permitida %}
+        <form class="seg-accion" method="post">
+          {% csrf_token %}
+          <input type="hidden" name="accion" value="EMITIR">
+          <input type="hidden" name="linea" value="{{ linea_sel.codigo }}">
+          <input type="hidden" name="cronograma" value="{{ cron.version }}">
+          <input type="hidden" name="fecha" value="{{ fecha|date:'Y-m-d' }}">
+          <p>Fecha del corte de avance: <span class="mono">{{ fecha|date:'d-m-Y' }}</span>, cronograma versión {{ cron.version }}.</p>
+          <label class="seg-casilla"><input type="checkbox" name="entiendo" value="1"> Entiendo que el corte emitido no se recalcula</label>
+          <button type="submit">Emitir corte de avance</button>
+        </form>
+        {% else %}
+        <p><button type="button" disabled>Emitir corte de avance</button> <span class="muted">{{ emision.motivo }}</span></p>
+        {% endif %}
+      </div>
+    </section>
+    {% endif %}
     {% include "seguimiento/_tramos.html" %}
     <section class="seccion seccion--panel" aria-labelledby="h-curva">
       <header><h2 id="h-curva">Curva de avance</h2><span class="conteo">Las líneas unen cortes; no describen los días intermedios</span></header>

@@ -14,19 +14,22 @@ from core import modulos
 from core.formato import formato_es_cl
 from design.models import DesignVersion, Line
 from django.contrib import messages
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import NoReverseMatch, reverse
 from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_http_methods, require_safe
+from jej_kernel import avance as kavance
 from jej_kernel import bandeja as kbandeja
 from jej_kernel import contratos
 from jej_kernel import seguimiento as kernel
 from portal.acceso import pagina_403, vista_proyecto
+from projects.models import ProjectParameters
 from topografia.presentacion import en_linea
 
 from seguimiento import consultas, contrato, curva, historia, presentacion, servicios
 from seguimiento import cronograma as crono
-from seguimiento.models import CorteAvance, Cronograma, Incidencia
+from seguimiento.models import AvanceElemento, CorteAvance, Cronograma, Incidencia
 
 #: filas por página de la lista de incidencias (valor de interfaz, no de ingeniería)
 FILAS_POR_PAGINA = 50
@@ -694,6 +697,112 @@ def _historia(project, p: dict, elemento: str, res: dict | None) -> dict | None:
     }
 
 
+def _no_emitible(project, linea, fecha: dt.date) -> tuple[int, str] | None:
+    """(código HTTP, motivo) si esa fecha no se puede emitir; el servicio lo vuelve a comprobar."""
+    par = ProjectParameters.objects.filter(project=project, estado="VIGENTE").first()
+    dia = par.datos["parametros"].get("c3_dia_corte") if par else None
+    motivo = kavance.dia_corte_invalido(fecha.isoformat(), dia)
+    if motivo:
+        return 422, f"{motivo}."
+    if fecha > servicios.hoy_santiago():
+        return 422, "No se puede emitir un corte de avance con fecha futura."
+    ultimo = crono.ultimo_corte(linea)
+    if ultimo and ultimo.fecha_corte == fecha:
+        return 409, "Ya hay un corte de avance emitido en esa fecha; no se recalcula."
+    if ultimo and ultimo.fecha_corte > fecha:
+        return 409, "Ya hay un corte de avance posterior: se emiten en orden de fecha."
+    return None
+
+
+def _emision(project, rol: str, p: dict) -> dict:
+    """Estado del botón «Emitir corte de avance» sobre la fecha en vista previa."""
+    if not roles.puede(rol, "seguimiento.emitir_corte"):
+        return {"permitida": False, "motivo": "Solo un Coordinador o Dirección puede emitir."}
+    no = _no_emitible(project, p["linea"], p["fecha"])
+    return {"permitida": no is None, "motivo": no[1] if no else ""}
+
+
+def _por_verificar(project, rol: str, user, linea, elemento: str) -> list[dict]:
+    """Declaraciones del tramo que aún no tienen verificación ni anulación."""
+    qs = AvanceElemento.objects.filter(
+        line=linea, jej_id=elemento, completado=True, verificado_por__isnull=True,
+        anulacion__isnull=True,
+    ).select_related("declarado_por")  # fmt: skip
+    salida = []
+    for a in qs.order_by("fecha_declaracion", "id"):
+        motivo = ""
+        if not roles.puede(rol, "seguimiento.verificar_avance"):
+            motivo = "Solo un Revisor puede verificar."
+        elif a.declarado_por_id == user.pk:
+            motivo = "No puede verificar quien declaró."
+        salida.append(
+            {
+                "pk": a.pk,
+                "fecha": a.fecha_declaracion.strftime("%d-%m-%Y"),
+                "quien": nombre_persona(a.declarado_por),
+                "permitida": not motivo,
+                "motivo": motivo,
+            }
+        )
+    return salida
+
+
+def _verificar(request, project, rol: str) -> str:
+    pk = request.POST.get("declaracion", "")
+    if not (pk.isdigit() and len(pk) < 12):
+        raise Http404
+    a = get_object_or_404(
+        AvanceElemento.objects.select_related("line__project"), pk=int(pk), line__project=project
+    )
+    if not roles.puede(rol, "seguimiento.verificar_avance"):
+        raise Rechazo(403, "Solo un Revisor puede verificar.")
+    if a.declarado_por_id == request.user.pk:
+        raise Rechazo(403, "No puede verificar quien declaró.")
+    fecha = _fecha_param(request.POST.get("fecha", ""))
+    _exigir(fecha, "Indique la fecha de la verificación.")
+    _exigir(
+        a.fecha_declaracion <= fecha <= servicios.hoy_santiago(),
+        "La verificación va entre la fecha declarada y hoy.",
+    )
+    motivo = request.POST.get("motivo", "").strip()
+    ultimo = crono.ultimo_corte(a.line)
+    _exigir(
+        motivo or not ultimo or fecha > ultimo.fecha_corte,
+        "Esa fecha es igual o anterior al último corte de avance emitido: escriba el motivo.",
+    )
+    try:
+        crono.verificar_avance(a, request.user, fecha, motivo=motivo)
+    except crono.Duplicado:
+        raise Rechazo(409, "Esa declaración ya fue verificada o anulada.") from None
+    except crono.DatoInvalido:
+        raise Rechazo(422, "No se pudo verificar con esos datos.") from None
+    return f"{a.jej_id}: avance verificado."
+
+
+def _emitir(request, project, rol: str) -> dt.date:
+    post = request.POST
+    linea = get_object_or_404(Line, project=project, codigo=post.get("linea", ""))
+    version = post.get("cronograma", "")
+    if not (version.isdigit() and len(version) < 9):
+        raise Http404
+    cron = get_object_or_404(Cronograma, project=project, version=int(version))
+    if not roles.puede(rol, "seguimiento.emitir_corte"):
+        raise Rechazo(403, "Solo un Coordinador o Dirección puede emitir.")
+    fecha = _fecha_param(post.get("fecha", ""))
+    _exigir(fecha, "Indique la fecha del corte de avance.")
+    _exigir(post.get("entiendo"), "Marque «Entiendo que el corte emitido no se recalcula».")
+    no = _no_emitible(project, linea, fecha)
+    if no:
+        raise Rechazo(*no)
+    try:
+        crono.emitir_corte(project, request.user, linea, cron, fecha)
+    except crono.Duplicado:
+        raise Rechazo(409, "Ya hay un corte de avance emitido en esa fecha.") from None
+    except (crono.DatoInvalido, crono.CorteNoEmitible, contratos.ContratoInvalido):
+        raise Rechazo(422, "No se pudo emitir el corte de avance con los datos actuales.") from None
+    return fecha
+
+
 def contexto_avance(request, project, rol: str) -> dict:
     p = parametros_avance(request, project)
     elemento = request.GET.get("elemento", "")[:64]
@@ -711,8 +820,13 @@ def contexto_avance(request, project, rol: str) -> dict:
             "hay_fixture": bool(res and res.get("es_fixture")),
         }
     )
+    if p["linea"] and elemento:
+        contexto["declaraciones"] = _por_verificar(project, rol, request.user, p["linea"], elemento)
+    contexto["hoy"] = servicios.hoy_santiago().isoformat()
     if not res:
         return contexto
+    if p["previa"]:
+        contexto["emision"] = _emision(project, rol, p)
     comp = None
     if p["base"]:
         comp = historia.comparar_cortes(p["por_fecha"][p["base"]].resultado, res)
@@ -746,7 +860,25 @@ def contexto_avance(request, project, rol: str) -> dict:
     return contexto
 
 
-@require_safe
+@require_http_methods(["GET", "HEAD", "POST"])
 @vista_proyecto("seguimiento.ver_avance")
 def avance(request, project, rol):
-    return render(request, "seguimiento/avance.html", contexto_avance(request, project, rol))
+    error, estado, enviado = "", 200, {}
+    if request.method == "POST":
+        accion = request.POST.get("accion", "")
+        try:
+            if accion == "VERIFICAR":
+                messages.success(request, _verificar(request, project, rol))
+                return redirect(request.get_full_path())
+            if accion == "EMITIR":
+                fecha = _emitir(request, project, rol)
+                messages.success(request, f"Corte de avance del {fecha:%d-%m-%Y} emitido.")
+                url = reverse("seg:avance", kwargs={"codigo": project.codigo})
+                consulta = urlencode({"linea": request.POST["linea"], "ver": fecha.isoformat()})
+                return redirect(f"{url}?{consulta}")
+            raise Rechazo(422, "Esa acción no está disponible en esta pantalla.")
+        except Rechazo as r:
+            error, estado, enviado = r.mensaje, r.estado, request.POST.dict()
+    contexto = contexto_avance(request, project, rol)
+    contexto.update({"error": error, "enviado": enviado})
+    return render(request, "seguimiento/avance.html", contexto, status=estado)
