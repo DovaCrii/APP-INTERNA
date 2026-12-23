@@ -187,3 +187,21 @@ def test_el_rotulo_vence_no_se_repite_y_la_fecha_va_aparte():
         assert "(" not in f["vence"]
         assert f["vence_rotulo"] == (not f["vence"].startswith(("Vence", "Vencida")))
         assert not f["vence_fecha"] or f["vence_fecha"].startswith("(")
+
+
+def test_la_fecha_de_vence_se_ve_y_la_bandeja_lleva_icono_en_el_aviso():
+    call_command("sembrar_seguimiento_fx", stdout=StringIO())
+    c = Client()
+    c.force_login(User.objects.get(username="fx-modelador"))
+    kw = {"codigo": "FX-P1"}
+    html = c.get(reverse("seg:incidencias", kwargs=kw)).content.decode()
+    assert re.search(
+        r'Vence en \d+ días? <span class="sin-corte">\(\d{2}-\d{2}-\d{4}\)</span>', html
+    )
+    html = c.get(reverse("seg:bandeja", kwargs=kw)).content.decode()
+    assert re.search(
+        r'estado--advertencia seg-parte-linea"><svg[^>]*>.*?alert-triangle.*?'
+        r'<span class="texto">El elemento cambió en la versión de diseño 2',
+        html,
+        re.S,
+    )

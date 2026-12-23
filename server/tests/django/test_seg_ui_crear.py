@@ -101,3 +101,15 @@ def test_el_enlace_para_crear_solo_lo_ve_quien_opera(mundo):
     assert f'href="{_url()}"' in _cliente(mundo["co"]).get(lista).content.decode()
     ad = _miembro(mundo["p"], "fx-admin", "ADMIN")
     assert f'href="{_url()}"' not in _cliente(ad).get(lista).content.decode()
+
+
+def test_el_error_al_crear_lleva_la_clase_de_error():
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    call_command("sembrar_seguimiento_fx", stdout=StringIO())
+    c = Client()
+    c.force_login(User.objects.get(username="fx-coordinador"))
+    r = c.post(reverse("seg:crear", kwargs={"codigo": "FX-P1"}), {"linea": "FX-L1"})
+    assert r.status_code == 422 and 'seg-aviso--error" role="alert"' in r.content.decode()

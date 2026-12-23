@@ -258,3 +258,21 @@ def test_lo_que_falta_en_una_sola_lectura_se_dice_no_comparable():
     }  # fmt: skip
     filas = _lecturas(res, comp, "2026-12-11")
     assert [f["no_comparable"] for f in filas] == [True, False, False, True]
+
+
+def test_desviacion_vacia_dice_por_que():
+    from seguimiento.vistas import _tareas
+
+    tarea = {
+        "wbs": "1", "nombre": "FIXTURE", "inicio_plan": "2026-12-14", "fin_plan": "2026-12-18",
+        "peso_valor": 1.0, "peso_unidad": "m", "programado_pct": None, "real_declarado_pct": None,
+        "real_verificado_pct": None, "desviacion_pct": None, "motivos": [],
+    }  # fmt: skip
+    res = {"tareas": [{**tarea, "estado": "NO_EVALUADO"}, {**tarea, "estado": "EVALUADO"}]}
+    filas = _tareas(res, {"mostrada": "2026-12-18", "base": ""})
+    assert [f["desviacion"] for f in filas] == ["no evaluado", "sin método declarado"]
+
+
+def test_el_error_de_avance_lleva_la_clase_de_error(sembrado):
+    html = _cliente().get(_url(consulta="?ver=no-es")).content.decode()
+    assert 'seg-aviso--error" role="alert"' in html
