@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from urllib.parse import urlsplit
 
-from accounts import bloqueo
+from accounts import bloqueo, roles
 from core import modulos
 from django.conf import settings
 from django.contrib import messages
@@ -18,7 +18,7 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 from topografia import presentacion
 
 from portal import consultas
-from portal.acceso import con_sesion
+from portal.acceso import con_sesion, vista_proyecto
 from portal.formularios import LARGO_USUARIO_MAX, FormularioIngreso
 
 MSJ_CREDENCIALES = "Usuario o contraseña incorrectos."
@@ -128,3 +128,32 @@ def inicio(request):
         "fixture": presentacion.en_linea("fixture", "FIXTURE"),
     }
     return render(request, "portal/inicio.html", contexto)
+
+
+@require_safe
+@vista_proyecto()
+def resumen(request, project, rol):
+    visibles = modulos.modulos_visibles(rol, project.codigo)
+    secciones = [m for m in visibles if m["zona"] == modulos.SECCIONES]
+    interno = roles.puede(rol, "topo.ver")
+    contexto = {
+        "project": project,
+        "estado": consultas.ETIQUETA_ESTADO_PROYECTO.get(project.estado, project.estado),
+        "rol_etiqueta": modulos.ETIQUETA_ROL.get(rol, rol),
+        "mandante": rol == roles.CLIENTE_OBSERVADOR,
+        "secciones": [m for m in secciones if m["clave"] != "resumen"],
+        "recientes": consultas.levantamientos_recientes([project.pk]) if interno else [],
+        "fixture": presentacion.en_linea("fixture", "FIXTURE"),
+        "barra": {
+            "proyecto": project,
+            "rol": rol,
+            "rol_etiqueta": modulos.ETIQUETA_ROL.get(rol, rol),
+            "modulos": visibles,
+            "secciones": secciones,
+            "seccion": "resumen",
+            "levantamientos": presentacion.levantamientos_por_georreferencia(project)
+            if interno
+            else None,
+        },
+    }
+    return render(request, "portal/resumen.html", contexto)

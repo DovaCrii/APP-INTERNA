@@ -1447,6 +1447,21 @@ th .mono {
   }
 }
 
+/* ---- resumen del proyecto (encargo 31, T7) ---- */
+.modo-lectura {
+  font-size: var(--fs-13);
+  font-weight: 600;
+  padding: var(--esp-3) var(--esp-4);
+  background: var(--surface-2);
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radio-2);
+}
+.secciones-resumen {
+  list-style: none;
+  margin: 0;
+  padding: var(--esp-4);
+}
+
 /* ---- ingreso (encargo 31, B1 de D2): escena decorativa a la izquierda y columna de 528 px; sin cabecera ni barra ---- */
 .ingreso {
   flex: 1 1 auto;

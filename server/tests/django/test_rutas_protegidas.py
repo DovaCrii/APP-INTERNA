@@ -38,6 +38,7 @@ INTERNOS = set(roles.ROLES) - {roles.CLIENTE_OBSERVADOR}
 TABLA = {
     "topografia:levantamiento": _por_rol(INTERNOS),
     "portal:inicio": {r: 200 for r in [*roles.ROLES, NO_MIEMBRO]},  # basta con tener sesión
+    "portal:resumen": _por_rol(set(roles.ROLES)),  # cualquier miembro
 }
 TABLA_DE_PRUEBA = {"solo_administracion": _por_rol({roles.ADMIN})}
 

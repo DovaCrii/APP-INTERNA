@@ -5,7 +5,9 @@ La expresión es la de `Project.codigo`; lo comprueba `tests/django/test_rutas_p
 
 from __future__ import annotations
 
-from django.urls import register_converter
+from django.urls import path, register_converter
+
+from portal import vistas
 
 
 class CodigoProyecto:
@@ -22,4 +24,4 @@ register_converter(CodigoProyecto, "codigo")
 
 PREFIJO = "proyectos/<codigo:codigo>/"
 
-urlpatterns = []
+urlpatterns = [path("", vistas.resumen, name="resumen")]
