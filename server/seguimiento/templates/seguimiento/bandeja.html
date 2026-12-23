@@ -1,0 +1,31 @@
+{% extends "seguimiento/base_seguimiento.html" %}
+{% block cuerpo %}
+<p role="status">{{ total }} por atender</p>
+{% for t in tramos %}
+<section class="seccion seccion--panel" aria-labelledby="h-{{ t.clave }}">
+  <header><h2 id="h-{{ t.clave }}">{{ t.etiqueta }}</h2><span class="conteo">{{ t.n }}</span></header>
+  {% if t.filas %}
+  <div class="tabla-region" role="region" aria-label="Tabla: {{ t.etiqueta }}" tabindex="0">
+    <table>
+      <thead>
+        <tr><th class="col-id">Código</th><th>Título</th><th>Elemento</th><th>Prioridad</th><th>Estado</th><th>Responsable</th><th>Vence</th></tr>
+      </thead>
+      <tbody>
+        {% for f in t.filas %}
+        <tr>
+          <td class="col-id mono"><a href="{% url 'seg:incidencia' project.codigo f.inc.numero %}">{{ f.codigo }}</a></td>
+          <td class="col-titulo">{{ f.inc.titulo }}</td>
+          <td><span class="mono">{{ f.inc.jej_id }}</span></td>
+          <td>{{ f.prioridad }}</td>
+          <td>{% include "core/_estado_linea.html" with e=f.estado %}</td>
+          <td><span class="mono">{{ f.responsable }}</span></td>
+          <td>{{ f.vence }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="panel-cuerpo muted">Sin incidencias.</p>{% endif %}
+</section>
+{% endfor %}
+{% endblock %}

@@ -42,6 +42,7 @@ TABLA = {
     "seg:incidencias": _por_rol(INTERNOS),
     "seg:incidencia": _por_rol(INTERNOS),
     "seg:crear": _por_rol(INTERNOS - {roles.ADMIN}),
+    "seg:bandeja": _por_rol(INTERNOS - {roles.ADMIN}),
     "portal:inicio": {r: 200 for r in [*roles.ROLES, NO_MIEMBRO]},  # basta con tener sesión
     "portal:resumen": _por_rol(set(roles.ROLES)),  # cualquier miembro
 }

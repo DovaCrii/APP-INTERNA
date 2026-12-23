@@ -436,3 +436,49 @@ def crear(request, project, rol):
         }
     )
     return render(request, "seguimiento/crear.html", contexto, status=estado)
+
+
+#: orden de la pantalla (lo que espera una decisión va primero)
+ORDEN_BANDEJA = (
+    "POR_VERIFICAR",
+    "VENCIDAS",
+    "VENCE_HOY",
+    "PROXIMOS_7",
+    "MAS_ADELANTE",
+    "SIN_FECHA",
+)
+
+
+@require_safe
+@vista_proyecto(solo_internos=True)
+def bandeja(request, project, rol):
+    if not _opera(rol):
+        return pagina_403(request)
+    hoy = servicios.hoy_santiago()
+    res, datos = consultas.bandeja(project, request.user, roles.perfil_kernel(rol), hoy)
+    numeros = [int(i.removeprefix("INC-")) for i in datos]
+    filas = {
+        i.codigo: fila(i, hoy)
+        for i in Incidencia.objects.filter(project=project, numero__in=numeros).select_related(
+            "project", "responsable"
+        )
+    }
+    tramos = [
+        {
+            "clave": t,
+            "etiqueta": kbandeja.ETIQUETAS[t],
+            "n": res["tramos"][t]["n"],
+            "filas": [filas[i] for i in res["tramos"][t]["ids"]],
+        }
+        for t in ORDEN_BANDEJA
+    ]
+    contexto = contexto_base(project, rol, "bandeja")
+    contexto.update(
+        {
+            "tramos": tramos,
+            "total": res["total"],
+            "puede_crear": True,
+            "hay_fixture": any(f["inc"].es_fixture for f in filas.values()),
+        }
+    )
+    return render(request, "seguimiento/bandeja.html", contexto)

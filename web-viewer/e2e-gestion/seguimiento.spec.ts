@@ -19,6 +19,7 @@ const PANTALLAS: [string, string, string][] = [
   ["detalle", "fx-coordinador", `${SEG}/incidencias/1/`],
   ["detalle-reasignar", "fx-coordinador", `${SEG}/incidencias/2/`],
   ["nueva", "fx-coordinador", `${SEG}/incidencias/nueva/`],
+  ["bandeja", "fx-coordinador", `${SEG}/bandeja/`],
 ];
 
 async function abrir(page: Page, usuario: string, ruta: string) {

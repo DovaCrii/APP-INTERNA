@@ -225,6 +225,12 @@ Los textos de estado, tipo, prioridad e historial salen de `server/seguimiento/p
 | Detalle | Panel con la incidencia elegida | Ficha |
 | Nueva incidencia | Abre el formulario de creación | Nuevo ticket |
 | Crear incidencia | Envía el formulario | Guardar |
+| Por verificar | Tramo de la bandeja: resueltas que la persona puede verificar | En revisión |
+| Vencidas | Tramo de la bandeja: fecha pasada | Atrasadas |
+| Vence hoy | Tramo de la bandeja | Hoy |
+| Próximos 7 días | Tramo de la bandeja: de 1 a 7 días | Esta semana |
+| Más adelante | Tramo de la bandeja: más de 7 días | Futuras |
+| Sin fecha | Tramo de la bandeja: sin vencimiento | Sin plazo |
 | Volver a la lista | Enlace del detalle en pantallas angostas | Atrás |
 | Filtrar | Aplica los filtros de la lista | Buscar |
 | Quitar filtros | Vuelve a la lista completa | Limpiar |

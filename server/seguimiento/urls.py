@@ -10,6 +10,7 @@ app_name = "seg"
 
 urlpatterns = [
     path("incidencias/", vistas.incidencias, name="incidencias"),
+    path("bandeja/", vistas.bandeja, name="bandeja"),
     path("incidencias/nueva/", vistas.crear, name="crear"),
     path("incidencias/<int:numero>/", vistas.incidencia, name="incidencia"),
 ]
