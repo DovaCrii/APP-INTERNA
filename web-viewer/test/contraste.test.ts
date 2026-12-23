@@ -118,9 +118,9 @@ describe("tokens.css: estructura", () => {
   it("estilos.css no contiene literales de color (solo var(--…))", () => {
     expect(estilosCss.match(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/g)).toBeNull();
   });
-  it("valores de la ESPEC no se tocan: header, primary, border-strong, text", () => {
-    expect([bloqueClaro.header, bloqueClaro.primary, bloqueClaro["border-strong"], bloqueClaro.text]).toEqual(["#0b3d6e", "#1f6fa8", "#6b7c8f", "#1a2b3c"]);
-    expect([bloqueOscuroManual.header, bloqueOscuroManual.primary, bloqueOscuroManual["border-strong"], bloqueOscuroManual.text]).toEqual(["#0b2f57", "#58b7e6", "#6f89a3", "#e6edf3"]);
+  it("valores D2 aprobados (ADR 0046): header, primary, border-strong, text", () => {
+    expect([bloqueClaro.header, bloqueClaro.primary, bloqueClaro["border-strong"], bloqueClaro.text]).toEqual(["#14293d", "#155a8f", "#566475", "#0e1721"]);
+    expect([bloqueOscuroManual.header, bloqueOscuroManual.primary, bloqueOscuroManual["border-strong"], bloqueOscuroManual.text]).toEqual(["#16324a", "#7fc4f2", "#8e9dad", "#f2f5f8"]);
   });
 });
 
@@ -134,6 +134,36 @@ for (const [tema, t] of Object.entries(TEMAS)) {
     }
   });
 }
+
+// Encargo 28 (D2): umbrales propios de la paleta aprobada.
+const LECTURA = ["bg", "surface", "surface-2", "surface-3", "sel-bg"];
+const TINTAS = ["text", "text-muted", "text-subtle", "error-fg", "aviso-fg", "ok-fg", "info-fg", "accent-text"];
+function problemasD2(t: Tokens): string[] {
+  const malos: string[] = [];
+  const exigir = (a: string, b: string, minimo: number) => {
+    const c = contraste(valor(t, a), valor(t, b));
+    if (c < minimo) malos.push(`--${a} sobre --${b}: ${c.toFixed(2)} < ${minimo}`);
+  };
+  for (const s of LECTURA) for (const f of TINTAS) exigir(f, s, 4.5);
+  for (const s of ["surface", "surface-3"]) exigir("text-muted", s, 7);
+  for (const s of LECTURA) exigir("border-strong", s, 3);
+  exigir("border-panel", "surface", 3);
+  exigir("surface", "bg", 1.15);
+  exigir("surface", "surface-3", 1.3);
+  return malos;
+}
+
+describe("encargo 28: paleta D2", () => {
+  for (const [tema, t] of Object.entries(TEMAS)) it(`cumple texto, bordes y separación de paneles (${tema})`, () => expect(problemasD2(t)).toEqual([]));
+  it("negativos: #808080 como texto, --accent-text #1a7568 y --border-strong #a0aab5 en claro fallan", () => {
+    expect(problemasD2({ ...TEMAS.claro, text: "#808080" }).join()).toMatch(/--text sobre/);
+    expect(problemasD2({ ...TEMAS.claro, "accent-text": "#1a7568" }).join()).toMatch(/--accent-text sobre/);
+    expect(problemasD2({ ...TEMAS.claro, "border-strong": "#a0aab5" }).join()).toMatch(/--border-strong sobre/);
+  });
+  it("negativo: alterar un solo bloque oscuro se detecta", () => {
+    expect({ ...bloqueOscuroMedia, surface: "#1a222c" }).not.toEqual(bloqueOscuroManual);
+  });
+});
 
 describe("encargo 9: tokens de datos", () => {
   it("las 8 categorías son distintas entre sí y de «sin dato»", () => {
@@ -170,4 +200,85 @@ describe("encargo 9: tokens.css es el único archivo con literales de color", ()
     expect(/0x[0-9a-fA-F]{6}\b|["'`]#[0-9a-fA-F]{3,8}\b/.test('new THREE.Color(0xff8a00)')).toBe(true);
     expect(/0x[0-9a-fA-F]{6}\b|["'`]#[0-9a-fA-F]{3,8}\b/.test('color: "#888888"')).toBe(true);
   });
+});
+
+// Encargo 28, variante A «chasis tinta» (ADR 0046, enmienda 2026-12-23): superficies propias de gestión; el visor sigue en D2.
+// Los mínimos son propuestas de diseño de Opus, no exigencias de WCAG.
+const DE_GESTION = ["bg", "surface", "surface-2", "zebra", "surface-3", "hover-bg", "divisor", "border-panel", "text-muted"];
+const gestion = (t: Tokens): Tokens => ({ ...t, ...Object.fromEntries(DE_GESTION.map((k) => [k, valor(t, `gestion-${k}`)])) });
+
+/** L* de CIELAB a partir de la luminancia relativa. */
+const claridad = (hex: string) => {
+  const y = luminancia(hex);
+  return y > 216 / 24389 ? 116 * Math.cbrt(y) - 16 : (24389 / 27) * y;
+};
+
+type Roles = Record<"fondo" | "panel" | "barra" | "franja" | "tabla" | "alterna" | "divisor", string>;
+const rolesA = (t: Tokens): Roles => {
+  const g = gestion(t);
+  return { fondo: g.bg, panel: g.surface, barra: g["gestion-chasis"], franja: g["surface-3"], tabla: g["gestion-thead"], alterna: g.zebra, divisor: g.divisor };
+};
+/** Los mismos roles como los pintaba D2. */
+const rolesD2 = (t: Tokens): Roles => ({ fondo: t.bg, panel: t.surface, barra: t["surface-3"], franja: t["surface-2"], tabla: t["surface-3"], alterna: t.zebra, divisor: t.divisor });
+
+function problemasSuperficies(r: Roles, barraFondo: number): string[] {
+  const malos: string[] = [];
+  const exigir = (nombre: string, medida: number, minimo: number) => {
+    if (medida < minimo) malos.push(`${nombre}: ${medida.toFixed(2)} < ${minimo}`);
+  };
+  exigir("panel/fondo", contraste(r.panel, r.fondo), 1.3);
+  exigir("panel/fondo ΔL*", Math.abs(claridad(r.panel) - claridad(r.fondo)), 10);
+  exigir("barra/fondo", contraste(r.barra, r.fondo), barraFondo);
+  exigir("franja/panel", contraste(r.franja, r.panel), 1.3);
+  exigir("franja/fondo", contraste(r.franja, r.fondo), 1.2);
+  exigir("tabla/panel", contraste(r.tabla, r.panel), 2);
+  exigir("tabla/franja", contraste(r.tabla, r.franja), 1.5);
+  exigir("fila alterna ΔL*", Math.abs(claridad(r.alterna) - claridad(r.panel)), 4);
+  exigir("divisor/panel", contraste(r.divisor, r.panel), 1.9);
+  if (new Set([r.barra, r.franja, r.tabla]).size !== 3) malos.push("barra, franja y cabecera de tabla comparten color");
+  return malos;
+}
+
+function problemasTextoGestion(t: Tokens): string[] {
+  const g = gestion(t);
+  const malos: string[] = [];
+  const exigir = (a: string, b: string, minimo: number) => {
+    const c = contraste(valor(g, a), valor(g, b));
+    if (c < minimo) malos.push(`--${a} sobre --${b}: ${c.toFixed(2)} < ${minimo}`);
+  };
+  const superficies = ["bg", "surface", "surface-2", "surface-3", "zebra", "hover-bg"];
+  for (const s of superficies) for (const f of ["text", "text-muted"]) exigir(f, s, 4.5);
+  for (const s of ["bg", "surface", "surface-2"]) exigir("primary", s, 4.5);
+  for (const f of ["error-fg", "aviso-fg", "ok-fg", "info-fg"]) exigir(f, "surface", 4.5);
+  for (const s of ["bg", "surface", "surface-2", "surface-3"]) exigir("border-strong", s, 3);
+  exigir("border-panel", "surface", 3);
+  // chasis (barra, menú móvil y línea de marco), también con el fondo de hover
+  for (const s of ["gestion-chasis", "gestion-chasis-divisor"])
+    for (const f of ["gestion-chasis-text", "gestion-chasis-text-muted", "gestion-chasis-primary", "gestion-chasis-aviso", "gestion-chasis-ok"]) exigir(f, s, 4.5);
+  exigir("gestion-chasis-border", "gestion-chasis", 3);
+  exigir("gestion-chasis-focus", "gestion-chasis", 3);
+  exigir("gestion-acento", "gestion-chasis", 3);
+  exigir("gestion-thead-text", "gestion-thead", 4.5);
+  for (const f of ["gestion-activo-text", "gestion-activo-text-muted", "gestion-activo-primary"]) exigir(f, "gestion-activo-surface", 4.5);
+  // anillo del elemento activo: se ve por dentro (también con hover) y por fuera, contra el chasis
+  for (const s of ["gestion-chasis", "gestion-activo-surface", "gestion-activo-divisor"]) exigir("gestion-activo-focus", s, 3);
+  return malos;
+}
+
+describe("encargo 28: variante A de gestión", () => {
+  it("negativo: en claro, el azul de enlace del activo como anillo no llega a 3 contra el chasis", () => {
+    expect(contraste(TEMAS.claro["gestion-activo-primary"], TEMAS.claro["gestion-chasis"])).toBeLessThan(3);
+  });
+  for (const [tema, t] of Object.entries(TEMAS)) {
+    it(`separación entre superficies y roles distintos (${tema})`, () => expect(problemasSuperficies(rolesA(t), tema === "claro" ? 5 : 1.5)).toEqual([]));
+    it(`texto y bordes de control sobre las superficies de gestión (${tema})`, () => expect(problemasTextoGestion(t)).toEqual([]));
+    it(`control negativo: la paleta D2 falla en panel/fondo y franja (${tema})`, () => {
+      const malos = problemasSuperficies(rolesD2(t), tema === "claro" ? 5 : 1.5).join("; ");
+      expect(malos).toContain("panel/fondo:");
+      expect(malos).toContain("franja/panel:");
+      expect(malos).toContain("comparten color");
+      expect(malos).toContain("divisor/panel");
+      expect(malos).toContain("tabla/panel");
+    });
+  }
 });

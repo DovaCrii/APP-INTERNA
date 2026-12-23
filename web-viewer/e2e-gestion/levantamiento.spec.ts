@@ -10,6 +10,7 @@ const RAIZ = "/proyectos/FX-P1/topografia";
 const ORIGEN = `${RAIZ}/2/`; // «Nube FX patio norte»: vinculado, 4 puntos, derivados en 4 estados
 const DESTINO = `${RAIZ}/1/`; // «Ortomosaico FX acceso»: EPSG declarado, sin puntos
 const PESTANAS = ["resumen", "georreferencia", "control", "derivados"] as const;
+const PESOS_GESTION = ["400", "500", "600"]; // ADR 0046
 const ETIQUETAS_AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 const CARPETA = "capturas/gestion";
 
@@ -40,11 +41,11 @@ for (const { ancho, alto } of MATRIZ) {
         const graves = r.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
         expect(graves.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
 
-        const a = await auditar(page);
+        const a = await auditar(page, { pesos: PESOS_GESTION });
         expect(a.nodos).toBeGreaterThan(15);
         expect(a.contraste, "contraste de texto ≥ 4,5").toEqual([]);
         expect(a.tamano, "tamaño ≥ 12 px").toEqual([]);
-        expect(a.peso, "pesos 400 y 600").toEqual([]);
+        expect(a.peso, "pesos 400, 500 y 600").toEqual([]);
 
         const pares = await paresNoTexto(page);
         expect(pares.length).toBeGreaterThan(3);
@@ -91,6 +92,27 @@ test("negativos: un nodo de 2000 px, un texto gris, un par de 2,85:1 y un contro
   expect(razon(neg.fg, neg.bg)).toBeCloseTo(2.85, 1);
 });
 
+// --- cabecera D (encargo 28) --------------------------------------------------------------------------------
+test("1280×800: la cabecera mide 44 px, lleva las migas y su foco contrasta ≥ 3:1 con --on-header", async ({ page }) => {
+  await entrar(page, ORIGEN);
+  expect((await page.locator("header.cabecera").boundingBox())!.height).toBe(44);
+  await expect(page.locator("header.cabecera .migas")).toBeVisible();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  const p = await paradaActual(page);
+  expect(p.etiqueta).toContain("Usuario:");
+  expect(razon(p.outlineColor, p.fondo)).toBeGreaterThanOrEqual(3);
+  const onHeader = await page.locator(".cabecera .marca").evaluate((e) => getComputedStyle(e).color);
+  expect(p.outlineColor).toBe(onHeader);
+});
+
+test("negativo: un peso 700 inyectado se detecta también con los pesos de gestión", async ({ page }) => {
+  await entrar(page, ORIGEN);
+  expect((await auditar(page, { pesos: PESOS_GESTION })).peso).toEqual([]);
+  await page.addStyleTag({ content: ".cabecera .marca { font-weight: 700 !important; }" });
+  expect((await auditar(page, { pesos: PESOS_GESTION })).peso.join()).toContain("peso 700");
+});
+
 // --- recorrido con Tab -----------------------------------------------------------------------------------
 for (const { ancho, alto } of MATRIZ) {
   test(`${ancho}×${alto}: recorrido con Tab: saltar al contenido, visor, filtros, copiar y regiones; foco ≥ 2 px, visible y sin tapar`, async ({ page }) => {
@@ -109,6 +131,8 @@ for (const { ancho, alto } of MATRIZ) {
       expect(p.tapado, `${p.etiqueta}: tapado`).toBe(false);
     }
     expect(paradas[0]).toBe("Ir al contenido");
+    if (ancho < 960) expect(paradas[1]).toBe("Menú"); // bajo 60rem la cabecera abre la barra (encargo 28, S3)
+    expect(paradas[ancho < 960 ? 2 : 1]).toContain("Usuario: fx-topografo");
     for (const esperado of ["Abrir en el visor", "Copiar SHA-256", "Resumen", "Derivados", "Todos", "Filtrar"]) {
       expect(paradas.some((x) => x.startsWith(esperado)), `falta la parada «${esperado}» en ${paradas.join(" | ")}`).toBe(true);
     }
@@ -193,6 +217,8 @@ test("el tema usa la clave jej.tema del visor y el botón alterna automático, c
   await page.emulateMedia({ colorScheme: "light" });
   await entrar(page, ORIGEN);
   const boton = page.locator("#boton-tema");
+  await expect(boton).toBeHidden(); // dentro del menú de usuario cerrado
+  await page.locator(".menu-usuario > summary").click();
   await expect(boton).toHaveText("Tema: automático");
   await boton.click();
   await expect(boton).toHaveText("Tema: claro");

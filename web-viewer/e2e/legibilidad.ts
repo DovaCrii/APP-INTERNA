@@ -10,7 +10,8 @@ export interface Auditoria {
   nodos: number;
 }
 
-export function auditar(page: Page, opciones: { minimoPx?: number } = {}): Promise<Auditoria> {
+/** `pesos`: pesos admitidos. Por defecto 400 y 600 (visor); la gestión admite además 500 (ADR 0046). */
+export function auditar(page: Page, opciones: { minimoPx?: number; pesos?: string[] } = {}): Promise<Auditoria> {
   return page.evaluate((o) => {
     type C = [number, number, number, number];
     const parse = (s: string): C => {
@@ -53,7 +54,7 @@ export function auditar(page: Page, opciones: { minimoPx?: number } = {}): Promi
       }
       if (parseFloat(s.fontSize) < (o.minimoPx ?? 12) - 0.01) out.tamano.push(`${nombre(e)} ${s.fontSize}`);
       const w = s.fontWeight;
-      if (!(w === "400" || w === "600" || (w === "700" && e.closest(".marca")))) out.peso.push(`${nombre(e)} peso ${w}`);
+      if (!(o.pesos ?? ["400", "600"]).includes(w)) out.peso.push(`${nombre(e)} peso ${w}`);
     }
     for (const e of todos) {
       const s = getComputedStyle(e);

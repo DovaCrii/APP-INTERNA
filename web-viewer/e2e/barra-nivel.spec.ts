@@ -1,7 +1,7 @@
 // Visor v3 D-10 (ficha 7b): la barra de estado se adapta a su ancho (consulta de contenedor): <72 rem selección corta y modelo «v1 · 18 el.»;
 // <48 rem el modelo se reduce a la insignia FIXTURE. E, N, EL, EPSG, datum e insignia de georreferencia nunca se ocultan ni se truncan a menos de 4 caracteres.
 import { test, type Page } from "@playwright/test";
-import { abrir, expect, lineasBarraEstado, segmentosCortados, tecla } from "./util";
+import { abrir, angostarHasta, expect, lineasBarraEstado, segmentosCortados, tecla } from "./util";
 
 const visibleTexto = (page: Page, sel: string) =>
   page.locator(sel).evaluate((e) => {
@@ -287,15 +287,19 @@ test.describe("T2 modo lienzo a 1280×800-200 (640×400, dsf 2)", () => {
       const seg = document.getElementById("estado-modo")!;
       const suf = seg.querySelector<HTMLElement>(".modo-paneles")!;
       const r = suf.getBoundingClientRect();
-      return { modo: "ocultaModo" in b.dataset, display: getComputedStyle(suf).display, ancho: r.width, alto: r.height, texto: seg.textContent ?? "", segCortado: seg.scrollWidth > seg.clientWidth + 1 };
+      return { modo: "ocultaModo" in b.dataset, modelo: "ocultaModelo" in b.dataset, snap: "ocultaSnap" in b.dataset, display: getComputedStyle(suf).display, ancho: r.width, alto: r.height, texto: seg.textContent ?? "", segCortado: seg.scrollWidth > seg.clientWidth + 1 };
     });
+  const hastaOcultarModo = (page: Page) => angostarHasta(page, () => page.evaluate(() => "ocultaModo" in document.getElementById("barra-estado")!.dataset));
   test("T2 (7f): degradado, el sufijo «paneles ocultos» sigue en el árbol de accesibilidad (display != none, <= 1 px) y a la vista solo «Navegación»", async ({ page }) => {
     await abrir(page);
     await tecla(page, "h");
     await page.locator("#cinta-salir-lienzo").waitFor({ state: "visible" });
     await page.waitForTimeout(300);
+    await hastaOcultarModo(page);
     const m = await medirSufijo(page);
-    expect(m.modo, "precondición: a 640×400 el tercer paso de la degradación está activo").toBe(true);
+    expect(m.modo, "precondición: el tercer paso de la degradación está activo").toBe(true);
+    expect(m.modelo, "texto del modelo ya oculto").toBe(true);
+    expect(m.snap, "Snap ya oculto").toBe(true);
     expect(m.display).not.toBe("none");
     expect(m.ancho).toBeLessThanOrEqual(1);
     expect(m.alto).toBeLessThanOrEqual(1);
@@ -309,6 +313,7 @@ test.describe("T2 modo lienzo a 1280×800-200 (640×400, dsf 2)", () => {
     await tecla(page, "h");
     await page.locator("#cinta-salir-lienzo").waitFor({ state: "visible" });
     await page.waitForTimeout(300);
+    await hastaOcultarModo(page);
     await page.addStyleTag({ content: "#barra-estado #estado-modo .modo-paneles { display: none !important; }" });
     expect((await medirSufijo(page)).display).toBe("none");
     expect(await page.locator("#estado-modo").ariaSnapshot()).not.toContain("paneles ocultos");

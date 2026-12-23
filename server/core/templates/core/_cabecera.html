@@ -1,0 +1,8 @@
+<span class="espacio"></span>
+<details class="menu-usuario">
+  <summary>{% if user.is_authenticated %}Usuario: {{ user.get_username }}{% else %}Preferencias{% endif %}</summary>
+  <div class="menu-usuario__panel">
+    <button type="button" id="boton-tema" hidden>Tema: automático</button>
+    <button type="button" id="boton-densidad" hidden>Densidad: compacta</button>
+  </div>
+</details>

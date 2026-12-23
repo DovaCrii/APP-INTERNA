@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="es-CL" data-tema="claro" data-ver="despues">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maqueta D2 · Ingreso e Inicio</title>
+<style>
+:root{--bg:#e6ecf2;--s1:#fff;--s2:#eef2f6;--s3:#d0dae4;--ln:#bcc7d2;--bp:#8494a5;--lc:#566475;--tx:#0e1721;--t2:#33404e;--ac:#155a8f;--ach:#0e4672;--acx:#fff;--sel:#c7ddf0;--av:#743d00;--ok:#0f5535;--er:#961f17;--cab:#14293d;--cabx:#fff;--cab2:#b8cde0;--cabh:#294560;--th:var(--s3);--thp:600;--som:0 1px 2px rgb(14 23 33/.16),0 3px 8px rgb(14 23 33/.07);
+--sans:"IBM Plex Sans",Inter,"Segoe UI",system-ui,sans-serif;--mono:"IBM Plex Mono","JetBrains Mono","Cascadia Mono",Consolas,monospace;color-scheme:light}
+:root[data-tema=oscuro]{--bg:#0a0e13;--s1:#1a222b;--s2:#212b36;--s3:#2a3643;--ln:#3d4b5a;--bp:#5f7183;--lc:#8e9dad;--tx:#f2f5f8;--t2:#c3cdd8;--ac:#7fc4f2;--ach:#a3d5f6;--acx:#08141f;--sel:#1b3d5a;--av:#ffc46b;--ok:#7fddaa;--er:#ffaca3;--cab:#16324a;--cabh:#28496a;--som:0 1px 2px rgb(0 0 0/.5);color-scheme:dark}
+:root[data-ver=antes]{--bg:#f3f5f7;--s2:#f8f9fb;--s3:#e9edf1;--ln:#dce1e7;--bp:#dce1e7;--lc:#758291;--tx:#16202b;--t2:#4b5766;--ac:#1f6fa8;--ach:#195c8c;--sel:#e3eef7;--av:#8a4b00;--ok:#17663f;--er:#ae2a1f;--cab:#fff;--cabx:#16202b;--cab2:#4b5766;--cabh:#e9edf1;--th:var(--s2);--thp:500;--som:none}
+:root[data-ver=antes][data-tema=oscuro]{--bg:#101418;--s1:#171c22;--s2:#1d242c;--s3:#262e38;--ln:#2e3843;--bp:#2e3843;--lc:#76838f;--tx:#e4e9ee;--t2:#a5b0bc;--ac:#6db7e8;--ach:#8cc7ee;--acx:#0e1a24;--sel:#1e3345;--av:#f0b45a;--ok:#6ccb98;--er:#f49a90;--cab:#171c22;--cabx:#e4e9ee;--cab2:#a5b0bc;--cabh:#262e38}
+*{box-sizing:border-box}
+body{margin:0;background:var(--s3);color:var(--tx);font:400 14px/20px var(--sans)}
+button,input{font:inherit;color:inherit}button,summary{cursor:pointer}
+h1,h2,p,ul,ol{margin:0}ul,ol{padding:0;list-style:none}
+h1{font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.012em}h2{font-size:14px;line-height:20px;font-weight:600}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}.cabe :focus-visible{outline-color:var(--cabx)}
+.m{font-family:var(--mono);font-size:12.5px;line-height:18px}.g{color:var(--t2)}.c{font-size:12px;line-height:16px}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+[data-ver=antes] .nuevo{display:none!important}
+.banco{display:flex;gap:8px;align-items:center;width:1440px;max-width:100%;margin:0 auto;height:44px;padding:0 8px;font-size:12px}
+.banco button{border:1px solid var(--lc);background:var(--s1);border-radius:4px;padding:3px 10px;min-height:28px}
+.banco span{margin-left:auto;color:var(--t2)}
+.marco{overflow:auto}
+#app{width:1440px;height:800px;margin:0 auto;background:var(--bg);overflow:hidden}
+/* inicio */
+.ini{display:grid;grid-template:44px minmax(0,1fr)/208px minmax(0,1fr)}
+.cabe{grid-column:1/-1;background:var(--cab);color:var(--cabx);border-bottom:1px solid var(--bp);display:flex;align-items:center;gap:14px;padding:0 14px 0 12px}
+.marca{display:flex;align-items:center;gap:9px;font-weight:600;letter-spacing:-.01em}.marca svg{width:24px;height:26px}
+.migas{border-left:1px solid var(--cab2);padding-left:14px;font-size:13px;font-weight:500}
+.fin{margin-left:auto;display:flex;align-items:center;gap:14px}.fin .c{color:var(--cab2)}
+.usu{display:flex;align-items:center;gap:7px;border:0;background:none;padding:4px 8px;min-height:32px;border-radius:4px;font-size:13px;font-weight:500}.usu:hover{background:var(--cabh)}
+.menu{background:var(--s3);border-right:1px solid var(--bp);padding:12px 8px;font-size:13px}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;border:0;text-align:left;padding:6px 9px;min-height:32px;border-radius:4px;font-weight:500;background:var(--s1);color:var(--tx);position:relative;box-shadow:var(--som)}
+.menu button::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:3px;background:var(--ac)}.menu svg{color:var(--ac)}
+main{padding:16px 20px;overflow:auto;min-width:0}
+.enc{margin-bottom:14px}.enc p{margin-top:3px}
+.pan{background:var(--s1);border:1px solid var(--bp);border-radius:6px;overflow:hidden;box-shadow:var(--som)}.pan+.pan{margin-top:14px}
+.pan>header{display:flex;align-items:center;gap:10px;padding:8px 14px;min-height:40px;border-bottom:1px solid var(--ln);background:var(--s2)}
+[data-ver=antes] .pan>header{background:none}.pan>header .der{margin-left:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-size:12px;line-height:16px;font-weight:var(--thp);color:var(--t2);text-align:left;padding:7px 8px;background:var(--th);border-bottom:1px solid var(--lc)}
+td{height:30px;padding:3px 8px;border-bottom:1px solid var(--ln)}tr:last-child>td{border-bottom:0}
+th:first-child,td:first-child{padding-left:14px}tbody tr:hover>td{background:var(--sel)}
+.lnk{border:0;background:none;padding:3px 0;color:var(--ac);font-weight:500;font-size:13px;text-align:left}.lnk:hover{text-decoration:underline;text-underline-offset:3px}
+.est{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.av svg.i{color:var(--av)}.ok svg.i{color:var(--ok)}.er svg.i{color:var(--er)}.sd{color:var(--t2)}
+.fx{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--lc);border-radius:3px;padding:0 6px;font-size:12px;line-height:18px;font-weight:500}
+.fx::before{content:"";width:9px;height:9px;border:1px solid currentColor;background:repeating-linear-gradient(135deg,currentColor 0 1px,transparent 1px 3px)}
+/* esquemas del último levantamiento */
+.esq{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;margin-top:14px;height:362px}.esq .pan{margin:0}
+.cad{display:grid;grid-template-columns:repeat(5,1fr);padding:12px 14px 0}
+.cad svg.dib{display:block;width:100%;height:146px;padding:0 10px}
+.dib{fill:none;stroke:var(--lc);stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
+.dib .ba{fill:var(--s2);stroke:var(--bp)}.dib .pt{stroke-width:2.2}.dib .f{stroke:var(--ac);stroke-width:1.6}.dib .r{fill:var(--s1)}
+.dib text{fill:var(--t2);stroke:none;font:500 8px var(--mono)}
+.riel{position:relative;height:26px;margin:6px 0 8px;display:grid;place-items:center}
+.riel b{position:relative;z-index:1;width:26px;height:26px;border-radius:50%;background:var(--s1);border:1.5px solid currentColor;display:grid;place-items:center}
+.riel.ok{color:var(--ok)}.riel.av{color:var(--av)}.riel.er{color:var(--er)}.riel.sd{color:var(--t2)}
+.riel i{position:absolute;left:calc(50% + 13px);width:calc(100% - 26px);top:12px;border-top:2px dashed currentColor;transform-origin:0 50%}.riel.ok i{border-top-style:solid}
+.cad li{text-align:center;font-size:13px;line-height:18px;min-width:0}.cad strong{display:block;font-weight:600}.cad li>span{display:block}
+.ley{margin:10px 14px 0;padding:8px 0;border-top:1px solid var(--ln)}
+.pla{display:block;width:318px;height:282px}.pla text{font:11px var(--mono);fill:var(--t2)}.pla .id{font:500 12px var(--mono);fill:var(--tx)}
+/* ingreso */
+.ing{display:grid;grid-template-columns:minmax(0,1fr) 528px}
+.lam{position:relative;background:linear-gradient(var(--ln) 1px,transparent 1px) 0 -1px/48px 48px,linear-gradient(90deg,var(--ln) 1px,transparent 1px) -1px 0/48px 48px,var(--bg)}
+.lam svg{position:absolute;inset:0;width:912px;height:800px}
+.lam p{position:absolute;left:24px;bottom:20px;background:var(--s1);border:1px solid var(--bp);border-radius:4px;padding:6px 10px;color:var(--t2)}
+.lado{display:grid;place-items:center;background:var(--s3);border-left:1px solid var(--bp)}
+[data-ver=antes] .ing{grid-template-columns:1fr;background:linear-gradient(var(--ln) 1px,transparent 1px) 0 -1px/40px 40px,linear-gradient(90deg,var(--ln) 1px,transparent 1px) -1px 0/40px 40px,var(--bg)}
+[data-ver=antes] .lado{background:none;border:0}
+.caja{width:392px;background:var(--s1);border:1px solid var(--lc);border-radius:6px;overflow:hidden;box-shadow:var(--som)}
+.caja>header{padding:18px 24px;border-bottom:1px solid var(--ln);display:flex;gap:12px;align-items:center;background:var(--cab);color:var(--cabx)}
+.caja>header svg{width:34px;height:37px}.caja>header b{display:block;font-size:16px;font-weight:600}.caja>header span{color:var(--cab2)}
+.form{padding:20px 24px 22px;display:grid;gap:15px}.form h1{font-size:18px;line-height:24px}
+.cam label{display:block;font-size:13px;line-height:18px;font-weight:500;margin-bottom:5px}.cla{display:flex;gap:6px}
+.cam input{width:100%;min-width:0;min-height:36px;border:1px solid var(--lc);border-radius:4px;background:var(--s1);padding:5px 10px}
+.btn{border:1px solid var(--lc);background:var(--s1);border-radius:4px;min-height:36px;padding:4px 12px;font-size:13px;font-weight:500}.btn:hover{background:var(--s3)}
+.btn.si{background:var(--ac);border-color:var(--ac);color:var(--acx);min-height:38px;font-size:14px}.btn.si:hover{background:var(--ach)}
+.caja>footer{padding:13px 24px;background:var(--s2);border-top:1px solid var(--ln);font-size:12px;line-height:17px;color:var(--t2)}
+/* movimiento: una sola vez, el estado final es el marcado */
+@media (prefers-reduced-motion:no-preference){
+.ap{animation:ap .4s ease-out var(--d,0s) backwards}
+.tz{animation:tz .9s cubic-bezier(.2,0,.38,.9) .8s backwards}
+.riel i{animation:ri .3s ease-out var(--d,0s) backwards}
+}
+@keyframes ap{from{opacity:0}}
+@keyframes tz{from{stroke-dasharray:1;stroke-dashoffset:1}to{stroke-dasharray:1;stroke-dashoffset:0}}
+@keyframes ri{from{transform:scaleX(0)}}
+</style>
+</head>
+<body>
+<div class="banco" role="group" aria-label="Controles de revisión">
+<button data-a="pant"></button><button data-a="ver"></button><button data-a="tema"></button><button data-a="rep">Repetir animación</button>
+<span id="nota" role="status">Barra de revisión, ajena al producto. Datos FIXTURE.</span></div>
+<div class="marco"><div id="app"></div></div>
+<script>
+const R=document.documentElement,$=s=>document.querySelector(s),f1=n=>n.toFixed(1);
+const IC={av:'M12 4 2.800 20h18.400zM12 10v4M12 17v.2',ok:'M5 12.500l4.500 4.500L19 7.500',er:'M7 7l10 10M17 7 7 17',sd:'M6 12h12',inicio:'M4 11l8-7 8 7M6 10v10h12V10',persona:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21c0-4.500 3-7 8-7s8 2.500 8 7'};
+const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`,est=(c,t)=>`<span class="est ${c}">${ic(c)}${t}</span>`,FX='<span class="fx">FIXTURE</span>';
+const LOGO='<svg viewBox="0 0 44 48" aria-hidden="true"><path d="M22 1 42 12.500v23L22 47 2 35.500v-23z" fill="#EAF4FB" stroke="#0B2F57" stroke-width="2.500"/><path d="M22 14l10 5-10 5-10-5z" fill="#58B7E6"/><path d="M32 19v12l-10 5V24z" fill="#0B2F57"/><g fill="#2A9D8F"><circle cx="13" cy="22" r="1.500"/><circle cx="17" cy="24.500" r="1.700"/><circle cx="13" cy="27" r="1.500"/><circle cx="17" cy="29.500" r="1.700"/><circle cx="17" cy="34" r="1.500"/></g></svg>';
+const lin=a=>'M'+a.map(p=>f1(p[0])+' '+f1(p[1])).join('L'),ran=(a,b,s=1)=>Array.from({length:Math.round((b-a)/s)+1},(_,i)=>a+i*s);
+/* escena decorativa del ingreso: fórmula fija, sin datos de proyecto */
+function escena(){
+ const h=(x,y)=>2.1*Math.exp(-((x-3.5)**2+(y-5)**2)/8)+1.7*Math.exp(-((x-13)**2+(y-5)**2)/12)+.22*Math.sin(x*.9)+.2*Math.cos(y*.8);
+ const S=(x,y,z)=>[456+(x-y)*26,176+(x+y)*15-z*30],T=(x,y)=>S(x,y,h(x,y));
+ const nube=ran(0,6).map(b=>`<path class="ap" style="--d:${(b*.07).toFixed(2)}s" d="${[b,b+.5].flatMap(x=>ran(0,16,.5).map(y=>{const k=x*7.3+y*3.1,p=T(x+.16*Math.sin(k),y+.16*Math.cos(k*1.7));return `M${f1(p[0])} ${f1(p[1])}h0`})).join('')}"/>`).join('');
+ const malla=ran(0,16).map(y=>lin(ran(7,16).map(x=>T(x,y)))).join('')+ran(7,16).map(x=>lin(ran(0,16).map(y=>T(x,y)))).join('');
+ const Z=3.2,tubo=lin([S(7,1,Z),S(7,9,Z),S(12,9,Z),S(12,15,Z),S(12,15,1)]);
+ const sop=[[7,2],[7,4],[7,6],[7,8],[9,9],[11,9],[12,11],[12,13]].map(p=>lin([S(...p,Z),T(...p)])).join('');
+ const bri=[[7,5],[9.5,9],[12,12]].map(p=>lin([S(...p,Z-.32),S(...p,Z+.32)])).join('');
+ return `<svg viewBox="0 0 912 800" aria-hidden="true" focusable="false" fill="none" stroke-linecap="round" stroke-linejoin="round">
+ <g stroke="var(--lc)" stroke-width="2.6">${nube}</g><path class="ap" style="--d:.4s" stroke="var(--bp)" d="${malla}"/>
+ <path class="ap" style="--d:1s" stroke="var(--lc)" stroke-width="2" d="${sop}"/>
+ <path class="tz" pathLength="1" stroke="var(--ac)" stroke-width="13" d="${tubo}"/><path class="tz" pathLength="1" stroke="var(--s1)" stroke-width="8.500" d="${tubo}"/>
+ <path class="ap" style="--d:1.4s" stroke="var(--ac)" stroke-width="5" d="${bri}"/>
+ <g stroke="var(--tx)" stroke-width="1.500"><path d="M70 690V640M70 690l43 25M70 690l43-25"/></g>
+ <g fill="var(--tx)" font-family="var(--mono)" font-size="12" font-weight="500"><text x="62" y="632">EL</text><text x="118" y="721">E</text><text x="118" y="667">N</text></g></svg>`}
+/* dibujos decorativos de cada etapa */
+function dibujo(k){
+ const P=(x,y,z=0)=>[60+(x-y)*12,20+(x+y)*7-z*11],hh=(x,y)=>1.5*Math.exp(-((x-1.6)**2+(y-1.8)**2)/1.8);
+ const base=`<path class="ba" d="${lin([P(0,0),P(4,0),P(4,4),P(0,4)])}z"/>`;
+ const D={nube:()=>`<path class="pt" d="${ran(0,4,.4).flatMap(x=>ran(0,4,.4).map(y=>{const p=P(x,y,hh(x,y));return `M${f1(p[0])} ${f1(p[1])}h0`})).join('')}"/>`,
+ marco:()=>base+`<path d="${lin([P(2,0),P(2,4)])}${lin([P(0,2),P(4,2)])}"/><path class="f" d="${lin([P(.6,3.4),P(3.4,3.4)])}${lin([P(.6,3.4),P(.6,.6)])}${lin([P(.6,3.4),P(.6,3.4,2.4)])}"/><text x="62" y="72">E</text><text x="64" y="26">N</text><text x="20" y="18">EL</text>`,
+ control:()=>{const a=P(.7,3.2),b=P(3.4,2.4),c=P(1.6,.6),d=P(2,2);return base+`<path stroke-dasharray="3 2" d="${lin([a,b,c])}z"/>${[a,b,c].map(p=>`<path class="r" d="M${f1(p[0])} ${f1(p[1]-4)}l4 7h-8z"/>`).join('')}<circle class="f r" cx="${d[0]}" cy="${d[1]}" r="3.500"/>`},
+ curvas:()=>base+[[34,17],[25,12.5],[16,8],[7,3.5]].map((r,i)=>`<ellipse class="${i==1?'f':''}" cx="${60-i*2}" cy="${48-i*3}" rx="${r[0]}" ry="${r[1]}"/>`).join(''),
+ visor:()=>{const t=lin([P(.6,3.4,1.2),P(.6,1.2,1.2),P(3.6,1.2,1.2)]),s=[[.6,2.6],[1.4,1.2],[3,1.2]].map(p=>lin([P(...p,1.2),P(...p)])).join('');return base+`<path d="${s}"/><path d="${t}" style="stroke:var(--ac);stroke-width:7"/><path d="${t}" style="stroke:var(--s1);stroke-width:4"/>`}};
+ return `<svg class="dib" viewBox="0 0 120 84" aria-hidden="true" focusable="false">${D[k]()}</svg>`}
+/* plano de control: coordenadas de la maqueta D */
+const PT=[['PC-1',1099.128,-1899.126],['PC-2',1198.693,-1848.253],['PC-3',1147.384,-1698.687],['CK-1',1178.083,-1778.427]];
+function plano(){
+ const w=318,h=282,L=50,B=h-24,Q=20,E=PT.map(p=>p[1]),N=PT.map(p=>p[2]),e0=Math.min(...E),e1=Math.max(...E),n0=Math.min(...N),n1=Math.max(...N),z=Math.min((w-8-L-96)/(e1-e0),(B-Q-56)/(n1-n0));
+ const X=e=>(L+w-8)/2+(e-(e0+e1)/2)*z,Y=n=>(8+B-Q)/2-(n-(n0+n1)/2)*z;let s='';
+ for(let e=Math.ceil((e0-300)/50)*50;e<e1+300;e+=50){const x=X(e);if(x>L+4&&x<w-12)s+=`<path d="M${f1(x)} 8V${B}" stroke="var(--ln)"/>${e%100?'':`<text x="${f1(x)}" y="${h-8}" text-anchor="middle">${e}</text>`}`}
+ for(let n=Math.ceil((n0-300)/50)*50;n<n1+300;n+=50){const y=Y(n);if(y>14&&y<B-4)s+=`<path d="M${L} ${f1(y)}H${w-8}" stroke="var(--ln)"/><text x="${L-6}" y="${f1(y+4)}" text-anchor="end">${String(n).replace('-','−')}</text>`}
+ const q=PT.map(p=>[X(p[1]),Y(p[2])]),k=q[3];
+ s+=`<path d="M${L} 8H${w-8}V${B}H${L}z" stroke="var(--lc)" fill="none"/><text x="8" y="16">N</text><text x="${w-14}" y="${h-8}">E</text><path d="${lin(q.slice(0,3))}z" fill="none" stroke="var(--lc)" stroke-width="1.250" stroke-dasharray="6 4"/>`;
+ s+=q.slice(0,3).map((p,i)=>`<path d="M${f1(p[0])} ${f1(p[1]-6)}l6 11h-12z" fill="var(--s1)" stroke="var(--tx)" stroke-width="1.500"/><text class="id" x="${f1(p[0]+11)}" y="${f1(p[1]-6)}">${PT[i][0]}</text>`).join('');
+ s+=`<circle cx="${f1(k[0])}" cy="${f1(k[1])}" r="5" fill="var(--ac)"/><circle cx="${f1(k[0])}" cy="${f1(k[1])}" r="10" fill="none" stroke="var(--ac)" stroke-width="1.500"/><text class="id" x="${f1(k[0]-48)}" y="${f1(k[1]-9)}">CK-1</text><path d="M${f1(k[0]+12)} ${f1(k[1])}h24m-6-4 6 4-6 4" fill="none" stroke="var(--ac)" stroke-width="1.500"/><text class="id" x="${f1(k[0]+14)}" y="${f1(k[1]+17)}">0,5 mm</text>`;
+ return `<svg class="pla" viewBox="0 0 ${w} ${h}" role="img" aria-label="Plano de LEV-2: tres puntos de ajuste, PC-1 a PC-3, y uno de comprobación, CK-1, con residuo de 0,5 mm hacia el este. Coordenadas en metros.">${s}</svg>`}
+const ET=[['nube','Registro','ok','Registrado','22-12-2026 10:25'],['marco','Georreferencia','av','Vinculado, NO validada','MARCO-2-V3'],['control','Control','ok','1 de 1 en tolerancia','Comprobación CK-1'],['curvas','Derivados','er','1 falló','1 de 4 terminados'],['visor','Visor','sd','Relación ilustrativa','FX-L1']];
+const V={
+ingreso:()=>`<div class="lam nuevo">${escena()}<p class="c">Nube, malla y trazado. Dibujo decorativo, sin escala ni datos de proyecto.</p></div><div class="lado"><section class="caja"><header>${LOGO}<div><b>Levantamiento Digital</b><span class="c">Plataforma J.E.J.</span></div></header><form class="form" novalidate><h1>Ingresar</h1><div class="cam"><label for="us">Usuario</label><input id="us" autocomplete="username" value="fx-topografo" spellcheck="false"></div><div class="cam"><label for="cl">Contraseña</label><div class="cla"><input id="cl" type="password" autocomplete="current-password"><button type="button" class="btn" data-a="clave" aria-label="Mostrar contraseña">Mostrar</button></div></div><button class="btn si">Ingresar</button></form><footer>Entorno de prueba, solo datos sintéticos.<br>Tras 5 intentos fallidos el ingreso se bloquea 15 minutos. Las cuentas las crea y restablece un administrador; no hay registro abierto.</footer></section></div>`,
+inicio:()=>`<header class="cabe"><div class="marca">${LOGO}Levantamiento Digital</div><nav class="migas" aria-label="Migas de pan"><span aria-current="page">Inicio</span></nav><div class="fin"><span class="c">Entorno de prueba</span><button class="usu">${ic('persona')}fx-topografo</button></div></header>
+<nav class="menu" aria-label="Navegación"><button aria-current="page">${ic('inicio')}Inicio</button></nav>
+<main><div class="enc"><h1>Inicio</h1><p class="g">Proyectos y levantamientos a los que tiene acceso.</p></div>
+<section class="pan"><header><h2>Proyectos</h2></header><table><thead><tr><th style="width:110px">Código</th><th>Nombre</th><th>Su rol</th><th>Procedencia</th></tr></thead><tbody><tr><td><button class="lnk m">FX-P1</button></td><td>Proyecto FIXTURE de topografía</td><td>Topógrafo</td><td>${FX}</td></tr><tr><td class="m">FX-P2</td><td>Proyecto FIXTURE sin levantamientos</td><td>Revisor</td><td>${FX}</td></tr></tbody></table></section>
+<section class="pan"><header><h2>Levantamientos registrados recientemente</h2></header><table><thead><tr><th style="width:80px">Código</th><th>Nombre</th><th>Proyecto</th><th>Tipo</th><th>Georreferencia</th><th>Control</th><th>Registro</th><th>Visor</th></tr></thead><tbody><tr><td class="m">LEV-2</td><td><button class="lnk">Nube FX patio norte</button></td><td class="m">FX-P1</td><td>COPC</td><td>${est('av','Vinculado, NO validada')}</td><td>${est('ok','1 de 1 en tolerancia')}</td><td class="m">22-12-2026 10:25</td><td><button class="lnk">Abrir</button></td></tr><tr><td class="m">LEV-1</td><td>Ortomosaico FX acceso</td><td class="m">FX-P1</td><td>GEOTIFF</td><td>${est('av','EPSG declarado, NO validada')}</td><td>${est('sd','Sin dato')}</td><td class="m">22-12-2026 10:25</td><td class="g">Sin modelo</td></tr></tbody></table></section>
+<div class="esq nuevo"><section class="pan"><header><h2>Último levantamiento</h2><span class="m">LEV-2</span><span class="g">Nube FX patio norte</span>${FX}<button class="lnk der">Ver levantamiento</button></header><ol class="cad">${ET.map((e,i)=>`<li>${dibujo(e[0])}<div class="riel ${e[2]}" style="--d:${(.15+i*.25).toFixed(2)}s"><b>${ic(e[2])}</b>${i<4?'<i></i>':''}</div><strong>${e[1]}</strong><span>${e[3]}</span><span class="g ${i==2||i==3?'c':'m'}">${e[4]}</span></li>`).join('')}</ol><p class="ley c g">Línea continua: la etapa anterior está correcta. Segmentada: pendiente, sin validar o con fallo. El control en tolerancia no valida la georreferencia.</p></section>
+<section class="pan"><header><h2>Puntos de control</h2><span class="c g der">Coordenadas en m</span></header>${plano()}<p class="c g" style="padding:4px 14px">Triángulo, ajuste. Círculo, comprobación. Flecha sin escala.</p></section></div></main>`};
+let pant='ingreso';
+function pintar(){$('#app').className=pant=='ingreso'?'ing':'ini';$('#app').innerHTML=V[pant]();rotulos()}
+function rotulos(){$('[data-a=pant]').textContent=pant=='ingreso'?'Ir a Inicio':'Ir a Ingreso';$('[data-a=ver]').textContent=R.dataset.ver=='antes'?'Ver después':'Ver antes';$('[data-a=tema]').textContent=R.dataset.tema=='oscuro'?'Tema claro':'Tema oscuro'}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
+ if(a=='pant'){pant=pant=='ingreso'?'inicio':'ingreso';pintar()}
+ else if(a=='ver'){R.dataset.ver=R.dataset.ver=='antes'?'despues':'antes';rotulos();$('#nota').textContent=R.dataset.ver=='antes'?'Antes: maqueta D aprobada.':'Después: propuesta D2.'}
+ else if(a=='tema'){R.dataset.tema=R.dataset.tema=='oscuro'?'claro':'oscuro';rotulos()}
+ else if(a=='rep')pintar();
+ else if(a=='clave'){const i=$('#cl'),s=i.type=='password';i.type=s?'text':'password';b.textContent=s?'Ocultar':'Mostrar';b.setAttribute('aria-label',(s?'Ocultar':'Mostrar')+' contraseña')}
+ else if(!b.form)$('#nota').textContent=`«${b.textContent.trim()}» no actúa en la maqueta.`});
+document.addEventListener('submit',e=>{e.preventDefault();pant='inicio';pintar()});
+pintar();
+</script>
+</body>
+</html>

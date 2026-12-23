@@ -27,6 +27,14 @@
 8. **Sesión.** La de los usuarios internos dura 12 h y se cierra al cerrar el navegador (D-E7 de la ficha V2, texto completo), como «política aprobada (FIXTURE operativo)» (errata E3, ver «Fuentes no versionadas»). La sesión del Mandante y la expiración por inactividad quedan abiertas (D4).
 9. **Enmiendas.** A ESPEC v01 §3 (el riel global pasa a barra superior más menú por proyecto); al ADR 0035 §6 (G7: el Mandante pasa de 403 a 404; sin sesión, de 403 a 302); a D5 de la portada v2 (la plantilla Django es dueña de la página y la escena se incrusta).
 
+## Enmienda 2026-12-22: barra lateral (usuario; U7 = A)
+La barra lateral es común a toda la gestión: plataforma, proyecto y
+levantamientos. El selector de proyecto y Ayuda van en ella. Plegada mide
+`4.5rem` con ícono y rótulo (antes `3rem`). En el visor no hay barra fija: se
+abre con «Menú» y no cambia el tamaño del lienzo. Bajo 960 px es un panel
+modal (antes 768 px). Se mantienen §3, §4 y §5. Detalle:
+`docs/ux/FICHA_D2_barra_2026-12-22.md`.
+
 ## Consecuencias
 - Las pruebas del piloto que esperan 403 (anónimo y Mandante) cambian a 302 y 404 y se declaran en el PR.
 - `tokens.css` suma dos tokens de tamaño (menú y riel); htmx se vendoriza (ADR 0010, licencias).

@@ -28,9 +28,10 @@ test("A13: el build no referencia CDN ni usa eval", async () => {
     }
     expect(malos).toEqual([]);
     expect(archivos(salida).some((f) => f.endsWith(".js"))).toBe(true);
-    // fuentes autoalojadas (@fontsource, OFL-1.1): Inter 400/600, Space Grotesk 700 y JetBrains Mono 400 (solo IDs/SHA) como woff2 dentro del build; el CSS no apunta fuera
+    // fuentes autoalojadas (@fontsource, OFL-1.1): IBM Plex Sans 400/600 e IBM Plex Mono 400 (solo IDs/SHA) como woff2 dentro del build; el CSS no apunta fuera
     const woff2 = archivos(salida).map((f) => f.replace(/^.*[\\/]/, "")).filter((n) => n.endsWith(".woff2"));
-    expect(woff2.length).toBe(4); // v3 T-t5: 3 → 4 (JetBrains Mono 400 latín)
+    expect(woff2.length).toBe(3); // E28: Plex Sans 400/600 y Plex Mono 400
+    expect(existsSync(join(salida, "licencias", "OFL-IBM-Plex.txt"))).toBe(true);
     for (const f of archivos(salida).filter((x) => x.endsWith(".css"))) expect(readFileSync(f, "utf-8")).not.toMatch(/https?:\/\//);
   } finally {
     rmSync(salida, { recursive: true, force: true });

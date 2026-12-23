@@ -1,16 +1,17 @@
 {% extends "base.html" %}
 {% load gestion formato %}
 {% block titulo %}Levantamiento: {{ lev.nombre }} · Plataforma J.E.J.{% endblock %}
+{% block migas %}
+<nav class="migas" aria-label="Migas de pan">
+  <ol>
+    <li>{{ project.codigo }}</li>
+    <li>Topografía</li>
+    <li aria-current="page">{{ lev }}</li>
+  </ol>
+</nav>
+{% endblock %}
 {% block contenido %}
 <div class="pagina">
-  <nav class="migas" aria-label="Migas de pan">
-    <ol>
-      <li>{{ project.codigo }}</li>
-      <li>Topografía</li>
-      <li aria-current="page">{{ lev }}</li>
-    </ol>
-  </nav>
-
   <div class="encabezado">
     <div class="titulo">
       <h1>Levantamiento: {{ lev.nombre }}</h1>

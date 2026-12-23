@@ -1,0 +1,66 @@
+"""Catálogo único de módulos de la gestión (ADR 0040 §4, encargo 28 S1): zona, orden, ruta y acción.
+
+Una entrada es visible si y solo si su ruta resuelve y el rol la permite. **Primero se resuelve la ruta y después
+se consulta la matriz**: `visor.ver` todavía no existe (ADR 0040 §7) y consultarla lanza `AccionDesconocida`.
+Lo que no resuelve no aparece, sin «próximamente».
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from accounts import roles
+from django.urls import NoReverseMatch, reverse
+
+PLATAFORMA = "plataforma"
+SECCIONES = "secciones"
+
+
+@dataclass(frozen=True)
+class Modulo:
+    clave: str
+    zona: str
+    orden: int
+    etiqueta: str
+    ruta: str | None  # None: la ficha aún no fija el nombre de la ruta, así que no aparece
+    accion: str | None  # None: basta con estar en la zona (sesión o membresía)
+
+
+CATALOGO = (
+    Modulo("inicio", PLATAFORMA, 1, "Inicio", "portal:inicio", None),
+    Modulo("resumen", SECCIONES, 1, "Resumen", "portal:resumen", None),
+    Modulo("topografia", SECCIONES, 2, "Topografía", "topografia:lista", "topo.ver"),
+    Modulo("visor", SECCIONES, 3, "Visor 3D", "visor:visor", "visor.ver"),
+    Modulo("personas", SECCIONES, 4, "Personas", None, "administracion.membresias"),
+)
+
+
+def resolver_ruta(modulo: Modulo, codigo: str | None) -> str | None:
+    if modulo.ruta is None:
+        return None
+    kwargs = {"codigo": codigo} if modulo.zona == SECCIONES else None
+    try:
+        return reverse(modulo.ruta, kwargs=kwargs)
+    except NoReverseMatch:
+        return None
+
+
+def modulos_visibles(
+    rol: str | None,
+    codigo: str | None,
+    *,
+    resolver: Callable[[Modulo, str | None], str | None] = resolver_ruta,
+) -> list[dict]:
+    """Entradas visibles para `rol` (None: sin membresía), en orden de zona y de sección."""
+    visibles = []
+    for m in sorted(CATALOGO, key=lambda m: (m.zona != PLATAFORMA, m.orden)):
+        url = resolver(m, codigo)
+        if url is None:
+            continue
+        if m.zona == SECCIONES and rol is None:
+            continue
+        if m.accion and not roles.puede(rol, m.accion):
+            continue
+        visibles.append({"clave": m.clave, "zona": m.zona, "etiqueta": m.etiqueta, "url": url})
+    return visibles

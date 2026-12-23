@@ -95,7 +95,7 @@ test("D-8: cabecera del inspector: tipo en 13/600, ID mono 12 con «Copiar» y d
   });
   expect(r.tipo).toEqual(["TUBO", "13px", "600"]);
   expect(r.idFs).toBe("12px");
-  expect(r.idFam).toMatch(/JetBrains Mono|monospace|Consolas/);
+  expect(r.idFam).toMatch(/IBM Plex Mono|monospace|Consolas/);
   expect(r.copiar).toBe(true);
   expect(r.clamp).toBe("2");
   expect(r.fs).toBe("13px");

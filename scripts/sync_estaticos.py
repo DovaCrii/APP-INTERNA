@@ -2,9 +2,11 @@
 
 - `tokens.css`: copia BYTE A BYTE de `web-viewer/src/ui/tokens.css` (único origen de los colores; ESPEC v01).
   Se comprueba por SHA-256; la copia nunca se edita.
-- Fuentes autoalojadas (solo latín, `@fontsource`, OFL-1.1): Inter 400/600, Space Grotesk 700, JetBrains Mono 400.
-- Un sprite SVG con 3 íconos Tabler (MIT) y 4 propios (`server/core/iconos_propios/`), de trazo y `currentColor`,
-  para estados y «Copiar».
+- Fuentes autoalojadas (solo latín, `@fontsource`, OFL-1.1): IBM Plex Sans 400/500/600 e IBM Plex Mono 400/500, con el
+  `LICENSE` de cada paquete en `licencias/`.
+- Los dos íconos LD de `web-viewer/public/marca/`, en `marca/`.
+- Un sprite SVG con 12 íconos Tabler (MIT) y 4 propios (`server/core/iconos_propios/`), de trazo y `currentColor`,
+  para estados, «Copiar» y la barra lateral.
 
 Salvo los íconos propios, todo sale de `web-viewer/node_modules` (instalado por `pixi run npm-ci`). Sin red, sin CDN. El destino está en
 `.gitignore`: se regenera con `pixi run sync-estaticos`. No modifica el visor.
@@ -23,11 +25,32 @@ TOKENS = RAIZ / "web-viewer" / "src" / "ui" / "tokens.css"
 NODE_MODULES = RAIZ / "web-viewer" / "node_modules"
 DESTINO = RAIZ / "server" / "static_gen" / "ui"
 DIR_PROPIOS = RAIZ / "server" / "core" / "iconos_propios"
+DIR_MARCA = RAIZ / "web-viewer" / "public" / "marca"
 
 #: (paquete @fontsource, peso). Solo subconjunto latino, estilo normal.
-FUENTES = (("inter", 400), ("inter", 600), ("space-grotesk", 700), ("jetbrains-mono", 400))
-#: Íconos Tabler de trazo (ADR 0027 §4): estados (ADR 0035) y copiar.
-ICONOS = ("alert-triangle", "circle-check", "copy")
+FUENTES = (
+    ("ibm-plex-sans", 400),
+    ("ibm-plex-sans", 500),
+    ("ibm-plex-sans", 600),
+    ("ibm-plex-mono", 400),
+    ("ibm-plex-mono", 500),
+)
+#: Íconos LD (marca); se copian tal cual desde el visor.
+MARCA = ("LD_icono_claro.svg", "LD_icono_oscuro.svg")
+#: Íconos Tabler de navegación (barra lateral, maqueta D2): Inicio, secciones, plegar, «Menú» y cerrar.
+ICONOS_NAV = (
+    "home",
+    "file-text",
+    "mountain",
+    "cube",
+    "users",
+    "chevrons-left",
+    "chevrons-right",
+    "menu-2",
+    "x",
+)
+#: Íconos Tabler de trazo (ADR 0027 §4): estados (ADR 0035), copiar y navegación.
+ICONOS = ("alert-triangle", "circle-check", "copy", *ICONOS_NAV)
 #: Formas propias de estado (encargo 27): cada una se reconoce por su silueta, no solo por el color.
 ICONOS_PROPIOS = ("octagono-error", "rombo-info", "cuadro-rayado", "circulo-sin-dato")
 
@@ -80,6 +103,27 @@ def copiar_fuentes(destino: Path, node_modules: Path = NODE_MODULES) -> list[Pat
     return copiadas
 
 
+def nombre_licencia(paquete: str) -> str:
+    return f"{paquete}-LICENSE.txt"
+
+
+def copiar_licencias(destino: Path, node_modules: Path = NODE_MODULES) -> list[Path]:
+    """El `LICENSE` de cada paquete de fuentes viaja con los `.woff2` (OFL-1.1 lo exige)."""
+    salida = destino / "licencias"
+    salida.mkdir(parents=True, exist_ok=True)
+    copiadas = []
+    for paquete in dict.fromkeys(p for p, _ in FUENTES):
+        origen = _existe(node_modules / "@fontsource" / paquete / "LICENSE")
+        copiadas.append(Path(shutil.copyfile(origen, salida / nombre_licencia(paquete))))
+    return copiadas
+
+
+def copiar_marca(destino: Path, dir_marca: Path = DIR_MARCA) -> list[Path]:
+    salida = destino / "marca"
+    salida.mkdir(parents=True, exist_ok=True)
+    return [Path(shutil.copyfile(_existe(dir_marca / n), salida / n)) for n in MARCA]
+
+
 def construir_sprite(
     destino: Path,
     node_modules: Path = NODE_MODULES,
@@ -119,6 +163,8 @@ def sincronizar(
     if not tokens_coinciden(destino, origen_tokens):  # pragma: no cover - copyfile es exacto
         raise RuntimeError("tokens.css copiado no coincide con el original")
     copiar_fuentes(destino, node_modules)
+    copiar_licencias(destino, node_modules)
+    copiar_marca(destino)
     construir_sprite(destino, node_modules)
     return {
         str(p.relative_to(destino)).replace("\\", "/"): sha256(p)

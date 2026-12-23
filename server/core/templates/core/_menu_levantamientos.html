@@ -1,0 +1,14 @@
+{% load gestion %}<div class="barra-lateral__grupo barra-lateral__levantamientos">
+  <p class="barra-lateral__rotulo"><strong>Levantamientos</strong></p>
+  {% for g in arbol.grupos %}
+  <p class="barra-lateral__estado barra-lateral__estado--{{ g.clave }}" id="menu-grupo-{{ g.clave }}">{% if g.clave == "validada" %}{% icono "circle-check" %}{% else %}{% icono "alert-triangle" %}{% endif %}<span>Georreferencia {{ g.titulo }} ({{ g.conteo }})</span></p>
+  <ul class="barra-lateral__filas" aria-labelledby="menu-grupo-{{ g.clave }}">
+    {% for f in g.filas %}
+    <li><a href="{{ f.url }}"{% if f.actual %} aria-current="page"{% endif %}><span class="barra-lateral__nombre">{{ f.nombre }}</span><span class="barra-lateral__sub mono">{{ f.codigo }} {{ f.tipo }}{% if f.archivado %} · Archivado{% endif %}</span></a></li>
+    {% endfor %}
+  </ul>
+  {% empty %}
+  <p class="barra-lateral__sub">Este proyecto no tiene levantamientos.</p>
+  {% endfor %}
+  {% if arbol.ver_todos %}<ul class="barra-lateral__enlaces"><li><a href="{{ arbol.ver_todos }}">Ver todos ({{ arbol.total }})</a></li></ul>{% endif %}
+</div>

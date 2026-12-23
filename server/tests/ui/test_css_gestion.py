@@ -159,3 +159,87 @@ def test_en_forced_colors_el_borde_doble_va_despues_del_borde_de_estado():
     """Orden de cascada: `.estado` (borde 1px) no debe pisar el borde doble de `.no-verificado` con la misma especificidad."""
     forzados = re.search(r"@media \(forced-colors: active\)\s*\{(.*)\}\s*$", _css(), re.S).group(1)
     assert forzados.index(".estado {") < forzados.index(".no-verificado {")
+
+
+# --- encargo 28 (T4): cabecera y paneles ----------------------------------------------------------------
+_CON_SOMBRA = {".tabla-region", ".cajetin", ".vacio", ".error-pagina"}
+
+
+def _con_sombra(css: str) -> set[str]:
+    """Selectores que llevan `box-shadow: var(--elev-panel)`."""
+    salida = set()
+    for selectores, cuerpo in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        if "var(--elev-panel)" in cuerpo:
+            salida |= {s.strip() for s in selectores.split(",")}
+    return salida
+
+
+def test_la_sombra_de_panel_solo_en_los_cuatro_paneles():
+    assert _con_sombra(_css()) == _CON_SOMBRA
+
+
+def test_control_negativo_una_sombra_en_las_tarjetas_de_cifras_se_detecta():
+    css = _css() + "\n.cifras > div { box-shadow: var(--elev-panel); }"
+    assert _con_sombra(css) != _CON_SOMBRA
+
+
+def _token(tema_selector: str, nombre: str) -> str:
+    cuerpo = _css(TOKENS).split(tema_selector + " {", 1)[1].split("}", 1)[0]
+    return re.search(rf"--{nombre}:\s*(#[0-9a-fA-F]{{6}})", cuerpo).group(1)
+
+
+def _razon(a: str, b: str) -> float:
+    def lum(c: str) -> float:
+        v = [int(c[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+        r, g, b_ = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in v]
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b_
+
+    alto, bajo = sorted((lum(a), lum(b)), reverse=True)
+    return (alto + 0.05) / (bajo + 0.05)
+
+
+def test_foco_de_la_cabecera_con_on_header_y_no_con_primary():
+    css = _css()
+    bloque = re.search(r"\.cabecera :focus-visible\s*\{([^}]*)\}", css).group(1)
+    assert "outline-color: var(--on-header)" in bloque
+    cabecera = _token(":root", "header")
+    assert _razon(_token(":root", "on-header"), cabecera) >= 3
+    # control negativo: el foco general (--primary) sobre la cabecera clara no llega a 3
+    assert _razon(_token(":root", "primary"), cabecera) < 3
+
+
+# --- encargo 28 (S2): barra lateral ----------------------------------------------------------------------
+def test_contraste_de_la_barra_sobre_su_chasis():
+    """Variante A (ADR 0046, enmienda 2026-12-23): la barra es «chasis tinta» en ambos temas."""
+    css = _css()
+    bloque = re.search(r"\n\.barra-lateral\s*\{([^}]*)\}", css).group(1)
+    assert "background: var(--surface-3)" in bloque and "color: var(--text)" in bloque
+    zona = re.search(r"\.barra-lateral,\s*\.menu-dialogo,\s*\.pie-marco\s*\{([^}]*)\}", css).group(
+        1
+    )
+    assert (
+        "--surface-3: var(--gestion-chasis);" in zona
+        and "--text: var(--gestion-chasis-text);" in zona
+    )
+    fondo = _token(":root", "gestion-chasis")
+    assert _razon(_token(":root", "gestion-chasis-text"), fondo) >= 11  # enlaces
+    assert _razon(_token(":root", "gestion-chasis-text-muted"), fondo) >= 7  # secundarios
+
+
+def test_la_linea_de_marco_declara_su_color():
+    """Sin `color` propio heredaba el texto del `body` y quedaba oscuro sobre el chasis."""
+    bloque = re.search(r"\.pie-marco\s*\{([^}]*position: sticky[^}]*)\}", _css()).group(1)
+    assert "color: var(--text);" in bloque
+
+
+# --- los colores de datos son del visor: gestión no los usa sin recalibrarlos ------------------------------
+_DATOS_VISOR = re.compile(r"--(?:cat|cmp)-")
+
+
+def test_gestion_no_usa_los_colores_de_datos_del_visor():
+    fuentes = [_css()] + [p.read_text(encoding="utf-8") for p in _plantillas()]
+    assert not any(_DATOS_VISOR.search(f) for f in fuentes)
+
+
+def test_control_negativo_un_color_de_datos_en_gestion_se_detecta():
+    assert _DATOS_VISOR.search(_css() + "\n.x { color: var(--cat-3); }")

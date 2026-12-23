@@ -24,12 +24,12 @@ test("T-t5: el ID largo se muestra 8…6 en mono 12, con el texto completo para 
   await expect(largo.locator(".solo-lectores")).toHaveText(SHA);
   await expect(largo).toHaveAttribute("data-completo", SHA);
   const est = await largo.evaluate((e) => ({ f: getComputedStyle(e).fontFamily, s: getComputedStyle(e).fontSize, w: getComputedStyle(e).fontWeight }));
-  expect(est.f).toContain("JetBrains Mono");
+  expect(est.f).toContain("IBM Plex Mono");
   expect(est.s).toBe("12px");
   expect(est.w).toBe("400");
   // la fuente mono se cargó de verdad (no cayó a la de respaldo)
   await page.evaluate(() => document.fonts.ready);
-  expect(await page.evaluate(() => document.fonts.check('400 12px "JetBrains Mono"'))).toBe(true);
+  expect(await page.evaluate(() => document.fonts.check('400 12px "IBM Plex Mono"'))).toBe(true);
 });
 
 test("T-t5: tooltip con puntero tras 500 ms (no antes) y se cierra al salir", async ({ page }) => {

@@ -1,4 +1,4 @@
-"""Estados de la interfaz de gestión (ADR 0035): palabra del glosario + ícono Tabler, nunca solo color.
+"""Estados de la interfaz de gestión (ADR 0035): palabra del glosario + ícono Tabler o propio, nunca solo color.
 
 Las palabras son las de la sección «Estados y datos» de `docs/ux/GLOSARIO_UI.md`. «sin dato» es un nivel propio y
 neutro (encargo 27): no es información y nunca lleva franja. FIXTURE y todo lo no

@@ -7,9 +7,7 @@ Opus 5.5 · 2026-12-14 · rama propuesta `encargo-<n>-navegacion`, creada desde 
 
 ## 0. Recuperación del original
 - [H] **Recuperé el texto original completo.** Lo escribió el planner `ab83685e9d489498e` el 2026-12-10: «Ficha: Encargo «Entrada y navegación» (página de inicio, login y Centro de módulos)», con T0–T16 y D-E1…D-E11.
-  - Agente: `C:\Users\cmunoz\.claude\projects\D--I-D-APP-INTERNA\13440440-9abc-47d0-bbed-3d36892a038e\subagents\agent-ab83685e9d489498e.jsonl`, línea 227 (último mensaje del agente).
-  - En la sesión principal está en la línea 6848 de `…\13440440-9abc-47d0-bbed-3d36892a038e.jsonl`.
-  - Hay una copia en trozos legibles en `C:\Users\cmunoz\.claude\projects\D--I-D-APP-INTERNA\13440440-9abc-47d0-bbed-3d36892a038e\tool-results\toolu_013Ki1NgMat6sQeyFepQABJu.txt`, líneas 2363–2436. Sonnet puede copiar desde ahí el texto íntegro.
+  - Fuente: registro local de la sesión de planificación, no versionado.
 - [H] **El usuario lo aprobó** con «Aprobar todo (Recomendado)»: D-E1…D-E11 quedaron según lo recomendado (resumen de la sesión principal, línea 7054). En esa ficha el ADR llevaba el número 0033, que ahora pasa a 0040.
 - **Criterio de esta versión:** se toma el original como base. Solo cambia lo que contradicen fichas y decisiones aprobadas **después** del 2026-12-10. Cada cambio está en la tabla Δ.
 

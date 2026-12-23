@@ -268,3 +268,17 @@ test("E27 forced-colors: tarjetas con borde CanvasText, «sin dato» visible y f
   const franja = await page.locator(".tabla-region .estado.no-verificado").first().evaluate((e) => getComputedStyle(e).borderLeftStyle);
   expect(franja).toBe("double");
 });
+
+// --- encargo 28 (P1): sin máximo, «sin dato» no toma el tamaño de una cifra (DOM alterado en la prueba) ----------------------
+test("E28 P1: en las cifras, «sin dato» mide 14 px y peso 400; una cifra real sigue en 24 px y 600", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await entrar(page, `${ORIGEN}?pestana=control`);
+  const cifras = page.locator(".cifras dd.num");
+  const estilo = (e: Element) => {
+    const s = getComputedStyle(e);
+    return `${s.fontSize} ${s.fontWeight}`;
+  };
+  await cifras.first().evaluate((e) => (e.innerHTML = '<span class="sin-dato">sin dato</span>'));
+  expect(await cifras.first().locator(".sin-dato").evaluate(estilo)).toBe("14px 400");
+  expect(await cifras.nth(1).evaluate(estilo)).toBe("24px 600"); // control negativo: la cifra real no cambia
+});

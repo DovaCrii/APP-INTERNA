@@ -1,4 +1,4 @@
-// Tokens tipográficos (v3 T-t1, anexo de la ficha): rem, mínimo 0,75 rem, html sin font-size, pesos 400/600 (700 solo la marca),
+// Tokens tipográficos (v3 T-t1, anexo de la ficha): rem, mínimo 0,75 rem, html sin font-size, pesos 400/600 (también la marca, E28),
 // sin versalitas ni cursiva, font-synthesis: none. El validador se prueba con CSS malo (controles negativos).
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -37,8 +37,7 @@ export function validarTipografia(tokensCss: string, estilosCss: string): string
     for (const m of r.cuerpo.matchAll(/font-weight\s*:\s*([^;]+);?/g)) {
       const p = m[1].trim();
       if (p === "400" || p === "600" || p === "normal" || p === "inherit") continue;
-      if (p === "700" && /\.marca\b/.test(r.selector)) continue;
-      malas.push(`${r.selector}: font-weight ${p} (solo 400/600; 700 solo .marca)`);
+      malas.push(`${r.selector}: font-weight ${p} (solo 400/600)`);
     }
     for (const m of r.cuerpo.matchAll(/font-size\s*:\s*([^;]+);?/g)) {
       const v = m[1].trim();
@@ -56,9 +55,9 @@ export function validarTipografia(tokensCss: string, estilosCss: string): string
 
 describe("tipografía v3 (T-t1)", () => {
   it("los tokens y estilos reales cumplen todas las reglas", () => expect(validarTipografia(tokens, estilos)).toEqual([]));
-  it("escala en rem: 12/13/14/16/20/24/32 px equivalen a 0,75 … 2 rem y la raíz queda libre", () => {
+  it("escala en rem: 12/13/14/16/20/22/24/32 px equivalen a 0,75 … 2 rem y la raíz queda libre", () => {
     const fs = Object.fromEntries([...tokens.matchAll(/--fs-(\d+)\s*:\s*([\d.]+)rem;/g)].map((m) => [m[1], parseFloat(m[2]) * 16]));
-    expect(fs).toEqual({ "12": 12, "13": 13, "14": 14, "16": 16, "20": 20, "24": 24, "32": 32 });
+    expect(fs).toEqual({ "12": 12, "13": 13, "14": 14, "16": 16, "20": 20, "22": 22, "24": 24, "32": 32 });
     expect(reglas(estilos).filter((r) => /^html\b/.test(r.selector)).every((r) => !/font/.test(r.cuerpo))).toBe(true);
   });
   it("las alturas de región están en rem y no en px", () => {
@@ -74,10 +73,10 @@ describe("tipografía v3 (T-t1)", () => {
       expect(validarTipografia(tok, `html { font-size: 13px; } ${base}`).join()).toMatch(/html declara/);
       expect(validarTipografia(tok, `html, body { font: 13px/1 x; } ${base}`).join()).toMatch(/html declara/);
     });
-    it("peso 500 o 700 fuera de la marca se rechaza; 700 en .marca pasa", () => {
+    it("peso 500 o 700 se rechaza, también en .marca", () => {
       expect(validarTipografia(tok, `${base} .a { font-weight: 500; }`).join()).toMatch(/font-weight 500/);
       expect(validarTipografia(tok, `${base} .b { font-weight: 700; }`).join()).toMatch(/font-weight 700/);
-      expect(validarTipografia(tok, `${base} .marca { font-weight: 700; }`)).toEqual([]);
+      expect(validarTipografia(tok, `${base} .marca { font-weight: 700; }`).join()).toMatch(/font-weight 700/);
     });
     it("cursiva y versalitas se rechazan", () => {
       expect(validarTipografia(tok, `${base} .a { font-style: italic; }`).join()).toMatch(/cursiva/);

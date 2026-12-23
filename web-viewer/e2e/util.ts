@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 export interface Mensajes {
   errores: string[];
@@ -160,5 +160,22 @@ export const lineasBarraEstado = (page: Page): Promise<number> =>
     }
     return centros.length;
   });
+
+/**
+ * E28: baja el ancho de 640 a 400 px en pasos de 10 hasta que se cumpla `condicion`, para que las pruebas de degradación no dependan del ancho de la
+ * fuente. Devuelve el ancho hallado; falla si nunca se cumple.
+ */
+export async function angostarHasta(page: Page, condicion: () => Promise<boolean>): Promise<number> {
+  const alto = page.viewportSize()!.height;
+  for (let ancho = 640; ancho >= 400; ancho -= 10) {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await page.waitForTimeout(150);
+    if (await condicion()) {
+      test.info().annotations.push({ type: "ancho de degradación", description: `${ancho} px` });
+      return ancho;
+    }
+  }
+  throw new Error("la degradación no apareció entre 640 y 400 px");
+}
 
 export { expect };

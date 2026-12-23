@@ -2,7 +2,7 @@
 // región aria-live que anuncia solo errores y advertencias. Solo datos sintéticos FIXTURE.
 import AxeBuilder from "@axe-core/playwright";
 import { test, type Page } from "@playwright/test";
-import { abrir, expect } from "./util";
+import { abrir, angostarHasta, expect } from "./util";
 
 const tab = (page: Page) => page.locator("#tab-mensajes");
 const abrirPanel = async (page: Page) => {
@@ -168,12 +168,40 @@ const masPestanas = async (page: Page): Promise<string[]> => {
 };
 const anchoEntrada = (page: Page) => page.locator("#entrada-num").evaluate((e) => e.getBoundingClientRect().width / parseFloat(getComputedStyle(document.documentElement).fontSize));
 
-test.describe("T1b (7f) degradación de la cabecera inferior a 640×400 dsf 2", () => {
+/** Orden en que las pestañas pasan al «⋯» (las de error, al final): las ocultas deben ser un prefijo. */
+const ORDEN_OCULTAR = ["resultados", "leyenda", "tabla"];
+const esPrefijo = (ids: string[]) => ids.length > 0 && ids.length <= ORDEN_OCULTAR.length && ORDEN_OCULTAR.slice(0, ids.length).every((id) => ids.includes(id));
+const idsOcultas = (page: Page) => ocultas(page).evaluateAll((es) => es.map((e) => e.id.replace("tab-", "")));
+const hastaOcultarLeyenda = (page: Page) => angostarHasta(page, () => page.locator("#tab-leyenda").isHidden());
+
+test.describe("T1b (7f) degradación de la cabecera inferior, dsf 2 (desde 640×400)", () => {
   test.use({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 });
 
   // Historia: la ficha estimaba Leyenda oculta; una medición con solo la geometría la dejó visible con #entrada-num a 3,98 rem; el criterio de 4 rem prevaleció (decisión del coordinador) y Leyenda pasa al «⋯»
-  test("(a) raíz 24: compacta; Tabla y Mensajes (con error) visibles; Leyenda y Resultados en el «⋯»; todo dentro y Comando >= 4 rem", async ({ page }) => {
+  test("a 640 con raíz 24: compacta; las pestañas ocultas son un prefijo de Resultados, Leyenda, Tabla; Mensajes visible; nada cortado", async ({ page }) => {
     await cargarConErrorRaiz(page, 24);
+    await expect(cab(page)).toHaveAttribute("data-compacto", "");
+    await expect(ocultas(page)).not.toHaveCount(0);
+    const ids = await idsOcultas(page);
+    expect(esPrefijo(ids), `ocultas: ${ids.join(", ")}`).toBe(true);
+    await expect(tab(page)).toBeVisible();
+    await expect(tab(page).locator("svg.pestana-icono-error")).toHaveCount(1);
+    const m = await medirCabecera(page);
+    expect(m.filter((x) => x.cortado || !x.dentro)).toEqual([]);
+    expect(await anchoEntrada(page)).toBeGreaterThanOrEqual(4);
+    // negativo: con Resultados visible y Leyenda oculta a la fuerza, las ocultas dejan de ser un prefijo
+    const forzadas = await page.evaluate(() => {
+      document.getElementById("tab-resultados")!.hidden = false;
+      document.getElementById("tab-leyenda")!.hidden = true;
+      return [...document.querySelectorAll("#tabs-inf button.pestana[hidden]")].map((e) => e.id.replace("tab-", ""));
+    });
+    expect(forzadas).toContain("leyenda");
+    expect(esPrefijo(forzadas)).toBe(false);
+  });
+
+  test("(a) raíz 24, angostando hasta ocultar Leyenda: compacta; Tabla y Mensajes (con error) visibles; Leyenda y Resultados en el «⋯»; todo dentro y Comando >= 4 rem", async ({ page }) => {
+    await cargarConErrorRaiz(page, 24);
+    await hastaOcultarLeyenda(page);
     await expect(cab(page)).toHaveAttribute("data-compacto", "");
     for (const id of ["leyenda", "resultados"]) await expect(page.locator(`#tab-${id}`)).toBeHidden();
     for (const id of ["tabla", "mensajes"]) await expect(page.locator(`#tab-${id}`)).toBeVisible();
@@ -187,8 +215,9 @@ test.describe("T1b (7f) degradación de la cabecera inferior a 640×400 dsf 2", 
     expect(await anchoEntrada(page)).toBeGreaterThanOrEqual(4);
   });
 
-  test("(b) raíz 24: elegir Leyenda desde el «⋯» la deja activa y visible y desplaza a la última no activa sin error (Tabla) al menú", async ({ page }) => {
+  test("(b) raíz 24, angostando hasta ocultar Leyenda: elegir Leyenda desde el «⋯» la deja activa y visible y desplaza a la última no activa sin error (Tabla) al menú", async ({ page }) => {
     await cargarConErrorRaiz(page, 24);
+    await hastaOcultarLeyenda(page);
     await page.locator("#menu-inf").click();
     await page.getByRole("menu").getByRole("menuitem", { name: "Leyenda" }).click();
     await expect(page.locator("#tab-leyenda")).toBeVisible();
