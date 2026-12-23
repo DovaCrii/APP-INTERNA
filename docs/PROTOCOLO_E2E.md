@@ -80,6 +80,14 @@ Ficha E-H2 (2026-12-14). Aplica a `pixi run e2e-visor` y `pixi run e2e-gestion`,
 | 2026-12-23 | 7203307 | local: Windows 11 | `pixi run e2e-gestion` | 132 | 132 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
 | 2026-12-23 | 7203307 | local: Windows 11 | `pixi run e2e-visor` | 461 | 461 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
 | 2026-12-23 | 7203307 | local: Windows 11 | `pixi run e2e` | 9 | 2 | 0 | 0 | log local temporal (no versionado) | verde, 7 omitidas; local, contexto (no es gate) |
+| 2026-12-23 | 3badf73 + T0 | local: Windows 11 | `pixi run e2e-gestion` | 132 | 132 | 0 | 0 | log local temporal (no versionado) | verde; línea base de la rama E31; local, contexto (no es gate) |
+| 2026-12-23 | f94e92b + T8 sin commit | local: Windows 11 | `pixi run e2e-gestion` | 167 | 143 | 24 | 0 | log local temporal (no versionado) | código/prueba: defectos de E31 (corregidos en a2e314a) y 5 esperadas por las reglas nuevas |
+| 2026-12-23 | f94e92b + T8 sin commit | local: Windows 11 | `pixi run npx playwright test -c playwright.gestion.config.ts e2e-gestion/ingreso-inicio.spec.ts` | 35 | 30 | 5 | 0 | log local temporal (no versionado) | código: CLS por intercambio de fuente |
+| 2026-12-23 | f94e92b + T8 sin commit | local: Windows 11 | `pixi run npx playwright test -c playwright.gestion.config.ts e2e-gestion/ingreso-inicio.spec.ts` | 35 | 35 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-23 | f94e92b + T8 sin commit | local: Windows 11 | `pixi run e2e-gestion` | 167 | 161 | 6 | 0 | log local temporal (no versionado) | prueba fuera de la §7 (5) y diseño pendiente (1); ver INFORME_ENCARGO31 |
+| 2026-12-23 | a2e314a | local: Windows 11 | `pixi run e2e` | 9 | 2 | 0 | 7 | log local temporal (no versionado) | verde, 7 omitidas; local, contexto (no es gate) |
+| 2026-12-23 | a2e314a | local: Windows 11 | `pixi run e2e-visor` | 461 | 461 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-23 | 4705256 | local: Windows 11 | `pixi run e2e-gestion` | 167 | 161 | 6 | 0 | log local temporal (no versionado) | las mismas 6; ver INFORME_ENCARGO31 |
 
 Notas del registro:
 - «Omitidas» = 0 porque el reporte de Playwright de cada job no muestra línea de omitidas; «Total» = pasadas + fallidas [H, derivado del log].
