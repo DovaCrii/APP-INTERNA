@@ -2,7 +2,7 @@
 
 Ficha: `docs/ux/FICHA_E30_DELTA.md` (T0 a T12). Ejecutor: `claude-sonnet-5-6`. Rama local `encargo-30-seguimiento-ui`, desde `encargo-31-ingreso-inicio` con `api-404-no-miembro` fusionada (3b5a40f, sin conflictos). Sin push, PR ni fusión a `main`.
 
-**Estado: implementado, con las correcciones de diseño de Opus, y en verde en local. Sin medida de CI. Falta que Opus revise las capturas nuevas.**
+**Estado: implementado, con las correcciones de diseño de Opus, y en verde en local. Sin medida de CI. Opus las revisó: apto con observaciones, corregidas en R1 a R9 (no piden otra ronda de Opus).**
 
 ## 1. Commits
 | Tarea | Commit |
@@ -28,19 +28,20 @@ Ficha: `docs/ux/FICHA_E30_DELTA.md` (T0 a T12). Ejecutor: `claude-sonnet-5-6`. R
 | Textos §3.3 | dde979a |
 | Tablas a 360 y capturas de estados | 39efe46 |
 | Observaciones de la segunda revisión | 96ec983 |
+| R1 a R9 (segunda revisión de Opus) y pruebas | 581447e, 922d0fb |
 
 ## 2. Qué hay
 - Bajo `/proyectos/<codigo>/seguimiento/`: incidencias (lista, detalle, creación), bandeja, avance y actividad. Solo internos; el Mandante y el no miembro reciben 404.
 - Las pantallas funcionan sin JavaScript. El único JavaScript nuevo evita el doble envío.
 - `sembrar_seguimiento_fx`: 8 incidencias, cortes de avance al 11 y 18-12 y una versión de diseño 2 FIXTURE que cambia `spec_ref` de `FX-L1-S05` (la QA la aceptó).
 
-## 3. Verificación (local, Windows 11, sobre 96ec983; no es medida de CI)
+## 3. Verificación (local, Windows 11, sobre 922d0fb; no es medida de CI)
 | Comando | Resultado | Observación |
 |---|---|---|
 | `pixi run lint` | verde | |
-| `pixi run test` | 2058 pytest pasan, 11 omitidas, 2 deseleccionadas; 809 Vitest | base de la rama: 1925 y 809 |
-| `pixi run e2e` | 2 pasan, 7 omitidas | |
-| `pixi run e2e-gestion` | 227 pasan | base de la rama: 173; incluye las capturas de Topografía con la marca de sección nueva |
+| `pixi run test` | 2064 pytest pasan, 11 omitidas, 2 deseleccionadas; 809 Vitest | base de la rama: 1925 y 809 |
+| `pixi run e2e` | 2 pasan, 7 omitidas | sobre 96ec983 |
+| `pixi run e2e-gestion` | 230 pasan, sobre 581447e | base de la rama: 173; incluye las capturas de Topografía con la marca de sección nueva |
 | `pixi run e2e-visor` | 461 pasan | sobre 6ea7726; las correcciones no tocan el visor |
 | `pixi run build-visor` | verde | sobre 6ea7726 |
 | `makemigrations --check --dry-run` | sin cambios | |
@@ -64,9 +65,10 @@ Efecto en coordenadas, unidades y precisión: ninguno. Las pantallas no muestran
 
 ## 6. Abierto
 - Para otra ficha: guarda de entorno en `sembrar_seguimiento_fx` y `sembrar_topo_fx`; byte NUL en la API con prueba en PostgreSQL; prueba con contraste alto real de Windows (NV: solo emulado).
-- A 360 px, en la celda angosta se lee «Vence: Vence hoy» (rótulo repetido): sin definición de diseño.
+- En el detalle de la incidencia el término «Vence» va seguido de «Vence hoy» o «Vencida hace…»: R2 solo pedía las tablas; el rótulo del detalle es decisión de diseño.
+- La tabla de la curva desplegada a 360 px no tiene captura (NV).
 - Entre 640 y 1167 px las tablas pueden desplazarse dentro de su región (aceptado en la corrección).
 - Publicar (push, PR, fusión) requiere decisión del usuario.
 
 ## 7. Límites
-No demuestra avance verificado en terreno, cumplimiento de WCAG, desempeño en proyectos grandes ni ausencia de regresiones. La segunda revisión rutinaria (`reviewer`) dio «apto con observaciones» sobre 39efe46; sus siete puntos se corrigieron en 96ec983 y en este informe, sin una tercera revisión.
+No demuestra avance verificado en terreno, cumplimiento de WCAG, desempeño en proyectos grandes ni ausencia de regresiones. La tercera revisión rutinaria (`reviewer`, sobre 581447e) dio «apto con observaciones»: las pruebas que faltaban se agregaron en 922d0fb y el rótulo del detalle queda en el §6.
