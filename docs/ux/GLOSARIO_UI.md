@@ -232,7 +232,7 @@ Los textos de estado, tipo, prioridad e historial salen de `server/seguimiento/p
 | Más adelante | Tramo de la bandeja: más de 7 días | Futuras |
 | Sin fecha | Tramo de la bandeja: sin vencimiento | Sin plazo |
 | Lecturas | Cifras globales del avance | KPI |
-| Corte de avance | Resultado de avance emitido a una fecha; siempre con «de avance» | Corte (es la caja de sección del visor) |
+| Corte de avance | Resultado de avance emitido a una fecha; siempre con «de avance» | Cierre semanal |
 | Vista previa | Cálculo a una fecha sin emitir: puede cambiar | Borrador |
 | Curva de avance | Programado, declarado y verificado por corte de avance | Curva S |
 | Tareas | Tareas del cronograma con sus fechas y avance | Actividades |

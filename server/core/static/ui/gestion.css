@@ -1732,6 +1732,9 @@ tbody tr.sel > .col-id {
   .solo-angosto {
     display: none;
   }
+  .seg-lateral > .solo-angosto + * {
+    margin-block-start: 0;
+  }
 }
 @media (max-width: 72.99rem) {
   .seg-lateral--vacio,

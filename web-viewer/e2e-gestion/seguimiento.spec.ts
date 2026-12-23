@@ -149,3 +149,57 @@ test("avance: los tres estados de tramo se distinguen por forma con colores forz
   await page.addStyleTag({ content: ".seg-segmento { border: 1px solid CanvasText !important; background: transparent !important; forced-color-adjust: none !important; }" });
   expect(new Set(await formas()).size).toBe(1);
 });
+
+/** Crear (coordinador), iniciar y resolver (responsable) y cerrar otra persona (revisor). */
+async function recorrido(page: Page, titulo: string) {
+  await abrir(page, "fx-coordinador", `${SEG}/incidencias/`);
+  await page.getByRole("link", { name: "Nueva incidencia" }).click();
+  await page.getByLabel("Elemento").fill("FX-L1-S04");
+  await page.getByLabel("Tipo").selectOption("DEFECTO");
+  await page.getByLabel("Título").fill(titulo);
+  await page.getByLabel("Prioridad").selectOption("MEDIA");
+  await page.getByLabel("Responsable").selectOption({ label: "fx-modelador" });
+  await page.getByRole("button", { name: "Crear incidencia" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "creada." })).toBeVisible();
+  const ruta = new URL(page.url()).pathname;
+
+  await abrir(page, "fx-modelador", ruta);
+  await page.getByRole("button", { name: "Iniciar" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "iniciada." })).toBeVisible();
+  await page.locator("summary", { hasText: "Resolver" }).click();
+  await page.getByLabel("Resolución").fill("Resuelta en el recorrido FIXTURE.");
+  await page.getByRole("button", { name: "Resolver" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "resuelta." })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Verificar y cerrar" })).toBeDisabled();
+
+  await abrir(page, "fx-revisor", ruta);
+  await page.getByRole("button", { name: "Verificar y cerrar" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "verificada y cerrada." })).toBeVisible();
+  await expect(page.locator(".seg-detalle").first()).toContainText("Cerrada (verificada)");
+}
+
+test("recorrido completo con JavaScript", async ({ page }) => {
+  await recorrido(page, "Recorrido FIXTURE con JS");
+});
+
+test("recorrido completo sin JavaScript", async ({ browser }) => {
+  const ctx = await browser.newContext({ javaScriptEnabled: false, baseURL: BASE });
+  await recorrido(await ctx.newPage(), "Recorrido FIXTURE sin JS");
+  await ctx.close();
+});
+
+for (const [nombre, usuario, ruta] of [
+  ["incidencias", "fx-coordinador", `${SEG}/incidencias/1/`],
+  ["avance", "fx-coordinador", `${SEG}/avance/?ver=2026-12-18&elemento=FX-L1-S01`],
+] as const) {
+  test(`${nombre}: capturas con colores forzados, sin desborde`, async ({ page }) => {
+    await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+    for (const ancho of [360, 1280]) {
+      await page.setViewportSize({ width: ancho, height: 800 });
+      await abrir(page, usuario, ruta);
+      const d = await desborde(page);
+      expect(d.scrollWidth).toBeLessThanOrEqual(d.innerWidth);
+      await page.screenshot({ path: `${CARPETA}/${ancho}x800-forzados-${nombre}.png`, fullPage: true });
+    }
+  });
+}
