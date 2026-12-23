@@ -223,7 +223,14 @@ for (const [nombre, usuario, ruta] of [
     await abrir(page, usuario, ruta);
     for (const ancho of [360, 1280]) {
       await page.setViewportSize({ width: ancho, height: 800 });
-      expect(await page.locator(".tabla-region:visible").count()).toBeGreaterThan(ancho === 360 && nombre === "lista con detalle" ? -1 : 0);
+      if (ancho === 360 && nombre === "lista con detalle") {
+        // a este ancho la lista no se muestra: se comprueba el detalle
+        await expect(page.locator(".seg-cuerpo--detalle > .seg-principal")).toBeHidden();
+        const d = await desborde(page);
+        expect(d.scrollWidth).toBeLessThanOrEqual(d.innerWidth);
+        continue;
+      }
+      expect(await page.locator(".tabla-region:visible").count()).toBeGreaterThan(0);
       expect(await tablasCortadas(page), `${ancho} px`).toEqual([]);
     }
   });

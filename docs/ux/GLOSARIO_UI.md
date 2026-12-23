@@ -249,7 +249,7 @@ Los textos de estado, tipo, prioridad e historial salen de `server/seguimiento/p
 | Texto que no se guardó | Lo escrito cuando otra persona cambió la incidencia antes | Borrador |
 | Responsable: antes …, ahora … | Nota de una reasignación, con nombres y fechas | De … a … |
 | Cerrar detalle | Vuelve a la lista sin incidencia elegida | Ocultar |
-| Volver a la lista | Enlace del detalle en pantallas angostas | Atrás |
+| Volver a la lista | Enlace de Nueva incidencia a la lista | Atrás |
 | Filtrar | Aplica los filtros de la lista | Buscar |
 | Quitar filtros | Vuelve a la lista completa | Limpiar |
 | Abierta | Estado de una incidencia sin iniciar | Nueva |

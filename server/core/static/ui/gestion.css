@@ -754,7 +754,8 @@ button:disabled:hover {
   inline-size: 3px;
   background: var(--gestion-acento);
 }
-.barra-lateral [aria-current="page"]:focus-visible::before {
+.barra-lateral [aria-current="page"]:focus-visible::before,
+.barra-lateral .ramo:focus-visible::before {
   inset-block: 2px;
   inset-inline-start: 2px; /* la barra de acento no tapa el anillo */
 }
@@ -2339,6 +2340,11 @@ main.ingreso {
   .seg-tramo[aria-current="true"] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
+  }
+  /* el foco de teclado se distingue de la selección */
+  .seg-tramo[aria-current="true"]:focus-visible {
+    outline: 4px double Highlight;
+    outline-offset: 0;
   }
   .barra-lateral .ramo::before {
     background: Highlight;

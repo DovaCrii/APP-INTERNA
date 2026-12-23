@@ -47,7 +47,7 @@
       <div class="panel-cuerpo">
         {% if comparacion.distinto_diseno %}<p class="aviso seg-aviso">{% icono "alert-triangle" %}<span>Las dos lecturas usan distinta versión de diseño (v{{ comparacion.disenos.0 }} y v{{ comparacion.disenos.1 }}).</span></p>{% endif %}
         {% if comparacion.distinto_cronograma %}<p class="aviso seg-aviso">{% icono "alert-triangle" %}<span>Las dos lecturas usan distinto cronograma.</span></p>{% endif %}
-        {% if comparacion and not comparacion.global_comparable %}<p class="aviso">Diferencia total no comparable: las tareas evaluadas o sus pesos no son los mismos en ambas lecturas.{% if no_comparables %} Difieren: {{ no_comparables|join:", " }}.{% endif %}</p>{% endif %}
+        {% if comparacion and not comparacion.global_comparable and lecturas %}<p class="aviso">Diferencia total no comparable: las tareas evaluadas o sus pesos no son los mismos en ambas lecturas.{% if no_comparables %} Difieren: {{ no_comparables|join:", " }}.{% endif %}</p>{% endif %}
         {% if lecturas %}
         <dl class="seg-lecturas">
           {% for l in lecturas %}<div><dt>{{ l.titulo }}</dt><dd class="mono">{{ l.valor }}</dd>{% if l.delta %}<dd class="muted">{{ l.delta }}<br>desde el <span class="sin-corte">{{ l.desde }}</span></dd>{% elif l.no_comparable %}<dd class="muted">no comparable<br>con el <span class="sin-corte">{{ l.desde }}</span></dd>{% endif %}</div>{% endfor %}

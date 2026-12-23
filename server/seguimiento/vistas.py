@@ -674,7 +674,7 @@ def _lecturas(res: dict, comp: dict | None, base: str) -> list[dict]:
         }
         if comp and comp["global"][campo] is not None:
             lectura.update(delta=_alza(comp["global"][campo]), desde=_dmy(base))
-        elif comp and not comp["global_comparable"]:
+        elif comp and (not comp["global_comparable"] or g[campo] is not None):
             lectura.update(no_comparable=True, desde=_dmy(base))
         filas.append(lectura)
     return filas

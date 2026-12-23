@@ -244,3 +244,17 @@ def test_aviso_de_versiones_distintas_dice_lecturas_y_cuales(sembrado, monkeypat
     assert "Las dos lecturas usan distinta versión de diseño (v7 y v1)." in html
     assert "Las dos lecturas usan distinto cronograma." in html
     assert "estado--correcto" in html and "Los dos cortes" not in html
+
+
+def test_lo_que_falta_en_una_sola_lectura_se_dice_no_comparable():
+    from seguimiento.vistas import _lecturas
+
+    g = {"programado_pct": 10.0, "real_declarado_pct": 5.0, "real_verificado_pct": 1.0}
+    res = {"global": {**g, "desviacion_pct": -5.0}}
+    comp = {
+        "global": {"programado_pct": None, "real_declarado_pct": 1.0,
+                   "real_verificado_pct": 0.0, "desviacion_pct": None},
+        "global_comparable": True,
+    }  # fmt: skip
+    filas = _lecturas(res, comp, "2026-12-11")
+    assert [f["no_comparable"] for f in filas] == [True, False, False, True]
