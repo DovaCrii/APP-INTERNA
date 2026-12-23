@@ -2,12 +2,12 @@
 {% load static %}
 {% block titulo %}Ingresar · Plataforma J.E.J.{% endblock %}
 {% block contenido %}
-<div class="ingreso">
+<main id="contenido" class="ingreso">
   <div class="ingreso__lamina{% if animar %} escena--animada{% endif %}">
     {% include "core/_escena_ingreso.html" %}
     <p class="ingreso__rotulo">Nube, malla y trazado. Dibujo decorativo, sin escala ni datos de proyecto.</p>
   </div>
-  <main id="contenido" class="ingreso__lado">
+  <div class="ingreso__lado">
     <section class="ingreso__caja" aria-labelledby="h-ingresar">
       <header class="ingreso__marca">
         <img src="{% static 'ui/marca/LD_icono_oscuro.svg' %}" alt="" width="36" height="36">
@@ -40,6 +40,6 @@
         <p>Tras {{ max_fallos }} intentos fallidos el ingreso se bloquea {{ minutos_bloqueo }} minutos. Las cuentas las crea y restablece un administrador; no hay registro abierto.</p>
       </footer>
     </section>
-  </main>
-</div>
+  </div>
+</main>
 {% endblock %}

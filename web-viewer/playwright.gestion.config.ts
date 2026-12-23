@@ -1,4 +1,8 @@
+import { randomBytes } from "node:crypto";
 import { defineConfig } from "@playwright/test";
+
+// Clave al azar por corrida para las cuentas FIXTURE con ingreso real (encargo 31): la heredan el servidor y los workers.
+process.env.JEJ_FX_CLAVE ??= randomBytes(18).toString("base64url");
 
 // E2E de las pantallas de gestión (Django, ADR 0035). Servidor FIXTURE propio (tarea pixi `dev-fx`: base nueva, migrar, sembrar y servir con
 // config.settings.e2e). Se usa el Chrome ya instalado. Una sola corrida a la vez (workers 1); las capturas van a capturas/gestion/ (no se versionan).

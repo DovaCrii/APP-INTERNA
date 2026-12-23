@@ -20,8 +20,8 @@
   {% if not proyectos %}
     {% include "core/_vacio.html" with titulo="Su cuenta no tiene proyectos asignados." motivo="Pida acceso al coordinador del proyecto." %}
   {% else %}
-  <section class="seccion" aria-labelledby="h-proyectos">
-    <header><h2 id="h-proyectos">Proyectos</h2></header>
+  <section class="seccion">
+    <header><h2>Proyectos</h2></header>
     <div class="tabla-region" role="region" tabindex="0" aria-label="Proyectos">
       <table>
         <caption class="solo-lectores">Proyectos</caption>
@@ -42,8 +42,8 @@
 
   {% if ve_topografia %}
   {% if recientes %}
-  <section class="seccion" aria-labelledby="h-recientes">
-    <header><h2 id="h-recientes">Levantamientos registrados recientemente</h2></header>
+  <section class="seccion">
+    <header><h2>Levantamientos registrados recientemente</h2></header>
     {% include "portal/_levantamientos.html" with filas=recientes etiqueta="Levantamientos registrados recientemente" con_proyecto=True %}
   </section>
 

@@ -4,6 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block titulo %}Plataforma J.E.J.{% endblock %}</title>
+  {# fuentes pedidas antes de pintar: sin esto el intercambio de fuente mueve la cabecera y las tablas (CLS) #}
+  <link rel="preload" as="font" type="font/woff2" href="{% static 'ui/fonts/ibm-plex-sans-latin-400-normal.woff2' %}" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="{% static 'ui/fonts/ibm-plex-sans-latin-500-normal.woff2' %}" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="{% static 'ui/fonts/ibm-plex-sans-latin-600-normal.woff2' %}" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="{% static 'ui/fonts/ibm-plex-mono-latin-400-normal.woff2' %}" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="{% static 'ui/fonts/ibm-plex-mono-latin-500-normal.woff2' %}" crossorigin>
   <link rel="stylesheet" href="{% static 'ui/tokens.css' %}">
   <link rel="stylesheet" href="{% static 'ui/gestion.css' %}">
   <script src="{% static 'ui/gestion.js' %}"></script>

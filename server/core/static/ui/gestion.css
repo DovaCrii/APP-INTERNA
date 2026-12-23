@@ -294,6 +294,9 @@ main {
   color: var(--on-header-muted);
   font-weight: 400;
 }
+.migas a {
+  color: inherit;
+}
 .migas [aria-current="page"] {
   color: var(--on-header);
   font-weight: 500;
@@ -611,12 +614,6 @@ button:disabled:hover {
 .barra-lateral__plegar .al-desplegar {
   display: none;
 }
-@media (pointer: coarse) {
-  .barra-lateral a,
-  .barra-lateral button {
-    min-block-size: 2.75rem;
-  }
-}
 /* plegada (72 px): solo si hay secciones con enlace; el rótulo sigue visible bajo cada ícono (12 px, única excepción) */
 @media (min-width: 60rem) {
   :root[data-menu="plegado"] .barra-lateral:has(.barra-lateral__secciones) {
@@ -723,6 +720,12 @@ button:disabled:hover {
 }
 .barra-lateral__filas li + li {
   margin-block-start: var(--esp-1);
+}
+@media (pointer: coarse) {
+  .barra-lateral a,
+  .barra-lateral button {
+    min-block-size: 2.75rem;
+  }
 }
 .barra-lateral a:hover {
   background: var(--divisor);
@@ -1463,8 +1466,11 @@ th .mono {
 }
 
 /* ---- ingreso (encargo 31, B1 de D2): escena decorativa a la izquierda y columna de 528 px; sin cabecera ni barra ---- */
-.ingreso {
+main.ingreso {
   flex: 1 1 auto;
+  max-inline-size: none;
+  margin: 0;
+  padding: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 33rem;
   min-block-size: 100vh;
@@ -1492,8 +1498,6 @@ th .mono {
 .ingreso__lado {
   display: grid;
   place-items: center;
-  max-inline-size: none;
-  margin: 0;
   padding: var(--esp-5);
   background: var(--surface-3);
   border-inline-start: 1px solid var(--border-panel);
@@ -1553,6 +1557,9 @@ th .mono {
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radio-2);
+}
+.campo__clave button[hidden] {
+  display: none;
 }
 .campo__error {
   margin-block-start: var(--esp-2);
@@ -1677,7 +1684,7 @@ th .mono {
   }
 }
 @media (max-width: 63.99rem) {
-  .ingreso {
+  main.ingreso {
     grid-template-columns: minmax(0, 1fr);
   }
   .ingreso__lamina {
