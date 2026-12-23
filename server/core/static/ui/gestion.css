@@ -1552,7 +1552,26 @@ tbody tr.sel > .col-id {
   gap: var(--esp-2);
 }
 .seg-formulario {
-  max-inline-size: 40rem;
+  max-inline-size: 48rem;
+}
+@media (min-width: 40rem) {
+  .seg-formulario > form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--esp-3) var(--esp-4);
+  }
+  .seg-formulario > form > * {
+    margin-block-start: 0;
+    align-self: start;
+  }
+  .seg-formulario > form > .aviso,
+  .seg-formulario > form > .seg-ancha,
+  .seg-formulario > form > button {
+    grid-column: 1 / -1;
+  }
+  .seg-formulario > form > button {
+    justify-self: start;
+  }
 }
 .seg-campo input,
 .seg-campo select {
