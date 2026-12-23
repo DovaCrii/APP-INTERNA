@@ -42,11 +42,11 @@
     <section class="seccion seccion--panel" aria-labelledby="h-lecturas">
       <header>
         <h2 id="h-lecturas">Lecturas</h2>
-        <span class="conteo">{% if previa %}{% icono "alert-triangle" %} Sin emitir: puede cambiar{% else %}{% icono "circle-check" %} Emitido: no se recalcula · cronograma v{{ corte.cronograma.version }}, diseño v{{ corte.design_version.numero }}{% endif %}</span>
+        <span class="conteo">{% if previa %}<span class="estado estado--linea estado--advertencia">{% icono "alert-triangle" %}<span class="texto">Sin emitir: puede cambiar</span></span>{% else %}<span class="estado estado--linea estado--correcto">{% icono "circle-check" %}<span class="texto">Emitido: no se recalcula</span></span> · cronograma v{{ corte.cronograma.version }}, diseño v{{ corte.design_version.numero }}{% endif %}</span>
       </header>
       <div class="panel-cuerpo">
-        {% if comparacion.distinto_diseno %}<p class="aviso">Los dos cortes de avance usan distinta versión de diseño.</p>{% endif %}
-        {% if comparacion.distinto_cronograma %}<p class="aviso">Los dos cortes de avance usan distinto cronograma.</p>{% endif %}
+        {% if comparacion.distinto_diseno %}<p class="aviso seg-aviso">{% icono "alert-triangle" %}<span>Las dos lecturas usan distinta versión de diseño (v{{ comparacion.disenos.0 }} y v{{ comparacion.disenos.1 }}).</span></p>{% endif %}
+        {% if comparacion.distinto_cronograma %}<p class="aviso seg-aviso">{% icono "alert-triangle" %}<span>Las dos lecturas usan distinto cronograma.</span></p>{% endif %}
         {% if comparacion and not comparacion.global_comparable %}<p class="aviso">Diferencia total no comparable: las tareas evaluadas o sus pesos no son los mismos en ambas lecturas.{% if no_comparables %} Difieren: {{ no_comparables|join:", " }}.{% endif %}</p>{% endif %}
         {% if lecturas %}
         <dl class="seg-lecturas">

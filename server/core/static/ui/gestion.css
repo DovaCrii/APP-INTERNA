@@ -1890,6 +1890,14 @@ form.seg-accion > * + * {
 .estado.estado--linea.seg-vencida {
   white-space: normal;
 }
+.panel-cuerpo > .aviso {
+  max-inline-size: none;
+}
+.aviso.seg-aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--esp-3);
+}
 @media (prefers-reduced-motion: no-preference) {
   .riel i {
     animation: tender 0.3s ease-out var(--d, 0s) backwards;

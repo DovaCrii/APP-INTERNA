@@ -209,5 +209,6 @@ def comparar_cortes(base: dict, actual: dict) -> dict:
         "tareas": tareas,
         "tramos": tramos,
         "distinto_diseno": ent_a.get("design_version_numero") != ent_b.get("design_version_numero"),
+        "disenos": (ent_a.get("design_version_numero"), ent_b.get("design_version_numero")),
         "distinto_cronograma": ent_a.get("cronograma_sha256") != ent_b.get("cronograma_sha256"),
     }

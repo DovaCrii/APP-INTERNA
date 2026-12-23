@@ -223,3 +223,24 @@ def test_el_signo_mas_solo_en_diferencias_positivas():
     assert _alza(36.3636) == "+36,4 pp"
     assert not _alza(0.0).startswith("+") and not _alza(-2.0).startswith("+")
     assert not _alza(0.04).startswith("+")
+
+
+def test_aviso_de_versiones_distintas_dice_lecturas_y_cuales(sembrado, monkeypatch):
+    from seguimiento import vistas
+
+    original = vistas._cortes
+
+    def alterados(project, linea):
+        cortes = original(project, linea)
+        r = cortes[0].resultado
+        cortes[0].resultado = {
+            **r,
+            "entradas": {**r["entradas"], "design_version_numero": 7, "cronograma_sha256": "x"},
+        }
+        return cortes
+
+    monkeypatch.setattr(vistas, "_cortes", alterados)
+    html = _cliente().get(_url(consulta="?ver=2026-12-18&base=2026-12-11")).content.decode()
+    assert "Las dos lecturas usan distinta versión de diseño (v7 y v1)." in html
+    assert "Las dos lecturas usan distinto cronograma." in html
+    assert "estado--correcto" in html and "Los dos cortes" not in html
