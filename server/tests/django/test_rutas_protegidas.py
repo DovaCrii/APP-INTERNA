@@ -129,7 +129,10 @@ def test_el_403_del_interno_sin_accion(mundo, settings):
     problemas = _problemas(mundo, {**TABLA, **TABLA_DE_PRUEBA})
     assert [p for p in problemas if not p.startswith("sin_proteccion")] == []
     url = reverse("solo_administracion", kwargs={"codigo": mundo["project"].codigo})
-    html = _cliente(mundo["actores"]["TOPOGRAFO"]).get(url).content.decode()
+    r = _cliente(mundo["actores"]["TOPOGRAFO"]).get(url)
+    assert r.status_code == 403 and "barra" not in r.context
+    html = r.content.decode()
+    assert "Migas de pan" not in html and "barra-lateral" not in html
     assert "Su rol no permite abrir esta sección." in html
     assert "Pida acceso al coordinador del proyecto." in html
 
