@@ -104,6 +104,18 @@ LOGIN_MAX_FALLOS = int(
 )  # decisión del usuario 2026-12-10
 LOGIN_BLOQUEO_SEGUNDOS = int(os.environ.get("JEJ_LOGIN_BLOQUEO_SEGUNDOS", "900"))  # AeroBim: 15 min
 
+# --- Sesión (encargo 31, T1). 12 h y cierre al cerrar el navegador: decisión D-E7 de
+# `docs/ux/FICHA_ENTRADA_NAVEGACION_V2.md` (ADR 0040 §8), «política aprobada (FIXTURE operativo)»; K1 = A la extiende
+# al Mandante. El vencimiento se fija al ingresar: abrir páginas no lo extiende (SESSION_SAVE_EVERY_REQUEST apagado).
+SESSION_COOKIE_AGE = int(os.environ.get("JEJ_SESION_SEGUNDOS", "43200"))
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+LOGIN_URL = "portal:ingresar"
+
+# Entorno declarado: mientras sea PRUEBA las páginas lo anuncian. Obligatorio en producción (ver `prod.py`).
+ENTORNO = os.environ.get("JEJ_ENTORNO", "PRUEBA")
+# `admin/` solo se publica con DEBUG o si se pide explícitamente (ADR 0040 §3).
+ADMIN_DJANGO = os.environ.get("JEJ_ADMIN_DJANGO") == "1"
+
 # --- Registro de documentos (Entregable -> Revision). Archivos fuera del repositorio.
 ALMACEN_DIR = Path(os.environ.get("JEJ_ALMACEN_DIR") or (LOCAL_DIR / "almacen"))
 # Tope por archivo: el de AeroBim (storage.TAMANO_MAXIMO_BYTES, 200 MiB). Política de tamaño, no valor de ingeniería.

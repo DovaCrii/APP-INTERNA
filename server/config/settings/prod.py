@@ -6,6 +6,7 @@ Variables obligatorias:
 - `JEJ_CSRF_TRUSTED_ORIGINS`: orígenes `https://…` separados por coma (puede ir vacía solo escribiendo `-`).
 - `JEJ_HSTS_SECONDS`, `JEJ_HSTS_INCLUDE_SUBDOMAINS` (0/1), `JEJ_HSTS_PRELOAD` (0/1): la duración de HSTS y el
   compromiso de subdominios/precarga son decisión de quien despliega (no se imponen aquí).
+- `JEJ_ENTORNO`: `PRUEBA` o `PRODUCCION`.
 - `JEJ_DB_ENGINE=postgresql` con `JEJ_DB_PASSWORD` y `JEJ_DB_SSLMODE` (ver `db.py`).
 - Detrás de proxy: `SECURE_PROXY_SSL_HEADER` confía en `X-Forwarded-Proto`; el proxy DEBE sobrescribir esa
   cabecera (nunca reenviar la del cliente).
@@ -48,6 +49,9 @@ def _entero_positivo(clave: str) -> int:
 
 
 SECRET_KEY = _exigir("JEJ_SECRET_KEY")
+ENTORNO = _exigir("JEJ_ENTORNO")
+if ENTORNO not in ("PRUEBA", "PRODUCCION"):
+    raise ImproperlyConfigured("JEJ_ENTORNO debe ser PRUEBA o PRODUCCION")
 DEBUG = False
 ALLOWED_HOSTS = _lista("JEJ_ALLOWED_HOSTS")
 if "*" in ALLOWED_HOSTS:

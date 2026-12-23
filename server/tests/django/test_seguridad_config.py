@@ -20,6 +20,7 @@ ENV_PROD = {
     "JEJ_HSTS_SECONDS": "3600",  # FIXTURE; el valor real lo decide quien despliega
     "JEJ_HSTS_INCLUDE_SUBDOMAINS": "1",
     "JEJ_HSTS_PRELOAD": "1",
+    "JEJ_ENTORNO": "PRODUCCION",
     "JEJ_DB_ENGINE": "postgresql",
     "JEJ_DB_NAME": "fx",
     "JEJ_DB_USER": "fx",
@@ -64,6 +65,7 @@ def _deploy(tmp_path, extra=None):
     [
         "JEJ_SECRET_KEY", "JEJ_ALLOWED_HOSTS", "JEJ_CSRF_TRUSTED_ORIGINS", "JEJ_HSTS_SECONDS",
         "JEJ_HSTS_INCLUDE_SUBDOMAINS", "JEJ_HSTS_PRELOAD", "JEJ_DB_PASSWORD", "JEJ_DB_SSLMODE",
+        "JEJ_ENTORNO",
     ],
 )  # fmt: skip
 def test_prod_sin_una_variable_obligatoria_falla_en_voz_alta(clave):
@@ -76,7 +78,7 @@ def test_prod_sin_una_variable_obligatoria_falla_en_voz_alta(clave):
     "cambio",
     [
         {"JEJ_ALLOWED_HOSTS": "*"}, {"JEJ_DB_ENGINE": "sqlite"}, {"JEJ_HSTS_PRELOAD": "si"},
-        {"JEJ_DB_SSLMODE": "prefer"},
+        {"JEJ_DB_SSLMODE": "prefer"}, {"JEJ_ENTORNO": "DEMO"},
     ],
 )  # fmt: skip
 def test_prod_con_valores_inseguros_falla(cambio):
