@@ -643,7 +643,7 @@ button:disabled:hover {
     line-height: 1rem;
     text-align: center;
   }
-  :root[data-menu="plegado"] .barra-lateral:has(.barra-lateral__secciones) .barra-lateral__cerrar {
+  :root[data-menu="plegado"] .barra-lateral:has(.barra-lateral__secciones) button.barra-lateral__cerrar {
     display: none;
   }
 }
