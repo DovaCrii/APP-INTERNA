@@ -8,12 +8,12 @@
   <div class="panel-cuerpo">
     <h3>Estado en cada corte de avance</h3>
     {% if historia.cortes %}
-    <dl>{% for c in historia.cortes %}<dt class="mono">{{ c.fecha }}</dt><dd>{{ c.estado }}{% if c.previa %} (vista previa){% endif %}</dd>{% endfor %}</dl>
+    <dl>{% for c in historia.cortes %}<dt class="mono sin-corte">{{ c.fecha }}</dt><dd>{{ c.estado }}{% if c.previa %} (vista previa){% endif %}</dd>{% endfor %}</dl>
     {% else %}<p class="muted">Sin cortes de avance.</p>{% endif %}
     {% if declaraciones %}
     <h3>Por verificar</h3>
     {% for d in declaraciones %}
-    <p>Declarado el {{ d.fecha }} por {{ d.quien }}.</p>
+    <p>Declarado el <span class="sin-corte">{{ d.fecha }}</span> por {{ d.quien }}.</p>
     {% if d.permitida %}
     <form class="seg-accion" method="post">
       {% csrf_token %}
@@ -32,7 +32,7 @@
     {% if historia.eventos %}
     <div class="seg-historia" role="region" aria-label="Registros de la historia" tabindex="0">
     <ol class="seg-hechos">
-      {% for e in historia.eventos %}<li>{% if e.numero %}<a href="{% url 'seg:incidencia' project.codigo e.numero %}">{{ e.texto }}</a>{% else %}{{ e.texto }}{% endif %}<br><span class="muted">{{ e.hecho|date:'d-m-Y' }} · {{ e.quien }}{% if e.hecho != e.registro_fecha %} · registrado el {{ e.registro_fecha|date:'d-m-Y' }}{% endif %}</span></li>{% endfor %}
+      {% for e in historia.eventos %}<li>{% if e.numero %}<a href="{% url 'seg:incidencia' project.codigo e.numero %}">{{ e.texto }}</a>{% else %}{{ e.texto }}{% endif %}<br><span class="muted"><span class="sin-corte">{{ e.hecho|date:'d-m-Y' }}</span> · {{ e.quien }}{% if e.hecho != e.registro_fecha %} · registrado el <span class="sin-corte">{{ e.registro_fecha|date:'d-m-Y' }}</span>{% endif %}</span></li>{% endfor %}
     </ol>
     </div>
     {% else %}<p class="muted">Sin registros.</p>{% endif %}

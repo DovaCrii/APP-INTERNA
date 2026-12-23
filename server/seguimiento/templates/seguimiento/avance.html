@@ -50,7 +50,7 @@
         {% if comparacion and not comparacion.global_comparable %}<p class="aviso">Diferencia total no comparable: las tareas evaluadas o sus pesos no son los mismos en ambas lecturas.{% if no_comparables %} Difieren: {{ no_comparables|join:", " }}.{% endif %}</p>{% endif %}
         {% if lecturas %}
         <dl class="seg-lecturas">
-          {% for l in lecturas %}<div><dt>{{ l.titulo }}</dt><dd class="mono">{{ l.valor }}</dd>{% if l.nota %}<dd class="muted">{{ l.nota }}</dd>{% endif %}</div>{% endfor %}
+          {% for l in lecturas %}<div><dt>{{ l.titulo }}</dt><dd class="mono">{{ l.valor }}</dd>{% if l.delta %}<dd class="muted">{{ l.delta }}<br>desde el <span class="sin-corte">{{ l.desde }}</span></dd>{% elif l.no_comparable %}<dd class="muted">no comparable<br>con el <span class="sin-corte">{{ l.desde }}</span></dd>{% endif %}</div>{% endfor %}
         </dl>
         {% else %}<p>Total no evaluado: ninguna tarea se pudo evaluar.</p>{% endif %}
         {% if res.estado == "PARCIAL" %}<p class="aviso">Lectura parcial: {{ evaluadas }} de {{ res.tareas|length }} tareas evaluadas. El total no incluye las demás.</p>{% endif %}

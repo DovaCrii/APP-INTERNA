@@ -46,7 +46,7 @@ def test_las_cifras_son_las_del_corte_guardado(sembrado):
     for texto in ("36,4 %", "27,3 %", "9,1 %", "−9,1 pp"):
         assert texto in html, texto
     assert "Emitido: no se recalcula" in html and r.context["base"] == "2026-12-11"
-    assert "desde el 11-12-2026" in html
+    assert 'desde el <span class="sin-corte">11-12-2026</span>' in html
 
 
 def test_la_vista_previa_dice_que_puede_cambiar_y_no_crea_filas(sembrado):
@@ -172,7 +172,10 @@ def _ver_con(monkeypatch, cambia_base: bool, cambiar) -> str:
 )
 def test_total_no_comparable_en_pantalla(sembrado, monkeypatch, cambia_base, cambiar):
     html = _ver_con(monkeypatch, cambia_base, cambiar)
-    assert "desde el" not in html and "no comparable con el 11-12-2026" in html
+    assert (
+        "desde el" not in html
+        and 'no comparable<br>con el <span class="sin-corte">11-12-2026</span>' in html
+    )
     assert "Diferencia total no comparable" in html
     assert "pendiente entre ellos no representa solo avance" in html
 
@@ -191,7 +194,11 @@ def test_control_con_los_cortes_sembrados_sigue_la_diferencia(sembrado):
     cliente.force_login(User.objects.get(username="fx-coordinador"))
     url = reverse("seg:avance", kwargs={"codigo": "FX-P1"})
     html = cliente.get(url + "?ver=2026-12-18&base=2026-12-11").content.decode()
-    assert "36,4 pp" in html and "no comparable" not in html and "seg-segmento--3" not in html
+    assert (
+        "+36,4 pp<br>desde el" in html
+        and "no comparable" not in html
+        and "seg-segmento--3" not in html
+    )
 
 
 def test_curva_angosta_cabe_y_conserva_el_ultimo_corte():
@@ -208,3 +215,11 @@ def test_curva_angosta_cabe_y_conserva_el_ultimo_corte():
     assert ">18-12</text>" in angosta
     cerca = [dict(puntos[0]), {**puntos[1], "fecha": "2026-12-24"}, puntos[2]]
     assert ">24-12</text>" not in curva.curva_svg(cerca, ancho=curva.ANCHO_ANGOSTO)
+
+
+def test_el_signo_mas_solo_en_diferencias_positivas():
+    from seguimiento.vistas import _alza
+
+    assert _alza(36.3636) == "+36,4 pp"
+    assert not _alza(0.0).startswith("+") and not _alza(-2.0).startswith("+")
+    assert not _alza(0.04).startswith("+")

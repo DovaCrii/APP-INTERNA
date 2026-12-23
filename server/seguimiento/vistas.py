@@ -644,6 +644,11 @@ def _pendientes_por_elemento(project, linea) -> dict:
     return Counter(qs)
 
 
+def _alza(v: float) -> str:
+    """Diferencia entre lecturas: con signo + solo si es positiva."""
+    return f"+{_pp(v)}" if round(v, 1) > 0 else _pp(v)
+
+
 def _lecturas(res: dict, comp: dict | None, base: str) -> list[dict]:
     g = res.get("global")
     if not g:
@@ -660,12 +665,18 @@ def _lecturas(res: dict, comp: dict | None, base: str) -> list[dict]:
         desviacion = campo == "desviacion_pct"
         sin = sin_metodo if not metodo and (desviacion or campo == "programado_pct") else "sin dato"
         valor = (_pp if desviacion else _pct)(g[campo], sin)
-        nota = ""
+        lectura = {
+            "titulo": titulo,
+            "valor": valor,
+            "delta": "",
+            "no_comparable": False,
+            "desde": "",
+        }
         if comp and comp["global"][campo] is not None:
-            nota = f"{_pp(comp['global'][campo])} desde el {_dmy(base)}"
+            lectura.update(delta=_alza(comp["global"][campo]), desde=_dmy(base))
         elif comp and not comp["global_comparable"]:
-            nota = f"no comparable con el {_dmy(base)}"
-        filas.append({"titulo": titulo, "valor": valor, "nota": nota})
+            lectura.update(no_comparable=True, desde=_dmy(base))
+        filas.append(lectura)
     return filas
 
 
