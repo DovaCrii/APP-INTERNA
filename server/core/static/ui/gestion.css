@@ -1653,11 +1653,15 @@ tbody tr.sel > .col-id {
   padding: var(--esp-2);
   color: var(--text);
   text-decoration: none;
+  border: 1px solid transparent;
   border-radius: var(--radio-2);
   font-size: var(--fs-12);
 }
-.seg-tramo:hover,
+.seg-tramo:hover {
+  background: var(--hover-bg);
+}
 .seg-tramo[aria-current="true"] {
+  border-color: var(--primary);
   background: var(--sel-bg);
 }
 .seg-segmento {
