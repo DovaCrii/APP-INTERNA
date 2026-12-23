@@ -1477,6 +1477,8 @@ textarea {
 }
 input[type="date"] {
   min-block-size: var(--control-h);
+  block-size: var(--control-h);
+  padding-block: 0;
 }
 .col-titulo {
   min-inline-size: var(--w-celda);
@@ -1897,6 +1899,9 @@ form.seg-accion > * + * {
   display: flex;
   align-items: flex-start;
   gap: var(--esp-3);
+}
+.seg-barra-lectura select {
+  min-inline-size: 9rem;
 }
 @media (prefers-reduced-motion: no-preference) {
   .riel i {
