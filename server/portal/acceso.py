@@ -11,6 +11,7 @@ from functools import wraps
 
 from accounts import roles
 from accounts.acceso import rol_de
+from django.conf import settings
 from django.contrib.auth.views import redirect_to_login
 from django.http import Http404, HttpResponse
 from django.shortcuts import render
@@ -75,6 +76,11 @@ def vista_proyecto(accion: str | None = None):
         return con_sesion(envoltura)
 
     return decorador
+
+
+def entorno(request) -> dict:
+    """Procesador de contexto: mientras el entorno no sea PRODUCCION, las páginas lo anuncian."""
+    return {"entorno_prueba": settings.ENTORNO != "PRODUCCION"}
 
 
 def sin_cache_con_sesion(get_response):

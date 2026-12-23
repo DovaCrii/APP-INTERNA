@@ -1190,6 +1190,239 @@ th .mono {
   }
 }
 
+/* ---- entorno de prueba en la cabecera (encargo 31) ---- */
+.entorno {
+  font-size: var(--fs-12);
+  color: var(--on-header-muted);
+  white-space: nowrap;
+}
+
+/* ---- ingreso (encargo 31, B1 de D2): escena decorativa a la izquierda y columna de 528 px; sin cabecera ni barra ---- */
+.ingreso {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 33rem;
+  min-block-size: 100vh;
+}
+.ingreso__lamina {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(var(--divisor) 1px, transparent 1px) 0 -1px / 48px 48px,
+    linear-gradient(90deg, var(--divisor) 1px, transparent 1px) -1px 0 / 48px 48px,
+    var(--bg);
+}
+.ingreso__rotulo {
+  position: absolute;
+  inset-inline-start: var(--esp-6);
+  inset-block-end: var(--esp-6);
+  max-inline-size: calc(100% - 3rem);
+  padding: var(--esp-2) var(--esp-4);
+  background: var(--surface);
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radio-2);
+  font-size: var(--fs-12);
+  color: var(--text-muted);
+}
+.ingreso__lado {
+  display: grid;
+  place-items: center;
+  max-inline-size: none;
+  margin: 0;
+  padding: var(--esp-5);
+  background: var(--surface-3);
+  border-inline-start: 1px solid var(--border-panel);
+}
+.ingreso__caja {
+  inline-size: min(100%, 24.5rem);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radio-2);
+  overflow: hidden;
+}
+.ingreso__marca {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-4);
+  padding: var(--esp-5) var(--esp-6);
+  background: var(--header);
+  color: var(--on-header);
+}
+.ingreso__marca strong {
+  display: block;
+  font-size: var(--fs-16);
+  font-weight: 600;
+}
+.ingreso__marca span {
+  font-size: var(--fs-12);
+  color: var(--on-header-muted);
+}
+.ingreso__formulario {
+  display: grid;
+  gap: var(--esp-5);
+  padding: var(--esp-6);
+}
+.ingreso__formulario h1 {
+  font-size: var(--fs-16);
+}
+.ingreso__error .error-pagina {
+  box-shadow: none;
+}
+.campo label {
+  display: block;
+  margin-block-end: var(--esp-2);
+  font-size: var(--fs-13);
+  font-weight: 500;
+}
+.campo__clave {
+  display: flex;
+  gap: var(--esp-2);
+}
+.campo input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 2.25rem;
+  padding: 0 var(--esp-4);
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radio-2);
+}
+.campo__error {
+  margin-block-start: var(--esp-2);
+  font-size: var(--fs-13);
+  color: var(--error-fg);
+}
+.campo__aviso {
+  font-size: var(--fs-13);
+  color: var(--aviso-fg);
+}
+.ingreso__enviar {
+  justify-content: center;
+  min-block-size: 2.375rem;
+}
+.ingreso__enviar:hover {
+  background: var(--primary);
+}
+.ingreso__pie {
+  display: grid;
+  gap: var(--esp-2);
+  padding: var(--esp-4) var(--esp-6);
+  background: var(--surface-2);
+  border-block-start: 1px solid var(--divisor);
+  font-size: var(--fs-12);
+  color: var(--text-muted);
+}
+.escena__dibujo {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.escena__dibujo .nube {
+  stroke: var(--border-strong);
+  stroke-width: 2.6;
+}
+.escena__dibujo .malla {
+  stroke: var(--border-panel);
+}
+.escena__dibujo .soporte {
+  stroke: var(--border-strong);
+  stroke-width: 2;
+}
+.escena__dibujo .tubo {
+  stroke: var(--primary);
+  stroke-width: 13;
+}
+.escena__dibujo .tubo-interior {
+  stroke: var(--surface);
+  stroke-width: 8.5;
+}
+.escena__dibujo .brida {
+  stroke: var(--primary);
+  stroke-width: 5;
+}
+.escena__dibujo .ejes {
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+.escena__dibujo .ejes-rotulo {
+  fill: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+  font-weight: 500;
+}
+/* retardos de la escena: clases, no estilos en línea */
+.d000 {
+  --d: 0s;
+}
+.d007 {
+  --d: 0.07s;
+}
+.d014 {
+  --d: 0.14s;
+}
+.d021 {
+  --d: 0.21s;
+}
+.d028 {
+  --d: 0.28s;
+}
+.d035 {
+  --d: 0.35s;
+}
+.d040 {
+  --d: 0.4s;
+}
+.d042 {
+  --d: 0.42s;
+}
+.d100 {
+  --d: 1s;
+}
+.d140 {
+  --d: 1.4s;
+}
+/* movimiento: una sola vez; el estado final es el marcado */
+@media (prefers-reduced-motion: no-preference) {
+  .escena--animada .ap {
+    animation: aparecer 0.4s ease-out var(--d, 0s) backwards;
+  }
+  .escena--animada .tz {
+    animation: trazar 0.9s cubic-bezier(0.2, 0, 0.38, 0.9) 0.8s backwards;
+  }
+}
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes trazar {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+@media (max-width: 63.99rem) {
+  .ingreso {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ingreso__lamina {
+    display: none;
+  }
+  .ingreso__lado {
+    border-inline-start: 0;
+  }
+}
+
 /* ---- movimiento reducido: nada se anima ---- */
 @media (prefers-reduced-motion: reduce) {
   *,

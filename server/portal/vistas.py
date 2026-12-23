@@ -5,6 +5,7 @@ from __future__ import annotations
 from urllib.parse import urlsplit
 
 from accounts import bloqueo
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.shortcuts import redirect, render
@@ -80,6 +81,14 @@ def ingresar(request):
     contexto["avisos"] = [str(m) for m in messages.get_messages(request)]
     if destino and not es_envio:
         contexto["avisos"].append(MSJ_CONTINUAR)
+    hay_error = bool(contexto["errores"] or contexto["error"])
+    contexto.update(
+        # la escena se anima solo al llegar por GET; tras un error aparece completa y quieta
+        animar=not es_envio,
+        enfocar=hay_error,
+        max_fallos=settings.LOGIN_MAX_FALLOS,
+        minutos_bloqueo=settings.LOGIN_BLOQUEO_SEGUNDOS // 60,
+    )
     return render(request, "portal/ingreso.html", contexto, status=estado)
 
 

@@ -187,6 +187,8 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 | Término | Uso | No usar |
 |---|---|---|
 | Navegación | Nombre accesible de la barra lateral | Sidebar |
+| Cerrar sesión | Termina la sesión (menú de usuario) | Salir, Desconectar |
+| Entorno de prueba | Aviso de que la instalación usa datos sintéticos | Demo |
 | Inicio | Página de entrada tras ingresar: proyectos y levantamientos a los que se tiene acceso | Portada, Dashboard |
 | Proyecto | Rótulo del bloque con nombre, código y rol | Faena |
 | Su rol | Antecede al rol de la persona en el proyecto | Su perfil |
