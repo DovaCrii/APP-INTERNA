@@ -9,6 +9,7 @@ from accounts.models import Membership, User
 from django.test import Client
 from jej_kernel import contratos
 from projects.models import ProjectParameters
+from seguimiento.models import AvanceElemento
 
 pytestmark = pytest.mark.django_db
 B = "/api/v1"
@@ -362,3 +363,23 @@ def test_avance_tardio_anulacion_y_corte_fuera_de_orden_por_api(
     assert _post(co, f"{P}/avance/99999/anular", {"motivo": "x"}).status_code == 404
     # el Mandante no accede a nada de esto
     assert _post(ma, f"{P}/avance", base).status_code == 403
+
+
+# --- encargo 32: una declaración que no cambia nada es 409
+def test_declarar_sin_cambio_da_409_y_no_crea_filas(P, g, proyecto, linea, dv1, monkeypatch):
+    import datetime as dt
+
+    monkeypatch.setattr("seguimiento.cronograma.hoy_santiago", lambda: dt.date(2026, 12, 31))
+    pr = g["pr"]
+    base = {"linea": linea.codigo, "jej_id": "FX-L1-S01", "completado": True, "fecha": "2026-12-15"}
+    revertir = {**base, "completado": False}
+    assert _post(pr, f"{P}/avance", revertir).status_code == 409  # nada que revertir
+    r = _post(pr, f"{P}/avance", base)
+    assert r.status_code == 201
+    assert r.json() == {"id": r.json()["id"], "jej_id": "FX-L1-S01", "completado": True}
+    repetida = _post(pr, f"{P}/avance", base)
+    assert repetida.status_code == 409 and "sin cambio" in repetida.json()["detalle"]
+    assert AvanceElemento.objects.count() == 1
+    assert _post(pr, f"{P}/avance", revertir).status_code == 201
+    # un tramo inexistente sigue siendo 422, no 409
+    assert _post(pr, f"{P}/avance", {**revertir, "jej_id": "FX-L1-S99"}).status_code == 422
