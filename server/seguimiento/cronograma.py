@@ -12,7 +12,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Max
 from django.utils import timezone
 from jej_kernel import avance, consulta_elementos, contratos
-from projects.models import ProjectParameters
+from projects.models import Project, ProjectParameters
 
 from seguimiento.models import (
     AnulacionAvance,
@@ -55,6 +55,30 @@ class DatoInvalido(ErrorDeSeguimiento):
     pass
 
 
+#: columnas de texto que el contrato `schedule-csv/1` no acota y la tabla sí (PostgreSQL daría 500)
+_TEXTOS_ACOTADOS = ("wbs", "nombre", "consulta_elementos", "fuente")
+
+
+def _largos_excedidos(tareas: list[dict]) -> list[str]:
+    """Un error por fila y campo, con la numeración del CSV que usa `leer_cronograma_csv` (1 = encabezado)."""
+    topes = {c: TareaCronograma._meta.get_field(c).max_length for c in _TEXTOS_ACOTADOS}
+    return [
+        f"fila {n}: {campo} supera los {tope} caracteres"
+        for n, t in enumerate(tareas, start=2)
+        for campo, tope in topes.items()
+        if len(t[campo]) > tope
+    ]
+
+
+def _bloquear_proyecto(project) -> None:
+    """Serializa las importaciones del proyecto: la versión es «la última + 1» (no frena a quien lo referencia)."""
+    Project.objects.select_for_update(no_key=True).get(pk=project.pk)
+
+
+def _siguiente_version(project) -> int:
+    return (Cronograma.objects.filter(project=project).aggregate(m=Max("version"))["m"] or 0) + 1
+
+
 @transaction.atomic
 def importar_cronograma(
     project, usuario, texto_csv: str, nombre_original: str, es_fixture=False
@@ -64,6 +88,8 @@ def importar_cronograma(
         tareas = avance.leer_cronograma_csv(texto_csv)
     except contratos.ContratoInvalido as e:
         raise CronogramaRechazado(e.errores) from None
+    if errores := _largos_excedidos(tareas):
+        raise CronogramaRechazado(errores)
     tope = settings.CRONOGRAMA_MAX_VINCULOS
     por_tarea: list[list[str]] = []
     total = 0
@@ -79,11 +105,11 @@ def importar_cronograma(
             )
         por_tarea.append(ids)
     sha = avance.sha256_texto(texto_csv.removeprefix("﻿"))
+    _bloquear_proyecto(project)
     if Cronograma.objects.filter(project=project, sha256=sha).exists():
         raise Duplicado("ese cronograma ya fue importado (mismo SHA-256)")
-    ult = Cronograma.objects.filter(project=project).aggregate(m=Max("version"))["m"] or 0
     cr = Cronograma.objects.create(
-        project=project, version=ult + 1, sha256=sha, nombre_original=nombre_original[:255],
+        project=project, version=_siguiente_version(project), sha256=sha, nombre_original=nombre_original[:255],
         importado_por=usuario, es_fixture=es_fixture,
     )  # fmt: skip
     for t, ids in zip(tareas, por_tarea, strict=True):

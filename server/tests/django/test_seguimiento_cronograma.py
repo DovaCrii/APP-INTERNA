@@ -319,3 +319,53 @@ def test_verificacion_tardia_exige_motivo_y_guarda_fecha_de_registro(
         av, gente["rv"], D("2026-12-16"), HOY, motivo="se revisó tarde (FIXTURE)"
     )
     assert v.verificado_en is not None and v.motivo_verificacion == "se revisó tarde (FIXTURE)"
+
+
+# --- encargo 34 (hallazgo 10): largos que la columna admite ------------------------------------
+def _ids(n: int) -> str:
+    """`ids:` de exactamente `n` caracteres (identificadores sintéticos de hasta 64)."""
+    texto = "ids:" + "|".join(f"FX{i:07d}" for i in range(n // 10 + 1))
+    return texto[:n]
+
+
+def _csv_con(campo: str, largo: int) -> str:
+    encabezado, fila1, fila2 = CSV.strip().splitlines()
+    valores = dict(zip(encabezado.split(";"), fila2.split(";"), strict=True))
+    valores[campo] = {
+        "nombre": "n" * largo,
+        "wbs": "1" * largo,
+        "fuente": "f" * largo,
+        "consulta_elementos": _ids(largo),
+    }[campo]
+    return "\n".join([encabezado, fila1, ";".join(valores.values())]) + "\n"
+
+
+@pytest.mark.parametrize(
+    "campo,tope", [("nombre", 300), ("wbs", 64), ("fuente", 200), ("consulta_elementos", 2000)]
+)
+def test_texto_mas_largo_que_la_columna_rechaza_con_la_fila(proyecto, gente, campo, tope):
+    with pytest.raises(cr.CronogramaRechazado) as e:
+        cr.importar_cronograma(proyecto, gente["co"], _csv_con(campo, tope + 1), "x.csv")
+    assert e.value.errores == [f"fila 3: {campo} supera los {tope} caracteres"]
+    assert not Cronograma.objects.exists() and not TareaCronograma.objects.exists()
+    assert not VinculoTareaElemento.objects.exists()
+    assert not AuditEvent.objects.filter(accion="CRONOGRAMA_IMPORTADO").exists()
+
+
+@pytest.mark.parametrize(
+    "campo,tope", [("nombre", 300), ("wbs", 64), ("fuente", 200), ("consulta_elementos", 2000)]
+)
+def test_texto_del_largo_de_la_columna_se_importa(proyecto, gente, campo, tope):
+    cr.importar_cronograma(proyecto, gente["co"], _csv_con(campo, tope), "x.csv")
+    assert len(getattr(TareaCronograma.objects.get(id_externo="FX-T2"), campo)) == tope
+
+
+def test_largo_excedido_da_422_por_la_api(proyecto, gente, client):
+    client.force_login(gente["co"])
+    r = client.post(
+        f"/api/v1/proyectos/{proyecto.codigo}/cronogramas",
+        data={"nombre_original": "x.csv", "contenido": _csv_con("nombre", 301)},
+        content_type="application/json",
+    )
+    assert r.status_code == 422 and r.json()["errores"][0].startswith("fila 3:")
+    assert not Cronograma.objects.exists()

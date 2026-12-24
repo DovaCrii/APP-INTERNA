@@ -15,9 +15,10 @@ import time
 import pytest
 from design import services as svc
 from design.models import ChangeSet, DesignVersion
-from django.db import connection, connections
+from django.db import IntegrityError, connection, connections
+from jej_kernel import contratos
 from seguimiento import cronograma as crono
-from seguimiento.models import AvanceElemento
+from seguimiento.models import AvanceElemento, Cronograma
 
 from tests.django.test_design import _cs_importado
 
@@ -142,8 +143,6 @@ def test_control_negativo_declarar_sin_bloqueo_deja_dos_filas(
 
 def test_control_negativo_sin_bloqueo_hay_integrity_error(linea, autor, revisor, monkeypatch):
     """Sin `_bloquear_linea` y con ambos hilos leyendo antes de escribir, la carrera ocurre."""
-    from django.db import IntegrityError
-
     pks = _preparar(linea, autor, revisor)
     barrera = threading.Barrier(2, timeout=30)
     monkeypatch.setattr(svc, "_bloquear_linea", lambda line_id: barrera.wait())
@@ -154,3 +153,71 @@ def test_control_negativo_sin_bloqueo_hay_integrity_error(linea, autor, revisor,
     # La traducción residual a BaseDesactualizada conserva el IntegrityError como causa.
     assert isinstance(perdedores[0], svc.BaseDesactualizada)
     assert isinstance(perdedores[0].__cause__, IntegrityError)
+
+
+# --- encargo 34 (hallazgo 13a): dos importaciones de cronograma a la vez ------------------------
+_CSV = (contratos.DIR_FIXTURES / "cronograma" / "fx_cronograma.csv").read_text(encoding="utf-8")
+
+
+def _en_paralelo(*tareas):
+    """Corre cada tarea en su hilo y devuelve resultado o excepción, en orden."""
+    resultados = [None] * len(tareas)
+    salida = threading.Barrier(len(tareas), timeout=30)
+
+    def hilo(i):
+        try:
+            salida.wait()
+            resultados[i] = tareas[i]()
+        except Exception as e:  # noqa: BLE001
+            resultados[i] = e
+        finally:
+            connections.close_all()
+
+    ts = [threading.Thread(target=hilo, args=(i,)) for i in range(len(tareas))]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join(timeout=60)
+        assert not t.is_alive(), "un hilo quedó colgado"
+    return resultados
+
+
+def _importar_dos(proyecto, coordinador):
+    csvs = (_CSV, _CSV.replace("Montaje tramo A", "Montaje A bis"))
+    return _en_paralelo(
+        *[
+            lambda texto=texto: crono.importar_cronograma(proyecto, coordinador, texto, "x.csv")
+            for texto in csvs
+        ]
+    )
+
+
+def test_dos_importaciones_a_la_vez_quedan_en_versiones_1_y_2(proyecto, coordinador, monkeypatch):
+    original = crono._siguiente_version
+
+    def leer_y_esperar(project):
+        version = original(project)
+        time.sleep(0.5)
+        return version
+
+    monkeypatch.setattr(crono, "_siguiente_version", leer_y_esperar)
+    resultados = _importar_dos(proyecto, coordinador)
+    assert all(isinstance(x, Cronograma) for x in resultados), resultados
+    assert sorted(Cronograma.objects.values_list("version", flat=True)) == [1, 2]
+
+
+def test_control_negativo_importar_sin_bloqueo_choca_en_la_version(
+    proyecto, coordinador, monkeypatch
+):
+    original = crono._siguiente_version
+    leidos = threading.Barrier(2, timeout=30)
+
+    def leer_y_esperar(project):
+        version = original(project)
+        leidos.wait()
+        return version
+
+    monkeypatch.setattr(crono, "_bloquear_proyecto", lambda project: None)
+    monkeypatch.setattr(crono, "_siguiente_version", leer_y_esperar)
+    resultados = _importar_dos(proyecto, coordinador)
+    assert sum(isinstance(x, IntegrityError) for x in resultados) == 1, resultados
