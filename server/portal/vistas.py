@@ -15,7 +15,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
-from seguimiento import mandante, referencia
+from seguimiento import mandante
 from topografia import presentacion
 
 from portal import consultas
@@ -147,11 +147,13 @@ def resumen(request, project, rol):
     visibles = modulos.modulos_visibles(rol, project.codigo)
     secciones = [m for m in visibles if m["zona"] == modulos.SECCIONES]
     interno = roles.puede(rol, "topo.ver")
-    compartidas = 0
-    if rol == roles.CLIENTE_OBSERVADOR and referencia.disponible():
-        compartidas = len(mandante.lista(project)[0])
+    compartidas, ocultas = 0, False
+    if rol == roles.CLIENTE_OBSERVADOR:
+        filas, ocultas = mandante.lista(project)
+        compartidas = len(filas)
     contexto = {
         "compartidas": compartidas,
+        "ocultas": ocultas,
         "project": project,
         "estado": consultas.ETIQUETA_ESTADO_PROYECTO.get(project.estado, project.estado),
         "rol_etiqueta": modulos.ETIQUETA_ROL.get(rol, rol),

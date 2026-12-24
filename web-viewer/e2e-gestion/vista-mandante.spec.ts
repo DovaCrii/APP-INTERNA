@@ -44,7 +44,7 @@ async function revisar(page: Page, usuario: string, ruta: string, nombre: string
       await page.setViewportSize({ width: ancho, height: 800 });
       await abrir(page, usuario, ruta);
       await preparar?.(page);
-      if (usuario === "fx-mandante") await sinDatosInternos(page);
+      if (usuario.startsWith("fx-mandante")) await sinDatosInternos(page);
       expect(await violaciones(page), `${nombre} ${esquema} ${ancho}`).toEqual([]);
       await page.screenshot({ path: `${CARPETA}/${ancho}x800-${esquema}-${nombre}.png`, fullPage: true });
     }
@@ -213,20 +213,10 @@ test("recorrido del Mandante sin JavaScript", async ({ browser }) => {
   await ctx.close();
 });
 
-/** Va al final del archivo, que corre último: deja de compartir todo (incluido lo sembrado) para ver el vacío. */
-test("sin nada compartido: lista vacía y Resumen", async ({ page }) => {
-  await abrir(page, "fx-coordinador", `${SEG}/incidencias/?mandante=compartidas`);
-  const enlaces = page.getByRole("region", { name: "Tabla de incidencias", exact: true }).locator("tbody a");
-  const rutas = await enlaces.evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute("href")!))]);
-  for (const ruta of rutas) {
-    await abrir(page, "fx-coordinador", ruta);
-    await page.locator("summary", { hasText: "Dejar de compartir" }).click();
-    await page.getByLabel("Motivo (interno)").fill("Motivo FIXTURE para ver el vacío.");
-    await page.getByRole("button", { name: "Dejar de compartir" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "se dejó de compartir" })).toBeVisible();
-  }
-  await abrir(page, "fx-mandante", LISTA_MA);
+test("proyecto sin nada compartido: lista vacía y Resumen", async ({ page }) => {
+  const vacio = "/proyectos/FX-P2";
+  await revisar(page, "fx-mandante-vacio", `${vacio}/seguimiento/compartidas/`, "lista-vacia");
   await expect(page.getByText("Aún no hay incidencias compartidas con usted en este proyecto.")).toBeVisible();
-  await revisar(page, "fx-mandante", LISTA_MA, "lista-vacia");
-  await revisar(page, "fx-mandante", `${PROYECTO}/`, "resumen-vacio");
+  await revisar(page, "fx-mandante-vacio", `${vacio}/`, "resumen-vacio");
+  await expect(page.getByText("Aún no hay contenido compartido con usted en este proyecto.")).toBeVisible();
 });

@@ -18,7 +18,7 @@ from tests.django.conftest import _usuario
 #: claves exactas que puede recibir una plantilla (tabla escrita a mano, ficha §4.1)
 CLAVES = {
     "referencia", "titulo", "descripcion", "tipo", "prioridad", "alta", "estado", "vence", "linea",
-    "elemento", "responsable", "resolucion", "motivo", "compartida_el", "novedades",
+    "elemento", "responsable", "resolucion", "motivo", "compartida_el", "novedades", "es_fixture",
 }  # fmt: skip
 
 

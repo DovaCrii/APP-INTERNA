@@ -21,14 +21,14 @@
   <p class="modo-lectura">Modo lectura · Mandante</p>
   <p>Puede leer lo que el equipo J.E.J. compartió con usted y agregar comentarios.</p>
   <section class="seccion seccion--panel" aria-labelledby="h-lista">
-    <header><h2 id="h-lista">Incidencias</h2><span class="conteo" role="status">{{ n }} de {{ total }}</span></header>
+    <header><h2 id="h-lista">Incidencias</h2>{% if total or not ocultas %}<span class="conteo" role="status">{{ n }} de {{ total }}</span>{% endif %}</header>
     {% if total %}
     <form class="filtros panel-cuerpo" method="get" action="{% url 'seg:compartidas' project.codigo %}">
       <label>Estado
         <select name="estado"><option value="">Todos</option>{% for v, t in estados %}<option value="{{ v }}"{% if estado == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
       </label>
       <button type="submit">Filtrar</button>
-      {% if estado or filtro_invalido %}<a href="{% url 'seg:compartidas' project.codigo %}">Quitar filtro</a>{% endif %}
+      {% if filtro_invalido or estado and filas %}<a href="{% url 'seg:compartidas' project.codigo %}">Quitar filtro</a>{% endif %}
     </form>
     {% endif %}
     {% if filtro_invalido %}<p class="panel-cuerpo" role="alert">El filtro no es válido. Se muestran todas las incidencias compartidas.</p>{% endif %}
@@ -46,6 +46,7 @@
             <th scope="row" class="col-id mono"><a href="{% url 'seg:compartida' project.codigo f.referencia %}">{{ f.referencia }}</a></th>
             <td class="col-titulo">
               {{ f.titulo }}
+              {% if f.es_fixture %}<span class="seg-bajo-titulo">{% include "core/_estado_linea.html" with e=fixture %}</span>{% endif %}
               <span class="seg-angosta">
                 <span>{{ f.tipo }}</span>
                 {% include "core/_estado_linea.html" with e=f.estado %}
@@ -64,7 +65,7 @@
     </div>
     {% elif total %}
     <p class="panel-cuerpo">Ninguna incidencia compartida tiene ese estado. <a href="{% url 'seg:compartidas' project.codigo %}">Quitar filtro</a></p>
-    {% else %}
+    {% elif not ocultas %}
     <p class="panel-cuerpo">Aún no hay incidencias compartidas con usted en este proyecto.</p>
     {% endif %}
     {% if paginas > 1 %}

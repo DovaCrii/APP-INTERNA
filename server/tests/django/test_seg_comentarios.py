@@ -171,6 +171,26 @@ def test_marca_y_filtro_de_sin_respuesta(mundo):
     assert interna.numero and otra.numero
 
 
+AVISO_PENDIENTE = "El último comentario es del Mandante y no tiene respuesta."
+
+
+def test_sin_respuesta_solo_cuenta_mientras_este_compartida(mundo):
+    inc = _crear(mundo, "Con pregunta")
+    co = _cliente(mundo["co"])
+    assert AVISO_PENDIENTE not in co.get(_interna(inc)).content.decode()
+    servicios.comentar(inc, mundo["ma"], "¿?")
+    assert AVISO_PENDIENTE in co.get(_interna(inc)).content.decode()
+
+    inc = servicios.transicionar(inc, mundo["co"], "DEJAR_DE_COMPARTIR", 2, {"motivo": "x"})
+    assert "Sin resultados" in _marcas(mundo, "?mandante=sin_respuesta")
+    assert "Comentario del Mandante sin respuesta</span>" not in _marcas(mundo)
+    assert AVISO_PENDIENTE not in co.get(_interna(inc)).content.decode()
+
+    servicios.transicionar(inc, mundo["co"], "COMPARTIR", 3, {"confirmar": True})
+    filas = _marcas(mundo, "?mandante=sin_respuesta")
+    assert "Con pregunta" in filas and "Comentario del Mandante sin respuesta</span>" in filas
+
+
 def test_si_quien_escribio_ya_no_es_mandante_no_queda_pendiente(mundo):
     inc = _crear(mundo)
     servicios.comentar(inc, mundo["ma"], "¿?")

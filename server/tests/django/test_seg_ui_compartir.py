@@ -151,6 +151,16 @@ def test_sin_vista_previa_no_comparte_aunque_se_arme_el_envio(mundo, monkeypatch
     assert r.status_code == 422 and NO_DISPONIBLE in r.content.decode() and _foto(inc) == antes
 
 
+def test_compartida_que_no_se_puede_mostrar_no_afirma_que_la_ve(mundo, monkeypatch):
+    inc, co = mundo["inc"], mundo["co"]
+    assert _enviar(co, inc, "COMPARTIR", leido="1").status_code == 302
+    monkeypatch.setattr(mandante, "vista_previa", lambda inc, ref: None)
+    html = _cliente(co).get(_url(inc)).content.decode()
+    assert "La ve con la referencia" not in html and NO_DISPONIBLE in html
+    assert _enviar(co, inc, "DEJAR_DE_COMPARTIR", texto="x").status_code == 302
+    assert Incidencia.objects.get(pk=inc.pk).visibilidad == "INTERNA"
+
+
 @pytest.mark.parametrize("accion", ["RESOLVER", "DESCARTAR"])
 def test_en_una_compartida_se_avisa_que_el_mandante_vera_el_texto(mundo, accion):
     inc, co = mundo["inc"], mundo["co"]

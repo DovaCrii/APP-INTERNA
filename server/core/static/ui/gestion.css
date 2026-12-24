@@ -1625,6 +1625,12 @@ tbody tr.sel > .col-id {
 .seg-previa > * + * {
   margin-block-start: var(--esp-3);
 }
+.seg-previa > * + dl {
+  margin-block-start: var(--esp-3);
+}
+.seg-previa h4 {
+  margin-block-end: 0;
+}
 .seg-casilla {
   display: flex;
   align-items: center;
@@ -2327,6 +2333,9 @@ main.ingreso {
   }
   .ico {
     stroke: currentColor;
+  }
+  .barra-lateral .ramo .ico {
+    color: CanvasText;
   }
   :focus-visible {
     outline: 2px solid Highlight;

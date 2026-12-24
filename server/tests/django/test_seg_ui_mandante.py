@@ -82,6 +82,14 @@ def test_lista_y_detalle_sin_datos_internos(mundo):
     assert "Compartida con usted" in html and "seg-cuerpo--detalle" not in html
 
 
+@pytest.mark.parametrize("es_fixture", [True, False])
+def test_la_marca_fixture_va_por_incidencia(mundo, es_fixture):
+    inc = _crear(mundo, es_fixture=es_fixture)
+    c = _cliente(mundo["ma"])
+    for url in (_lista(), _detalle(referencia.de(inc))):
+        assert ("estado--fixture" in c.get(url).content.decode()) is es_fixture, url
+
+
 def test_estados_de_la_lista(mundo, monkeypatch):
     c = _cliente(mundo["ma"])
     html = c.get(_lista()).content.decode()
@@ -106,6 +114,7 @@ def test_estados_de_la_lista(mundo, monkeypatch):
     )
     html = c.get(_lista()).content.decode()
     assert "Primera" not in html and "Hay contenido que no se puede mostrar" in html
+    assert "Aún no hay incidencias compartidas" not in html and "0 de 0" not in html
     assert c.get(_detalle("R-0000000000")).status_code == 404
 
 

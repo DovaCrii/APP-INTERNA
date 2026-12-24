@@ -9,7 +9,7 @@ from accounts import roles
 from accounts.models import Membership, User
 from django.urls import reverse
 from projects.models import Project
-from seguimiento import servicios
+from seguimiento import referencia, servicios
 from seguimiento.management.commands.sembrar_seguimiento_fx import _linea, _parametros
 from topografia.models import Levantamiento
 
@@ -114,13 +114,38 @@ def test_el_mandante_ve_el_conteo_y_un_solo_enlace(client, mundo, n, texto):
     assert "INC-" not in html
 
 
-def test_sin_clave_el_resumen_del_mandante_queda_vacio(client, mundo, settings):
+AVISO = "Hay contenido que no se puede mostrar en este momento. Avise al equipo J.E.J."
+
+
+def test_sin_clave_y_con_compartida_avisa_en_vez_de_decir_que_no_hay(client, mundo, settings):
     project, _ = mundo
     _compartidas(project, 1)
     settings.CLAVE_SEUDONIMO = None
     html = _pagina(client, project, roles.CLIENTE_OBSERVADOR)
-    assert VACIO in html and _enlaces(html) == []
-    assert "/seguimiento/compartidas/" not in html
+    assert AVISO in html and VACIO not in html and _enlaces(html) == []
+    assert "/seguimiento/compartidas/" not in html and "compartida con usted." not in html
+
+
+def test_sin_clave_y_sin_compartidas_queda_vacio(client, mundo, settings):
+    project, _ = mundo
+    _compartidas(project, 1, compartir=False)
+    settings.CLAVE_SEUDONIMO = None
+    html = _pagina(client, project, roles.CLIENTE_OBSERVADOR)
+    assert VACIO in html and AVISO not in html
+
+
+def test_con_una_visible_y_otra_oculta_hay_conteo_aviso_y_enlace(client, mundo, monkeypatch):
+    project, _ = mundo
+    _compartidas(project, 3)
+    reales = referencia.calcular
+    monkeypatch.setattr(
+        referencia,
+        "calcular",
+        lambda pk, n: "R-0000000000" if n in (2, 3) else reales(pk, n),
+    )
+    html = _pagina(client, project, roles.CLIENTE_OBSERVADOR)
+    assert "1 incidencia compartida con usted." in html and AVISO in html and VACIO not in html
+    assert _enlaces(html) == ["/proyectos/FX-RES/seguimiento/compartidas/"]
 
 
 def test_inicio_enlaza_el_codigo_al_resumen(client, mundo):

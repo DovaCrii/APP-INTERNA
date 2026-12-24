@@ -16,7 +16,7 @@
    - Forma cruzada: `INC-…` pedido por el Mandante y `R-…` pedido por un interno dan 404.
    - Si la clave falta, la vista del Mandante responde 404 (falla cerrado).
    - Si dos incidencias de un proyecto colisionan en la misma referencia `R-`, la vista responde 404 y registra el hecho (falla cerrado).
-2. **Límite explícito.** `/api/v1/` sigue entregando `U-nnnn`, `INC-`, `version` y SHA al Mandante hasta la etapa E-I; la brecha B17 sigue abierta en la API. La Decisión 1 enmienda el ADR 0030 §1 solo en el HTML.
+2. **Límite explícito.** `/api/v1/` sigue entregando `U-nnnn`, `INC-`, `version` y SHA al Mandante hasta la etapa E-I; la brecha B17 sigue abierta en la API. La Decisión 1 enmienda el ADR 0030 §1 solo en el HTML. **Reemplazada por la enmienda 2026-12-24, punto 1.**
 3. **Evidencia = verificación registrada por un Revisor distinto del declarante.** Textos fijos: «Declarado, sin evidencia» y «Declarado y verificado por revisor». No es respaldo documental ni prueba en terreno.
 4. **Enmienda al ADR 0035 §4.** La franja achurada conserva su significado «no verificado» y se aplica a: FIXTURE, georreferencia no validada y declaración de avance sin verificar. No la llevan los estados RESUELTA o CERRADA ni la integridad de documentos (ficha O-2). Siempre va con ícono y palabra.
 

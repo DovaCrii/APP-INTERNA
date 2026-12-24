@@ -12,6 +12,7 @@
         <input type="hidden" name="accion" value="DEJAR_DE_COMPARTIR">
         <input type="hidden" name="version" value="{{ inc.version }}">
         <p>El Mandante dejará de verla de inmediato y no recibirá aviso. Lo que ya leyó o copió no se puede retirar.</p>
+        {% if v.sin_respuesta %}<p>El último comentario es del Mandante y no tiene respuesta. Si deja de compartir, saldrá de los pendientes y no podrá responderle hasta volver a compartirla.</p>{% endif %}
         <label class="seg-campo">Motivo (interno)<textarea name="texto">{{ v.texto }}</textarea></label>
         <button type="submit">Dejar de compartir</button>
       </form>
@@ -31,6 +32,7 @@
         <div class="seg-previa" role="group" aria-labelledby="h-previa">
           <h3 id="h-previa">Esto verá el Mandante</h3>
           <p><span class="mono">{{ v.previa.referencia }}</span> · {{ v.previa.titulo }}</p>
+          {% if v.previa.es_fixture %}<p>{% include "core/_estado_linea.html" with e=v.fixture %}</p>{% endif %}
           <p class="seg-texto">{% if v.previa.descripcion %}{{ v.previa.descripcion }}{% else %}Sin descripción.{% endif %}</p>
           {% if v.previa.resolucion %}<h4>Resolución</h4><p class="seg-texto">{{ v.previa.resolucion }}</p>{% endif %}
           {% if v.previa.motivo %}<h4>Motivo del descarte</h4><p class="seg-texto">{{ v.previa.motivo }}</p>{% endif %}
@@ -42,7 +44,7 @@
           <ol class="seg-hechos">{% for c in v.previa.comentarios %}<li>{{ c.quien }} · {{ c.ts|fecha_cl }}<br><span class="seg-texto">{{ c.texto }}</span></li>{% endfor %}</ol>
           {% endif %}
         </div>
-        <p>No verá notas internas, nombres de personas, coordenadas ni lo ocurrido antes de compartir. Revise que los textos no mencionen personas ni datos internos: se muestran tal como están escritos.</p>
+        <p>No verá notas internas, nombres de personas, coordenadas ni los cambios ocurridos mientras fue interna. Revise que los textos no mencionen personas ni datos internos: se muestran tal como están escritos.</p>
         <p>Mientras esté compartida, también verá los cambios de estado, las resoluciones, los motivos de descarte y los comentarios que usted marque como visibles.</p>
         <label class="seg-casilla"><input type="checkbox" name="leido" value="1"{% if v.leido %} checked{% endif %}> Leí lo que verá el Mandante</label>
         <button type="submit">Compartir con el Mandante</button>

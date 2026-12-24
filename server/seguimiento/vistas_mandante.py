@@ -16,6 +16,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods, require_safe
 from jej_kernel import seguimiento as kernel
 from portal.acceso import vista_proyecto
+from topografia.presentacion import en_linea
 
 from seguimiento import mandante, presentacion, referencia, servicios
 
@@ -32,6 +33,7 @@ def _contexto_base(project, rol: str, es_lista: bool) -> dict:
     visibles = modulos.modulos_visibles(rol, project.codigo)
     return {
         "project": project,
+        "fixture": en_linea("fixture", "FIXTURE"),
         "barra": {
             "proyecto": project,
             "rol": rol,

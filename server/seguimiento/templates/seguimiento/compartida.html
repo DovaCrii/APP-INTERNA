@@ -14,13 +14,14 @@
 {% block contenido %}
 <div class="pagina">
   <p><a href="{% url 'seg:compartidas' project.codigo %}">Volver a incidencias compartidas</a></p>
-  <p class="modo-lectura">Modo lectura · Mandante</p>
   <div class="encabezado">
     <div class="titulo">
       <h1>{{ d.titulo }}</h1>
       <p class="muted mono">{{ d.referencia }}</p>
+      {% if d.es_fixture %}<p>{% include "core/_estado_linea.html" with e=fixture %}</p>{% endif %}
     </div>
   </div>
+  <p class="modo-lectura">Modo lectura · Mandante</p>
   <div id="aviso">
     {% for m in messages %}<p class="aviso seg-aviso seg-aviso--ok" role="status">{% icono "circle-check" %}<span>{{ m }}</span></p>{% endfor %}
   </div>

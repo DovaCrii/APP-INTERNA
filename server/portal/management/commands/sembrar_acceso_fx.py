@@ -26,6 +26,7 @@ CUENTAS = (
     ("fx-especialista", (("FX-P1", "ESPECIALISTA"),)),
     ("fx-modelador", (("FX-P1", "MODELADOR"),)),
     ("fx-sin-proyectos", ()),
+    ("fx-mandante-vacio", (("FX-P2", "CLIENTE_OBSERVADOR"),)),
     ("fx-dos-proyectos", (("FX-P1", "TOPOGRAFO"), ("FX-P2", "REVISOR"))),
 )
 

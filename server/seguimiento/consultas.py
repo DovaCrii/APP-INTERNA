@@ -47,7 +47,11 @@ def compartidas(project) -> QuerySet:
 def con_sin_respuesta(qs: QuerySet) -> QuerySet:
     """Anota `sin_respuesta`: el último comentario compartido es de alguien cuyo rol VIGENTE es Mandante."""
     ultimo = (
-        ComentarioIncidencia.objects.filter(incidencia=OuterRef("pk"), visibilidad="COMPARTIDO")
+        ComentarioIncidencia.objects.filter(
+            incidencia=OuterRef("pk"),
+            visibilidad="COMPARTIDO",
+            incidencia__visibilidad="COMPARTIDA_MANDANTE",
+        )
         .order_by("-id")
         .values("autor_id")[:1]
     )

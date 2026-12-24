@@ -427,6 +427,9 @@ def _visibilidad(rol: str, inc, historial, enviado: dict) -> dict:
     perfil = roles.perfil_kernel(rol)
     puede = perfil == "CO"
     ref = referencia.de(inc) or ""
+    # si la proyección falla, el Mandante recibe 404: no se afirma que la ve
+    if compartida and ref and mandante.vista_previa(inc, ref) is None:
+        ref = ""
     previa = mandante.vista_previa(inc, ref) if puede and ref and not compartida else None
     desde = next((e.ts for e in historial if e.accion == "COMPARTIR"), None)
     envio = enviado if enviado.get("accion") in ACCIONES_VISIBILIDAD else {}
@@ -437,6 +440,11 @@ def _visibilidad(rol: str, inc, historial, enviado: dict) -> dict:
         "referencia": ref,
         "desde": timezone.localtime(desde).strftime("%d-%m-%Y") if desde else "sin dato",
         "previa": previa,
+        "fixture": en_linea("fixture", "FIXTURE"),
+        "sin_respuesta": compartida
+        and consultas.con_sin_respuesta(Incidencia.objects.filter(pk=inc.pk))
+        .filter(sin_respuesta=True)
+        .exists(),
         "abierta": bool(envio),
         "leido": bool(envio.get("leido")),
         "texto": envio.get("texto", ""),

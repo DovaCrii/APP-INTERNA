@@ -36,6 +36,7 @@ def campos(datos: dict, ref: str) -> dict:
     estado = vista["estado"]
     return {
         "referencia": ref,
+        "es_fixture": vista["es_fixture"],
         "titulo": vista["titulo"],
         "descripcion": vista["descripcion"],
         "tipo": presentacion.TIPOS[vista["tipo"]],
