@@ -10,6 +10,14 @@
     {% if historia.cortes %}
     <dl>{% for c in historia.cortes %}<dt class="mono sin-corte">{{ c.fecha }}</dt><dd>{{ c.estado }}{% if c.previa %} (vista previa){% endif %}</dd>{% endfor %}</dl>
     {% else %}<p class="muted">Sin cortes de avance.</p>{% endif %}
+    {% if bloque_declarar %}
+    <h3>Declarar</h3>
+    {% if bloque_declarar.url %}
+    <p><a href="{{ bloque_declarar.url }}">Declarar avance de este tramo</a></p>
+    {% else %}
+    <p><button type="button" disabled>Declarar avance de este tramo</button> <span class="muted">Solo un Coordinador, Dirección o Proyectista puede declarar.</span></p>
+    {% endif %}
+    {% endif %}
     {% if declaraciones %}
     <h3>Por verificar</h3>
     {% for d in declaraciones %}

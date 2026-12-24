@@ -881,6 +881,21 @@ def _emitir(request, project, rol: str) -> dt.date:
     return fecha
 
 
+def _entradas_a_declarar(project, rol: str, linea, elemento: str) -> dict:
+    """Enlace del encabezado y bloque «Declarar» del panel (solo si el tramo está en la versión vigente)."""
+    if linea is None:
+        return {}
+    url = ""
+    if roles.puede(rol, "seguimiento.declarar_avance"):
+        base = reverse("seg:declarar", kwargs={"codigo": project.codigo})
+        url = f"{base}?{urlencode({'linea': linea.codigo})}"
+    salida = {"url_declarar": url}
+    if elemento and elemento in _tramos_de(_vigente_de(linea)):
+        con_tramo = f"{url}&{urlencode({'tramo': elemento})}" if url else ""
+        salida["bloque_declarar"] = {"url": con_tramo}
+    return salida
+
+
 def contexto_avance(request, project, rol: str) -> dict:
     p = parametros_avance(request, project)
     elemento = request.GET.get("elemento", "").replace("\x00", "")[:64]
@@ -900,6 +915,7 @@ def contexto_avance(request, project, rol: str) -> dict:
     )
     if p["linea"] and elemento:
         contexto["declaraciones"] = _por_verificar(project, rol, request.user, p["linea"], elemento)
+    contexto.update(_entradas_a_declarar(project, rol, p["linea"], elemento))
     contexto["hoy"] = servicios.hoy_santiago().isoformat()
     if not res:
         return contexto

@@ -101,3 +101,39 @@ def test_en_un_conflicto_no_se_pierde_lo_escrito(sembrado):
     html = r.content.decode()
     assert r.status_code == 409 and "Texto que no se guardó" in html and "Mi texto FIXTURE" in html
     assert "No quedó registrado. Cópielo si lo necesita." in html
+
+
+# --- declarar avance (encargo 32) ---
+_AVANCE = "seg:avance"
+_BOTON = ">Declarar avance</a>"
+
+
+def _avance(usuario, consulta=""):
+    return _cliente(usuario).get(reverse(_AVANCE, kwargs=KW) + consulta).content.decode()
+
+
+def test_quien_declara_ve_los_enlaces_con_la_linea_y_el_tramo(sembrado):
+    declarar = reverse("seg:declarar", kwargs=KW)
+    for usuario in ("fx-coordinador", "fx-modelador", "fx-especialista"):
+        html = _avance(usuario, "?elemento=FX-L1-S07")
+        assert f'href="{declarar}?linea=FX-L1">Declarar avance</a>' in html
+        assert (
+            f'href="{declarar}?linea=FX-L1&amp;tramo=FX-L1-S07">Declarar avance de este tramo</a>'
+            in html
+        )
+        assert "disabled>Declarar avance" not in html
+
+
+def test_el_revisor_ve_el_motivo_y_ningun_enlace(sembrado):
+    html = _avance("fx-revisor", "?elemento=FX-L1-S07")
+    assert "disabled>Declarar avance de este tramo</button>" in html
+    assert "Solo un Coordinador, Dirección o Proyectista puede declarar." in html
+    assert reverse("seg:declarar", kwargs=KW) not in html and _BOTON not in html
+
+
+def test_un_tramo_inexistente_no_ofrece_declarar_y_otras_vistas_no_lo_enlazan(sembrado):
+    html = _avance("fx-coordinador", "?elemento=FX-L1-S99")
+    assert "Declarar avance de este tramo" not in html and _BOTON in html
+    for nombre in ("seg:incidencias", "seg:bandeja", "seg:actividad"):
+        r = _cliente().get(reverse(nombre, kwargs=KW))
+        assert reverse("seg:declarar", kwargs=KW) not in r.content.decode(), nombre
