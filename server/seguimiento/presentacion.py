@@ -61,6 +61,18 @@ MSJ_REASIGNAR_SIN_CAMBIO = "Elija un responsable o una fecha distintos."
 MSJ_SIN_PERMISO = "Su rol no permite esta acción."
 MSJ_COMENTARIO_VACIO = "Escriba el comentario."
 
+# --- visibilidad para el Mandante (encargo 33, detalle interno) ---------------------------------
+MSJ_SOLO_COORDINADOR = "Solo un Coordinador o Dirección puede cambiar esta visibilidad."
+MSJ_NO_DISPONIBLE = (
+    "La vista del Mandante no está disponible para esta incidencia. Avise al administrador."
+)
+MSJ_SIN_LECTURA = "Marque que leyó lo que verá el Mandante."
+MSJ_SIN_MOTIVO = "Escriba por qué deja de compartirla."
+EXITO_VISIBILIDAD = {
+    "COMPARTIR": "compartida con el Mandante.",
+    "DEJAR_DE_COMPARTIR": "se dejó de compartir con el Mandante.",
+}
+
 
 # --- declarar avance (encargo 32) --------------------------------------------------------------
 

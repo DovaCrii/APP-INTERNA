@@ -1,4 +1,6 @@
-"""Pantallas de Seguimiento (encargo 30). Solo roles internos; las reglas viven en los servicios y el kernel."""
+"""Pantallas internas de Seguimiento (encargo 30); las del Mandante están en `vistas_mandante` (encargo 33).
+
+Las reglas viven en los servicios y el kernel."""
 
 from __future__ import annotations
 
@@ -18,6 +20,7 @@ from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import NoReverseMatch, reverse
+from django.utils import timezone
 from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_http_methods, require_safe
 from jej_kernel import avance as kavance
@@ -28,7 +31,16 @@ from portal.acceso import pagina_403, vista_proyecto
 from projects.models import ProjectParameters
 from topografia.presentacion import en_linea
 
-from seguimiento import consultas, contrato, curva, historia, presentacion, servicios
+from seguimiento import (
+    consultas,
+    contrato,
+    curva,
+    historia,
+    mandante,
+    presentacion,
+    referencia,
+    servicios,
+)
 from seguimiento import cronograma as crono
 from seguimiento.models import (
     AvanceElemento,
@@ -41,7 +53,7 @@ from seguimiento.models import (
 #: filas por página de la lista de incidencias (valor de interfaz, no de ingeniería)
 FILAS_POR_PAGINA = 50
 _PERSONA = re.compile(r"U-\d{1,12}")
-#: acciones que ofrece la pantalla (compartir queda fuera de este encargo)
+#: acciones del bloque «Acciones»; compartir y dejar de compartir van en su propio panel (encargo 33)
 ACCIONES_PANTALLA = (
     "INICIAR",
     "RESOLVER",
@@ -51,6 +63,7 @@ ACCIONES_PANTALLA = (
     "REABRIR",
     "REASIGNAR",
 )
+ACCIONES_VISIBILIDAD = ("COMPARTIR", "DEJAR_DE_COMPARTIR")
 #: acciones que avanzan la incidencia: botón primario
 ACCIONES_PRINCIPALES = ("INICIAR", "RESOLVER", "VERIFICAR_CERRAR")
 
@@ -276,6 +289,36 @@ def _sin_nulos(post) -> None:
     _exigir(not any("\x00" in v for v in post.values()), "El texto tiene un carácter no permitido.")
 
 
+def _cambiar_visibilidad(request, inc, rol: str, accion: str) -> str:
+    """Compartir o dejar de compartir con el Mandante; lanza `Rechazo` sin cambiar nada."""
+    if roles.perfil_kernel(rol) != "CO":
+        raise Rechazo(403, presentacion.MSJ_SOLO_COORDINADOR)
+    compartida = inc.visibilidad == "COMPARTIDA_MANDANTE"
+    datos = {}
+    if accion == "COMPARTIR":
+        _exigir(referencia.de(inc), presentacion.MSJ_NO_DISPONIBLE)
+        _exigir(request.POST.get("leido"), presentacion.MSJ_SIN_LECTURA)
+        datos["confirmar"] = True
+    else:
+        datos["motivo"] = request.POST.get("texto", "")
+    version = request.POST.get("version", "")
+    if not (version.isdecimal() and len(version) < 9):
+        raise Rechazo(422, "Falta la versión de la incidencia. Recargue la página.")
+    if compartida == (accion == "COMPARTIR"):  # alguien cambió la visibilidad entretanto
+        raise _conflicto(inc.pk)
+    try:
+        servicios.transicionar(inc, request.user, accion, int(version), datos)
+    except servicios.ConflictoVersion:
+        raise _conflicto(inc.pk) from None
+    except servicios.TransicionNoPermitida as e:
+        if e.causa == "PERMISO":
+            raise Rechazo(403, presentacion.MSJ_SOLO_COORDINADOR) from None
+        if e.causa == "ESTADO":
+            raise _conflicto(inc.pk) from None
+        raise Rechazo(422, presentacion.MSJ_SIN_MOTIVO) from None
+    return f"{inc.codigo}: {presentacion.EXITO_VISIBILIDAD[accion]}"
+
+
 def _actuar(request, inc, rol: str) -> str:
     """Ejecuta el formulario enviado. Devuelve el aviso de éxito o lanza `Rechazo` sin cambiar nada."""
     _sin_nulos(request.POST)
@@ -289,6 +332,8 @@ def _actuar(request, inc, rol: str) -> str:
         except servicios.DatoInvalido:
             raise Rechazo(422, presentacion.MSJ_COMENTARIO_VACIO) from None
         return f"{inc.codigo}: comentario agregado."
+    if accion in ACCIONES_VISIBILIDAD:
+        return _cambiar_visibilidad(request, inc, rol, accion)
     if accion not in ACCIONES_PANTALLA:
         raise Rechazo(422, "Esa acción no está disponible en esta pantalla.")
     version = request.POST.get("version", "")
@@ -340,6 +385,9 @@ def _acciones(inc, project, rol: str, user, enviado: dict) -> list[dict]:
                 "motivo": "" if a["permitida"] else presentacion.motivo_accion(clave, perfil, rel),
                 "rotulo": presentacion.TEXTOS[regla.texto][0] if regla.texto else "",
                 "reasignar": clave == "REASIGNAR",
+                # el texto de la resolución y el del descarte lo lee el Mandante si está compartida
+                "lo_vera": inc.visibilidad == "COMPARTIDA_MANDANTE"
+                and clave in ("RESOLVER", "DESCARTAR"),
                 "principal": clave in ACCIONES_PRINCIPALES,
                 "abierta": bool(previo),
                 "texto": previo.get("texto", ""),
@@ -354,6 +402,30 @@ def _nombres_en_notas(historial) -> dict[str, str]:
     """{id `U-nnnn`: nombre} de las personas citadas en las notas de reasignación."""
     ids = {int(n) for e in historial for n in re.findall(r"U-(\d+)", e.nota or "")}
     return {f"U-{u.pk:04d}": nombre_persona(u) for u in User.objects.filter(pk__in=ids)}
+
+
+def _visibilidad(rol: str, inc, historial, enviado: dict) -> dict:
+    """Panel «Visibilidad para el Mandante»: estado, referencia y, para quien puede compartir, la vista previa."""
+    compartida = inc.visibilidad == "COMPARTIDA_MANDANTE"
+    perfil = roles.perfil_kernel(rol)
+    puede = perfil == "CO"
+    ref = referencia.de(inc) or ""
+    previa = mandante.vista_previa(inc, ref) if puede and ref and not compartida else None
+    desde = next((e.ts for e in historial if e.accion == "COMPARTIR"), None)
+    envio = enviado if enviado.get("accion") in ACCIONES_VISIBILIDAD else {}
+    return {
+        "compartida": compartida,
+        "puede": puede,
+        "opera": perfil in kernel.OPERAN,
+        "referencia": ref,
+        "desde": timezone.localtime(desde).strftime("%d-%m-%Y") if desde else "sin dato",
+        "previa": previa,
+        "abierta": bool(envio),
+        "leido": bool(envio.get("leido")),
+        "texto": envio.get("texto", ""),
+        "motivo_rol": presentacion.MSJ_SOLO_COORDINADOR,
+        "no_disponible": presentacion.MSJ_NO_DISPONIBLE,
+    }
 
 
 def contexto_detalle(request, project, rol: str, inc, enviado: dict) -> dict:
@@ -377,8 +449,12 @@ def contexto_detalle(request, project, rol: str, inc, enviado: dict) -> dict:
         # sin esta opción el navegador enviaría la primera y reasignaría sin que se pida
         personas.append((actual, f"{nombre_persona(inc.responsable)} (ya no opera incidencias)"))
     ofrecidas = {a["accion"] for a in acciones if a["permitida"]}
-    perdido = enviado.get("texto", "") if enviado.get("accion") in ACCIONES_PANTALLA else ""
+    if roles.perfil_kernel(rol) == "CO" and inc.visibilidad == "COMPARTIDA_MANDANTE":
+        ofrecidas.add("DEJAR_DE_COMPARTIR")
+    con_texto = (*ACCIONES_PANTALLA, "DEJAR_DE_COMPARTIR")
+    perdido = enviado.get("texto", "") if enviado.get("accion") in con_texto else ""
     return {
+        "visibilidad": _visibilidad(rol, inc, historial, enviado),
         "texto_perdido": "" if enviado.get("accion") in ofrecidas else perdido,
         "inc": inc,
         "f": _con_avisos(project, [fila(inc, servicios.hoy_santiago())])[0],

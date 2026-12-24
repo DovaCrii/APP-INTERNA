@@ -1616,6 +1616,15 @@ tbody tr.sel > .col-id {
     grid-column: 4;
   }
 }
+/* vista del Mandante (E33): lo que se va a compartir, en un recuadro dentro del panel */
+.seg-previa {
+  padding: var(--esp-3);
+  border: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.seg-previa > * + * {
+  margin-block-start: var(--esp-3);
+}
 .seg-casilla {
   display: flex;
   align-items: center;

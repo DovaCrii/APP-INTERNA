@@ -25,6 +25,7 @@
   </div>
 </section>
 {% if acciones %}{% include "seguimiento/_acciones.html" %}{% endif %}
+{% include "seguimiento/_visibilidad.html" with v=visibilidad %}
 <section class="seccion seccion--panel seg-detalle" aria-labelledby="h-historial">
   <header><h2 id="h-historial">Historial</h2></header>
   <div class="panel-cuerpo">
