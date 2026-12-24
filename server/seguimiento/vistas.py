@@ -308,7 +308,9 @@ def _cambiar_visibilidad(request, inc, rol: str, accion: str) -> str:
     compartida = inc.visibilidad == "COMPARTIDA_MANDANTE"
     datos = {}
     if accion == "COMPARTIR":
-        _exigir(referencia.de(inc), presentacion.MSJ_NO_DISPONIBLE)
+        ref = referencia.de(inc)
+        # sin vista previa no se comparte: nadie podría haber leído lo que verá el Mandante
+        _exigir(ref and mandante.vista_previa(inc, ref), presentacion.MSJ_NO_DISPONIBLE)
         _exigir(request.POST.get("leido"), presentacion.MSJ_SIN_LECTURA)
         datos["confirmar"] = True
     else:

@@ -6,7 +6,7 @@ import pytest
 from core.models import AuditEvent
 from django.test import Client
 from django.urls import reverse
-from seguimiento import referencia, servicios
+from seguimiento import mandante, referencia, servicios
 from seguimiento.models import HistorialIncidencia, Incidencia
 
 from tests.django.conftest import _usuario
@@ -141,6 +141,14 @@ def test_sin_clave_no_comparte_pero_si_deja_de_compartir(mundo, settings):
     assert "La ve con la referencia" not in html and "Dejar de compartir" in html
     assert _enviar(co, inc, "DEJAR_DE_COMPARTIR", texto="x").status_code == 302
     assert Incidencia.objects.get(pk=inc.pk).visibilidad == "INTERNA"
+
+
+def test_sin_vista_previa_no_comparte_aunque_se_arme_el_envio(mundo, monkeypatch):
+    inc, co = mundo["inc"], mundo["co"]
+    monkeypatch.setattr(mandante, "vista_previa", lambda inc, ref: None)
+    antes = _foto(inc)
+    r = _enviar(co, inc, "COMPARTIR", leido="1")
+    assert r.status_code == 422 and NO_DISPONIBLE in r.content.decode() and _foto(inc) == antes
 
 
 @pytest.mark.parametrize("accion", ["RESOLVER", "DESCARTAR"])
