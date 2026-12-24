@@ -18,7 +18,7 @@
     {% if barra.secciones %}
     <ul class="barra-lateral__enlaces barra-lateral__grupo barra-lateral__secciones" aria-label="Secciones del proyecto">
       {% for m in barra.secciones %}
-      <li><a href="{{ m.url }}"{% if m.clave == barra.seccion %}{% if barra.seccion_es_pagina %} aria-current="page"{% else %} class="ramo"{% endif %}{% endif %}>{% if m.clave == "resumen" %}{% icono "file-text" %}{% elif m.clave == "topografia" %}{% icono "mountain" %}{% elif m.clave == "seguimiento" %}{% icono "list-check" %}{% elif m.clave == "visor" %}{% icono "cube" %}{% else %}{% icono "users" %}{% endif %}<span>{{ m.etiqueta }}</span></a></li>
+      <li><a href="{{ m.url }}"{% if m.clave == barra.seccion %}{% if barra.seccion_es_pagina %} aria-current="page"{% else %} class="ramo"{% endif %}{% endif %}>{% if m.clave == "resumen" %}{% icono "file-text" %}{% elif m.clave == "topografia" %}{% icono "mountain" %}{% elif m.clave == "seguimiento" or m.clave == "compartidas" %}{% icono "list-check" %}{% elif m.clave == "visor" %}{% icono "cube" %}{% else %}{% icono "users" %}{% endif %}<span>{{ m.etiqueta }}</span></a></li>
       {% endfor %}
     </ul>
     {% endif %}

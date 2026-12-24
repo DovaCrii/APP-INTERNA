@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from accounts import roles
+from django.conf import settings
 from django.urls import NoReverseMatch, reverse
 
 PLATAFORMA = "plataforma"
@@ -38,6 +39,8 @@ class Modulo:
     ruta: str | None  # None: la ficha aún no fija el nombre de la ruta, así que no aparece
     accion: str | None  # None: basta con estar en la zona (sesión o membresía)
     solo_internos: bool = False  # el Mandante no la ve aunque no haya acción en la matriz
+    #: solo la ve el Mandante, y solo si hay clave para sus referencias (ADR 0040, enmienda 2026-12-24)
+    solo_mandante: bool = False
 
 
 CATALOGO = (
@@ -45,8 +48,17 @@ CATALOGO = (
     Modulo("resumen", SECCIONES, 1, "Resumen", "portal:resumen", None),
     Modulo("topografia", SECCIONES, 2, "Topografía", "topografia:lista", "topo.ver"),
     Modulo("seguimiento", SECCIONES, 3, "Seguimiento", "seg:incidencias", None, solo_internos=True),
-    Modulo("visor", SECCIONES, 4, "Visor 3D", "visor:visor", "visor.ver"),
-    Modulo("personas", SECCIONES, 5, "Personas", None, "administracion.membresias"),
+    Modulo(
+        "compartidas",
+        SECCIONES,
+        4,
+        "Incidencias compartidas",
+        "seg:compartidas",
+        None,
+        solo_mandante=True,
+    ),
+    Modulo("visor", SECCIONES, 5, "Visor 3D", "visor:visor", "visor.ver"),
+    Modulo("personas", SECCIONES, 6, "Personas", None, "administracion.membresias"),
 )
 
 
@@ -75,6 +87,8 @@ def modulos_visibles(
         if m.zona == SECCIONES and rol is None:
             continue
         if m.solo_internos and rol == roles.CLIENTE_OBSERVADOR:
+            continue
+        if m.solo_mandante and (rol != roles.CLIENTE_OBSERVADOR or not settings.CLAVE_SEUDONIMO):
             continue
         if m.accion and not roles.puede(rol, m.accion):
             continue
