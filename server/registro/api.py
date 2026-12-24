@@ -23,7 +23,11 @@ from registro import almacen, servicios
 from registro.models import Entregable, Revision
 
 api = NinjaAPI(
-    title="APP-INTERNA registro", version="1", auth=django_auth, urls_namespace="registro"
+    title="APP-INTERNA registro",
+    version="1",
+    auth=django_auth,
+    urls_namespace="registro",
+    openapi_url=None,  # sin documentación publicada (tampoco /docs): el repo es la referencia
 )
 
 _ESTADO_CARGA = {

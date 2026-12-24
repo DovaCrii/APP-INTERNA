@@ -35,7 +35,11 @@ from seguimiento.models import (
 )
 
 api = NinjaAPI(
-    title="APP-INTERNA seguimiento", version="1", auth=django_auth, urls_namespace="seguimiento"
+    title="APP-INTERNA seguimiento",
+    version="1",
+    auth=django_auth,
+    urls_namespace="seguimiento",
+    openapi_url=None,  # sin documentación publicada (tampoco /docs): el repo es la referencia
 )
 
 
