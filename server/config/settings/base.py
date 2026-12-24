@@ -30,6 +30,7 @@ INSTALLED_APPS = [
     "registro",
     "seguimiento",
     "topografia",
+    "portal",
     "jej_worker",
 ]
 AUTH_USER_MODEL = "accounts.User"
@@ -40,6 +41,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "portal.acceso.sin_cache_con_sesion",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
@@ -80,6 +82,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "portal.acceso.entorno",
             ]
         },
     }
@@ -103,6 +106,19 @@ LOGIN_MAX_FALLOS = int(
     os.environ.get("JEJ_LOGIN_MAX_FALLOS", "5")
 )  # decisión del usuario 2026-12-10
 LOGIN_BLOQUEO_SEGUNDOS = int(os.environ.get("JEJ_LOGIN_BLOQUEO_SEGUNDOS", "900"))  # AeroBim: 15 min
+
+# --- Sesión (encargo 31, T1). 12 h y cierre al cerrar el navegador: decisión D-E7 de
+# `docs/ux/FICHA_ENTRADA_NAVEGACION_V2.md` (ADR 0040 §8), «política aprobada (FIXTURE operativo)»; K1 = A la extiende
+# al Mandante. El vencimiento se fija al ingresar: abrir páginas no lo extiende (SESSION_SAVE_EVERY_REQUEST apagado).
+SESSION_COOKIE_AGE = int(os.environ.get("JEJ_SESION_SEGUNDOS", "43200"))
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+LOGIN_URL = "portal:ingresar"
+CSRF_FAILURE_VIEW = "portal.vistas.fallo_csrf"
+
+# Entorno declarado: mientras sea PRUEBA las páginas lo anuncian. Obligatorio en producción (ver `prod.py`).
+ENTORNO = os.environ.get("JEJ_ENTORNO", "PRUEBA")
+# `admin/` solo se publica con DEBUG o si se pide explícitamente (ADR 0040 §3).
+ADMIN_DJANGO = os.environ.get("JEJ_ADMIN_DJANGO") == "1"
 
 # --- Registro de documentos (Entregable -> Revision). Archivos fuera del repositorio.
 ALMACEN_DIR = Path(os.environ.get("JEJ_ALMACEN_DIR") or (LOCAL_DIR / "almacen"))

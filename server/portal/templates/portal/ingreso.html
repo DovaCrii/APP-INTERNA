@@ -1,0 +1,45 @@
+{% extends "portal/base_publica.html" %}
+{% load static %}
+{% block titulo %}Ingresar · Plataforma J.E.J.{% endblock %}
+{% block contenido %}
+<main id="contenido" class="ingreso">
+  <div class="ingreso__lamina{% if animar %} escena--animada{% endif %}">
+    {% include "core/_escena_ingreso.html" %}
+    <p class="ingreso__rotulo">Nube, malla y trazado. Dibujo decorativo, sin escala ni datos de proyecto.</p>
+  </div>
+  <div class="ingreso__lado">
+    <section class="ingreso__caja" aria-labelledby="h-ingresar">
+      <header class="ingreso__marca">
+        <img src="{% static 'ui/marca/LD_icono_oscuro.svg' %}" alt="" width="36" height="36">
+        <div><strong>Levantamiento Digital</strong><span>Plataforma J.E.J.</span></div>
+      </header>
+      <form class="ingreso__formulario" method="post" action="{% url 'portal:ingresar' %}" novalidate data-ingreso>
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ destino }}">
+        <h1 id="h-ingresar">Ingresar</h1>
+        {% for a in avisos %}<p class="ingreso__aviso" role="status">{{ a }}</p>{% endfor %}
+        {% if error %}<div class="ingreso__error" role="alert">{% include "core/_error.html" with titulo=error detalle="" %}</div>{% endif %}
+        <div class="campo">
+          <label for="us">Usuario</label>
+          <input id="us" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" value="{{ usuario }}"{% if errores.username %} aria-invalid="true" aria-describedby="us-error"{% endif %}>
+          {% if errores.username %}<p class="campo__error" id="us-error">{{ errores.username }}</p>{% endif %}
+        </div>
+        <div class="campo">
+          <label for="cl">Contraseña</label>
+          <div class="campo__clave">
+            <input id="cl" name="password" type="password" autocomplete="current-password"{% if enfocar %} autofocus{% endif %}{% if errores.password %} aria-invalid="true" aria-describedby="cl-error"{% endif %}>
+            <button type="button" data-clave="cl" aria-label="Mostrar contraseña" hidden>Mostrar</button>
+          </div>
+          <p class="campo__aviso" data-mayusculas role="status"></p>
+          {% if errores.password %}<p class="campo__error" id="cl-error">{{ errores.password }}</p>{% endif %}
+        </div>
+        <button type="submit" class="boton--primario ingreso__enviar">Ingresar</button>
+      </form>
+      <footer class="ingreso__pie">
+        {% if entorno_prueba %}<p>Entorno de prueba, solo datos sintéticos.</p>{% endif %}
+        <p>Tras {{ max_fallos }} intentos fallidos el ingreso se bloquea {{ minutos_bloqueo }} minuto{{ minutos_bloqueo|pluralize }}. Las cuentas las crea y restablece un administrador; no hay registro abierto.</p>
+      </footer>
+    </section>
+  </div>
+</main>
+{% endblock %}

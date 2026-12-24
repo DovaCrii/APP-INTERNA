@@ -108,8 +108,45 @@
     return "Densidad: " + (d === "comoda" ? "cómoda" : "compacta");
   }
 
+  // ingreso: «Mostrar», aviso de Bloq Mayús e «Ingresando…». Sin JavaScript el formulario funciona igual.
+  function iniciarIngreso() {
+    var formulario = document.querySelector("form[data-ingreso]");
+    if (!formulario) return;
+    var enviar = formulario.querySelector('button[type="submit"]');
+    var mostrar = formulario.querySelector("button[data-clave]");
+    var clave = mostrar && document.getElementById(mostrar.getAttribute("data-clave"));
+    if (clave) {
+      mostrar.hidden = false;
+      mostrar.addEventListener("click", function () {
+        var oculta = clave.type === "password";
+        clave.type = oculta ? "text" : "password";
+        mostrar.textContent = oculta ? "Ocultar" : "Mostrar";
+        mostrar.setAttribute("aria-label", mostrar.textContent + " contraseña");
+      });
+      var aviso = formulario.querySelector("[data-mayusculas]");
+      var revisar = function (e) {
+        if (aviso && e.getModifierState) aviso.textContent = e.getModifierState("CapsLock") ? "Bloq Mayús está activado." : "";
+      };
+      clave.addEventListener("keydown", revisar);
+      clave.addEventListener("keyup", revisar);
+    }
+    formulario.addEventListener("submit", function (e) {
+      if (formulario.getAttribute("data-enviando")) {
+        e.preventDefault();
+        return;
+      }
+      formulario.setAttribute("data-enviando", "si");
+      enviar.textContent = "Ingresando…";
+    });
+    window.addEventListener("pageshow", function () {
+      formulario.removeAttribute("data-enviando");
+      enviar.textContent = "Ingresar";
+    });
+  }
+
   function iniciar() {
     iniciarBarra();
+    iniciarIngreso();
     var bTema = document.getElementById("boton-tema");
     if (bTema) {
       bTema.hidden = false;

@@ -6,14 +6,17 @@ Todo FIXTURE: contenidos sintéticos marcados, sin datos reales.
 from __future__ import annotations
 
 import hashlib
+import importlib
 from datetime import timedelta
 
+import config.urls
 import pytest
 from accounts import bloqueo
 from accounts.models import IntentoLogin, Membership, User
 from core.models import AuditEvent, AuditoriaInmutable, SourceFile
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client
+from django.test import Client, override_settings
+from django.urls import clear_url_caches
 from registro.models import Entregable, Revision
 
 PDF = b"%PDF-1.4\n% FIXTURE sintetico, sin datos reales\n1 0 obj<<>>endobj\n%%EOF\n"
@@ -149,7 +152,26 @@ def test_bloqueo_expira(proyectista, monkeypatch):
     assert _login("proy", CLAVE).status_code == 200
 
 
-def test_el_bloqueo_tambien_protege_el_login_de_admin(db):
+@pytest.fixture
+def admin_publicado():
+    """`admin/` no se publica sin DEBUG ni `JEJ_ADMIN_DJANGO` (ADR 0040 §3): aquí se activa de forma explícita."""
+    with override_settings(ADMIN_DJANGO=True):
+        _recargar_urls()
+        yield
+    _recargar_urls()
+
+
+def _recargar_urls():
+    importlib.reload(config.urls)
+    clear_url_caches()
+
+
+def test_admin_apagado_responde_404(db):
+    assert Client().get("/admin/").status_code == 404
+    assert Client().post("/admin/login/", {"username": "x", "password": "y"}).status_code == 404
+
+
+def test_el_bloqueo_tambien_protege_el_login_de_admin(db, admin_publicado):
     User.objects.create_superuser("super", password=CLAVE)
     c = Client()
     for _ in range(5):

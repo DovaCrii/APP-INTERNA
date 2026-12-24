@@ -129,7 +129,7 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 | Declaró | Persona que declaró la georreferencia | Autor |
 | Declarado el | Fecha y hora de la declaración de la georreferencia (hora de Chile); etiqueta del cajetín | Creado |
 | Registrado | Fecha y hora en que se registró una versión del marco (columna del historial; hora de Chile) | Creado |
-| Resumen | Sección: etapas y avisos | Inicio |
+| Resumen | Sección: etapas y avisos | — |
 | Control | Sección: puntos de control | Verificación |
 | Derivados | Sección: productos de procesamiento, con filtro por estado | Salidas |
 | Ficha técnica | Retirada del detalle del levantamiento en T9 (duplicaba el cajetín); el término se conserva por compatibilidad | Metadatos |
@@ -187,6 +187,17 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 | Término | Uso | No usar |
 |---|---|---|
 | Navegación | Nombre accesible de la barra lateral | Sidebar |
+| Cerrar sesión | Termina la sesión (menú de usuario) | Salir, Desconectar |
+| Entorno de prueba | Aviso de que la instalación usa datos sintéticos | Demo |
+| Proyectos | Bloque de Inicio con los proyectos de la persona | Mis proyectos |
+| Nombre | Columna: nombre del proyecto o del levantamiento | Título |
+| Levantamientos registrados recientemente | Bloque de Inicio con los últimos levantamientos | Accesos recientes |
+| Último levantamiento | Bloque de Inicio con las etapas del levantamiento más nuevo | Destacado |
+| Ver levantamiento | Enlace al detalle | Abrir ficha |
+| Puntos de control | Bloque de Inicio con el plano de control | Mapa |
+| Ver tabla de control | Enlace a la pestaña Control | — |
+| Secciones del proyecto | Bloque del Resumen con las secciones disponibles | Módulos |
+| Inicio | Página de entrada tras ingresar: proyectos y levantamientos a los que se tiene acceso | Portada, Dashboard |
 | Proyecto | Rótulo del bloque con nombre, código y rol | Faena |
 | Su rol | Antecede al rol de la persona en el proyecto | Su perfil |
 | Modo lectura | Antecede a «Mandante» | Solo lectura |

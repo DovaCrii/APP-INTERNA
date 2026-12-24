@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load gestion %}
+{% block titulo %}Resumen {{ project.codigo }} · Plataforma J.E.J.{% endblock %}
+{% block migas %}
+<nav class="migas" aria-label="Migas de pan">
+  <ol>
+    <li><a href="{% url 'portal:inicio' %}">Inicio</a></li>
+    <li>{{ project.codigo }}</li>
+    <li aria-current="page">Resumen</li>
+  </ol>
+</nav>
+{% endblock %}
+{% block contenido %}
+<div class="pagina">
+  <div class="encabezado">
+    <div class="titulo">
+      <h1><span class="mono">{{ project.codigo }}</span> · {{ project.nombre }}</h1>
+      <p class="muted">Estado: {{ estado }} · Su rol: {{ rol_etiqueta }}</p>
+    </div>
+  </div>
+
+  {% if mandante %}
+    <p class="modo-lectura">Modo lectura · Mandante</p>
+    {% include "core/_vacio.html" with titulo="Aún no hay contenido compartido con usted en este proyecto." motivo="" %}
+  {% else %}
+    {% if secciones %}
+    <section class="seccion" aria-labelledby="h-secciones">
+      <header><h2 id="h-secciones">Secciones del proyecto</h2></header>
+      <ul class="secciones-resumen">
+        {% for s in secciones %}<li><a href="{{ s.url }}">{{ s.etiqueta }}</a></li>{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    {% if recientes %}
+    <section class="seccion">
+      <header><h2>Levantamientos registrados recientemente</h2></header>
+      {% include "portal/_levantamientos.html" with filas=recientes etiqueta="Levantamientos registrados recientemente" con_proyecto=False %}
+    </section>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

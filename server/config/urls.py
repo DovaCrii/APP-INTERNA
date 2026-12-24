@@ -3,6 +3,7 @@ from django.conf import settings
 from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import include, path
+from portal.urls_proyecto import PREFIJO
 from registro.api import api
 from seguimiento.api import api as api_seguimiento
 
@@ -11,13 +12,18 @@ def health(request):
     return JsonResponse({"ok": True})
 
 
+handler404 = "portal.acceso.pagina_404"
+
 urlpatterns = [
-    path("admin/", admin.site.urls),
     path("health/", health),
     path("api/v1/", api_seguimiento.urls),
     path("api/", api.urls),
-    path("proyectos/<str:codigo>/topografia/", include("topografia.urls")),
+    path("", include("portal.urls")),
+    path(f"{PREFIJO}topografia/", include("topografia.urls")),
 ]
+
+if settings.DEBUG or settings.ADMIN_DJANGO:  # ADR 0040 §3: apagado responde 404
+    urlpatterns.append(path("admin/", admin.site.urls))
 
 if (
     settings.E2E_LOGIN

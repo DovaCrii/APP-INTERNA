@@ -1,0 +1,19 @@
+{% load gestion %}<div class="tabla-region" role="region" tabindex="0" aria-label="{{ etiqueta }}">
+  <table>
+    <caption class="solo-lectores">{{ etiqueta }}</caption>
+    <thead><tr><th scope="col" class="col-id">Código</th><th scope="col">Nombre</th>{% if con_proyecto %}<th scope="col">Proyecto</th>{% endif %}<th scope="col">Tipo</th><th scope="col">Georreferencia</th><th scope="col">Control</th><th scope="col">Registro</th></tr></thead>
+    <tbody>
+    {% for f in filas %}
+      <tr>
+        <th scope="row" class="col-id mono">{{ f.codigo }}</th>
+        <td><a href="{% url 'topografia:levantamiento' f.lev.project.codigo f.lev.pk %}">{{ f.lev.nombre }}</a>{% if f.lev.es_fixture %} {% include "core/_estado_linea.html" with e=fixture %}{% endif %}</td>
+        {% if con_proyecto %}<td class="mono">{{ f.lev.project.codigo }}</td>{% endif %}
+        <td>{{ f.tipo }}</td>
+        <td>{% include "core/_estado_linea.html" with e=f.georref %}</td>
+        <td>{% include "core/_estado_linea.html" with e=f.control %}</td>
+        <td class="mono">{{ f.registro }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>

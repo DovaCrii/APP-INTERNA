@@ -50,9 +50,13 @@ def test_orden_de_secciones():
 
 
 def test_ruta_inexistente_no_genera_enlace_ni_error():
-    """Con la URLconf real ninguna sección existe todavía: no hay enlaces y no se consulta `visor.ver`."""
+    """Con la URLconf real solo existen Inicio y Resumen: lo demás no aparece y no se consulta `visor.ver`."""
+    for rol in roles.ROLES:
+        visibles = modulos.modulos_visibles(rol, "FX-P1")
+        assert [m["clave"] for m in visibles] == ["inicio", "resumen"]
+    assert [m["clave"] for m in modulos.modulos_visibles(None, "FX-P1")] == ["inicio"]
     for rol in [*roles.ROLES, None]:
-        assert modulos.modulos_visibles(rol, "FX-P1") == []
+        assert modulos.modulos_visibles(rol, "FX-P1", resolver=lambda m, c: None) == []
 
 
 def test_control_negativo_visor_resuelto_consulta_una_accion_que_no_existe():
@@ -212,10 +216,10 @@ def test_mismas_consultas_con_1_y_con_10_levantamientos(client, proyecto):
     assert _consultas_de_la_pagina(client, primero) == con_uno
 
 
-def test_403_del_mandante_no_entrega_datos_de_la_barra(client, proyecto):
+def test_404_del_mandante_no_entrega_datos_de_la_barra(client, proyecto):
     usuario = User.objects.create_user("fx-ma", password=None)
     Membership.objects.create(user=usuario, project=proyecto, rol="CLIENTE_OBSERVADOR")
     client.force_login(usuario)
     lev = _lev(proyecto, 1)
     r = client.get(f"/proyectos/{proyecto.codigo}/topografia/{lev.pk}/")
-    assert r.status_code == 403 and "barra" not in r.context
+    assert r.status_code == 404 and "barra" not in r.context

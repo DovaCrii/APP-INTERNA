@@ -47,13 +47,25 @@ def test_cabecera_con_marca_migas_y_menu_de_usuario(client, lev):
     assert f"<title>Levantamiento: {lev.nombre} · Plataforma J.E.J.</title>" in html
 
 
-@pytest.mark.parametrize("usuario", ["fx-mandante", None])
-def test_el_403_no_muestra_nombre_ni_codigo_del_proyecto(client, lev, usuario):
-    estado, html = _pagina(client, lev, usuario)
-    assert estado == 403
+def _sin_datos_del_proyecto(html: str, lev) -> None:
     visible = html.replace(_url(lev), "")
     assert lev.project.codigo not in visible and lev.project.nombre not in visible
     assert lev.nombre not in visible and "Migas de pan" not in visible
+
+
+def test_el_404_del_mandante_no_muestra_nombre_ni_codigo_del_proyecto(client, lev):
+    estado, html = _pagina(client, lev, "fx-mandante")
+    assert estado == 404 and "Página no encontrada." in html
+    _sin_datos_del_proyecto(html, lev)
+
+
+def test_el_anonimo_va_a_ingresar_sin_datos_del_proyecto(client, lev):
+    r = client.get(_url(lev))
+    assert r.status_code == 302 and r["Location"] == f"/ingresar/?next={_url(lev)}"
+    assert r.content == b""
+    seguida = client.get(r["Location"])
+    assert seguida.status_code == 200
+    _sin_datos_del_proyecto(seguida.content.decode(), lev)
 
 
 def test_el_404_no_muestra_nombre_ni_codigo_del_proyecto(client, lev):

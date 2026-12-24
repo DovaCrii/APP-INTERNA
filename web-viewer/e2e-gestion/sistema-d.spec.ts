@@ -83,7 +83,7 @@ for (const esquema of ["light", "dark"] as const) {
     [360, 800],
     [1280, 800],
   ]) {
-    test(`T6 capturas ${ancho}×${alto} ${esquema}: Resumen, Control, panel, nombres largos y 403`, async ({ page }) => {
+    test(`T6 capturas ${ancho}×${alto} ${esquema}: Resumen, Control, panel, nombres largos y 404 del Mandante`, async ({ page }) => {
       const externas = vigilarExternas(page);
       await page.emulateMedia({ colorScheme: esquema });
       await page.setViewportSize({ width: ancho, height: alto });
@@ -105,10 +105,11 @@ for (const esquema of ["light", "dark"] as const) {
         await foto("nombres-largos");
       }
       const r = await page.goto(`/_e2e/login/fx-mandante/?next=${encodeURIComponent(ORIGEN)}`);
-      expect(r!.status()).toBe(403);
+      expect(r!.status()).toBe(404);
+      await expect(page.getByText("Página no encontrada.")).toBeVisible();
       expect(await violaciones(page)).toEqual([]);
       await expect(page.locator(".barra-lateral, .pie-marco, #boton-menu")).toHaveCount(0);
-      await foto("403-mandante");
+      await foto("404-mandante");
       expect(externas).toEqual([]);
     });
   }

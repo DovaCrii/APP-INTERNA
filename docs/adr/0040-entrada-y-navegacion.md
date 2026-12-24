@@ -13,7 +13,7 @@
 
 ## Decisión
 1. **Prefijo canónico** `/proyectos/<codigo>/` con rutas con nombre y espacio de nombres por app. Un convertidor `codigo` usa la misma expresión que `Project.codigo`. No hay `/p/` ni alias. Fuera de los `urls.py` no se escriben rutas literales.
-2. **Mapa de rutas.** `/` portada con login (plantilla Django; funciona sin JS, escena opcional); `/ingresar/` y `/salir/` solo POST; `/inicio/`; `/proyectos/<codigo>/` Resumen; secciones por módulo bajo el prefijo; `/ayuda/…`; `/administracion/avisos/` (solo `is_superuser`). `/buscar/` queda **reservada, oculta hasta que exista su pantalla** (ficha V2 D-N2: la búsqueda se difiere; ver §4).
+2. **Mapa de rutas.** `/` portada con login (plantilla Django; funciona sin JS, escena opcional); `/ingresar/` acepta GET y POST y `/salir/` solo POST (precisión del 2026-12-22, usuario; ficha `docs/ux/FICHA_E31_INGRESO_INICIO.md`); `/inicio/`; `/proyectos/<codigo>/` Resumen; secciones por módulo bajo el prefijo; `/ayuda/…`; `/administracion/avisos/` (solo `is_superuser`). `/buscar/` queda **reservada, oculta hasta que exista su pantalla** (ficha V2 D-N2: la búsqueda se difiere; ver §4).
 3. **Códigos HTML.**
    - Anónimo: 302 a `/ingresar/?next=`; con `HX-Request`, 401 y `HX-Redirect`.
    - Proyecto inexistente o no miembro: 404 con cuerpo idéntico.

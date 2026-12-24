@@ -4,5 +4,6 @@
 <div class="pagina">
   <h1 class="solo-lectores">Acceso</h1>
   {% include "core/_error.html" %}
+  {% if salida %}<p><a href="{{ salida }}">{{ salida_texto }}</a></p>{% endif %}
 </div>
 {% endblock %}

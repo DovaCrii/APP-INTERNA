@@ -20,6 +20,7 @@ Riesgos conocidos (aceptados, a revisar con el humano):
 
 from __future__ import annotations
 
+import math
 from datetime import timedelta
 
 from core import audit
@@ -44,6 +45,14 @@ def esta_bloqueado(username: str | None) -> bool:
         return False
     hasta = IntentoLogin.objects.filter(clave=k).values_list("bloqueado_hasta", flat=True).first()
     return hasta is not None and hasta > _ahora()
+
+
+def minutos_restantes(username: str | None) -> int:
+    """Minutos (hacia arriba) que faltan para que termine el bloqueo; 0 si no está bloqueado."""
+    k = clave_de(username)
+    hasta = IntentoLogin.objects.filter(clave=k).values_list("bloqueado_hasta", flat=True).first()
+    falta = (hasta - _ahora()).total_seconds() if hasta else 0
+    return math.ceil(falta / 60) if falta > 0 else 0
 
 
 def _bloquear(fila: IntentoLogin, ahora) -> None:

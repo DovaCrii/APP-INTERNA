@@ -7,6 +7,7 @@ Nunca apunta a la base de desarrollo ni a una compartida. Puerto fijo 8791.
 from __future__ import annotations
 
 import os
+import secrets
 import subprocess
 import sys
 from pathlib import Path
@@ -21,10 +22,12 @@ def main() -> int:
     env["PYTHONPATH"] = os.pathsep.join(
         [str(SERVER), str(RAIZ / "worker"), env.get("PYTHONPATH", "")]
     )
+    # clave de las cuentas FIXTURE con ingreso real: la entrega Playwright o se genera al azar; no se muestra
+    env.setdefault("JEJ_FX_CLAVE", secrets.token_urlsafe(18))
     for sufijo in ("", "-wal", "-shm"):
         Path(SERVER / ".local" / f"e2e.sqlite3{sufijo}").unlink(missing_ok=True)
     (SERVER / ".local").mkdir(exist_ok=True)
-    for comando in (["migrate", "-v", "0"], ["sembrar_topo_fx"]):
+    for comando in (["migrate", "-v", "0"], ["sembrar_topo_fx"], ["sembrar_acceso_fx"]):
         r = subprocess.run([sys.executable, "manage.py", *comando], cwd=SERVER, env=env)
         if r.returncode:
             return r.returncode

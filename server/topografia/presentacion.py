@@ -10,8 +10,9 @@ D-U1 (b): NUNCA se lee `Levantamiento.cabecera_archivo` salvo para saber si exis
 from __future__ import annotations
 
 from accounts.models import User
-from core import formato
+from core import estados, formato
 from core.formato import SIN_DATO
+from core.modulos import ETIQUETA_ROL  # noqa: F401  (tabla única, también la usa la barra)
 from django.db.models import OuterRef, Q, Subquery
 from django.urls import NoReverseMatch, reverse
 from jej_kernel import georref_estado
@@ -302,6 +303,94 @@ def resumen_comprobacion(filas: list[dict]) -> dict:
     }
 
 
+def en_linea(nivel: str, texto: str) -> dict:
+    """Contexto de `core/_estado_linea.html`: ícono según el nivel y texto, sin fondo ni franja (encargo 31)."""
+    return {"nivel": nivel, "icono": estados.ICONOS[nivel], "texto": texto}
+
+
+def georref_corto(marco: MarcoLevantamiento | None) -> dict:
+    """Etiqueta breve del estado vigente para tablas y cadena; solo `EPSG_VALIDADO` deja de decir «NO validada»."""
+    if marco is None:
+        return en_linea("sin-dato", SIN_DATO)
+    nivel = estado_georref(marco.estado)["nivel"]
+    texto = ETIQUETA_GEORREF[marco.estado]
+    return en_linea(nivel, texto if marco.estado == "EPSG_VALIDADO" else f"{texto}, NO validada")
+
+
+def cuenta(n: int, singular: str, plural: str) -> str:
+    return f"{n} {singular if n == 1 else plural}"
+
+
+def control_corto(puntos: dict | None) -> dict:
+    """Resumen del control ya calculado. La comparación con la tolerancia solo existe con vínculo; el caso A
+    muestra el número de puntos (sus filas no traen resultado)."""
+    if puntos is None:
+        return en_linea("sin-dato", SIN_DATO)
+    if puntos["tipo"] != "vinculo":
+        return en_linea("informacion", cuenta(len(puntos["filas"]), "punto", "puntos"))
+    resumen = resumen_comprobacion(puntos["filas"])
+    if resumen["nivel"] == "sin-dato":
+        return en_linea("sin-dato", SIN_DATO)
+    cola = "en tolerancia" if resumen["nivel"] == "correcto" else "fuera de tolerancia"
+    return en_linea(resumen["nivel"], f"{resumen['detalle']} {cola}")
+
+
+def _estado_derivados(derivados: list[DerivadoTopo]) -> tuple[str, str, str]:
+    """(nivel, texto, detalle): primero los fallidos, luego lo en curso o pendiente, al final lo terminado."""
+    total = len(derivados)
+    if not total:
+        return "sin-dato", SIN_DATO, ""
+    por_estado = [d.estado for d in derivados]
+    detalle = f"{por_estado.count('TERMINADO')} de {cuenta(total, 'terminado', 'terminados')}"
+    if fallidos := por_estado.count("FALLIDO"):
+        return "error", cuenta(fallidos, "falló", "fallaron"), detalle
+    for estado in ("EN_CURSO", "PENDIENTE"):
+        if estado in por_estado:
+            nivel, palabra = ESTADO_DERIVADO[estado]
+            return nivel, palabra, detalle
+    nivel, palabra = ESTADO_DERIVADO["TERMINADO"]
+    return nivel, palabra, detalle
+
+
+def etapas_cadena(
+    lev: Levantamiento,
+    marco: MarcoLevantamiento | None,
+    puntos: dict | None,
+    derivados: list[DerivadoTopo],
+) -> list[dict]:
+    """Las cinco etapas del último levantamiento en Inicio (encargo 31, B2 de D2). No crea estados nuevos."""
+    georref = georref_corto(marco)
+    control = control_corto(puntos)
+    filas = puntos["filas"] if puntos else []
+    comprobacion = [f["id"] for f in filas if f.get("uso") == ETIQUETA_USO["COMPROBACION"]]
+    nivel_d, texto_d, detalle_d = _estado_derivados(derivados)
+    etapas = [
+        ("nube", "Registro", "correcto", "Registrado", formato.fecha_hora_cl(lev.creado_en), True),
+        ("marco", "Georreferencia", georref["nivel"], georref["texto"],
+         marco.marco_id if marco else "", True),
+        ("control", "Control", control["nivel"], control["texto"],
+         f"Comprobación {', '.join(comprobacion)}" if comprobacion else "", False),
+        ("curvas", "Derivados", nivel_d, texto_d, detalle_d, False),
+        ("visor", "Visor", "sin-dato", "No disponible", MOTIVO_SIN_VISOR, False),
+    ]  # fmt: skip
+    retardos = ("d015", "d040", "d065", "d090", "d115")
+    return [
+        {
+            "dibujo": dibujo,
+            "etapa": etapa,
+            "nivel": nivel,
+            "icono": estados.ICONOS[nivel],
+            "texto": texto,
+            "detalle": detalle,
+            "mono": mono,
+            "retardo": retardo,
+        }
+        for (dibujo, etapa, nivel, texto, detalle, mono), retardo in zip(
+            etapas, retardos, strict=True
+        )
+    ]
+
+
 def historial(lev: Levantamiento) -> list[dict]:
     """Todas las versiones del marco, la vigente primero."""
     return [
@@ -345,19 +434,6 @@ def filtrar_derivados(lev: Levantamiento, valor: str | None) -> dict:
         "aviso": aviso,
         "opciones": [("", TODOS)] + [(e, ESTADO_DERIVADO[e][1]) for e, _ in DerivadoTopo.ESTADOS],
     }
-
-
-#: Nombre visible de cada `Membership.rol` (barra lateral; maqueta D2).
-ETIQUETA_ROL = {
-    "ADMIN": "Administrador",
-    "DIRECCION": "Dirección",
-    "COORDINADOR": "Coordinador",
-    "ESPECIALISTA": "Especialista",
-    "MODELADOR": "Modelador",
-    "TOPOGRAFO": "Topógrafo",
-    "REVISOR": "Revisor",
-    "CLIENTE_OBSERVADOR": "Mandante",
-}
 
 
 def levantamientos_por_georreferencia(project, actual: Levantamiento | None = None) -> dict:

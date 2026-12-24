@@ -98,13 +98,33 @@ for (const ancho of [360, 640, 1024, 1280]) {
   });
 }
 
-test("S3 1280: en la siembra no hay secciones, así que no aparece «Plegar» ni parte plegada a 1024", async ({ page }) => {
+test("S3 1024: Inicio sin secciones no se pliega; el levantamiento parte plegado y recuerda que se desplegó", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 800 });
-  await entrar(page);
+  const boton = page.locator(".barra-lateral__plegar");
+  await entrar(page, "/inicio/");
   expect(await anchoBarra(page)).toBe(208);
-  await expect(page.locator(".barra-lateral__plegar")).toBeHidden();
-  await inyectar(page);
+  await expect(boton).toBeHidden();
+
+  await entrar(page);
   expect(await anchoBarra(page)).toBe(72); // con secciones y sin preferencia, 960 a 1279 px parte plegada
+  await expect(boton).toHaveAttribute("aria-expanded", "false");
+  await expect(boton).toHaveAccessibleName("Desplegar menú");
+  await expect(page.locator(".barra-lateral__cerrar")).toBeHidden();
+  expect(await rotulosCortados(page)).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem("jej.menu/1"))).toBeNull();
+
+  await boton.click();
+  expect(await anchoBarra(page)).toBe(208);
+  await page.reload();
+  expect(await anchoBarra(page)).toBe(208);
+
+  // control negativo: plegada de preferencia pero sin secciones, la barra no se pliega ni ofrece «Plegar»
+  await page.evaluate(() => {
+    document.documentElement.setAttribute("data-menu", "plegado");
+    document.querySelector(".barra-lateral__secciones")!.remove();
+  });
+  expect(await anchoBarra(page)).toBe(208);
+  await expect(boton).toBeHidden();
 });
 
 test("S3 1280: plegar deja 72 px, se recuerda al recargar y los rótulos no se cortan (Plex y respaldo)", async ({ page }) => {

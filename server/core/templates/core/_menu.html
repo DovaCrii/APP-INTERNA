@@ -4,23 +4,25 @@
   <div class="barra-lateral__lista">
     {% for m in barra.modulos %}{% if m.zona == "plataforma" %}
     <ul class="barra-lateral__enlaces">
-      <li><a href="{{ m.url }}">{% icono "home" %}<span>{{ m.etiqueta }}</span></a></li>
+      <li><a href="{{ m.url }}"{% if barra.seccion == m.clave %} aria-current="page"{% endif %}>{% icono "home" %}<span>{{ m.etiqueta }}</span></a></li>
     </ul>
     {% endif %}{% endfor %}
+    {% if barra.proyecto %}
     <div class="barra-lateral__proyecto">
       <span class="barra-lateral__rotulo">Proyecto</span>
       <strong>{{ barra.proyecto.nombre }}</strong>
       <span class="barra-lateral__sub mono">{{ barra.proyecto.codigo }}</span>
       <span class="barra-lateral__sub">{% if barra.rol == "CLIENTE_OBSERVADOR" %}Modo lectura · {{ barra.rol_etiqueta }}{% else %}Su rol: {{ barra.rol_etiqueta }}{% endif %}</span>
     </div>
+    {% endif %}
     {% if barra.secciones %}
     <ul class="barra-lateral__enlaces barra-lateral__grupo barra-lateral__secciones" aria-label="Secciones del proyecto">
       {% for m in barra.secciones %}
-      <li><a href="{{ m.url }}"{% if m.clave == barra.seccion %} class="ramo"{% endif %}>{% if m.clave == "resumen" %}{% icono "file-text" %}{% elif m.clave == "topografia" %}{% icono "mountain" %}{% elif m.clave == "visor" %}{% icono "cube" %}{% else %}{% icono "users" %}{% endif %}<span>{{ m.etiqueta }}</span></a></li>
+      <li><a href="{{ m.url }}"{% if m.clave == barra.seccion %}{% if barra.seccion_es_pagina %} aria-current="page"{% else %} class="ramo"{% endif %}{% endif %}>{% if m.clave == "resumen" %}{% icono "file-text" %}{% elif m.clave == "topografia" %}{% icono "mountain" %}{% elif m.clave == "visor" %}{% icono "cube" %}{% else %}{% icono "users" %}{% endif %}<span>{{ m.etiqueta }}</span></a></li>
       {% endfor %}
     </ul>
     {% endif %}
-    {% include "core/_menu_levantamientos.html" with arbol=barra.levantamientos %}
+    {% if barra.levantamientos %}{% include "core/_menu_levantamientos.html" with arbol=barra.levantamientos %}{% endif %}
   </div>
   <div class="barra-lateral__pie">
     <button type="button" class="barra-lateral__plegar" aria-controls="barra-lateral" aria-expanded="true" aria-label="Plegar menú" hidden><span class="al-plegar">{% icono "chevrons-left" %}</span><span class="al-desplegar">{% icono "chevrons-right" %}</span><span class="barra-lateral__accion">Plegar</span></button>
