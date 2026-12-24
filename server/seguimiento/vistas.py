@@ -857,6 +857,49 @@ def _verificar(request, project, rol: str) -> str:
     return f"{a.jej_id}: avance verificado."
 
 
+_SOLO_ANULAN = "Solo un Coordinador o Dirección puede anular."
+
+
+def _vigentes(linea, elemento: str, enviado: dict) -> list[dict]:
+    """Declaraciones no anuladas del tramo; la del formulario rechazado queda abierta con su motivo."""
+    qs = AvanceElemento.objects.filter(
+        line=linea, jej_id=elemento, anulacion__isnull=True
+    ).select_related("declarado_por")
+    salida = []
+    for a in qs.order_by("fecha_declaracion", "creado_en", "id"):
+        enviada = enviado.get("accion") == "ANULAR" and enviado.get("declaracion") == str(a.pk)
+        salida.append(
+            {
+                "pk": a.pk,
+                "que": "completado" if a.completado else "no completado",
+                "fecha": a.fecha_declaracion.strftime("%d-%m-%Y"),
+                "quien": nombre_persona(a.declarado_por),
+                "abierta": enviada,
+                "motivo": enviado.get("motivo", "") if enviada else "",
+            }
+        )
+    return salida
+
+
+def _anular(request, project, rol: str) -> str:
+    pk = request.POST.get("declaracion", "")
+    if not (pk.isdecimal() and len(pk) < 12):
+        raise Http404
+    a = get_object_or_404(
+        AvanceElemento.objects.select_related("line__project"), pk=int(pk), line__project=project
+    )
+    if not roles.puede(rol, "seguimiento.anular_avance"):
+        raise Rechazo(403, _SOLO_ANULAN)
+    _sin_nulos(request.POST)
+    motivo = request.POST.get("motivo", "").strip()
+    _exigir(motivo, "Escriba el motivo.")
+    try:
+        crono.anular_avance(a, request.user, motivo)
+    except crono.Duplicado:
+        raise Rechazo(409, "Esa declaración ya fue anulada.") from None
+    return f"{a.jej_id}: declaración del {a.fecha_declaracion:%d-%m-%Y} anulada."
+
+
 def _emitir(request, project, rol: str) -> dt.date:
     post = request.POST
     linea = get_object_or_404(Line, project=project, codigo=post.get("linea", ""))
@@ -989,6 +1032,9 @@ def avance(request, project, rol):
             if accion == "VERIFICAR":
                 messages.success(request, _verificar(request, project, rol))
                 return redirect(request.get_full_path())
+            if accion == "ANULAR":
+                messages.success(request, _anular(request, project, rol))
+                return redirect(request.get_full_path())
             if accion == "EMITIR":
                 fecha = _emitir(request, project, rol)
                 messages.success(request, f"Corte de avance del {fecha:%d-%m-%Y} emitido.")
@@ -1000,6 +1046,9 @@ def avance(request, project, rol):
             error, estado, enviado = r.mensaje, r.estado, request.POST.dict()
     contexto = contexto_avance(request, project, rol)
     contexto.update({"error": error, "enviado": enviado})
+    if contexto["linea_sel"] and contexto["elemento"]:
+        contexto["vigentes"] = _vigentes(contexto["linea_sel"], contexto["elemento"], enviado)
+        contexto["puede_anular"] = roles.puede(rol, "seguimiento.anular_avance")
     return render(request, "seguimiento/avance.html", contexto, status=estado)
 
 

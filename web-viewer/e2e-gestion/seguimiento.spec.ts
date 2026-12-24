@@ -461,3 +461,10 @@ test("declarar: 200 filas no desbordan y el segundo envío se descarta", async (
   expect(cancelados).toEqual([false, true]);
 });
 
+
+test("panel del tramo: anular abierto, con axe y sin desborde", async ({ page }) => {
+  await abrir(page, "fx-coordinador", `${SEG}/avance/?elemento=FX-L1-S02`);
+  await page.locator("summary", { hasText: "Anular declaración" }).first().click();
+  await expect(page.getByRole("button", { name: "Anular declaración" }).first()).toBeVisible();
+  await capturarEstado(page, "panel-anular", CARPETA_E32);
+});

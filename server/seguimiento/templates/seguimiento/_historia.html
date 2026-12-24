@@ -27,12 +27,33 @@
       {% csrf_token %}
       <input type="hidden" name="accion" value="VERIFICAR">
       <input type="hidden" name="declaracion" value="{{ d.pk }}">
-      <label class="seg-campo">Fecha de la verificación<input type="date" name="fecha" value="{% if enviado.fecha %}{{ enviado.fecha }}{% else %}{{ hoy }}{% endif %}"></label>
-      <label class="seg-campo">Motivo (obligatorio si la fecha es igual o anterior al último corte de avance)<textarea name="motivo">{{ enviado.motivo }}</textarea></label>
+      <label class="seg-campo">Fecha de la verificación<input type="date" name="fecha" value="{% if enviado.accion == "VERIFICAR" and enviado.fecha %}{{ enviado.fecha }}{% else %}{{ hoy }}{% endif %}"></label>
+      <label class="seg-campo">Motivo (obligatorio si la fecha es igual o anterior al último corte de avance)<textarea name="motivo">{% if enviado.accion == "VERIFICAR" %}{{ enviado.motivo }}{% endif %}</textarea></label>
       <button type="submit" class="boton--primario">Verificar avance</button>
     </form>
     {% else %}
     <p><button type="button" disabled>Verificar avance</button> <span class="muted">{{ d.motivo }}</span></p>
+    {% endif %}
+    {% endfor %}
+    {% endif %}
+    {% if vigentes %}
+    <h3>Declaraciones vigentes</h3>
+    {% for d in vigentes %}
+    <p>Declarado {{ d.que }} el <span class="sin-corte">{{ d.fecha }}</span> por {{ d.quien }}.</p>
+    {% if puede_anular %}
+    <details class="seg-accion"{% if d.abierta %} open{% endif %}>
+      <summary>Anular declaración</summary>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="ANULAR">
+        <input type="hidden" name="declaracion" value="{{ d.pk }}">
+        <p class="muted">Deja de contarse desde ahora. Los cortes de avance emitidos no cambian.</p>
+        <label class="seg-campo">Motivo<textarea name="motivo">{{ d.motivo }}</textarea></label>
+        <button type="submit">Anular declaración</button>
+      </form>
+    </details>
+    {% else %}
+    <p><button type="button" disabled>Anular declaración</button> <span class="muted">Solo un Coordinador o Dirección puede anular.</span></p>
     {% endif %}
     {% endfor %}
     {% endif %}
