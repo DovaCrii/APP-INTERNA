@@ -33,6 +33,15 @@ def incidencias_visibles(project, perfil: str) -> QuerySet:
     return qs
 
 
+def compartidas(project) -> QuerySet:
+    """Lo compartido con el Mandante, con lo que la proyección necesita (sin consultas por fila)."""
+    return (
+        incidencias_visibles(project, "MA")
+        .select_related("project", "line", "design_version")
+        .prefetch_related("historial")
+    )
+
+
 def filtrar(
     qs: QuerySet, *, estado=None, prioridad=None, tipo=None, linea=None, responsable=None, q=None
 ) -> QuerySet:

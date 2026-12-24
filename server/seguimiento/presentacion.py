@@ -36,6 +36,22 @@ HECHOS = {
     "COMPARTIR": "Compartida con el Mandante",
     "DEJAR_DE_COMPARTIR": "Se dejó de compartir con el Mandante",
 }
+#: acción -> lo que lee el Mandante en «Novedades» (encargo 33); lo que no figura aquí no se le muestra
+NOVEDADES = {
+    "COMPARTIR": "Compartida con usted",
+    "INICIAR": "En curso",
+    "RESOLVER": "Resuelta, por verificar",
+    "VERIFICAR_CERRAR": "Verificada y cerrada",
+    "RECHAZAR_RESOLUCION": "Volvió a estar en curso",
+    "DESCARTAR": "Descartada",
+    "REABRIR": "Reabierta",
+    "REASIGNAR": "Se actualizó el responsable o el vencimiento",
+}
+#: personas tal como las ve el Mandante: nunca un nombre ni un id (ADR 0042, enmienda 2026-12-24)
+EQUIPO = "Equipo J.E.J."
+AUTOR_USTED = "Usted"
+AUTOR_MANDANTE = "Mandante"
+AUTOR_ANTERIOR = "Participante anterior"
 #: texto obligatorio de una acción -> (rótulo del campo, mensaje si falta)
 TEXTOS = {
     "resolucion": ("Resolución", "Escriba la resolución."),
