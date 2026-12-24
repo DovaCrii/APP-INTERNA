@@ -298,10 +298,26 @@ def test_por_verificar_lista_solo_lo_completado_sin_verificar(sembrado):
     a = AvanceElemento.objects.get(jej_id="FX-L1-S02")
     crono.anular_avance(a, User.objects.get(username="fx-coordinador"), "FIXTURE")
     assert "FX-L1-S02" not in _pendientes(_cliente("fx-revisor").get(_url()).content.decode())
-    Line.objects.create(project=sembrado, codigo="FX-L2", dueno="PLATAFORMA")
-    html = _cliente("fx-revisor").get(_url(consulta="?linea=FX-L2")).content.decode()
+    # un último evento «no completado» sale de la lista
+    u = User.objects.get(username="fx-especialista")
+    crono.declarar_avance(
+        sembrado, u, Line.objects.get(project=sembrado, codigo="FX-L1"), "FX-L1-S03", False,
+        dt.date(2026, 12, 20), hoy=dt.date(2026, 12, 31),
+    )  # fmt: skip
+    assert "FX-L1-S03" not in _pendientes(_cliente("fx-revisor").get(_url()).content.decode())
+    otra = Line.objects.create(project=sembrado, codigo="FX-L2", dueno="PLATAFORMA")
+    AvanceElemento.objects.create(
+        line=otra, jej_id="FX-L2-AJENO", completado=True,
+        fecha_declaracion=dt.date(2026, 12, 20), declarado_por=u,
+    )  # fmt: skip
+    assert "FX-L2-AJENO" not in _pendientes(_cliente("fx-revisor").get(_url()).content.decode())
+    assert "FX-L2-AJENO" in _pendientes(
+        _cliente("fx-revisor").get(_url(consulta="?linea=FX-L2")).content.decode()
+    )
+    Line.objects.create(project=sembrado, codigo="FX-L3", dueno="PLATAFORMA")
+    html = _cliente("fx-revisor").get(_url(consulta="?linea=FX-L3")).content.decode()
     # sin lectura (línea sin versión) el panel también aparece
-    assert "No hay declaraciones por verificar en FX-L2." in _pendientes(html)
+    assert "No hay declaraciones por verificar en FX-L3." in _pendientes(html)
 
 
 def test_por_verificar_no_multiplica_las_consultas(sembrado):

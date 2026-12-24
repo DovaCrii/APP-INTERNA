@@ -190,6 +190,11 @@ def estados_declarados(line, fecha: date) -> dict[str, dict]:
     return salida
 
 
+def _bloquear_linea(line) -> None:
+    """Serializa las declaraciones por lote y las emisiones de corte de la misma línea."""
+    Line.objects.select_for_update().get(pk=line.pk)
+
+
 @transaction.atomic
 def declarar_tramos(
     project, usuario, line, jej_ids, completado: bool, fecha: date, hoy: date | None = None,
@@ -202,7 +207,7 @@ def declarar_tramos(
     acceso.exigir(usuario, project, "seguimiento.declarar_avance")
     if line.project_id != project.pk:
         raise DatoInvalido("la línea pertenece a otro proyecto")
-    Line.objects.select_for_update().get(pk=line.pk)
+    _bloquear_linea(line)
     ids = list(dict.fromkeys(jej_ids))
     if not ids:
         raise DatoInvalido("elige al menos un tramo")

@@ -19,7 +19,7 @@ from projects.models import Project
 from seguimiento import cronograma as crono
 from seguimiento import servicios
 from seguimiento.management.commands.sembrar_seguimiento_fx import _linea, _parametros
-from seguimiento.models import AvanceElemento, Cronograma
+from seguimiento.models import AvanceElemento
 
 pytestmark = pytest.mark.django_db
 
@@ -87,15 +87,22 @@ def test_get_muestra_los_tramos_con_su_estado_y_sin_opcion_elegida(sembrado):
 
 
 def test_orden_por_tarea_y_sin_tarea_al_final(sembrado):
-    cron = Cronograma.objects.get(project=sembrado)
-    tareas = list(cron.tareas.order_by("pk"))
-    esperado = [v.jej_id for t in tareas for v in t.vinculos.order_by("pk")]
+    """Cronograma más nuevo que cruza el orden del trazado y deja S01, S04 y S09 a S11 sin tarea."""
+    csv = (
+        "id_externo;wbs;nombre;inicio_plan;fin_plan;predecesoras;peso_valor;peso_unidad;"
+        "consulta_elementos;fuente\n"
+        "FX-T1;1;Tarea FIXTURE primera;2026-12-14;2026-12-18;;1.0;m;tramo:FX-L1-S05..S08;FIXTURE\n"
+        "FX-T2;2;Tarea FIXTURE segunda;2026-12-21;2026-12-24;;1.0;m;tramo:FX-L1-S02..S03;FIXTURE\n"
+    )
+    u = User.objects.get(username="fx-coordinador")
+    crono.importar_cronograma(sembrado, u, csv, "fx_cruzado.csv", es_fixture=True)
     filas = _cliente().get(_url()).context["filas"]
-    con_tarea = [f["id"] for f in filas if f["tarea"] != "Sin tarea"]
-    assert [f["tarea"] for f in filas][len(con_tarea) :] == ["Sin tarea"] * (11 - len(con_tarea))
-    assert sorted(con_tarea) == sorted(set(esperado))
-    nombres = list(dict.fromkeys(f["tarea"] for f in filas if f["tarea"] != "Sin tarea"))
-    assert nombres == [t.nombre for t in tareas if t.vinculos.exists()]
+    assert [f["id"][-3:] for f in filas] == [
+        "S05", "S06", "S07", "S08", "S02", "S03", "S01", "S04", "S09", "S10", "S11",
+    ]  # fmt: skip
+    assert [f["tarea"] for f in filas] == (
+        ["Tarea FIXTURE primera"] * 4 + ["Tarea FIXTURE segunda"] * 2 + ["Sin tarea"] * 5
+    )
 
 
 def test_preseleccion_y_parametro_invalido(sembrado):
@@ -181,9 +188,22 @@ def test_cada_rechazo_con_su_codigo_texto_campo_y_sin_filas(
     assert AvanceElemento.objects.count() == antes
 
 
-def test_el_primer_error_manda(sembrado):
-    r = _cliente().post(_url(), _datos(que="", fecha=""))
-    assert _alerta(r.content.decode()) == "Elija al menos un tramo."
+@pytest.mark.parametrize(
+    ("tramos", "cambios", "manda"),
+    [
+        ((), {"motivo": "\x00"}, "El texto tiene un carácter no permitido."),
+        ((), {"que": "", "fecha": ""}, "Elija al menos un tramo."),
+        (("S99",), {"que": ""}, "FX-L1-S99: no existe en la versión de diseño vigente."),
+        (("S07",), {"que": "", "fecha": ""}, "Elija qué declara."),
+        (("S01",), {"fecha": ""}, "Indique la fecha del hecho."),
+        (("S01",), {"fecha": "2027-01-01"}, "La fecha del hecho no puede ser futura."),
+        (("S01",), {"fecha": "2026-12-18"}, "Esa fecha es igual o anterior al último corte"),
+    ],
+)
+def test_el_primer_error_manda(sembrado, tramos, cambios, manda):
+    """Cada caso trae el error esperado y al menos otro posterior en el orden de la ficha."""
+    r = _cliente().post(_url(), _datos(*tramos, **cambios))
+    assert _alerta(r.content.decode()).startswith(manda)
 
 
 def test_lista_larga_y_texto_enviado_cortado_y_escapado(sembrado):
