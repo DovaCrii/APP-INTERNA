@@ -6,10 +6,18 @@ import json
 
 import pytest
 from accounts.models import Membership, User
+from core.models import AuditEvent
 from django.test import Client
 from jej_kernel import contratos
 from projects.models import Project, ProjectParameters
-from seguimiento.models import AvanceElemento, ComentarioIncidencia, Notificacion
+from seguimiento import mandante
+from seguimiento.models import (
+    AvanceElemento,
+    ComentarioIncidencia,
+    HistorialIncidencia,
+    Incidencia,
+    Notificacion,
+)
 
 pytestmark = pytest.mark.django_db
 B = "/api/v1"
@@ -379,3 +387,57 @@ def test_declarar_sin_cambio_da_409_y_no_crea_filas(P, g, proyecto, linea, dv1, 
     assert _post(pr, f"{P}/avance", revertir).status_code == 201
     # un tramo inexistente sigue siendo 422, no 409
     assert _post(pr, f"{P}/avance", {**revertir, "jej_id": "FX-L1-S99"}).status_code == 422
+
+
+# --- encargo 34 (hallazgos 1 y 17) --------------------------------------------------------------
+_PUNTO_OK = (
+    '"e_m": 1.0, "n_m": 2.0, "el_m": 3.0, "georeference_id": "FX-GEO-1", "georef_validada": false'
+)
+_CAMARA_NAN = (
+    '{"tipo": "PERSPECTIVA", "marco": "ESCENA_ZUP_MM", "pos": [NaN, 0, 0],'
+    ' "objetivo": [0, 0, 0], "arriba": [0, 0, 1], "fov_deg": 60}'
+)
+
+
+@pytest.mark.parametrize(
+    "campo,bruto",
+    [
+        ("punto", '{"x": 1}'),
+        ("camara", '{"x": 1}'),
+        ("punto", "{" + _PUNTO_OK.replace('"e_m": 1.0', '"e_m": NaN') + "}"),
+        ("punto", "{" + _PUNTO_OK.replace('"e_m": 1.0', '"e_m": 1e400') + "}"),
+        ("camara", _CAMARA_NAN),
+        ("punto", '{"marco": "PROYECTADO_ENEL_M", "estado_georreferencia": []}'),
+    ],
+)
+def test_crear_con_punto_o_camara_invalidos_no_guarda_nada(crear, P, g, linea, campo, bruto):
+    base = {
+        "linea": linea.codigo, "jej_id": "FX-L1-S04", "tipo": "DEFECTO", "titulo": "t (FIXTURE)",
+        "prioridad": "ALTA", "responsable": f"U-{g['pr2'].pk:04d}",
+    }  # fmt: skip
+    cuerpo = json.dumps(base)[:-1] + f', "{campo}": {bruto}}}'
+    g["pr"].raise_request_exception = False
+    r = g["pr"].post(f"{P}/incidencias", data=cuerpo, content_type="application/json")
+    assert r.status_code == 422, r.content
+    assert Incidencia.objects.count() == 0
+    assert HistorialIncidencia.objects.count() == 0 and Notificacion.objects.count() == 0
+    assert not AuditEvent.objects.filter(accion="INCIDENCIA_CREADA").exists()
+    assert crear().json()["incidencia"]["id"] == "INC-000001"  # el correlativo no se consumió
+
+
+@pytest.mark.parametrize("falla", ["sin_clave", "sin_vista_previa"])
+def test_compartir_por_api_sin_clave_o_sin_vista_previa_no_cambia_nada(
+    crear, P, g, settings, monkeypatch, falla
+):
+    crear()
+    if falla == "sin_clave":
+        settings.CLAVE_SEUDONIMO = None
+    else:
+        monkeypatch.setattr(mandante, "vista_previa", lambda inc, ref: None)
+    r = _post(
+        g["co"], f"{P}/incidencias/INC-000001/acciones/COMPARTIR", {"version": 1, "confirmar": True}
+    )
+    assert r.status_code == 422, r.content
+    inc = Incidencia.objects.get()
+    assert (inc.visibilidad, inc.version) == ("INTERNA", 1)
+    assert not AuditEvent.objects.filter(accion="INCIDENCIA_COMPARTIR").exists()

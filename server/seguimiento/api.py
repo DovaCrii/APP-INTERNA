@@ -227,7 +227,10 @@ def accion_incidencia(request, codigo: str, inc: str, accion: str, datos: Accion
         payload["confirmar"] = datos.confirmar
     if datos.cambiar_vence:
         payload["vence"] = datos.vence.isoformat() if datos.vence else None
-    i = servicios.transicionar(i, request.user, accion, datos.version, payload)
+    if accion == "COMPARTIR":
+        i = servicios.compartir(i, request.user, datos.version, payload)
+    else:
+        i = servicios.transicionar(i, request.user, accion, datos.version, payload)
     return _detalle(i, request.user)
 
 
