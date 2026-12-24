@@ -60,6 +60,22 @@ TEXTOS = {
 MSJ_REASIGNAR_SIN_CAMBIO = "Elija un responsable o una fecha distintos."
 MSJ_SIN_PERMISO = "Su rol no permite esta acción."
 MSJ_COMENTARIO_VACIO = "Escriba el comentario."
+MSJ_COMENTARIO_NO_COMPARTIDA = "La incidencia no está compartida: el comentario no se guardó."
+MSJ_COMENTARIO_LARGO = "El comentario admite hasta 4.000 caracteres."
+MSJ_COMENTARIO_ENVIADO = "Comentario enviado."
+#: largo máximo del comentario del Mandante (valor de interfaz, no de ingeniería)
+LARGO_COMENTARIO = 4000
+#: visibilidad de un comentario -> contexto de `core/_estado_linea.html`
+VISIBILIDAD_COMENTARIO = {
+    "COMPARTIDO": {"nivel": "informacion", "icono": "users", "texto": "Visible para el Mandante"},
+    "INTERNO": {"nivel": "sin-dato", "icono": "file-text", "texto": "Interno"},
+}
+MARCA_COMPARTIDA = {"nivel": "informacion", "icono": "users", "texto": "Compartida"}
+MARCA_SIN_RESPUESTA = {
+    "nivel": "advertencia",
+    "icono": "alert-triangle",
+    "texto": "Comentario del Mandante sin respuesta",
+}
 
 # --- visibilidad para el Mandante (encargo 33, detalle interno) ---------------------------------
 MSJ_SOLO_COORDINADOR = "Solo un Coordinador o Dirección puede cambiar esta visibilidad."

@@ -177,6 +177,7 @@ def lista_incidencias(request, project, rol: str) -> dict:
         "prioridad": list(presentacion.PRIORIDADES.items()),
         "tipo": list(presentacion.TIPOS.items()),
         "linea": [(c, c) for c in lineas],
+        "mandante": list(consultas.FILTRO_MANDANTE),
     }
     filtros, invalido = {}, False
     for campo, validas in opciones.items():
@@ -201,10 +202,21 @@ def lista_incidencias(request, project, rol: str) -> dict:
     pagina = max(pagina, 1)
     desde = (pagina - 1) * FILAS_POR_PAGINA
     hoy = servicios.hoy_santiago()
+    if filtros.get("mandante") != "sin_respuesta":  # ese filtro ya trae la anotación
+        filtrado = consultas.con_sin_respuesta(filtrado)
     pagina_de_incidencias = list(
         filtrado.select_related("responsable").order_by("numero")[desde : desde + FILAS_POR_PAGINA]
     )
     filas = _con_avisos(project, [fila(i, hoy) for i in pagina_de_incidencias])
+    for f in filas:
+        f["marcas"] = [
+            marca
+            for vale, marca in (
+                (f["inc"].visibilidad == "COMPARTIDA_MANDANTE", presentacion.MARCA_COMPARTIDA),
+                (f["inc"].sin_respuesta, presentacion.MARCA_SIN_RESPUESTA),
+            )
+            if vale
+        ]
     consulta = urlencode(filtros)
     return {
         "filas": filas,
@@ -325,12 +337,15 @@ def _actuar(request, inc, rol: str) -> str:
     accion = request.POST.get("accion", "")
     perfil = roles.perfil_kernel(rol)
     if accion == "COMENTAR":
+        texto = request.POST.get("texto", "")
+        _exigir(texto.strip(), presentacion.MSJ_COMENTARIO_VACIO)
+        visible = bool(request.POST.get("visible_mandante"))
         try:
-            servicios.comentar(inc, request.user, request.POST.get("texto", ""))
+            servicios.comentar(inc, request.user, texto, visible)
         except SinPermiso:
             raise Rechazo(403, presentacion.MSJ_SIN_PERMISO) from None
         except servicios.DatoInvalido:
-            raise Rechazo(422, presentacion.MSJ_COMENTARIO_VACIO) from None
+            raise Rechazo(422, presentacion.MSJ_COMENTARIO_NO_COMPARTIDA) from None
         return f"{inc.codigo}: comentario agregado."
     if accion in ACCIONES_VISIBILIDAD:
         return _cambiar_visibilidad(request, inc, rol, accion)
@@ -462,13 +477,20 @@ def contexto_detalle(request, project, rol: str, inc, enviado: dict) -> dict:
         "autor": nombre_persona(inc.autor),
         "historial": eventos,
         "comentarios": [
-            {"quien": nombre_persona(c.autor), "ts": c.creado_en, "texto": c.texto}
+            {
+                "quien": nombre_persona(c.autor),
+                "ts": c.creado_en,
+                "texto": c.texto,
+                "visibilidad": presentacion.VISIBILIDAD_COMENTARIO[c.visibilidad],
+            }
             for c in inc.comentarios.select_related("autor").order_by("id")
         ],
         "acciones": acciones,
         "opera": _opera(rol),
         "responsables": personas,
         "comentario": enviado.get("texto", "") if enviado.get("accion") == "COMENTAR" else "",
+        "comentario_visible": enviado.get("accion") == "COMENTAR"
+        and bool(enviado.get("visible_mandante")),
     }
 
 

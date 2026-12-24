@@ -17,6 +17,9 @@
     <label>Línea
       <select name="linea"><option value="">Todas</option>{% for v, t in opciones.linea %}<option value="{{ v }}"{% if filtros.linea == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
     </label>
+    <label>Mandante
+      <select name="mandante"><option value="">Todas</option>{% for v, t in opciones.mandante %}<option value="{{ v }}"{% if filtros.mandante == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    </label>
     <label>Título contiene
       <input type="search" name="q" value="{{ filtros.q }}" maxlength="200">
     </label>

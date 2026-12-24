@@ -8,14 +8,16 @@ from __future__ import annotations
 
 from urllib.parse import urlencode
 
+from accounts.acceso import SinPermiso
 from core import modulos
+from django.contrib import messages
 from django.http import Http404
-from django.shortcuts import render
-from django.views.decorators.http import require_safe
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_http_methods, require_safe
 from jej_kernel import seguimiento as kernel
 from portal.acceso import vista_proyecto
 
-from seguimiento import mandante, presentacion, referencia
+from seguimiento import mandante, presentacion, referencia, servicios
 
 #: filas por página (valor de interfaz, no de ingeniería)
 FILAS_POR_PAGINA = 50
@@ -80,7 +82,24 @@ def compartidas(request, project, rol):
     return render(request, "seguimiento/compartidas.html", contexto)
 
 
-@require_safe
+def _comentar(request, inc) -> str:
+    """Guarda el comentario; devuelve el mensaje de error (vacío si quedó). Solo se lee `texto`."""
+    texto = request.POST.get("texto", "")
+    if "\x00" in texto:
+        return "El texto tiene un carácter no permitido."
+    texto = texto.replace("\r\n", "\n").strip()
+    if not texto:
+        return presentacion.MSJ_COMENTARIO_VACIO
+    if len(texto) > presentacion.LARGO_COMENTARIO:
+        return presentacion.MSJ_COMENTARIO_LARGO
+    try:
+        servicios.comentar(inc, request.user, texto)
+    except SinPermiso:  # dejó de estar compartida entretanto
+        raise Http404 from None
+    return ""
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
 @vista_proyecto(solo_mandante=True)
 def compartida(request, project, rol, ref: str):
     _exigir_vista()
@@ -90,6 +109,15 @@ def compartida(request, project, rol, ref: str):
     datos = mandante.detalle(inc, ref, request.user)
     if datos is None:
         raise Http404
+    error, estado = "", 200
+    if request.method == "POST":
+        error = _comentar(request, inc)
+        if not error:
+            messages.success(request, presentacion.MSJ_COMENTARIO_ENVIADO)
+            return redirect("seg:compartida", codigo=project.codigo, ref=ref)
+        estado = 422
     contexto = _contexto_base(project, rol, es_lista=False)
-    contexto["d"] = datos
-    return render(request, "seguimiento/compartida.html", contexto)
+    contexto.update(
+        {"d": datos, "error": error, "texto": request.POST.get("texto", "").replace("\x00", "")}
+    )
+    return render(request, "seguimiento/compartida.html", contexto, status=estado)

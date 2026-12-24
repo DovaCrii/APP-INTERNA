@@ -48,6 +48,13 @@
           {% if d.comentarios %}
           <ol class="seg-hechos">{% for c in d.comentarios %}<li>{{ c.quien }} · {{ c.ts|fecha_cl }}<br><span class="seg-texto">{{ c.texto }}</span></li>{% endfor %}</ol>
           {% else %}<p class="muted">Aún no hay comentarios.</p>{% endif %}
+          <form class="seg-accion" method="post" data-una-vez>
+            {% csrf_token %}
+            {% if error %}<p class="aviso seg-aviso seg-aviso--error" role="alert" id="error-comentario">{% icono "octagono-error" %}<span>{{ error }}</span></p>{% endif %}
+            <label class="seg-campo">Comentario<textarea name="texto" aria-describedby="ayuda-comentario{% if error %} error-comentario{% endif %}"{% if error %} aria-invalid="true" autofocus{% endif %}>{{ texto }}</textarea></label>
+            <p class="muted" id="ayuda-comentario">Lo verán el equipo J.E.J. y los demás Mandantes de este proyecto. No se puede editar ni borrar.</p>
+            <button type="submit" class="boton--primario">Enviar comentario</button>
+          </form>
         </div>
       </section>
     </div>

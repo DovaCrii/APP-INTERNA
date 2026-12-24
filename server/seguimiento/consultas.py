@@ -7,15 +7,17 @@ from __future__ import annotations
 
 from datetime import date
 
+from accounts import roles
+from accounts.models import Membership
 from design.models import DesignVersion
-from django.db.models import Q, QuerySet
+from django.db.models import Exists, OuterRef, Q, QuerySet, Subquery
 from jej_kernel import bandeja as kbandeja
 from jej_kernel import comparar
 from jej_kernel import seguimiento as kernel
 from projects.models import ProjectParameters
 
 from seguimiento import contrato, servicios
-from seguimiento.models import Incidencia
+from seguimiento.models import ComentarioIncidencia, Incidencia
 
 
 def a_id(persona: str) -> int:
@@ -42,8 +44,36 @@ def compartidas(project) -> QuerySet:
     )
 
 
+def con_sin_respuesta(qs: QuerySet) -> QuerySet:
+    """Anota `sin_respuesta`: el último comentario compartido es de alguien cuyo rol VIGENTE es Mandante."""
+    ultimo = (
+        ComentarioIncidencia.objects.filter(incidencia=OuterRef("pk"), visibilidad="COMPARTIDO")
+        .order_by("-id")
+        .values("autor_id")[:1]
+    )
+    mandante = Membership.objects.filter(
+        project=OuterRef("project"), user_id=OuterRef("ultimo_autor"), rol=roles.CLIENTE_OBSERVADOR
+    )
+    return qs.annotate(ultimo_autor=Subquery(ultimo)).annotate(sin_respuesta=Exists(mandante))
+
+
+#: opciones del filtro «Mandante» de la lista interna
+FILTRO_MANDANTE = (
+    ("compartidas", "Compartidas"),
+    ("sin_respuesta", "Con comentario sin respuesta"),
+)
+
+
 def filtrar(
-    qs: QuerySet, *, estado=None, prioridad=None, tipo=None, linea=None, responsable=None, q=None
+    qs: QuerySet,
+    *,
+    estado=None,
+    prioridad=None,
+    tipo=None,
+    linea=None,
+    responsable=None,
+    q=None,
+    mandante=None,
 ) -> QuerySet:
     """Filtros opcionales; un valor vacío no filtra. `responsable` es un id `U-nnnn`."""
     for campo, valor in (
@@ -58,6 +88,10 @@ def filtrar(
         qs = qs.filter(responsable_id=a_id(responsable))
     if q:
         qs = qs.filter(titulo__icontains=q)
+    if mandante == "compartidas":
+        qs = qs.filter(visibilidad="COMPARTIDA_MANDANTE")
+    elif mandante == "sin_respuesta":
+        qs = con_sin_respuesta(qs).filter(sin_respuesta=True)
     return qs
 
 
