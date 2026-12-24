@@ -5,6 +5,7 @@ from django.core.exceptions import ImproperlyConfigured
 from .base import *  # noqa: F403
 
 SECRET_KEY = "solo-para-pruebas"
+SIEMBRA_FX = True  # base de pruebas desechable (también con PostgreSQL en la CI)
 CLAVE_SEUDONIMO = "FIXTURE-clave-seudonimo-solo-para-pruebas"  # solo pruebas
 ALLOWED_HOSTS = [*ALLOWED_HOSTS, "testserver"]  # noqa: F405
 if os.environ.get("JEJ_DB_ENGINE", "").strip().lower() == "postgresql":

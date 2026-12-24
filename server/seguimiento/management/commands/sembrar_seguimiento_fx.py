@@ -13,7 +13,8 @@ import json
 from accounts.models import Membership, User
 from design import services as diseno
 from design.models import DesignVersion, Line
-from django.core.management.base import BaseCommand
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from jej_kernel import contratos
 from projects.models import GeoReference, Project, ProjectParameters
@@ -214,6 +215,10 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **opciones):
+        if not getattr(settings, "SIEMBRA_FX", False):
+            raise CommandError(
+                "sembrar_seguimiento_fx solo corre con SIEMBRA_FX (desarrollo y pruebas)."
+            )
         project, gente = _proyecto()
         _parametros(project)
         linea = _linea(project, gente)

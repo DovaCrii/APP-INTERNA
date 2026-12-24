@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 
 from accounts.models import Membership, User
+from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from jej_kernel import contratos
@@ -91,6 +92,8 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **opciones):
+        if not getattr(settings, "SIEMBRA_FX", False):
+            raise CommandError("sembrar_topo_fx solo corre con SIEMBRA_FX (desarrollo y pruebas).")
         doc = _vinculo_fx()
         tolerancias, puntos = _tolerancias(doc), _puntos(doc)
         proyecto, _ = Project.objects.get_or_create(

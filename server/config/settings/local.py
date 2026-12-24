@@ -7,7 +7,7 @@ import os
 import secrets
 
 from .base import *  # noqa: F403
-from .base import LOCAL_DIR
+from .base import DATABASES, LOCAL_DIR
 
 
 def _secret_key() -> str:
@@ -24,3 +24,5 @@ def _secret_key() -> str:
 
 
 SECRET_KEY = _secret_key()
+# Con PostgreSQL (`JEJ_DB_ENGINE`) la base puede ser compartida: no se siembra.
+SIEMBRA_FX = DATABASES["default"]["ENGINE"] == "django.db.backends.sqlite3"

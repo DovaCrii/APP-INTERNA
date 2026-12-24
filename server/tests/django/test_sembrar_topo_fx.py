@@ -3,17 +3,23 @@
 from __future__ import annotations
 
 import ast
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
+from accounts.models import User
 from core.models import AuditEvent
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from projects.models import Project
 from topografia import servicios as svc
 from topografia.management.commands import sembrar_topo_fx as cmd
 from topografia.models import DerivadoTopo, Levantamiento, MarcoLevantamiento, VinculoMarcos
 
 FUENTE_CMD = Path(cmd.__file__)
+SERVER = Path(__file__).resolve().parents[2]
 
 
 def _sembrar():
@@ -107,3 +113,43 @@ def test_control_negativo_sin_fuente_en_la_tolerancia_no_siembra_nada(monkeypatc
     with pytest.raises(CommandError, match="valor y fuente"):
         _sembrar()
     assert _foto() == (0, 0, 0, 0, 0)
+
+
+@pytest.mark.django_db
+def test_sin_permiso_de_siembra_falla_y_no_crea_nada(settings):
+    settings.SIEMBRA_FX = False
+    with pytest.raises(CommandError, match="SIEMBRA_FX"):
+        _sembrar()
+    assert not Project.objects.exists() and not User.objects.exists()
+    assert _foto() == (0, 0, 0, 0, 0)
+
+
+@pytest.mark.parametrize(
+    "extra,esperado",
+    [
+        ({}, "True"),
+        (
+            {
+                "JEJ_DB_ENGINE": "postgresql", "JEJ_DB_NAME": "fx", "JEJ_DB_USER": "fx",
+                "JEJ_DB_HOST": "db.fixture.invalid", "JEJ_DB_PASSWORD": "x-de-prueba",
+                "JEJ_DB_SSLMODE": "require", "JEJ_DB_POOL_MIN": "1", "JEJ_DB_POOL_MAX": "2",
+            },
+            "False",
+        ),
+    ],
+    ids=["sqlite", "postgresql"],
+)  # fmt: skip
+def test_en_local_la_siembra_solo_esta_activa_con_sqlite(extra, esperado):
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("JEJ_", "DJANGO_"))}
+    env.update({"JEJ_SECRET_KEY": "solo-para-pruebas", **extra})
+    r = subprocess.run(
+        [sys.executable, "-c", "import config.settings.local as s; print(s.SIEMBRA_FX)"],
+        cwd=SERVER, env=env, capture_output=True, text=True, timeout=60,
+    )  # fmt: skip
+    assert r.stdout.strip() == esperado, r.stderr
+
+
+def test_la_siembra_esta_apagada_en_base():
+    from config.settings import base
+
+    assert base.SIEMBRA_FX is False
