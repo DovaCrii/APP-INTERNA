@@ -24,7 +24,7 @@ from jej_kernel import seguimiento as kernel
 from ninja import NinjaAPI, Query, Schema, Status
 from ninja.security import django_auth
 
-from seguimiento import contrato, servicios
+from seguimiento import consultas, contrato, servicios
 from seguimiento import cronograma as crono
 from seguimiento.models import (
     AvanceElemento,
@@ -132,19 +132,9 @@ def _detalle(inc: Incidencia, user) -> dict:
                 _comentario_out(c) for c in inc.comentarios.all() if c.visibilidad == "COMPARTIDO"
             ],
         }
-    rel = kernel.relaciones_de(datos, f"U-{user.pk:04d}")
-    acciones = []
-    for a in kernel.ACCIONES:
-        r = kernel.TRANSICIONES[a]
-        if a == "CREAR" or inc.estado not in r.origenes:
-            continue
-        if r.visibilidad_origen and r.visibilidad_origen != inc.visibilidad:
-            continue  # COMPARTIR solo se ofrece si es interna; DEJAR_DE_COMPARTIR solo si está compartida
-        d = kernel.evaluar(inc.estado, a, p, rel, inc.visibilidad)
-        acciones.append({"accion": a, "permitida": d.permitido, "motivo": d.motivo})
     return {
         "incidencia": datos,
-        "acciones": acciones,
+        "acciones": consultas.acciones(datos, p, f"U-{user.pk:04d}"),
         "modo_lectura": False,
         "ancla_obsoleta": servicios.ancla_obsoleta(inc),
         "comentarios": [_comentario_out(c) for c in inc.comentarios.all()],
@@ -175,24 +165,14 @@ def listar_incidencias(request, codigo: str, f: Query[FiltrosIn]):
     pr = acceso.proyecto_de_miembro(request.user, codigo)
     p = _perfil(request.user, pr)
     qs = (
-        Incidencia.objects.select_related("project", "line", "design_version", "autor")
+        consultas.incidencias_visibles(pr, p)
+        .select_related("project", "line", "design_version", "autor")
         .prefetch_related("historial")
-        .filter(project=pr)
     )
-    if p == "MA":
-        qs = qs.filter(visibilidad="COMPARTIDA_MANDANTE")
-    for campo, valor in (
-        ("estado", f.estado),
-        ("prioridad", f.prioridad),
-        ("tipo", f.tipo),
-        ("line__codigo", f.linea),
-    ):
-        if valor:
-            qs = qs.filter(**{campo: valor})
-    if f.responsable:
-        qs = qs.filter(responsable_id=_a_id(f.responsable))
-    if f.q:
-        qs = qs.filter(titulo__icontains=f.q)
+    qs = consultas.filtrar(
+        qs, estado=f.estado, prioridad=f.prioridad, tipo=f.tipo, linea=f.linea,
+        responsable=f.responsable, q=f.q,
+    )  # fmt: skip
     salida = [contrato.a_contrato(i) for i in qs.order_by("numero")]
     if p != "MA":
         return salida
@@ -203,13 +183,6 @@ def listar_incidencias(request, codigo: str, f: Query[FiltrosIn]):
         except kernel.ProyeccionInvalida:
             continue  # no se puede mostrar con seguridad: se omite
     return vistas
-
-
-def _a_id(persona: str) -> int:
-    try:
-        return int(persona.removeprefix("U-"))
-    except ValueError:
-        raise servicios.DatoInvalido(f"id de persona inválido: {persona}") from None
 
 
 class IncidenciaIn(Schema):
@@ -309,24 +282,7 @@ def bandeja(
     tope = settings.BANDEJA_PAGINA_MAX
     limite = min(limite or tope, tope)
     hoy = servicios.hoy_santiago()
-    # Solo lo que podría estar en MI bandeja (responsable o por verificar); el resto no se carga.
-    base = (
-        Incidencia.objects.select_related("project", "line", "design_version")
-        .prefetch_related("historial")
-        .filter(project=pr)
-        .filter(Q(responsable=request.user) | Q(estado="RESUELTA"))
-    )
-    mias = []
-    for i in base:
-        datos = contrato.a_contrato(i)
-        rel = kernel.relaciones_de(datos, f"U-{request.user.pk:04d}")
-        if i.estado == "RESUELTA":
-            if kernel.evaluar("RESUELTA", "VERIFICAR_CERRAR", p, rel).permitido:
-                mias.append(datos)
-        elif i.responsable_id == request.user.pk:
-            mias.append(datos)
-    res = kbandeja.clasificar(mias, hoy)
-    ids = {i["id"]: i for i in mias}
+    res, ids = consultas.bandeja(pr, request.user, p, hoy)
     for nombre, t in list(res["tramos"].items()):
         if tramo is not None and nombre != tramo:
             t["filas"] = []

@@ -1,0 +1,7 @@
+{% extends "seguimiento/base_seguimiento.html" %}
+{% block cuerpo %}
+<div class="seg-cuerpo seg-cuerpo--panel seg-cuerpo--detalle">
+  <div class="seg-principal">{% include "seguimiento/_lista.html" %}</div>
+  <div class="seg-lateral">{% include "seguimiento/_detalle.html" %}</div>
+</div>
+{% endblock %}

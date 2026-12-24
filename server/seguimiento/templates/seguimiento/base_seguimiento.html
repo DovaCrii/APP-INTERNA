@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load gestion %}
+{% block titulo %}{{ pestana_etiqueta }} · Seguimiento {{ project.codigo }} · Plataforma J.E.J.{% endblock %}
+{% block migas %}
+<nav class="migas" aria-label="Migas de pan">
+  <ol>
+    <li><a href="{% url 'portal:inicio' %}">Inicio</a></li>
+    <li><a href="{% url 'portal:resumen' project.codigo %}">{{ project.codigo }}</a></li>
+    <li>Seguimiento</li>
+    <li aria-current="page">{{ pestana_etiqueta }}</li>
+  </ol>
+</nav>
+{% endblock %}
+{% block contenido %}
+<div class="pagina">
+  <div class="encabezado">
+    <div class="titulo">
+      <h1>Seguimiento</h1>
+      <p class="muted">Proyecto <span class="mono">{{ project.codigo }}</span></p>
+    </div>
+    <div class="insignias">
+      {% if hay_fixture %}{% include "core/_estado_linea.html" with e=fixture %}{% endif %}
+      {% if puede_crear %}<a class="boton" href="{% url 'seg:crear' project.codigo %}">Nueva incidencia</a>{% endif %}
+    </div>
+  </div>
+  <nav class="secciones" aria-label="Vistas de Seguimiento">
+    <ul>
+      {% for v in pestanas %}<li><a href="{{ v.url }}"{% if v.actual %} aria-current="page"{% endif %}>{{ v.etiqueta }}</a></li>{% endfor %}
+    </ul>
+  </nav>
+  <div id="aviso">
+    {% for m in messages %}<p class="aviso seg-aviso seg-aviso--ok" role="status">{% icono "circle-check" %}<span>{{ m }}</span></p>{% endfor %}
+  </div>
+  {% block cuerpo %}{% endblock %}
+</div>
+{% endblock %}

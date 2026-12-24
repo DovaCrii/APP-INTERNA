@@ -1,0 +1,15 @@
+{% extends "seguimiento/base_seguimiento.html" %}
+{% block cuerpo %}
+<p role="status">{% if total %}{{ total }} por atender{% else %}No tiene incidencias por atender.{% endif %}</p>
+<ul class="seg-franja" aria-label="Incidencias por tramo de la bandeja">
+  {% for t in tramos %}<li><span>{{ t.etiqueta }}</span> <strong class="mono">{{ t.n }}</strong></li>{% endfor %}
+</ul>
+{% for t in tramos %}
+{% if t.filas %}
+<section class="seccion seccion--panel" aria-labelledby="h-{{ t.clave }}">
+  <header><h2 id="h-{{ t.clave }}">{{ t.etiqueta }}</h2><span class="conteo">{{ t.n }}</span></header>
+  {% with nombre_tabla="Tabla: "|add:t.etiqueta %}{% include "seguimiento/_tabla_incidencias.html" with filas=t.filas texto_largo=True %}{% endwith %}
+</section>
+{% endif %}
+{% endfor %}
+{% endblock %}

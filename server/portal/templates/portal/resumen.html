@@ -24,7 +24,7 @@
     {% include "core/_vacio.html" with titulo="Aún no hay contenido compartido con usted en este proyecto." motivo="" %}
   {% else %}
     {% if secciones %}
-    <section class="seccion" aria-labelledby="h-secciones">
+    <section class="seccion seccion--panel" aria-labelledby="h-secciones">
       <header><h2 id="h-secciones">Secciones del proyecto</h2></header>
       <ul class="secciones-resumen">
         {% for s in secciones %}<li><a href="{{ s.url }}">{{ s.etiqueta }}</a></li>{% endfor %}

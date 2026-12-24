@@ -16,7 +16,7 @@ from topografia.models import Levantamiento, MarcoLevantamiento
 
 # Tabla escrita a mano: qué ve cada quien si TODAS las rutas con nombre fijado existieran. El Visor queda fuera
 # porque `visor.ver` aún no está en la matriz (ADR 0040 §7).
-TODO = ["inicio", "resumen", "topografia"]
+TODO = ["inicio", "resumen", "topografia", "seguimiento"]
 TABLA = {
     "ADMIN": [*TODO, "personas"],
     "DIRECCION": TODO,
@@ -46,14 +46,17 @@ def test_matriz_de_roles_contra_la_tabla_escrita_a_mano(rol):
 
 def test_orden_de_secciones():
     secciones = [m.clave for m in modulos.CATALOGO if m.zona == modulos.SECCIONES]
-    assert secciones == ["resumen", "topografia", "visor", "personas"]
+    assert secciones == ["resumen", "topografia", "seguimiento", "visor", "personas"]
 
 
 def test_ruta_inexistente_no_genera_enlace_ni_error():
-    """Con la URLconf real solo existen Inicio y Resumen: lo demás no aparece y no se consulta `visor.ver`."""
+    """Con la URLconf real existen Inicio, Resumen y Seguimiento (interno): no se consulta `visor.ver`."""
     for rol in roles.ROLES:
         visibles = modulos.modulos_visibles(rol, "FX-P1")
-        assert [m["clave"] for m in visibles] == ["inicio", "resumen"]
+        esperado = ["inicio", "resumen"]
+        if rol != "CLIENTE_OBSERVADOR":
+            esperado.append("seguimiento")
+        assert [m["clave"] for m in visibles] == esperado
     assert [m["clave"] for m in modulos.modulos_visibles(None, "FX-P1")] == ["inicio"]
     for rol in [*roles.ROLES, None]:
         assert modulos.modulos_visibles(rol, "FX-P1", resolver=lambda m, c: None) == []

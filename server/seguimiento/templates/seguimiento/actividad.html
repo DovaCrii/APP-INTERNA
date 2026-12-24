@@ -1,0 +1,43 @@
+{% extends "seguimiento/base_seguimiento.html" %}
+{% load gestion %}
+{% block cuerpo %}
+<section class="seccion seccion--panel seg-detalle" aria-labelledby="h-actividad">
+  <header><h2 id="h-actividad">Actividad del proyecto</h2><span class="conteo" role="status">{{ total }} registros</span></header>
+  <form class="filtros panel-cuerpo" method="get" action="{% url 'seg:actividad' project.codigo %}">
+    <label>Tipo
+      <select name="tipo"><option value="">Todo</option>{% for v, t in tipos %}<option value="{{ v }}"{% if filtros.tipo == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    </label>
+    <label>Línea
+      <select name="linea"><option value="">Todas</option>{% for v in lineas %}<option value="{{ v }}"{% if filtros.linea == v %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+    </label>
+    <label>Elemento
+      <input type="search" name="elemento" value="{{ filtros.elemento }}" maxlength="64">
+    </label>
+    <button type="submit">Filtrar</button>
+    {% if filtros or filtro_invalido %}<a href="{% url 'seg:actividad' project.codigo %}">Quitar filtros</a>{% endif %}
+  </form>
+  {% if filtro_invalido %}<p class="panel-cuerpo" role="alert">Un filtro no es válido: se muestra toda la actividad.</p>{% endif %}
+  <div class="panel-cuerpo">
+    {% for d in dias %}
+    <h3 class="seg-dia">{{ d.fecha|date:'d-m-Y' }}</h3>
+    <ul class="seg-hechos">
+      {% for e in d.eventos %}
+      <li class="seg-evento">
+        {% if e.tipo == "AVANCE" %}{% icono "flag" %}{% elif e.tipo == "INCIDENCIA" %}{% icono "list-check" %}{% elif e.tipo == "CORTE" %}{% icono "clock" %}{% else %}{% icono "versions" %}{% endif %}
+        <span class="seg-evento__texto"><span class="solo-lectores">{{ e.tipo_texto }}: </span>{% if e.numero %}<a href="{% url 'seg:incidencia' project.codigo e.numero %}">{{ e.texto }}</a>{% else %}{{ e.texto }}{% endif %}</span>
+        <span class="seg-evento__quien muted">{{ e.quien }}</span>
+        <span class="seg-evento__registro muted">{% if e.hecho != e.registro_fecha %}registrado el <span class="sin-corte">{{ e.registro_fecha|date:'d-m-Y' }}</span>{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% empty %}<p class="muted">Sin registros para estos filtros.</p>{% endfor %}
+  </div>
+  {% if paginas > 1 %}
+  <nav class="paginacion panel-cuerpo" aria-label="Páginas de la actividad">
+    {% if previa %}<a href="{% url 'seg:actividad' project.codigo %}?{{ previa }}">Más recientes</a>{% endif %}
+    <span>Página {{ pagina }} de {{ paginas }}</span>
+    {% if siguiente %}<a href="{% url 'seg:actividad' project.codigo %}?{{ siguiente }}">Más antiguos</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}

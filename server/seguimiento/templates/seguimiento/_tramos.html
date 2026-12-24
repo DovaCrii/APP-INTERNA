@@ -1,0 +1,23 @@
+<section class="seccion seccion--panel" aria-labelledby="h-tramos">
+  <header><h2 id="h-tramos">Tramos de {{ linea_sel.codigo }}</h2><span class="conteo">Esquema por orden de tramo, no es un plano</span></header>
+  <div class="panel-cuerpo">
+    {% for g in grupos %}
+    <div>
+      <h3 class="seg-subtitulo">{{ g.nombre }} <span class="mono muted">{{ g.wbs }}</span></h3>
+      {% if g.tramos %}
+      <ol class="seg-tramos">
+        {% for t in g.tramos %}
+        <li><a class="seg-tramo" href="{{ t.url }}"{% if t.elegido %} aria-current="true"{% endif %}><span class="seg-segmento seg-segmento--{{ t.estado }}" aria-hidden="true"></span><span class="mono">{{ t.id }}</span><span class="solo-lectores">: {{ t.estado_texto }}</span>{% if t.nota %}<span class="muted">{{ t.nota }}</span>{% endif %}{% if t.incidencias %}<span class="muted">{{ t.incidencias }} inc.</span>{% endif %}</a></li>
+        {% endfor %}
+      </ol>
+      {% else %}<p class="muted">Tarea no evaluada: sin tramos que mostrar.</p>{% endif %}
+    </div>
+    {% endfor %}
+    <ul class="seg-leyenda">
+      <li><span class="seg-segmento seg-segmento--0"></span> Pendiente</li>
+      <li><span class="seg-segmento seg-segmento--1"></span> Declarado, sin evidencia</li>
+      <li><span class="seg-segmento seg-segmento--2"></span> Declarado y verificado por revisor</li>
+      {% if hay_sin_evaluar %}<li><span class="seg-segmento seg-segmento--3"></span> Sin evaluar</li>{% endif %}
+    </ul>
+  </div>
+</section>

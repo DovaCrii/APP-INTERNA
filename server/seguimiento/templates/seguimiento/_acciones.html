@@ -1,0 +1,35 @@
+<section class="seccion seccion--panel seg-detalle" aria-labelledby="h-acciones">
+  <header><h2 id="h-acciones">Acciones</h2></header>
+  <div class="panel-cuerpo">
+    {% for a in acciones %}
+    {% if not a.permitida %}
+    <p><button type="button" disabled>{{ a.etiqueta }}</button> <span class="muted">{{ a.motivo }}</span></p>
+    {% elif a.rotulo or a.reasignar %}
+    <details class="seg-accion"{% if a.abierta %} open{% endif %}>
+      <summary>{{ a.etiqueta }}</summary>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="{{ a.accion }}">
+        <input type="hidden" name="version" value="{{ inc.version }}">
+        {% if a.reasignar %}
+        <label class="seg-campo">Responsable
+          <select name="responsable">{% for v, t in responsables %}<option value="{{ v }}"{% if a.responsable == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+        </label>
+        <label class="seg-campo">Vencimiento<input type="date" name="vence" value="{{ a.vence }}"></label>
+        {% else %}
+        <label class="seg-campo">{{ a.rotulo }}<textarea name="texto">{{ a.texto }}</textarea></label>
+        {% endif %}
+        <button type="submit"{% if a.principal %} class="boton--primario"{% endif %}>{{ a.etiqueta }}</button>
+      </form>
+    </details>
+    {% else %}
+    <form class="seg-accion" method="post">
+      {% csrf_token %}
+      <input type="hidden" name="accion" value="{{ a.accion }}">
+      <input type="hidden" name="version" value="{{ inc.version }}">
+      <button type="submit"{% if a.principal %} class="boton--primario"{% endif %}>{{ a.etiqueta }}</button>
+    </form>
+    {% endif %}
+    {% endfor %}
+  </div>
+</section>

@@ -210,6 +210,54 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 | Plegar | Reduce la barra a íconos con rótulo | Colapsar |
 | Desplegar | Devuelve la barra a su ancho completo | Expandir |
 
+### Seguimiento (encargo 30)
+
+Los textos de estado, tipo, prioridad e historial salen de `server/seguimiento/presentacion.py`.
+
+| Término | Uso | No usar |
+|---|---|---|
+| Seguimiento | Sección del proyecto: avance, incidencias, bandeja y actividad | Control de obra |
+| Avance | Vista con lecturas, tramos, curva y tareas | Progreso |
+| Incidencias | Lista de incidencias del proyecto | Tickets, Issues |
+| Incidencia | Hecho que alguien debe atender, asociado a un elemento | Ticket |
+| Bandeja | Lo que espera a la persona, por tramos de fecha | Pendientes |
+| Actividad | Hechos registrados, por día | Bitácora |
+| Detalle | Panel con la incidencia elegida | Ficha |
+| Nueva incidencia | Abre el formulario de creación | Nuevo ticket |
+| Crear incidencia | Envía el formulario | Guardar |
+| Por verificar | Tramo de la bandeja: resueltas que la persona puede verificar | En revisión |
+| Vencidas | Tramo de la bandeja: fecha pasada | Atrasadas |
+| Vence hoy | Tramo de la bandeja | Hoy |
+| Próximos 7 días | Tramo de la bandeja: de 1 a 7 días | Esta semana |
+| Más adelante | Tramo de la bandeja: más de 7 días | Futuras |
+| Sin fecha | Tramo de la bandeja: sin vencimiento | Sin plazo |
+| Lecturas | Cifras globales del avance | KPI |
+| Corte de avance | Resultado de avance emitido a una fecha; siempre con «de avance» | Cierre semanal |
+| Vista previa | Cálculo a una fecha sin emitir: puede cambiar | Borrador |
+| Curva de avance | Programado, declarado y verificado por corte de avance | Curva S |
+| Tareas | Tareas del cronograma con sus fechas y avance | Actividades |
+| Alertas | Avisos del cálculo de avance | Errores |
+| Historia del elemento | Todo lo registrado sobre un tramo | Bitácora |
+| Declarado, sin evidencia | Estado de un tramo declarado y no verificado | Avance real |
+| Declarado y verificado por revisor | Estado de un tramo verificado por otra persona | Comprobado en terreno |
+| Emitir corte de avance | Guarda el cálculo a la fecha; no se recalcula | Cerrar semana |
+| Verificar avance | Un Revisor confirma una declaración | Aprobar |
+| Actividad del proyecto | Hechos registrados, por día, sin comentarios | Bitácora |
+| El elemento cambió | Aviso: el elemento difiere en la versión de diseño vigente; no cambia la incidencia | Obsoleta |
+| Cambio no evaluado | No hay tolerancia de comparación vigente: no se sabe si el elemento cambió | Sin cambio |
+| (ya no opera incidencias) | El responsable actual salió del proyecto o cambió a un rol que no opera | Inactivo |
+| Texto que no se guardó | Lo escrito cuando otra persona cambió la incidencia antes | Borrador |
+| Responsable: antes …, ahora … | Nota de una reasignación, con nombres y fechas | De … a … |
+| Cerrar detalle | Vuelve a la lista sin incidencia elegida | Ocultar |
+| Volver a la lista | Enlace de Nueva incidencia a la lista | Atrás |
+| Filtrar | Aplica los filtros de la lista | Buscar |
+| Quitar filtros | Vuelve a la lista completa | Limpiar |
+| Abierta | Estado de una incidencia sin iniciar | Nueva |
+| En curso | Estado de una incidencia iniciada | En proceso |
+| Resuelta, por verificar | Resuelta y sin verificación de otra persona | Terminada |
+| Cerrada (verificada) | Verificada y cerrada | Finalizada |
+| Descartada | Cerrada sin resolución, con motivo | Anulada |
+
 ## Topografía · cadenas del servidor
 
 Fuente: `server/topografia/textos.py`. Texto exacto; las plantillas llevan `{marcador}`. Lo comprueba `server/tests/django/test_glosario_topografia.py` en ambos sentidos.

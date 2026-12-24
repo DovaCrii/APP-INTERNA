@@ -1,0 +1,124 @@
+{% extends "seguimiento/base_seguimiento.html" %}
+{% load gestion %}
+{% block cuerpo %}
+{% if linea_sel %}
+<form class="filtros seg-barra-lectura" method="get" action="{% url 'seg:avance' project.codigo %}">
+  <label>Línea
+    <select name="linea">{% for l in lineas %}<option value="{{ l.codigo }}"{% if l.pk == linea_sel.pk %} selected{% endif %}>{{ l.codigo }}</option>{% endfor %}</select>
+  </label>
+  {% if cronogramas %}
+  <label>Cronograma
+    <select name="cronograma">{% for c in cronogramas %}<option value="{{ c.version }}"{% if c.pk == cron.pk %} selected{% endif %}>Versión {{ c.version }}</option>{% endfor %}</select>
+  </label>
+  {% endif %}
+  <label>Ver
+    <select name="ver">
+      {% for c in cortes %}<option value="{{ c.fecha_corte|date:'Y-m-d' }}"{% if ver == c.fecha_corte|date:'Y-m-d' %} selected{% endif %}>Corte de avance {{ c.fecha_corte|date:'d-m-Y' }}</option>{% endfor %}
+      <option value="previa"{% if previa %} selected{% endif %}>Vista previa</option>
+    </select>
+  </label>
+  <label>Fecha de la vista previa
+    <input type="date" name="fecha" value="{{ fecha|date:'Y-m-d' }}">
+  </label>
+  {% if anteriores %}
+  <label>Comparar con
+    <select name="base">{% for f in anteriores %}<option value="{{ f }}"{% if f == base %} selected{% endif %}>Corte de avance {{ f|slice:"8:10" }}-{{ f|slice:"5:7" }}-{{ f|slice:"0:4" }}</option>{% endfor %}</select>
+  </label>
+  {% endif %}
+  <button type="submit">Ver</button>
+</form>
+{% endif %}
+{% if error %}<p class="aviso seg-aviso seg-aviso--error" role="alert">{% icono "octagono-error" %}<span>{{ error }}</span></p>{% endif %}
+{% if invalido %}<p class="aviso seg-aviso seg-aviso--error" role="alert">{% icono "octagono-error" %}<span>Un parámetro no es válido: se muestra la lectura por defecto.</span></p>{% endif %}
+{% if linea_sel and not cortes %}<p>Aún no hay cortes de avance emitidos para la línea {{ linea_sel.codigo }}.</p>{% endif %}
+<div class="seg-cuerpo seg-cuerpo--panel">
+  <div class="seg-principal">
+    {% if not res %}
+    <section class="seccion seccion--panel" aria-labelledby="h-sin">
+      <header><h2 id="h-sin">Avance</h2></header>
+      <p class="panel-cuerpo">{{ motivo_vacio }}</p>
+    </section>
+    {% else %}
+    <section class="seccion seccion--panel" aria-labelledby="h-lecturas">
+      <header>
+        <h2 id="h-lecturas">Lecturas</h2>
+        <span class="conteo">{% if previa %}<span class="estado estado--linea estado--advertencia">{% icono "alert-triangle" %}<span class="texto">Sin emitir: puede cambiar</span></span>{% else %}<span class="estado estado--linea estado--correcto">{% icono "circle-check" %}<span class="texto">Emitido: no se recalcula</span></span> · cronograma v{{ corte.cronograma.version }}, diseño v{{ corte.design_version.numero }}{% endif %}</span>
+      </header>
+      <div class="panel-cuerpo">
+        {% if comparacion.distinto_diseno %}<p class="aviso seg-aviso">{% icono "alert-triangle" %}<span>Las dos lecturas usan distinta versión de diseño (v{{ comparacion.disenos.0 }} y v{{ comparacion.disenos.1 }}).</span></p>{% endif %}
+        {% if comparacion.distinto_cronograma %}<p class="aviso seg-aviso">{% icono "alert-triangle" %}<span>Las dos lecturas usan distinto cronograma.</span></p>{% endif %}
+        {% if comparacion and not comparacion.global_comparable and lecturas %}<p class="aviso seg-aviso">{% icono "alert-triangle" %}<span>Diferencia total no comparable: las tareas evaluadas o sus pesos no son los mismos en ambas lecturas.{% if no_comparables %} Difieren: {{ no_comparables|join:", " }}.{% endif %}</span></p>{% endif %}
+        {% if lecturas %}
+        <dl class="seg-lecturas">
+          {% for l in lecturas %}<div><dt>{{ l.titulo }}</dt><dd class="mono">{{ l.valor }}</dd>{% if l.delta %}<dd class="muted">{{ l.delta }}<br>desde el <span class="sin-corte">{{ l.desde }}</span></dd>{% elif l.no_comparable %}<dd class="muted">no comparable<br>con el <span class="sin-corte">{{ l.desde }}</span></dd>{% endif %}</div>{% endfor %}
+        </dl>
+        {% else %}<p>Total no evaluado: ninguna tarea se pudo evaluar.</p>{% endif %}
+        {% if res.estado == "PARCIAL" %}<p class="aviso seg-aviso">{% icono "alert-triangle" %}<span>Lectura parcial: {{ evaluadas }} de {{ res.tareas|length }} tareas evaluadas. El total no incluye las demás.</span></p>{% endif %}
+      </div>
+    </section>
+    {% if previa %}
+    <section class="seccion seccion--panel" aria-labelledby="h-emitir">
+      <header><h2 id="h-emitir">Emitir corte de avance</h2></header>
+      <div class="panel-cuerpo">
+        {% if emision.permitida %}
+        <form class="seg-accion" method="post">
+          {% csrf_token %}
+          <input type="hidden" name="accion" value="EMITIR">
+          <input type="hidden" name="linea" value="{{ linea_sel.codigo }}">
+          <input type="hidden" name="cronograma" value="{{ cron.version }}">
+          <input type="hidden" name="fecha" value="{{ fecha|date:'Y-m-d' }}">
+          <p>Fecha del corte de avance: <span class="mono">{{ fecha|date:'d-m-Y' }}</span>, cronograma versión {{ cron.version }}.</p>
+          <label class="seg-casilla"><input type="checkbox" name="entiendo" value="1"> Entiendo que el corte emitido no se recalcula</label>
+          <button type="submit" class="boton--primario">Emitir corte de avance</button>
+        </form>
+        {% else %}
+        <p><button type="button" disabled>Emitir corte de avance</button> <span class="muted">{{ emision.motivo }}</span></p>
+        {% endif %}
+      </div>
+    </section>
+    {% endif %}
+    {% include "seguimiento/_tramos.html" %}
+    <section class="seccion seccion--panel" aria-labelledby="h-curva">
+      <header><h2 id="h-curva">Curva de avance</h2><span class="conteo">Las líneas unen cortes; no describen los días intermedios</span></header>
+      <div class="panel-cuerpo">
+        {% if puntos %}
+        <div class="seg-curva-region" role="region" aria-label="Gráfico de la curva de avance" tabindex="0">{{ curva }}{{ curva_angosta }}</div>
+        <ul class="seg-leyenda">
+          <li><svg class="seg-muestra" viewBox="0 0 28 8" aria-hidden="true" focusable="false"><path class="seg-serie seg-serie--prog" d="M0 4H28"/></svg> Programado</li>
+          <li><svg class="seg-muestra" viewBox="0 0 28 8" aria-hidden="true" focusable="false"><path class="seg-serie seg-serie--decl" d="M0 4H28"/></svg> Real declarado (círculo)</li>
+          <li><svg class="seg-muestra" viewBox="0 0 28 8" aria-hidden="true" focusable="false"><path class="seg-serie seg-serie--veri" d="M0 4H28"/></svg> Verificado (cuadrado)</li>
+          {% if previa %}<li>Marcador hueco: vista previa</li>{% endif %}
+        </ul>
+        <details class="seg-accion">
+          <summary>Ver valores en tabla</summary>
+          <div class="tabla-region" role="region" aria-label="Tabla de la curva" tabindex="0">
+            <table class="seg-tabla">
+              <thead><tr><th>Fecha</th><th class="num">Programado</th><th class="num">Real declarado</th><th class="num">Verificado</th></tr></thead>
+              <tbody>{% for x in puntos %}<tr><td class="mono">{{ x.fecha }}</td><td class="num">{{ x.programado }}</td><td class="num">{{ x.declarado }}</td><td class="num">{{ x.verificado }}</td></tr>{% endfor %}</tbody>
+            </table>
+          </div>
+        </details>
+        {% if curva_mezcla %}<p>Hay cortes con distintas tareas evaluadas o pesos: la pendiente entre ellos no representa solo avance.</p>{% endif %}
+        {% else %}<p>Sin puntos para dibujar.</p>{% endif %}
+      </div>
+    </section>
+    {% endif %}
+  </div>
+  <div class="seg-lateral{% if not historia %} seg-lateral--vacio{% endif %}">{% include "seguimiento/_historia.html" %}</div>
+</div>
+{% if res %}
+<div class="seg-abajo">
+    {% include "seguimiento/_tareas.html" %}
+    <section class="seccion seccion--panel" aria-labelledby="h-alertas">
+      <header><h2 id="h-alertas">Alertas</h2><span class="conteo">{{ alertas|length }}</span></header>
+      <div class="panel-cuerpo">
+        {% if alertas %}<ul class="seg-hechos">{% for a in alertas %}<li><strong>{{ a.nivel }}</strong> · <span class="mono">{{ a.ref }}</span> · {{ a.detalle }}</li>{% endfor %}</ul>{% else %}<p class="muted">Sin alertas.</p>{% endif %}
+      </div>
+    </section>
+    <section class="seccion seccion--panel" aria-labelledby="h-limites">
+      <header><h2 id="h-limites">Qué no demuestra</h2></header>
+      <ul class="panel-cuerpo">{% for t in res.que_no_demuestra %}<li>{{ t }}</li>{% endfor %}</ul>
+    </section>
+</div>
+{% endif %}
+{% endblock %}

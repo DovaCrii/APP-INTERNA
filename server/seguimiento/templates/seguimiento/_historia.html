@@ -1,0 +1,41 @@
+{% load formato %}
+<aside class="seccion seccion--panel seg-detalle" aria-labelledby="h-historia">
+  {% if not historia %}
+  <header><h2 id="h-historia">Historia del elemento</h2></header>
+  <p class="panel-cuerpo muted">Elija un tramo para ver todo lo ocurrido con él.</p>
+  {% else %}
+  <header><h2 id="h-historia"><span class="mono">{{ historia.elemento }}</span></h2><a href="{{ historia.quitar }}">Quitar selección</a></header>
+  <div class="panel-cuerpo">
+    <h3>Estado en cada corte de avance</h3>
+    {% if historia.cortes %}
+    <dl>{% for c in historia.cortes %}<dt class="mono sin-corte">{{ c.fecha }}</dt><dd>{{ c.estado }}{% if c.previa %} (vista previa){% endif %}</dd>{% endfor %}</dl>
+    {% else %}<p class="muted">Sin cortes de avance.</p>{% endif %}
+    {% if declaraciones %}
+    <h3>Por verificar</h3>
+    {% for d in declaraciones %}
+    <p>Declarado el <span class="sin-corte">{{ d.fecha }}</span> por {{ d.quien }}.</p>
+    {% if d.permitida %}
+    <form class="seg-accion" method="post">
+      {% csrf_token %}
+      <input type="hidden" name="accion" value="VERIFICAR">
+      <input type="hidden" name="declaracion" value="{{ d.pk }}">
+      <label class="seg-campo">Fecha de la verificación<input type="date" name="fecha" value="{% if enviado.fecha %}{{ enviado.fecha }}{% else %}{{ hoy }}{% endif %}"></label>
+      <label class="seg-campo">Motivo (obligatorio si la fecha es igual o anterior al último corte de avance)<textarea name="motivo">{{ enviado.motivo }}</textarea></label>
+      <button type="submit" class="boton--primario">Verificar avance</button>
+    </form>
+    {% else %}
+    <p><button type="button" disabled>Verificar avance</button> <span class="muted">{{ d.motivo }}</span></p>
+    {% endif %}
+    {% endfor %}
+    {% endif %}
+    <h3>Historia</h3>
+    {% if historia.eventos %}
+    <div class="seg-historia" role="region" aria-label="Registros de la historia" tabindex="0">
+    <ol class="seg-hechos">
+      {% for e in historia.eventos %}<li>{% if e.numero %}<a href="{% url 'seg:incidencia' project.codigo e.numero %}">{{ e.texto }}</a>{% else %}{{ e.texto }}{% endif %}<br><span class="muted"><span class="sin-corte">{{ e.hecho|date:'d-m-Y' }}</span> · {{ e.quien }}{% if e.hecho != e.registro_fecha %} · registrado el <span class="sin-corte">{{ e.registro_fecha|date:'d-m-Y' }}</span>{% endif %}</span></li>{% endfor %}
+    </ol>
+    </div>
+    {% else %}<p class="muted">Sin registros.</p>{% endif %}
+  </div>
+  {% endif %}
+</aside>

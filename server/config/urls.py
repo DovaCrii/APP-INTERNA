@@ -20,6 +20,7 @@ urlpatterns = [
     path("api/", api.urls),
     path("", include("portal.urls")),
     path(f"{PREFIJO}topografia/", include("topografia.urls")),
+    path(f"{PREFIJO}seguimiento/", include("seguimiento.urls")),
 ]
 
 if settings.DEBUG or settings.ADMIN_DJANGO:  # ADR 0040 §3: apagado responde 404
