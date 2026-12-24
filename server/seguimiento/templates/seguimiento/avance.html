@@ -28,7 +28,7 @@
   <button type="submit">Ver</button>
 </form>
 {% endif %}
-{% if error %}<p class="aviso seg-aviso seg-aviso--error" role="alert">{% icono "octagono-error" %}<span>{{ error }}</span></p>{% endif %}
+{% if error %}<p class="aviso seg-aviso seg-aviso--error" id="error-avance" role="alert">{% icono "octagono-error" %}<span>{{ error }}</span></p>{% endif %}
 {% if invalido %}<p class="aviso seg-aviso seg-aviso--error" role="alert">{% icono "octagono-error" %}<span>Un parámetro no es válido: se muestra la lectura por defecto.</span></p>{% endif %}
 {% if linea_sel and not cortes %}<p>Aún no hay cortes de avance emitidos para la línea {{ linea_sel.codigo }}.</p>{% endif %}
 <div class="seg-cuerpo seg-cuerpo--panel">
@@ -38,6 +38,7 @@
       <header><h2 id="h-sin">Avance</h2></header>
       <p class="panel-cuerpo">{{ motivo_vacio }}</p>
     </section>
+    {% if linea_sel %}{% include "seguimiento/_por_verificar.html" %}{% endif %}
     {% else %}
     <section class="seccion seccion--panel" aria-labelledby="h-lecturas">
       <header>
@@ -78,6 +79,7 @@
     </section>
     {% endif %}
     {% include "seguimiento/_tramos.html" %}
+    {% include "seguimiento/_por_verificar.html" %}
     <section class="seccion seccion--panel" aria-labelledby="h-curva">
       <header><h2 id="h-curva">Curva de avance</h2><span class="conteo">Las líneas unen cortes; no describen los días intermedios</span></header>
       <div class="panel-cuerpo">

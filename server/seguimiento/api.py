@@ -387,8 +387,8 @@ def declarar(request, codigo: str, datos: AvanceIn):
     linea = Line.objects.filter(project=pr, codigo=datos.linea).first()
     if linea is None:
         raise servicios.DatoInvalido(f"línea desconocida: {datos.linea}")
-    a = crono.declarar_avance(
-        pr, request.user, linea, datos.jej_id, datos.completado, datos.fecha, motivo=datos.motivo
+    (a,) = crono.declarar_tramos(  # una repetición sin cambio es 409
+        pr, request.user, linea, [datos.jej_id], datos.completado, datos.fecha, motivo=datos.motivo
     )
     return Status(201, {"id": a.pk, "jej_id": a.jej_id, "completado": a.completado})
 

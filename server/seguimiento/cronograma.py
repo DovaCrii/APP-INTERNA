@@ -38,6 +38,15 @@ class Duplicado(ErrorDeSeguimiento):
     pass
 
 
+class SinCambio(Duplicado):
+    """Declarar no cambiaría nada: `tramos` lista los que ya dicen lo mismo (o no tienen qué revertir)."""
+
+    def __init__(self, tramos: list[str], completado: bool, fecha: date):
+        verbo = "ya figura" if completado else "no figura"
+        super().__init__(f"sin cambio: {', '.join(tramos)} {verbo} completado al {_dmy(fecha)}")
+        self.tramos = tramos
+
+
 class CorteNoEmitible(ErrorDeSeguimiento):
     pass
 
@@ -151,6 +160,80 @@ def declarar_avance(
         despues={"jej_id": jej_id, "completado": completado, "fecha": fecha.isoformat(), "motivo": motivo},
     )  # fmt: skip
     return av
+
+
+def estados_declarados(line, fecha: date) -> dict[str, dict]:
+    """{tramo: {estado 0/1/2, fecha, persona}} según el último evento no anulado con fecha <= `fecha`.
+
+    Mismo orden que el kernel (fecha del hecho, registro, id). Una sola consulta. Sin eventos, sin entrada.
+    """
+    qs = (
+        AvanceElemento.objects.filter(
+            line=line, anulacion__isnull=True, fecha_declaracion__lte=fecha
+        )
+        .select_related("declarado_por")
+        .order_by("fecha_declaracion", "creado_en", "id")
+    )
+    salida = {}
+    for a in qs:
+        verificado = (
+            a.verificado_por_id is not None
+            and a.verificado_por_id != a.declarado_por_id
+            and a.fecha_verificacion is not None
+            and a.fecha_declaracion <= a.fecha_verificacion <= fecha
+        )
+        salida[a.jej_id] = {
+            "estado": 0 if not a.completado else (2 if verificado else 1),
+            "fecha": a.fecha_declaracion,
+            "persona": a.declarado_por,
+        }
+    return salida
+
+
+def _bloquear_linea(line) -> None:
+    """Serializa las declaraciones por lote y las emisiones de corte de la misma línea."""
+    Line.objects.select_for_update().get(pk=line.pk)
+
+
+@transaction.atomic
+def declarar_tramos(
+    project, usuario, line, jej_ids, completado: bool, fecha: date, hoy: date | None = None,
+    motivo: str = "",
+) -> list[AvanceElemento]:  # fmt: skip
+    """Declara varios tramos con una fecha común, todo o nada; rechaza las declaraciones sin cambio.
+
+    Bloquea la línea (como `emitir_corte`): un corte no puede emitirse entre la comprobación y el registro.
+    """
+    acceso.exigir(usuario, project, "seguimiento.declarar_avance")
+    if line.project_id != project.pk:
+        raise DatoInvalido("la línea pertenece a otro proyecto")
+    _bloquear_linea(line)
+    ids = list(dict.fromkeys(jej_ids))
+    if not ids:
+        raise DatoInvalido("elige al menos un tramo")
+    # las mismas reglas de `declarar_avance`, antes de «sin cambio»: un dato inválido no es una repetición
+    if not isinstance(completado, bool):
+        raise DatoInvalido("completado debe ser verdadero o falso")
+    if fecha > (hoy or hoy_santiago()):
+        raise DatoInvalido("la fecha de declaración no puede ser futura")
+    dv = _vigente(line)
+    for i in ids:
+        if not _existe_tramo(dv, i):
+            raise DatoInvalido(f"el tramo {i} no existe en la versión vigente de {line.codigo}")
+    _exigir_motivo_si_es_tardio(line, fecha, motivo)
+    estados = estados_declarados(line, fecha)
+    sin = [
+        i
+        for i in ids
+        if (i not in estados and not completado)
+        or (i in estados and (estados[i]["estado"] > 0) == completado)
+    ]
+    if sin:
+        raise SinCambio(sin, completado, fecha)
+    return [
+        declarar_avance(project, usuario, line, i, completado, fecha, hoy=hoy, motivo=motivo)
+        for i in ids
+    ]
 
 
 @transaction.atomic
@@ -361,7 +444,8 @@ def auditar_corte(corte: CorteAvance) -> bool:
 
 
 __all__ = [
-    "CorteNoEmitible", "CronogramaRechazado", "DatoInvalido", "Duplicado", "declarar_avance",
+    "CorteNoEmitible", "CronogramaRechazado", "DatoInvalido", "Duplicado", "SinCambio", "declarar_avance",
+    "declarar_tramos", "estados_declarados",
     "emitir_corte", "importar_cronograma", "verificar_avance", "vista_previa", "anular_avance",
     "auditar_corte", "ultimo_corte",
 ]  # fmt: skip

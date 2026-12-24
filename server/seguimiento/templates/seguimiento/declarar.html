@@ -1,0 +1,101 @@
+{% extends "seguimiento/base_seguimiento.html" %}
+{% load gestion %}
+{% block titulo %}Declarar avance · Seguimiento {{ project.codigo }} · Plataforma J.E.J.{% endblock %}
+{% block migas %}
+<nav class="migas" aria-label="Migas de pan">
+  <ol>
+    <li><a href="{% url 'portal:inicio' %}">Inicio</a></li>
+    <li><a href="{% url 'portal:resumen' project.codigo %}">{{ project.codigo }}</a></li>
+    <li>Seguimiento</li>
+    <li><a href="{% url 'seg:avance' project.codigo %}{% if linea_sel %}?linea={{ linea_sel.codigo|urlencode }}{% endif %}">Avance</a></li>
+    <li aria-current="page">Declarar avance</li>
+  </ol>
+</nav>
+{% endblock %}
+{% block cuerpo %}
+<p><a href="{% url 'seg:avance' project.codigo %}{% if linea_sel %}?linea={{ linea_sel.codigo|urlencode }}{% endif %}">Volver al avance</a></p>
+{% if linea_sel %}
+<form class="filtros" method="get" action="{% url 'seg:declarar' project.codigo %}">
+  <label>Línea
+    <select name="linea">{% for l in lineas %}<option value="{{ l.codigo }}"{% if l.pk == linea_sel.pk %} selected{% endif %}>{{ l.codigo }}</option>{% endfor %}</select>
+  </label>
+  <button type="submit">Ver</button>
+</form>
+{% else %}<p>Este proyecto aún no tiene líneas.</p>{% endif %}
+{% if error %}{% if not filas or campo != "que" and campo != "fecha" and campo != "motivo" %}{% include "seguimiento/_error_declarar.html" %}{% endif %}{% endif %}
+{% if invalido %}<p class="aviso seg-aviso seg-aviso--error" role="alert">{% icono "octagono-error" %}<span>Un parámetro no es válido: se muestra la selección por defecto.</span></p>{% endif %}
+{% if sin_version and sin_version != error %}<p>{{ sin_version }}</p>{% endif %}
+{% if dv and not filas %}<p>La versión de diseño vigente no tiene tramos.</p>{% endif %}
+{% if no_guardado %}
+<section class="seccion seccion--panel seg-detalle seg-formulario" aria-labelledby="h-no-guardado">
+  <header><h2 id="h-no-guardado">Declaración que no se guardó</h2></header>
+  <div class="panel-cuerpo">
+    <dl>
+      <dt>Tramos</dt><dd class="mono">{{ no_guardado.tramos|join:", "|default:"Sin elegir" }}</dd>
+      <dt>Qué declara</dt><dd>{{ no_guardado.que }}</dd>
+      <dt>Fecha del hecho</dt><dd>{{ no_guardado.fecha }}</dd>
+      <dt>Motivo</dt><dd class="seg-texto">{{ no_guardado.motivo|default:"Sin indicar" }}</dd>
+    </dl>
+    <p class="muted">No quedó registrado. Cópielo si lo necesita.</p>
+  </div>
+</section>
+{% endif %}
+{% if filas %}
+{% if not hay_cronograma %}<p class="aviso seg-aviso">{% icono "alert-triangle" %}<span>Sin cronograma: puede declarar, pero el avance no se calcula hasta que un Coordinador importe uno.</span></p>{% endif %}
+<form class="seg-cuerpo seg-cuerpo--panel" method="post" data-una-vez>
+  {% csrf_token %}
+  <input type="hidden" name="linea" value="{{ linea_sel.codigo }}">
+  <div class="seg-principal">
+    <section class="seccion seccion--panel" aria-labelledby="h-tramos">
+      <header><h2 id="h-tramos">Tramos</h2><span class="conteo">{{ filas|length }} tramo{{ filas|length|pluralize }} · versión de diseño {{ dv.numero }}</span></header>
+      <div role="group" aria-labelledby="h-tramos">
+        <div class="tabla-region" role="region" aria-label="Tabla de tramos" tabindex="0">
+          <table class="seg-tabla">
+            <thead><tr><th>Tramo</th><th class="col-tarea">Tarea</th><th class="col-declarado">Estado</th><th class="col-ultima">Última declaración</th></tr></thead>
+            <tbody>
+              {% for f in filas %}
+              <tr>
+                <td>
+                  <label class="seg-casilla"><input type="checkbox" name="tramo" value="{{ f.id }}"{% if f.marcado %} checked{% endif %}{% if campo == "tramo" and forloop.first %} aria-invalid="true" aria-describedby="error-declarar" autofocus{% endif %}> <span class="mono">{{ f.id }}</span></label>
+                  <span class="seg-angosta"><span>{{ f.tarea }}</span><span class="muted">{{ f.ultima }}</span></span>
+                </td>
+                <td class="col-tarea">{{ f.tarea }}</td>
+                <td class="col-declarado"><span class="seg-declarado"><span class="seg-segmento seg-segmento--{{ f.estado }}" aria-hidden="true"></span><span>{{ f.estado_texto }}</span></span></td>
+                <td class="col-ultima">{{ f.ultima }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="seg-lateral">
+    <section class="seccion seccion--panel seg-detalle" aria-labelledby="h-declaracion">
+      <header><h2 id="h-declaracion">Declaración</h2></header>
+      <div class="panel-cuerpo">
+        {% if campo == "que" %}{% include "seguimiento/_error_declarar.html" %}{% endif %}
+        <fieldset class="seg-opciones">
+          <legend>Qué declara</legend>
+          {% for valor, etiqueta, ayuda in opciones %}
+          <label class="seg-casilla"><input type="radio" name="que" value="{{ valor }}"{% if v.que == valor %} checked{% endif %} aria-describedby="ayuda-{{ valor }}{% if campo == "que" %} error-declarar{% endif %}"{% if campo == "que" %} aria-invalid="true"{% if forloop.first %} autofocus{% endif %}{% endif %}> {{ etiqueta }}</label>
+          <p class="muted" id="ayuda-{{ valor }}">{{ ayuda }}</p>
+          {% endfor %}
+        </fieldset>
+        {% if campo == "fecha" %}{% include "seguimiento/_error_declarar.html" %}{% endif %}
+        <label class="seg-campo">Fecha del hecho
+          <input type="date" name="fecha" value="{{ v.fecha }}" aria-describedby="ayuda-fecha{% if campo == "fecha" %} error-declarar{% endif %}"{% if campo == "fecha" %} aria-invalid="true" autofocus{% endif %}>
+        </label>
+        <p class="muted" id="ayuda-fecha">{% if ultimo %}Último corte de avance de {{ linea_sel.codigo }}: {{ ultimo.fecha_corte|date:'d-m-Y' }}. Si la fecha es igual o anterior, escriba el motivo; ese corte no cambia.{% else %}La línea {{ linea_sel.codigo }} no tiene cortes de avance emitidos.{% endif %}</p>
+        {% if campo == "motivo" %}{% include "seguimiento/_error_declarar.html" %}{% endif %}
+        <label class="seg-campo">Motivo (obligatorio si la fecha es igual o anterior al último corte de avance)
+          <textarea name="motivo"{% if campo == "motivo" %} aria-invalid="true" aria-describedby="error-declarar" autofocus{% endif %}>{{ v.motivo }}</textarea>
+        </label>
+        <button type="submit" class="boton--primario">Declarar avance</button>
+        <p class="muted">La declaración no se edita ni se borra. Declarar no equivale a verificar en terreno.</p>
+      </div>
+    </section>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

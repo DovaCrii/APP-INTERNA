@@ -258,6 +258,22 @@ Los textos de estado, tipo, prioridad e historial salen de `server/seguimiento/p
 | Cerrada (verificada) | Verificada y cerrada | Finalizada |
 | Descartada | Cerrada sin resolución, con motivo | Anulada |
 
+### Declarar avance (encargo 32)
+
+«Completado» y «No completado» son aquí la declaración sobre un tramo; el estado de un derivado sigue siendo «Terminado».
+
+| Término | Uso | No usar |
+|---|---|---|
+| Declarar avance | Registra que uno o varios tramos quedaron, o dejaron de estar, terminados en una fecha | Registrar avance, Cargar avance |
+| Completado | El tramo quedó terminado en la fecha indicada | Listo, Finalizado |
+| No completado | El tramo dejó de estar terminado desde la fecha indicada | Incompleto |
+| Fecha del hecho | Fecha en que ocurrió lo declarado, no la del registro | Fecha de registro |
+| Anular declaración | La declaración deja de contarse desde ahora; no se borra | Borrar declaración, Eliminar declaración |
+| Última declaración | Fecha y persona de la declaración más reciente no anulada del tramo | Último avance |
+| Declaraciones por verificar | Tramos cuya última declaración es «Completado» y no tiene verificación | Pendientes |
+| Declaraciones vigentes | Declaraciones no anuladas de un tramo | Declaraciones activas |
+| Declaración que no se guardó | Lo enviado cuando la línea no permite declarar | Borrador |
+
 ## Topografía · cadenas del servidor
 
 Fuente: `server/topografia/textos.py`. Texto exacto; las plantillas llevan `{marcador}`. Lo comprueba `server/tests/django/test_glosario_topografia.py` en ambos sentidos.

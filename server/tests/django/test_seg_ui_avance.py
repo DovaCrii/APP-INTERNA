@@ -276,3 +276,83 @@ def test_desviacion_vacia_dice_por_que():
 def test_el_error_de_avance_lleva_la_clase_de_error(sembrado):
     html = _cliente().get(_url(consulta="?ver=no-es")).content.decode()
     assert 'seg-aviso--error" role="alert"' in html
+
+
+# --- declaraciones por verificar (encargo 32) ---
+def _pendientes(html: str) -> str:
+    return html.split('id="h-verificar">')[1].split("</section>")[0]
+
+
+def test_por_verificar_lista_solo_lo_completado_sin_verificar(sembrado):
+    from design.models import Line
+    from seguimiento import cronograma as crono
+    from seguimiento.models import AvanceElemento
+
+    html = _cliente("fx-revisor").get(_url()).content.decode()
+    bloque = _pendientes(html)
+    for tramo in ("S02", "S03", "S05", "S06"):
+        assert f">FX-L1-{tramo}</a>" in bloque, tramo
+    assert "FX-L1-S01" not in bloque and "FX-L1-S04" not in bloque  # verificados
+    assert "elemento=FX-L1-S02" in bloque and "#h-historia" in bloque
+    assert "16-12-2026</span> · fx-modelador" in bloque
+    a = AvanceElemento.objects.get(jej_id="FX-L1-S02")
+    crono.anular_avance(a, User.objects.get(username="fx-coordinador"), "FIXTURE")
+    assert "FX-L1-S02" not in _pendientes(_cliente("fx-revisor").get(_url()).content.decode())
+    # un último evento «no completado» sale de la lista
+    u = User.objects.get(username="fx-especialista")
+    crono.declarar_avance(
+        sembrado, u, Line.objects.get(project=sembrado, codigo="FX-L1"), "FX-L1-S03", False,
+        dt.date(2026, 12, 20), hoy=dt.date(2026, 12, 31),
+    )  # fmt: skip
+    assert "FX-L1-S03" not in _pendientes(_cliente("fx-revisor").get(_url()).content.decode())
+    otra = Line.objects.create(project=sembrado, codigo="FX-L2", dueno="PLATAFORMA")
+    AvanceElemento.objects.create(
+        line=otra, jej_id="FX-L2-AJENO", completado=True,
+        fecha_declaracion=dt.date(2026, 12, 20), declarado_por=u,
+    )  # fmt: skip
+    assert "FX-L2-AJENO" not in _pendientes(_cliente("fx-revisor").get(_url()).content.decode())
+    assert "FX-L2-AJENO" in _pendientes(
+        _cliente("fx-revisor").get(_url(consulta="?linea=FX-L2")).content.decode()
+    )
+    Line.objects.create(project=sembrado, codigo="FX-L3", dueno="PLATAFORMA")
+    html = _cliente("fx-revisor").get(_url(consulta="?linea=FX-L3")).content.decode()
+    # sin lectura (línea sin versión) el panel también aparece
+    assert "No hay declaraciones por verificar en FX-L3." in _pendientes(html)
+
+
+def test_por_verificar_no_multiplica_las_consultas(sembrado):
+    from design.models import Line
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+    from seguimiento.models import AvanceElemento
+
+    linea = Line.objects.get(project=sembrado, codigo="FX-L1")
+    u = User.objects.get(username="fx-especialista")
+
+    def consultas():
+        cliente = _cliente("fx-revisor")
+        with CaptureQueriesContext(connection) as q:
+            assert cliente.get(_url()).status_code == 200
+        return len(q.captured_queries)
+
+    def declarar(tramos):
+        AvanceElemento.objects.bulk_create(
+            AvanceElemento(
+                line=linea, jej_id=t, completado=True,
+                fecha_declaracion=dt.date(2026, 12, 20), declarado_por=u,
+            )
+            for t in tramos
+        )  # fmt: skip
+
+    declarar(["FX-L1-S07"])
+    uno = consultas()
+    declarar([f"FX-L1-S{7 + n % 5:02d}" for n in range(50)])
+    assert consultas() == uno
+
+
+def test_por_verificar_dice_hasta_que_fecha(sembrado, monkeypatch):
+    from seguimiento import servicios
+
+    monkeypatch.setattr(servicios, "hoy_santiago", lambda: dt.date(2026, 12, 31))
+    html = _cliente("fx-revisor").get(_url(consulta="?ver=2026-12-18")).content.decode()
+    assert "Declarado hasta hoy, 31-12-2026" in _pendientes(html)

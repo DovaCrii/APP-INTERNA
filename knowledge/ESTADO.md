@@ -3,6 +3,9 @@
 ## Encargo 24 (E24b, marcos en el visor): E24b-E aplicada, falta la suite completa (2026-12-22)
 Rama `encargo-24-visor-marcos`, sin push ni PR. Decisiones del usuario: U1 = A, U2 = A (cambia E24a §4.1), tabla T9, U3 y M4 = opción A (en local el absoluto exige «@»). Verificado en local: 1614 pytest, 732 Vitest, pruebas dirigidas. `e2e-visor` completa pendiente sobre el último commit. Abierto: la copia entrega `100.000`, que la línea de comandos rechaza (decisión aparte). Para el corte 6: mover el cursor no debe cambiar repetidamente el tamaño del lienzo. Detalle: `docs/INFORME_ENCARGO24.md` §9.
 
+## Encargo 32 (declarar avance en pantalla): implementado, en verde en local (2026-12-24)
+Rama local `encargo-32-declarar-avance` (desde `encargo-30-seguimiento-ui`), sin push ni PR. T0 a T8 (D1, D2 y D3 = A). La API responde 409 a una declaración sin cambio. Pendiente: revisión de diseño de Opus, concurrencia en PostgreSQL (NV) y los puntos abiertos del informe. Detalle: `docs/INFORME_ENCARGO32.md`. No es medida de CI.
+
 ## Encargo 31 (ingreso, Inicio y Resumen): implementado y corregido, en verde en local (2026-12-23)
 Rama `encargo-31-ingreso-inicio` (desde la cabeza de E28, PR 38), sin push ni PR. T0 a T8 y C1 a C7. Local sobre 1839449: 1832 pytest, 809 Vitest, e2e-gestion 173, e2e-visor 461. Pendiente: segunda mirada de Opus a las capturas y decidir la sombra de los paneles nuevos. Detalle: `docs/INFORME_ENCARGO31.md`. No es medida de CI.
 

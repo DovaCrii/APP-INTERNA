@@ -1873,6 +1873,37 @@ tbody tr.sel > .col-id {
     display: block;
   }
 }
+/* declarar avance (E32): la columna del estado sigue visible en angosto; tarea y última bajan bajo el tramo */
+.seg-declarado {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+}
+.seg-declarado .seg-segmento {
+  flex: none;
+}
+.seg-tabla tbody tr:has(input:checked),
+.seg-tabla tbody tr:has(input:checked) > td {
+  background: var(--sel-bg);
+}
+.seg-opciones {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.seg-opciones legend {
+  padding: 0;
+}
+.seg-opciones p {
+  font-size: var(--fs-13);
+}
+@media (max-width: 40rem) {
+  .seg-tabla .col-tarea,
+  .seg-tabla .col-ultima {
+    display: none;
+  }
+}
 /* jerarquía (E30): cabecera con superficie propia, aire entre bloques y sección de la que cuelga la página */
 .seccion--panel > header a {
   color: var(--text);
@@ -2360,6 +2391,7 @@ main.ingreso {
     fill: CanvasText;
   }
   tr.sel,
+  .seg-tabla tbody tr:has(input:checked),
   .seg-tramo[aria-current="true"] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
