@@ -19,6 +19,7 @@ import hashlib
 import os
 import re
 import shutil
+import uuid
 from pathlib import Path
 
 from django.conf import settings
@@ -182,7 +183,8 @@ def ruta_de(clave: str) -> Path:
 def _escribir_de_una_pieza(destino: Path, volcar) -> None:
     """Temporal en la misma carpeta + os.replace: o está el archivo entero o no está."""
     destino.parent.mkdir(parents=True, exist_ok=True)
-    temporal = destino.with_name(f".{destino.name}.{os.getpid()}.parcial")
+    # nombre único por escritura: dos subidas iguales a la vez no comparten temporal
+    temporal = destino.with_name(f".{destino.name}.{uuid.uuid4().hex[:12]}.parcial")
     try:
         with temporal.open("wb") as salida:
             volcar(salida)

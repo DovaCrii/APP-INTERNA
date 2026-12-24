@@ -72,6 +72,20 @@ def _bloquear(fila: IntentoLogin, ahora) -> None:
     )
 
 
+#: veces que se intenta tomar la fila si un ingreso correcto la borra entremedio
+_INTENTOS_DE_FILA = 3
+
+
+def _fila_bloqueada(clave: str) -> IntentoLogin | None:
+    """Fila del contador, creada si falta y bloqueada. Un ingreso correcto simultáneo la puede borrar."""
+    for _ in range(_INTENTOS_DE_FILA):
+        IntentoLogin.objects.get_or_create(clave=clave)
+        fila = IntentoLogin.objects.select_for_update().filter(clave=clave).first()
+        if fila is not None:
+            return fila
+    return None
+
+
 @transaction.atomic
 def reservar_intento(username: str | None) -> bool:
     """Cuenta el intento ANTES de verificar la contraseña. Devuelve True si se puede verificar.
@@ -84,8 +98,9 @@ def reservar_intento(username: str | None) -> bool:
     if not k:
         return True  # sin nombre no hay nada que contar; el backend lo rechaza igual
     ahora = _ahora()
-    IntentoLogin.objects.get_or_create(clave=k)
-    fila = IntentoLogin.objects.select_for_update().get(clave=k)
+    fila = _fila_bloqueada(k)
+    if fila is None:
+        return False  # falla cerrado: sin contador no se verifica la contraseña
     if fila.bloqueado_hasta is not None:
         if fila.bloqueado_hasta > ahora:
             return False

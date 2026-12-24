@@ -13,12 +13,15 @@ import threading
 import time
 
 import pytest
+from accounts import bloqueo
+from accounts.models import IntentoLogin
 from design import services as svc
 from design.models import ChangeSet, DesignVersion
 from django.db import IntegrityError, connection, connections
 from jej_kernel import contratos
+from projects.models import ProjectParameters
 from seguimiento import cronograma as crono
-from seguimiento.models import AvanceElemento, Cronograma
+from seguimiento.models import AvanceElemento, CorteAvance, Cronograma
 
 from tests.django.test_design import _cs_importado
 
@@ -221,3 +224,92 @@ def test_control_negativo_importar_sin_bloqueo_choca_en_la_version(
     monkeypatch.setattr(crono, "_siguiente_version", leer_y_esperar)
     resultados = _importar_dos(proyecto, coordinador)
     assert sum(isinstance(x, IntegrityError) for x in resultados) == 1, resultados
+
+
+# --- encargo 34 (hallazgo 12): verificar o anular mientras se emite un corte --------------------
+_CORTE, _DECLARADO, _HOY = dt.date(2026, 12, 18), dt.date(2026, 12, 15), dt.date(2026, 12, 31)
+_C3 = contratos.cargar_json(contratos.DIR_FIXTURES / "cronograma" / "avance_esperado_fx.json")
+
+
+@pytest.fixture
+def para_corte(proyecto, linea, autor, revisor, coordinador, dv1):
+    par = ProjectParameters.objects.get(project=proyecto, estado="VIGENTE")
+    par.datos["parametros"].update(_C3["entradas"]["parametros"])
+    par.save()
+    cron = crono.importar_cronograma(proyecto, coordinador, _CSV, "x.csv", es_fixture=True)
+    av = crono.declarar_avance(proyecto, autor, linea, "FX-L1-S01", True, _DECLARADO, hoy=_HOY)
+    return proyecto, linea, cron, coordinador, revisor, av
+
+
+def _cruzar_con_emision(para_corte, accion, monkeypatch):
+    """La acción queda sin confirmar, con su hora ya tomada, mientras otro hilo intenta emitir."""
+    proyecto, linea, cron, coordinador, revisor, av = para_corte
+    escrito, emitido = threading.Event(), threading.Event()
+    original = crono.audit.registrar
+
+    def registrar(evento, *args, **kwargs):
+        salida = original(evento, *args, **kwargs)
+        if evento in ("AVANCE_VERIFICADO", "AVANCE_ANULADO"):
+            escrito.set()
+            emitido.wait(3)  # con el bloqueo, la emisión espera aquí y no alcanza a avisar
+        return salida
+
+    monkeypatch.setattr(crono.audit, "registrar", registrar)
+
+    def actuar():
+        if accion == "verificar":
+            return crono.verificar_avance(av, revisor, dt.date(2026, 12, 16), hoy=_HOY)
+        return crono.anular_avance(av, coordinador, "FIXTURE")
+
+    def emitir():
+        assert escrito.wait(30)
+        corte = crono.emitir_corte(proyecto, coordinador, linea, cron, _CORTE, hoy=_HOY)
+        emitido.set()
+        return corte
+
+    resultados = _en_paralelo(actuar, emitir)
+    assert not any(isinstance(x, Exception) for x in resultados), resultados
+    return crono.auditar_corte(CorteAvance.objects.get())
+
+
+@pytest.mark.parametrize("accion", ["verificar", "anular"])
+def test_un_corte_emitido_durante_la_accion_sigue_auditando(para_corte, accion, monkeypatch):
+    assert _cruzar_con_emision(para_corte, accion, monkeypatch)
+
+
+@pytest.mark.parametrize("accion", ["verificar", "anular"])
+def test_control_negativo_sin_bloqueo_el_corte_no_audita(para_corte, accion, monkeypatch):
+    monkeypatch.setattr(crono, "_bloquear_linea", lambda line: None)
+    assert not _cruzar_con_emision(para_corte, accion, monkeypatch)
+
+
+# --- encargo 34 (hallazgo 13b): un ingreso correcto borra el contador que otro está por bloquear
+def _ingreso_cruzado(monkeypatch):
+    IntentoLogin.objects.create(clave="fx-carrera")
+    leida, borrada = threading.Event(), threading.Event()
+    original = IntentoLogin.objects.get_or_create
+
+    def leer_y_esperar(**kwargs):
+        resultado = original(**kwargs)
+        if not leida.is_set():
+            leida.set()
+            assert borrada.wait(30)
+        return resultado
+
+    monkeypatch.setattr(IntentoLogin.objects, "get_or_create", leer_y_esperar)
+
+    def borrar():
+        assert leida.wait(30)
+        bloqueo.registrar_exito("fx-carrera")
+        borrada.set()
+
+    return _en_paralelo(lambda: bloqueo.reservar_intento("fx-carrera"), borrar)[0]
+
+
+def test_reservar_intento_reintenta_si_le_borran_la_fila(monkeypatch):
+    assert _ingreso_cruzado(monkeypatch) is True
+
+
+def test_control_negativo_sin_reintento_se_pierde_el_intento(monkeypatch):
+    monkeypatch.setattr(bloqueo, "_INTENTOS_DE_FILA", 1)
+    assert _ingreso_cruzado(monkeypatch) is False

@@ -217,7 +217,10 @@ def estados_declarados(line, fecha: date) -> dict[str, dict]:
 
 
 def _bloquear_linea(line) -> None:
-    """Serializa las declaraciones por lote y las emisiones de corte de la misma línea."""
+    """Serializa las declaraciones, verificaciones, anulaciones y emisiones de corte de la misma línea.
+
+    La hora de registro se toma después: así queda posterior a la de un corte que no la vio.
+    """
     Line.objects.select_for_update().get(pk=line.pk)
 
 
@@ -268,6 +271,7 @@ def verificar_avance(
 ):
     project = avance_el.line.project
     acceso.exigir(usuario, project, "seguimiento.verificar_avance")
+    _bloquear_linea(avance_el.line)
     if usuario.pk == avance_el.declarado_por_id:
         raise DatoInvalido("quien verifica no puede ser quien declaró")
     if fecha < avance_el.fecha_declaracion or fecha > (hoy or hoy_santiago()):
@@ -294,6 +298,7 @@ def anular_avance(avance_el: AvanceElemento, usuario, motivo: str) -> AnulacionA
     """Corrección: la declaración deja de contarse desde ahora; el dato correcto se declara aparte."""
     project = avance_el.line.project
     acceso.exigir(usuario, project, "seguimiento.anular_avance")
+    _bloquear_linea(avance_el.line)
     if not (motivo or "").strip():
         raise DatoInvalido("Para anular una declaración indica el motivo.")
     try:
