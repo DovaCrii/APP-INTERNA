@@ -954,6 +954,7 @@ def _verificar(request, project, rol: str) -> str:
         a.fecha_declaracion <= fecha <= servicios.hoy_santiago(),
         "La verificación va entre la fecha declarada y hoy.",
     )
+    _sin_nulos(request.POST)
     motivo = request.POST.get("motivo", "").strip()
     ultimo = crono.ultimo_corte(a.line)
     _exigir(
@@ -1014,6 +1015,7 @@ def _anular(request, project, rol: str) -> str:
 
 def _emitir(request, project, rol: str) -> dt.date:
     post = request.POST
+    _sin_nulos(post)
     linea = get_object_or_404(Line, project=project, codigo=post.get("linea", ""))
     version = post.get("cronograma", "")
     if not (version.isdecimal() and len(version) < 9):

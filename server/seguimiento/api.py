@@ -13,6 +13,7 @@ import datetime as dt
 
 from accounts import acceso, roles
 from accounts.models import Membership
+from core.entradas import rechazar_nulos
 from design.models import Line
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -42,6 +43,7 @@ api = NinjaAPI(
     urls_namespace="seguimiento",
     openapi_url=None,  # sin documentación publicada (tampoco /docs): el repo es la referencia
 )
+api.add_decorator(rechazar_nulos)
 
 
 def _json(status: int, detalle: str, **extra):

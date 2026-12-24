@@ -24,6 +24,7 @@ import math
 from datetime import timedelta
 
 from core import audit
+from core.models import AuditEvent
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
@@ -60,7 +61,15 @@ def _bloquear(fila: IntentoLogin, ahora) -> None:
     IntentoLogin.objects.filter(pk=fila.pk).update(
         bloqueado_hasta=ahora + timedelta(seconds=settings.LOGIN_BLOQUEO_SEGUNDOS)
     )
-    audit.registrar("LOGIN_BLOQUEADO", "User", fila.clave, origen="SISTEMA")
+    # el nombre tecleado llega a 150 y `objeto_id` admite menos: si no cabe, se referencia la fila
+    cabe = len(fila.clave) <= AuditEvent._meta.get_field("objeto_id").max_length
+    audit.registrar(
+        "LOGIN_BLOQUEADO",
+        "User",
+        fila.clave if cabe else f"IntentoLogin:{fila.pk}",
+        origen="SISTEMA",
+        despues=None if cabe else {"clave": fila.clave},
+    )
 
 
 @transaction.atomic
