@@ -59,6 +59,8 @@ Correcciones aplicadas:
 - C3: el error de «qué declara», fecha y motivo queda junto a su campo.
 - M1 a M4: migas, «Declarado hasta hoy» en la lista por verificar, error de anular asociado al motivo y glosario.
 
+Revisión de capturas por Opus (2026-12-24): APTO. Acepta dos diferencias de C1: el motivo se muestra como texto en la lista y se agrega «No quedó registrado. Cópielo si lo necesita.».
+
 ## 5. Observaciones abiertas
 - Las dos de la revisión rutinaria (422 sin formulario y marca FIXTURE) quedaron resueltas con C1 y C2.
 - Sin observaciones de código abiertas; falta que Opus mire las capturas nuevas.
