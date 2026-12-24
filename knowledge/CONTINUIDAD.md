@@ -24,7 +24,10 @@ Registro vivo para retomar el trabajo; lo mantiene la skill `continuidad-de-proc
 | B4 cadena T02 a RINEX de base (AeroGeo) | **en espera** | AeroGeo | depende de D-7 y D-9 |
 
 ## Ramas y worktrees
-- Las ramas de los encargos 23 a 33 están fusionadas (PR 34 a 44). El retiro de worktrees ya fusionados necesita autorización del usuario, uno por uno.
+- Fusionados (PR 34 a 44): encargos 23, 24, 27, 28 y 30 a 33. El retiro de worktrees ya fusionados necesita autorización del usuario, uno por uno.
+- Sin fusionar [H: `git branch --no-merged origin/main`, 2026-12-24]: `config-secretos`, `docs-fichas-piloto-lan`, `encargo-28-local`, `encargo-28-sistema-visual-d`, `encargo-29-mallas-3dtiles`, `encargo-8-hid-agua`, `encargo-9-visor-v2`. Que aparezcan aquí no dice si su contenido ya entró por otra rama (NV).
+- Sin autorización y sin avanzar (cada uno aparte): negativo de `e2e-gestion`, PR de fichas, decisiones D1 a D11 de la ficha E-20, E-B, F-nav, O-1, O-2.
+- Falla E2E registrada: `v2-corte.spec.ts:113` (run `49607142579`), «intermitente probable» [E], sin diagnóstico; `docs/PROTOCOLO_E2E.md`.
 - Respaldo de AeroGeo (antes de B2): ZIP fuera del repositorio, sin B2 ni B3. AeroGeo no es repo Git.
 
 ## Pendiente del usuario
@@ -36,7 +39,7 @@ Registro vivo para retomar el trabajo; lo mantiene la skill `continuidad-de-proc
 - C-15 (EPSG, datum vertical, UTM contra plano local): solo el usuario.
 
 ## Próximo paso
-Que el usuario decida publicar `encargo-34-robustez`; luego verificar en la CI el job `linux-pg` (pruebas `pg` nuevas). Siguen sin decidir A2 a A8 de la auditoría del 2026-12-24, C-15 y el ADR 0044.
+Que el usuario decida publicar `encargo-34-robustez`; luego verificar en la CI el job `linux-pg` (pruebas `pg` nuevas). Siguen sin decidir A2 a A8 de la auditoría del 2026-12-24, C-15 y el ADR 0044. Del registro del 2026-12-21, sin verificar si siguen abiertos (NV): D1 a D7 de `docs/CLAUDE_CODE_CONFIG.md`; D-6 (rotar las credenciales de descarga), D-7 y D-9; Git o ZIP para AeroGeo.
 
 ## No afirmar
 Precisión PPK/RTK/PPP validada (fase 4 de AeroGeo abierta); aptitud para entregables; C-15 resuelta; que los términos de GEOCOM o CDDIS permitan uso automatizado; que los patrones heredados de proveedores sigan vigentes; «sin regresiones» (visor reconstruido, ADR 0023); «E2E estable» (la falla de `v2-corte.spec.ts:113` sigue sin diagnóstico).

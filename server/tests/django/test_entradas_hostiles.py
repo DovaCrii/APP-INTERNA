@@ -11,6 +11,7 @@ import json
 import pytest
 from accounts import bloqueo
 from accounts.models import Membership, User
+from core.entradas import MSJ_NULO
 from core.models import AuditEvent
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
@@ -121,6 +122,7 @@ def test_nul_en_la_api_de_seguimiento_da_422_sin_cambios(m, quien, metodo, ruta,
     antes = _foto()
     r = _enviar(m[quien], metodo, m["S"] + ruta, cuerpo)
     assert r.status_code == 422, (r.status_code, r.content[:300])
+    assert MSJ_NULO in json.dumps(r.json(), ensure_ascii=False)
     assert _foto() == antes
 
 
@@ -129,6 +131,7 @@ def test_nul_en_la_api_de_registro_da_422_sin_cambios(m, quien, metodo, ruta, cu
     antes = _foto()
     r = _enviar(m[quien], metodo, m["R"] + ruta, cuerpo)
     assert r.status_code == 422, (r.status_code, r.content[:300])
+    assert MSJ_NULO in json.dumps(r.json(), ensure_ascii=False)
     assert _foto() == antes
 
 

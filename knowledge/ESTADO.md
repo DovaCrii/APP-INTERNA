@@ -21,7 +21,7 @@
 ## Encargo 34 (robustez y verdad documental): implementado en rama local, sin push ni PR (2026-12-24)
 Siembras con `SIEMBRA_FX`, entradas hostiles, carreras, ajustes de producción y este documento. Las pruebas `pg` nuevas no se ejecutaron. Detalle y medidas locales: `docs/INFORME_ENCARGO34.md`. Fuera de alcance y pendientes de decisión del usuario: cuentas y membresías, `clasificacion_max`, operación (respaldo y despliegue) y la corrección de `CLAUDE.md` sobre el siguiente ADR libre (0047).
 
-## Encargos 23 a 33: fusionados en `main`
+## Encargos 23, 24, 27, 28 y 30 a 33: fusionados en `main`
 | Encargo | PR | Informe | Pendiente declarado al cerrar |
 |---|---|---|---|
 | 33 vista del Mandante | 44 | `docs/INFORME_ENCARGO33.md` | Revisión de capturas por Opus; cada servidor necesita `JEJ_CLAVE_SEUDONIMO` |
