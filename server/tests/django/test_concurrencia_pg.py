@@ -8,12 +8,15 @@ restricciones únicas, es decir, la condición de carrera es real y el bloqueo e
 Marca `pg`: se omite limpiamente si el motor de pruebas no es PostgreSQL (`JEJ_DB_ENGINE`).
 """
 
+import datetime as dt
 import threading
 
 import pytest
 from design import services as svc
 from design.models import ChangeSet, DesignVersion
 from django.db import connection, connections
+from seguimiento import cronograma as crono
+from seguimiento.models import AvanceElemento
 
 from tests.django.test_design import _cs_importado
 
@@ -74,6 +77,31 @@ def test_publicar_simultaneo_da_base_desactualizada(linea, autor, revisor):
     )  # salió de la verificación, no del IntegrityError residual
     assert DesignVersion.objects.filter(line=linea, estado="VIGENTE").count() == 1
     assert DesignVersion.objects.filter(line=linea).count() == 2
+
+
+def test_declarar_dos_veces_a_la_vez_deja_una_fila(linea, autor, revisor, dv1):
+    """Encargo 32: el bloqueo de la línea hace que la segunda declaración se vea como «sin cambio»."""
+    resultados = [None, None]
+    fecha = dt.date(2026, 12, 1)
+
+    def hilo(i):
+        try:
+            resultados[i] = crono.declarar_tramos(
+                linea.project, autor, linea, ["FX-L1-S01"], True, fecha, hoy=fecha
+            )
+        except Exception as e:  # noqa: BLE001
+            resultados[i] = e
+        finally:
+            connections.close_all()
+
+    ts = [threading.Thread(target=hilo, args=(i,)) for i in range(2)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join(timeout=60)
+        assert not t.is_alive(), "un hilo quedó colgado"
+    assert AvanceElemento.objects.filter(line=linea).count() == 1, resultados
+    assert sum(isinstance(x, crono.SinCambio) for x in resultados) == 1, resultados
 
 
 def test_control_negativo_sin_bloqueo_hay_integrity_error(linea, autor, revisor, monkeypatch):
