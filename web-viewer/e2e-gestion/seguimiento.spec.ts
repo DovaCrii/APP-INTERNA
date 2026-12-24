@@ -248,7 +248,7 @@ test("control negativo: una columna extra de 400 px corta la tabla", async ({ pa
 });
 
 /** Axe y capturas, a 360 y 1280 y en ambos temas, del estado que la página ya muestra (sirve tras un POST). */
-async function capturarEstado(page: Page, nombre: string) {
+async function capturarEstado(page: Page, nombre: string, carpeta = CARPETA) {
   for (const esquema of ESQUEMAS) {
     await page.emulateMedia({ colorScheme: esquema, reducedMotion: "reduce" });
     for (const ancho of [360, 1280]) {
@@ -256,7 +256,7 @@ async function capturarEstado(page: Page, nombre: string) {
       expect(await violaciones(page), `${nombre} ${ancho} ${esquema}`).toEqual([]);
       const d = await desborde(page);
       expect(d.scrollWidth, `${nombre} ${ancho}`).toBeLessThanOrEqual(d.innerWidth);
-      await page.screenshot({ path: `${CARPETA}/${ancho}x800-${esquema}-${nombre}.png`, fullPage: true });
+      await page.screenshot({ path: `${carpeta}/${ancho}x800-${esquema}-${nombre}.png`, fullPage: true });
     }
   }
 }
@@ -343,3 +343,121 @@ test("avance a 360: «Ver» y «Comparar con» ocupan el ancho completo", async 
   await page.addStyleTag({ content: ".seg-barra-lectura label { grid-column: auto !important; }" });
   for (const resto of await faltan()) expect(resto).toBeGreaterThan(100);
 });
+
+// --- declarar avance (encargo 32) ---
+const CARPETA_E32 = "capturas/gestion/e32";
+const DECLARAR = `${SEG}/avance/declarar/`;
+const botonDeclarar = (page: Page) => page.getByRole("button", { name: "Declarar avance", exact: true });
+
+/** Marca un tramo como completado, sin enviar. */
+async function marcar(page: Page, tramo: string) {
+  await page.getByRole("checkbox", { name: tramo }).check();
+  await page.getByRole("radio", { name: "Completado", exact: true }).check();
+}
+
+/** El Modelador declara desde Avance y el Revisor verifica. */
+async function declararYVerificar(page: Page, tramo: string) {
+  await abrir(page, "fx-modelador", `${SEG}/avance/`);
+  await page.getByRole("link", { name: "Declarar avance", exact: true }).click();
+  await expect(page).toHaveURL(`${BASE}${DECLARAR}?linea=FX-L1`);
+  await marcar(page, tramo);
+  await botonDeclarar(page).click();
+  await expect(page.getByRole("status").filter({ hasText: `${tramo}: declarado completado al` })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`elemento=${tramo}`));
+
+  await abrir(page, "fx-revisor", `${SEG}/avance/?elemento=${tramo}`);
+  await page.getByRole("button", { name: "Verificar avance" }).click();
+  await expect(page.getByRole("status").filter({ hasText: `${tramo}: avance verificado.` })).toBeVisible();
+}
+
+test("declarar y verificar con JavaScript", async ({ page }) => {
+  await declararYVerificar(page, "FX-L1-S08");
+});
+
+test("declarar y verificar sin JavaScript", async ({ browser }) => {
+  const ctx = await browser.newContext({ javaScriptEnabled: false, baseURL: BASE });
+  await declararYVerificar(await ctx.newPage(), "FX-L1-S09");
+  await ctx.close();
+});
+
+test("declarar: sin desborde ni columnas cortadas, axe en ambos temas y sin solicitudes externas", async ({ page }) => {
+  const externas: string[] = [];
+  page.on("request", (r) => {
+    if (!r.url().startsWith(BASE) && !r.url().startsWith("data:")) externas.push(r.url());
+  });
+  await abrir(page, "fx-modelador", `${DECLARAR}?tramo=FX-L1-S11`);
+  for (const ancho of ANCHOS) {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    const d = await desborde(page);
+    expect(d.scrollWidth, `${ancho} px`).toBeLessThanOrEqual(d.innerWidth);
+    if (ancho === 360 || ancho === 1280) {
+      expect(await tablasCortadas(page), `${ancho} px`).toEqual([]);
+      // el estado se lee en texto en ambos anchos
+      await expect(page.locator(".col-declarado .seg-declarado").first()).toBeVisible();
+    }
+  }
+  await capturarEstado(page, "declarar-inicial", CARPETA_E32);
+  expect(externas).toEqual([]);
+});
+
+test("declarar: tras un 422 por motivo el foco queda en el motivo", async ({ page }) => {
+  await abrir(page, "fx-modelador", DECLARAR);
+  await marcar(page, "FX-L1-S11");
+  await page.getByLabel("Fecha del hecho").fill("2026-12-18");
+  await botonDeclarar(page).click();
+  await expect(page.getByRole("alert")).toContainText("escriba el motivo.");
+  await expect(page.getByLabel(/^Motivo/)).toBeFocused();
+  await capturarEstado(page, "declarar-422-motivo", CARPETA_E32);
+});
+
+test("declarar: el foco va al campo con error y axe pasa (qué declara, fecha)", async ({ page }) => {
+  await abrir(page, "fx-modelador", DECLARAR);
+  await page.getByRole("checkbox", { name: "FX-L1-S11" }).check();
+  await botonDeclarar(page).click();
+  await expect(page.getByRole("radio", { name: "Completado", exact: true })).toBeFocused();
+  expect(await violaciones(page)).toEqual([]);
+  await page.getByRole("radio", { name: "Completado", exact: true }).check();
+  await page.getByLabel("Fecha del hecho").fill("");
+  await botonDeclarar(page).click();
+  await expect(page.getByLabel("Fecha del hecho")).toBeFocused();
+  expect(await violaciones(page)).toEqual([]);
+});
+
+test("declarar: 409 sin cambio con el foco en los tramos", async ({ page }) => {
+  await abrir(page, "fx-modelador", DECLARAR);
+  await marcar(page, "FX-L1-S01");
+  await botonDeclarar(page).click();
+  await expect(page.getByRole("alert")).toContainText("Sin cambio: FX-L1-S01 ya figura completado");
+  await expect(page.getByRole("checkbox").first()).toBeFocused();
+  await capturarEstado(page, "declarar-409", CARPETA_E32);
+});
+
+test("declarar: capturas con colores forzados, sin desborde", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+  for (const ancho of [360, 1280]) {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    await abrir(page, "fx-modelador", `${DECLARAR}?tramo=FX-L1-S11`);
+    const d = await desborde(page);
+    expect(d.scrollWidth).toBeLessThanOrEqual(d.innerWidth);
+    await page.screenshot({ path: `${CARPETA_E32}/${ancho}x800-forzados-declarar.png`, fullPage: true });
+  }
+});
+
+test("declarar: 200 filas no desbordan y el segundo envío se descarta", async ({ page }) => {
+  await abrir(page, "fx-modelador", DECLARAR);
+  await page.evaluate(() => {
+    const cuerpo = document.querySelector(".seg-tabla tbody")!;
+    for (let i = 0; i < 200; i++) cuerpo.append(cuerpo.firstElementChild!.cloneNode(true));
+  });
+  for (const ancho of ANCHOS) {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    const d = await desborde(page);
+    expect(d.scrollWidth, `${ancho} px`).toBeLessThanOrEqual(d.innerWidth);
+  }
+  const cancelados = await page.evaluate(() => {
+    const f = document.querySelector("form[data-una-vez]")!;
+    return [1, 2].map(() => !f.dispatchEvent(new Event("submit", { cancelable: true })));
+  });
+  expect(cancelados).toEqual([false, true]);
+});
+
