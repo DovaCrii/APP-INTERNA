@@ -1852,7 +1852,8 @@ tbody tr.sel > .col-id {
   .seg-tabla .col-programa,
   .seg-tabla .col-peso,
   .seg-tabla .col-programado,
-  .seg-tabla .col-verificado {
+  .seg-tabla .col-verificado,
+  .seg-tabla .col-tipo {
     display: none;
   }
   .seg-tabla th,

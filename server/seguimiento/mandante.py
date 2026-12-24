@@ -79,14 +79,11 @@ def comentarios(inc, visor=None) -> list[dict]:
     return [{"quien": autor(c.autor_id), "ts": c.creado_en, "texto": c.texto} for c in filas]
 
 
-def lista(project, estado: str | None = None) -> tuple[list[dict], bool]:
+def lista(project) -> tuple[list[dict], bool]:
     """(filas visibles, ¿hay algo que no se pudo mostrar?). Lo último creado primero, sin mostrar el número."""
     refs = referencia.mapa(project)
-    consulta = consultas.compartidas(project)
-    if estado:
-        consulta = consulta.filter(estado=estado)
     filas, ocultas = [], False
-    for inc in consulta.order_by("-numero"):
+    for inc in consultas.compartidas(project).order_by("-numero"):
         ref = refs.get(inc.numero)
         if ref is None:
             ocultas = True

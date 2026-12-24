@@ -138,7 +138,6 @@ def test_lista_sin_internas_lo_ultimo_primero_y_sin_consultas_por_fila(proyecto,
     assert [f["referencia"] for f in filas] == [
         referencia.de(i) for i in [*reversed(resto), primera]
     ]
-    assert mandante.lista(proyecto, "CERRADA") == ([], False)
 
 
 def test_autor_segun_el_rol_vigente(proyecto, linea, mundo):

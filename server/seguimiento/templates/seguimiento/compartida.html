@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% load formato gestion %}
+{% block titulo %}{{ d.referencia }} · Incidencias compartidas · Plataforma J.E.J.{% endblock %}
+{% block migas %}
+<nav class="migas" aria-label="Migas de pan">
+  <ol>
+    <li><a href="{% url 'portal:inicio' %}">Inicio</a></li>
+    <li><a href="{% url 'portal:resumen' project.codigo %}">{{ project.codigo }}</a></li>
+    <li><a href="{% url 'seg:compartidas' project.codigo %}">Incidencias compartidas</a></li>
+    <li aria-current="page">{{ d.referencia }}</li>
+  </ol>
+</nav>
+{% endblock %}
+{% block contenido %}
+<div class="pagina">
+  <p><a href="{% url 'seg:compartidas' project.codigo %}">Volver a incidencias compartidas</a></p>
+  <p class="modo-lectura">Modo lectura · Mandante</p>
+  <div class="encabezado">
+    <div class="titulo">
+      <h1>{{ d.titulo }}</h1>
+      <p class="muted mono">{{ d.referencia }}</p>
+    </div>
+  </div>
+  <div id="aviso">
+    {% for m in messages %}<p class="aviso seg-aviso seg-aviso--ok" role="status">{% icono "circle-check" %}<span>{{ m }}</span></p>{% endfor %}
+  </div>
+  <div class="seg-cuerpo seg-cuerpo--panel">
+    <div class="seg-principal">
+      <section class="seccion seccion--panel seg-detalle" aria-labelledby="h-descripcion">
+        <header><h2 id="h-descripcion">Descripción</h2></header>
+        <div class="panel-cuerpo">{% if d.descripcion %}<p class="seg-texto">{{ d.descripcion }}</p>{% else %}<p class="muted">Sin descripción.</p>{% endif %}</div>
+      </section>
+      {% if d.resolucion %}
+      <section class="seccion seccion--panel seg-detalle" aria-labelledby="h-resolucion">
+        <header><h2 id="h-resolucion">Resolución</h2></header>
+        <div class="panel-cuerpo"><p class="seg-texto">{{ d.resolucion }}</p></div>
+      </section>
+      {% endif %}
+      {% if d.motivo %}
+      <section class="seccion seccion--panel seg-detalle" aria-labelledby="h-motivo">
+        <header><h2 id="h-motivo">Motivo del descarte</h2></header>
+        <div class="panel-cuerpo"><p class="seg-texto">{{ d.motivo }}</p></div>
+      </section>
+      {% endif %}
+      <section class="seccion seccion--panel seg-detalle" aria-labelledby="h-comentarios">
+        <header><h2 id="h-comentarios">Comentarios</h2></header>
+        <div class="panel-cuerpo">
+          {% if d.comentarios %}
+          <ol class="seg-hechos">{% for c in d.comentarios %}<li>{{ c.quien }} · {{ c.ts|fecha_cl }}<br><span class="seg-texto">{{ c.texto }}</span></li>{% endfor %}</ol>
+          {% else %}<p class="muted">Aún no hay comentarios.</p>{% endif %}
+        </div>
+      </section>
+    </div>
+    <div class="seg-lateral">
+      <section class="seccion seccion--panel seg-detalle" aria-labelledby="h-datos">
+        <header><h2 id="h-datos">Datos</h2></header>
+        <div class="panel-cuerpo">{% include "seguimiento/_datos_mandante.html" %}</div>
+      </section>
+      <section class="seccion seccion--panel seg-detalle" aria-labelledby="h-novedades">
+        <header><h2 id="h-novedades">Novedades</h2></header>
+        <div class="panel-cuerpo"><ol class="seg-hechos">{% for n in d.novedades %}<li>{{ n.hecho }} · {{ n.fecha }}</li>{% endfor %}</ol></div>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}
