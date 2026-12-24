@@ -1,18 +1,39 @@
-"""Producción. Todo lo que depende del despliegue se declara por entorno y FALTA = ERROR (sin valores por defecto).
+"""Producción. Lo que depende del despliegue se declara por entorno y FALTA = ERROR (sin valores por defecto).
 
-Variables obligatorias:
-- `JEJ_SECRET_KEY`: nunca se lee ni se crea un archivo en producción.
-- `JEJ_ALLOWED_HOSTS`: nombres de host separados por coma.
-- `JEJ_CSRF_TRUSTED_ORIGINS`: orígenes `https://…` separados por coma (puede ir vacía solo escribiendo `-`).
-- `JEJ_HSTS_SECONDS`, `JEJ_HSTS_INCLUDE_SUBDOMAINS` (0/1), `JEJ_HSTS_PRELOAD` (0/1): la duración de HSTS y el
-  compromiso de subdominios/precarga son decisión de quien despliega (no se imponen aquí).
-- `JEJ_ENTORNO`: `PRUEBA` o `PRODUCCION`.
-- `JEJ_DB_ENGINE=postgresql` con `JEJ_DB_PASSWORD` y `JEJ_DB_SSLMODE` (ver `db.py`).
-- Detrás de proxy: `SECURE_PROXY_SSL_HEADER` confía en `X-Forwarded-Proto`; el proxy DEBE sobrescribir esa
-  cabecera (nunca reenviar la del cliente).
+Tabla única de variables (las opcionales usan el valor de `base.py`, con su fuente allí):
+
+| Variable | Obligatoria | Qué es |
+|---|---|---|
+| `DJANGO_SETTINGS_MODULE` | sí | `config.settings.prod` (`asgi.py` no tiene valor por defecto) |
+| `JEJ_SECRET_KEY` | sí | Clave de Django; en producción nunca se lee ni se crea un archivo |
+| `JEJ_ENTORNO` | sí | `PRUEBA` o `PRODUCCION` |
+| `JEJ_ALLOWED_HOSTS` | sí | Nombres de host separados por coma; no admite `*` |
+| `JEJ_CSRF_TRUSTED_ORIGINS` | sí | Orígenes `https://…` separados por coma (vacía solo escribiendo `-`) |
+| `JEJ_HSTS_SECONDS` | sí | Duración de HSTS; la decide quien despliega |
+| `JEJ_HSTS_INCLUDE_SUBDOMAINS` | sí | `0` o `1` |
+| `JEJ_HSTS_PRELOAD` | sí | `0` o `1` |
+| `JEJ_STATIC_ROOT` | sí | Destino de `collectstatic`; lo sirve el proxy |
+| `JEJ_ALMACEN_DIR` | sí | Archivos de documentos, fuera del código |
+| `JEJ_DB_ENGINE` | sí | `postgresql` (ADR 0002) |
+| `JEJ_DB_NAME`, `JEJ_DB_USER`, `JEJ_DB_HOST` | sí | Base, usuario y servidor (`db.py`) |
+| `JEJ_DB_PASSWORD` | sí | Contraseña; solo por entorno |
+| `JEJ_DB_SSLMODE` | sí | `require`, `verify-ca` o `verify-full` |
+| `JEJ_DB_POOL_MIN`, `JEJ_DB_POOL_MAX` | sí | Tamaño del pool |
+| `JEJ_DB_PORT` | no | Puerto |
+| `JEJ_CLAVE_SEUDONIMO` | no, pero avisa | 32 caracteres o más; sin ella la vista del Mandante no existe |
+| `JEJ_ADMIN_DJANGO` | no | `1` publica `/admin/` |
+| `JEJ_LOGIN_MAX_FALLOS`, `JEJ_LOGIN_BLOQUEO_SEGUNDOS`, `JEJ_SESION_SEGUNDOS` | no | Ingreso y sesión |
+| `JEJ_DATA_UPLOAD_MAX_MEMORY_SIZE`, `JEJ_REGISTRO_TAMANO_MAX_BYTES` | no | Topes de tamaño |
+| `JEJ_CRONOGRAMA_MAX_VINCULOS`, `JEJ_BANDEJA_PAGINA_MAX` | no | Topes de seguimiento |
+
+`collectstatic` necesita antes los estáticos generados (`pixi run sync-estaticos`).
+Detrás de proxy: `SECURE_PROXY_SSL_HEADER` confía en `X-Forwarded-Proto`; el proxy DEBE sobrescribir esa
+cabecera (nunca reenviar la del cliente).
 """
 
 import os
+import warnings
+from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
@@ -49,6 +70,12 @@ def _entero_positivo(clave: str) -> int:
 
 
 SECRET_KEY = _exigir("JEJ_SECRET_KEY")
+STATIC_ROOT = _exigir("JEJ_STATIC_ROOT")
+ALMACEN_DIR = Path(_exigir("JEJ_ALMACEN_DIR"))
+if CLAVE_SEUDONIMO is None:  # noqa: F405
+    warnings.warn(
+        "JEJ_CLAVE_SEUDONIMO no está definida: la vista del Mandante no existe (404)", stacklevel=1
+    )
 ENTORNO = _exigir("JEJ_ENTORNO")
 if ENTORNO not in ("PRUEBA", "PRODUCCION"):
     raise ImproperlyConfigured("JEJ_ENTORNO debe ser PRUEBA o PRODUCCION")
@@ -67,3 +94,16 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_HSTS_SECONDS = _entero_positivo("JEJ_HSTS_SECONDS")
 SECURE_HSTS_INCLUDE_SUBDOMAINS = _bool01("JEJ_HSTS_INCLUDE_SUBDOMAINS")
 SECURE_HSTS_PRELOAD = _bool01("JEJ_HSTS_PRELOAD")
+
+# Con DEBUG apagado Django solo manda los 500 por correo a `ADMINS` (sin definir): van a la consola, con la traza.
+# El formato no incluye el pedido, así que no salen cuerpos, cookies ni cabeceras.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"consola": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["consola"], "level": "WARNING"},
+    "loggers": {
+        "django": {"handlers": ["consola"], "level": "WARNING", "propagate": False},
+        "django.request": {"level": "ERROR"},  # los 4xx llevan la ruta y no son fallas del servidor
+    },
+}

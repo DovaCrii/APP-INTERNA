@@ -29,6 +29,8 @@ ENV_PROD = {
     "JEJ_DB_SSLMODE": "verify-full",
     "JEJ_DB_POOL_MIN": "2",
     "JEJ_DB_POOL_MAX": "7",
+    "JEJ_STATIC_ROOT": "/fixture/estaticos",
+    "JEJ_ALMACEN_DIR": "/fixture/almacen",
 }
 
 
@@ -41,20 +43,25 @@ def _manage(env_extra: dict, *args: str) -> subprocess.CompletedProcess:
     )  # fmt: skip
 
 
-def _deploy(tmp_path, extra=None):
+def _ajustes_sin_psycopg(tmp_path, extra: str = "") -> dict:
     # En este entorno no está instalado psycopg (ver pixi.toml): el módulo envoltorio importa prod.py TAL CUAL
     # y solo cambia el motor a SQLite en memoria para que `check` pueda cargar. Las opciones de la base
     # (pool, sslmode, contraseña) se prueban aparte en `test_roles_y_config.py`.
     (tmp_path / "prod_sin_psycopg.py").write_text(
         "from config.settings.prod import *  # noqa\n"
-        "DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}}\n",
+        "DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}}\n"
+        + extra,
         encoding="utf-8",
     )
-    env = {
+    return {
         **ENV_PROD,
         "DJANGO_SETTINGS_MODULE": "prod_sin_psycopg",
         "PYTHONPATH": f"{tmp_path}{os.pathsep}{SERVER}",
     }
+
+
+def _deploy(tmp_path, extra=None):
+    env = _ajustes_sin_psycopg(tmp_path)
     r = _manage(env, "check", "--deploy", "--fail-level", "WARNING")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "no issues" in (r.stdout + r.stderr).lower()
@@ -65,7 +72,7 @@ def _deploy(tmp_path, extra=None):
     [
         "JEJ_SECRET_KEY", "JEJ_ALLOWED_HOSTS", "JEJ_CSRF_TRUSTED_ORIGINS", "JEJ_HSTS_SECONDS",
         "JEJ_HSTS_INCLUDE_SUBDOMAINS", "JEJ_HSTS_PRELOAD", "JEJ_DB_PASSWORD", "JEJ_DB_SSLMODE",
-        "JEJ_ENTORNO",
+        "JEJ_ENTORNO", "JEJ_STATIC_ROOT", "JEJ_ALMACEN_DIR",
     ],
 )  # fmt: skip
 def test_prod_sin_una_variable_obligatoria_falla_en_voz_alta(clave):
@@ -124,3 +131,70 @@ def test_secret_key_dev_se_crea_con_0600(tmp_path, monkeypatch):
     assert len(k) >= 50 and ruta.read_text(encoding="utf-8").strip() == k
     if os.name != "nt":
         assert oct(ruta.stat().st_mode & 0o777) == "0o600"
+
+
+# --- encargo 34 (hallazgos 2, 6, 14 y 15) -------------------------------------------------------
+def test_prod_collectstatic_termina(tmp_path):
+    destino = tmp_path / "estaticos"
+    env = {**_ajustes_sin_psycopg(tmp_path), "JEJ_STATIC_ROOT": str(destino)}
+    r = _manage(env, "collectstatic", "--noinput")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (destino / "ui" / "gestion.css").is_file()
+
+
+def test_prod_toma_el_almacen_del_entorno(tmp_path):
+    env = {**_ajustes_sin_psycopg(tmp_path), "JEJ_ALMACEN_DIR": str(tmp_path / "almacen")}
+    r = _manage(
+        env,
+        "shell",
+        "-v",
+        "0",
+        "-c",
+        "from django.conf import settings; print(settings.ALMACEN_DIR)",
+    )
+    assert r.stdout.strip() == str(tmp_path / "almacen"), r.stderr
+
+
+@pytest.mark.parametrize("clave", [None, "c" * 32])
+def test_prod_avisa_si_falta_la_clave_del_mandante(tmp_path, clave):
+    env = _ajustes_sin_psycopg(tmp_path)
+    if clave:
+        env["JEJ_CLAVE_SEUDONIMO"] = clave
+    r = _manage(env, "check")
+    assert r.returncode == 0, r.stderr
+    assert ("JEJ_CLAVE_SEUDONIMO" in r.stderr) is (clave is None)
+
+
+def test_un_500_en_produccion_deja_traza_sin_cuerpo_ni_clave(tmp_path):
+    (tmp_path / "urls_falla.py").write_text(
+        "from django.urls import path\n"
+        "def falla(request):\n"
+        "    request.POST.get('clave')\n"
+        "    raise RuntimeError('falla FIXTURE')\n"
+        "urlpatterns = [path('falla/', falla)]\n",
+        encoding="utf-8",
+    )
+    env = _ajustes_sin_psycopg(tmp_path, "ROOT_URLCONF = 'urls_falla'\n")
+    codigo = (
+        "from django.test import Client\n"
+        "r = Client(raise_request_exception=False).post('/falla/', {'clave': 'CUERPO-FIXTURE-7421'},"
+        " secure=True, HTTP_HOST='jej.fixture.invalid')\n"
+        "print(r.status_code)\n"
+    )
+    r = _manage(env, "shell", "-v", "0", "-c", codigo)
+    assert r.stdout.strip().endswith("500"), r.stdout + r.stderr
+    assert "Traceback" in r.stderr and "RuntimeError: falla FIXTURE" in r.stderr
+    salida = r.stdout + r.stderr
+    assert "CUERPO-FIXTURE-7421" not in salida and ENV_PROD["JEJ_SECRET_KEY"] not in salida
+    assert ENV_PROD["JEJ_DB_PASSWORD"] not in salida
+
+
+def test_asgi_exige_declarar_los_ajustes():
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("JEJ_", "DJANGO_"))}
+    env["PYTHONPATH"] = os.pathsep.join([str(SERVER), str(SERVER.parent / "worker")])
+    args = [sys.executable, "-c", "import config.asgi"]
+    r = subprocess.run(args, cwd=SERVER, env=env, capture_output=True, text=True, timeout=60)
+    assert r.returncode != 0 and "DJANGO_SETTINGS_MODULE" in r.stderr
+    env["DJANGO_SETTINGS_MODULE"] = "config.settings.test"
+    r = subprocess.run(args, cwd=SERVER, env=env, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
