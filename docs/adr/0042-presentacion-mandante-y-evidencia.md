@@ -36,3 +36,9 @@
 - Que el Mandante no pueda enumerar incidencias por la API.
 - Avance verificado en terreno.
 - Que la referencia `R-` sea irreversible para quien tenga la clave.
+
+## Enmienda 2026-12-24 (usuario; ficha `docs/ux/FICHA_E33_VISTA_MANDANTE.md`)
+1. Reemplaza la Decisión 2: la API de Seguimiento responde 403 al Mandante, sin distinguir si la incidencia existe o está compartida. `/notificaciones` no le entrega elementos de proyectos donde es Mandante. Los contratos no cambian.
+2. En comentarios, el Mandante ve «Usted», «Mandante», «Equipo J.E.J.» o «Participante anterior». Nunca nombres ni ids.
+3. Los roles internos pueden ver la referencia `R-` dentro del detalle interno. La ruta con `R-` les sigue respondiendo 404.
+4. En incidencias se usan las palabras del estado. «Declarado y verificado por revisor» queda para el avance, porque una incidencia también puede verificarla un Coordinador o su autor.

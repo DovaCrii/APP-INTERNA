@@ -274,6 +274,17 @@ Los textos de estado, tipo, prioridad e historial salen de `server/seguimiento/p
 | Declaraciones vigentes | Declaraciones no anuladas de un tramo | Declaraciones activas |
 | Declaración que no se guardó | Lo enviado cuando la línea no permite declarar | Borrador |
 
+### Vista del Mandante (encargo 33)
+
+El Mandante ve estas palabras y los textos de novedades de `server/seguimiento/presentacion.py`.
+
+| Término | Uso | No usar |
+|---|---|---|
+| Incidencias compartidas | Sección del Mandante: incidencias que el equipo compartió con él | Mis incidencias |
+| Referencia | Código `R-` opaco con el que el Mandante identifica una incidencia | Número, Folio |
+| Visible para el Mandante | Comentario que el Mandante puede leer | Público, Externo |
+| Interno | Comentario que solo ve el equipo J.E.J. | Privado |
+
 ## Topografía · cadenas del servidor
 
 Fuente: `server/topografia/textos.py`. Texto exacto; las plantillas llevan `{marcador}`. Lo comprueba `server/tests/django/test_glosario_topografia.py` en ambos sentidos.

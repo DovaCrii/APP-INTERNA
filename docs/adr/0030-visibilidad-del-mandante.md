@@ -26,3 +26,6 @@ rechazo) escritas antes de decidir compartir.
 - Mostrar todo el historial: filtra notas internas.
 - Filtrar el historial por fecha: el reloj puede desordenarse; se usa el orden de los eventos.
 - Comentarios compartidos por defecto: falla abierto.
+
+## Enmienda 2026-12-24 (usuario; ficha `docs/ux/FICHA_E33_VISTA_MANDANTE.md`)
+En la pantalla del Mandante, los eventos compartidos muestran solo el hecho y la fecha, sin notas. La resolución y el motivo de descarte vigentes se muestran aparte. Si se aprueba la enmienda del ADR 0042, el Mandante deja de usar la API de Seguimiento.
