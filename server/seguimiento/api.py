@@ -1,8 +1,9 @@
 """API django-ninja v1 de seguimiento: incidencias, bandeja, notificaciones, cronograma, avance y cortes.
 
 Códigos: 200/201 ok · 401 sin sesión · 403 miembro sin permiso para la acción · 404 no miembro o proyecto
-inexistente (ADR 0043 D1), y el Mandante que pide una incidencia no compartida (o que no existe) ·
-409 conflicto de versión o estado · 422 datos inválidos.
+inexistente (ADR 0043 D1) · 409 conflicto de versión o estado · 422 datos inválidos.
+El Mandante recibe 403 en todo lo de un proyecto, antes de buscar línea o incidencia, así que no distingue una
+incidencia compartida de una interna o inexistente (ADR 0042, enmienda 2026-12-24); usa sus pantallas.
 Las incidencias se devuelven como instancias de `issue/1` y los cortes como `progress-cut/1`.
 """
 
@@ -15,7 +16,7 @@ from accounts.models import Membership
 from design.models import Line
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, OuterRef
 from django.http import JsonResponse
 from django.utils import timezone
 from jej_kernel import bandeja as kbandeja
@@ -88,15 +89,18 @@ def _hcontrato(request, exc):
 
 
 def _perfil(user, project) -> str:
+    """Perfil interno del miembro; el Mandante no usa esta API (403)."""
     p = servicios.perfil(user, project)
     if p is None:
         raise acceso.SinPermiso("sin membresía")
+    if p == "MA":
+        raise acceso.SinPermiso("el Mandante usa sus pantallas")
     return p
 
 
 def _incidencia_de_proyecto(user, codigo_proyecto: str, codigo: str) -> Incidencia:
     pr = acceso.proyecto_de_miembro(user, codigo_proyecto)
-    p = _perfil(user, pr)
+    _perfil(user, pr)
     try:
         numero = int(codigo.removeprefix("INC-"))
     except ValueError:
@@ -106,32 +110,14 @@ def _incidencia_de_proyecto(user, codigo_proyecto: str, codigo: str) -> Incidenc
         .filter(project=pr, numero=numero)
         .first()
     )
-    if inc is None or (p == "MA" and inc.visibilidad != "COMPARTIDA_MANDANTE"):
+    if inc is None:
         raise NoEncontrada
     return inc
-
-
-def _para_mandante(datos: dict) -> dict:
-    """Vista del Mandante (ADR 0030). Si no se puede proyectar con seguridad, se responde 404 (falla cerrado)."""
-    try:
-        return kernel.proyectar_para_mandante(datos)
-    except kernel.ProyeccionInvalida:
-        raise NoEncontrada from None
 
 
 def _detalle(inc: Incidencia, user) -> dict:
     datos = contrato.validar(inc)
     p = _perfil(user, inc.project)
-    if p == "MA":
-        return {
-            "incidencia": _para_mandante(datos),
-            "acciones": [],
-            "modo_lectura": True,
-            "ancla_obsoleta": None,
-            "comentarios": [
-                _comentario_out(c) for c in inc.comentarios.all() if c.visibilidad == "COMPARTIDO"
-            ],
-        }
     return {
         "incidencia": datos,
         "acciones": consultas.acciones(datos, p, f"U-{user.pk:04d}"),
@@ -173,16 +159,7 @@ def listar_incidencias(request, codigo: str, f: Query[FiltrosIn]):
         qs, estado=f.estado, prioridad=f.prioridad, tipo=f.tipo, linea=f.linea,
         responsable=f.responsable, q=f.q,
     )  # fmt: skip
-    salida = [contrato.a_contrato(i) for i in qs.order_by("numero")]
-    if p != "MA":
-        return salida
-    vistas = []
-    for d in salida:
-        try:
-            vistas.append(kernel.proyectar_para_mandante(d))
-        except kernel.ProyeccionInvalida:
-            continue  # no se puede mostrar con seguridad: se omite
-    return vistas
+    return [contrato.a_contrato(i) for i in qs.order_by("numero")]
 
 
 class IncidenciaIn(Schema):
@@ -273,7 +250,7 @@ def bandeja(
     (`desde`, `limite`; `limite` no pasa de `BANDEJA_PAGINA_MAX`). Con `tramo` solo se devuelve ese tramo."""
     pr = acceso.proyecto_de_miembro(request.user, codigo)
     p = _perfil(request.user, pr)
-    if p in ("MA", "AD"):
+    if p == "AD":
         raise acceso.SinPermiso("el rol no tiene bandeja")
     if desde < 0 or (limite is not None and limite < 1):
         raise servicios.DatoInvalido("desde y limite deben ser positivos")
@@ -305,17 +282,12 @@ def _notif(n: Notificacion) -> dict:
 
 
 def _notificaciones_visibles(user):
-    """Solo notificaciones de proyectos donde el usuario SIGUE siendo miembro. Si hoy es Mandante, solo las
-    de incidencias compartidas con él (una membresía cambiada no filtra lo que antes era interno)."""
-    mem = Membership.objects.filter(user=user, project=OuterRef("project"))
-    operativa = mem.exclude(rol=roles.CLIENTE_OBSERVADOR)
-    return (
-        Notificacion.objects.filter(destinatario=user)
-        .annotate(es_miembro=Exists(mem), es_operativa=Exists(operativa))
-        .filter(
-            Q(es_operativa=True) | Q(es_miembro=True, incidencia__visibilidad="COMPARTIDA_MANDANTE")
-        )
+    """Solo notificaciones de proyectos donde el usuario SIGUE siendo miembro interno: donde hoy es Mandante
+    no recibe ninguna (llevan el código `INC-` y el título)."""
+    interna = Membership.objects.filter(user=user, project=OuterRef("project")).exclude(
+        rol=roles.CLIENTE_OBSERVADOR
     )
+    return Notificacion.objects.filter(Exists(interna), destinatario=user)
 
 
 @api.get("/notificaciones")

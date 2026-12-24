@@ -62,7 +62,8 @@ RUTAS: dict[tuple[str, str], tuple[dict | None, set[str]]] = {
         {"usuario": "nadie", "rol": "REVISOR"},
         _sin("administracion.membresias"),
     ),
-    ("get", _S + "/incidencias"): (None, set()),
+    # el Mandante no usa esta API: 403 antes de buscar línea o incidencia (ADR 0042, enmienda 2026-12-24)
+    ("get", _S + "/incidencias"): (None, _MANDANTE),
     ("post", _S + "/incidencias"): (
         {
             "linea": "NO",
@@ -72,16 +73,15 @@ RUTAS: dict[tuple[str, str], tuple[dict | None, set[str]]] = {
             "prioridad": "ALTA",
             "responsable": "U-0001",
         },
-        set(),
+        _MANDANTE,
     ),  # fmt: skip
-    ("get", _I): (None, set()),
+    ("get", _I): (None, _MANDANTE),
     # COMPARTIR sin confirmar: quien tiene permiso recibe 422 y nadie cambia la incidencia
     ("post", _I + "/acciones/{accion}"): (
         {"version": 1},
-        set(roles.ROLES) - {roles.COORDINADOR, roles.DIRECCION} - _MANDANTE,  # Mandante: 404
+        set(roles.ROLES) - {roles.COORDINADOR, roles.DIRECCION},
     ),
-    # incidencia interna: el Mandante recibe 404 (ADR 0030), no 403
-    ("post", _I + "/comentarios"): ({"texto": "x"}, {roles.ADMIN}),
+    ("post", _I + "/comentarios"): ({"texto": "x"}, {roles.ADMIN} | _MANDANTE),
     ("get", _S + "/bandeja"): (None, {roles.ADMIN, roles.CLIENTE_OBSERVADOR}),
     ("post", _S + "/cronogramas"): (
         {"nombre_original": "x.csv", "contenido": "mal"},
@@ -107,13 +107,6 @@ RUTAS: dict[tuple[str, str], tuple[dict | None, set[str]]] = {
     ),
     ("get", _S + "/cortes"): (None, _sin("seguimiento.ver_avance")),
     ("get", _S + "/cortes/{linea}/{fecha}"): (None, _sin("seguimiento.ver_avance")),
-}
-
-#: El Mandante es miembro, pero una incidencia no compartida le da el mismo 404 (ADR 0030).
-_OCULTAS_AL_MANDANTE = {
-    ("get", _I),
-    ("post", _I + "/acciones/{accion}"),
-    ("post", _I + "/comentarios"),
 }
 
 #: Actores que deben recibir el 404 de no miembro.
@@ -245,8 +238,7 @@ def test_miembro_403_solo_sin_la_accion(mundo, ruta):
         else:
             assert estado not in (401, 403), f"{rol} {ruta}: {estado}"
             no_encontrada = estado == 404 and real.json() == NO_ENCONTRADA
-            oculta = rol == roles.CLIENTE_OBSERVADOR and ruta in _OCULTAS_AL_MANDANTE
-            assert no_encontrada == oculta, f"{rol} {ruta}: {estado}"
+            assert not no_encontrada, f"{rol} {ruta}: {estado}"
         # miembro que pide un proyecto inexistente: 404, tenga o no la acción en el suyo
         falso = _pedir(cliente, mundo, ruta, codigo="NO-EXISTE")
         assert falso.status_code == 404 and falso.json() == NO_ENCONTRADA, f"{rol} {ruta}"

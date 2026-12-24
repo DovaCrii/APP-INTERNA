@@ -7,6 +7,8 @@ import json
 import pytest
 from accounts.models import Membership, User
 from django.test import Client
+from django.urls import reverse
+from seguimiento import referencia
 
 pytestmark = pytest.mark.django_db
 B = "/api/v1"
@@ -113,9 +115,16 @@ def test_mandante_no_ve_coordenadas_aunque_el_cliente_declare_estado(ctx, P, est
     # positivo: el equipo interno sí conserva las coordenadas (control del recorte)
     interno = ctx["co"].get(f"{P}/incidencias/INC-000001").json()["incidencia"]["ancla"]
     assert interno["punto"]["e_m"] == 300010.0 and "camara" in interno
-    r = ctx["ma"].get(f"{P}/incidencias/INC-000001")
-    cuerpo, ancla = r.content.decode(), r.json()["incidencia"]["ancla"]
-    lista = json.dumps(ctx["ma"].get(f"{P}/incidencias").json())
-    assert "punto" not in ancla and "camara" not in ancla and ancla["jej_id"] == "FX-L1-S04"
-    for texto in (cuerpo, lista):
-        assert "300010" not in texto and "6000002" not in texto and "e_m" not in texto
+    assert ctx["ma"].get(f"{P}/incidencias/INC-000001").status_code == 403
+    proyecto = ctx["linea"].project
+    inc = proyecto.incidencias.get(numero=1)
+    urls = [
+        reverse("seg:compartidas", kwargs={"codigo": proyecto.codigo}),
+        reverse("seg:compartida", kwargs={"codigo": proyecto.codigo, "ref": referencia.de(inc)}),
+    ]
+    for url in urls:
+        r = ctx["ma"].get(url)
+        texto = r.content.decode()
+        assert r.status_code == 200 and "Modo lectura · Mandante" in texto
+        for prohibido in ("300010", "300.010", "6000002", "6.000.002", "e_m", "camara"):
+            assert prohibido not in texto
