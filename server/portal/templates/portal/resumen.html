@@ -21,7 +21,18 @@
 
   {% if mandante %}
     <p class="modo-lectura">Modo lectura · Mandante</p>
+    {% if compartidas or ocultas %}
+    <section class="seccion seccion--panel" aria-labelledby="h-compartidas">
+      <header><h2 id="h-compartidas">Incidencias compartidas</h2></header>
+      <div class="panel-cuerpo">
+        {% if compartidas %}<p>{{ compartidas }} incidencia{{ compartidas|pluralize }} compartida{{ compartidas|pluralize }} con usted.</p>{% endif %}
+        {% if ocultas %}<p>Hay contenido que no se puede mostrar en este momento. Avise al equipo J.E.J.</p>{% endif %}
+        {% if compartidas %}<p><a href="{% url 'seg:compartidas' project.codigo %}">Ver incidencias compartidas</a></p>{% endif %}
+      </div>
+    </section>
+    {% else %}
     {% include "core/_vacio.html" with titulo="Aún no hay contenido compartido con usted en este proyecto." motivo="" %}
+    {% endif %}
   {% else %}
     {% if secciones %}
     <section class="seccion seccion--panel" aria-labelledby="h-secciones">

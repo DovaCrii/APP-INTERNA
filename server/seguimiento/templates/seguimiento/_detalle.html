@@ -25,6 +25,7 @@
   </div>
 </section>
 {% if acciones %}{% include "seguimiento/_acciones.html" %}{% endif %}
+{% include "seguimiento/_visibilidad.html" with v=visibilidad %}
 <section class="seccion seccion--panel seg-detalle" aria-labelledby="h-historial">
   <header><h2 id="h-historial">Historial</h2></header>
   <div class="panel-cuerpo">
@@ -34,18 +35,22 @@
   </div>
 </section>
 <section class="seccion seccion--panel seg-detalle" aria-labelledby="h-comentarios">
-  <header><h2 id="h-comentarios">Comentarios internos</h2></header>
+  <header><h2 id="h-comentarios">Comentarios</h2></header>
   <div class="panel-cuerpo">
     {% if comentarios %}
     <ol class="seg-hechos">
-      {% for c in comentarios %}<li>{{ c.quien }} · {{ c.ts|fecha_cl }}<br><span class="seg-texto">{{ c.texto }}</span></li>{% endfor %}
+      {% for c in comentarios %}<li>{{ c.quien }} · {{ c.ts|fecha_cl }} · {% include "core/_estado_linea.html" with e=c.visibilidad %}<br><span class="seg-texto">{{ c.texto }}</span></li>{% endfor %}
     </ol>
     {% else %}<p class="muted">Sin comentarios.</p>{% endif %}
     {% if opera %}
-    <form class="seg-accion" method="post">
+    <form class="seg-accion" method="post" data-una-vez>
       {% csrf_token %}
       <input type="hidden" name="accion" value="COMENTAR">
       <label class="seg-campo">Comentario<textarea name="texto">{{ comentario }}</textarea></label>
+      {% if visibilidad.compartida %}
+      <label class="seg-casilla"><input type="checkbox" name="visible_mandante" value="1" aria-describedby="ayuda-visible"{% if comentario_visible %} checked{% endif %}> Visible para el Mandante</label>
+      <p class="muted" id="ayuda-visible">Si no la marca, solo lo verá el equipo J.E.J.</p>
+      {% endif %}
       <button type="submit">Comentar</button>
     </form>
     {% endif %}

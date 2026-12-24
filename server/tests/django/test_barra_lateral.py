@@ -25,9 +25,15 @@ TABLA = {
     "MODELADOR": TODO,
     "TOPOGRAFO": TODO,
     "REVISOR": TODO,
-    "CLIENTE_OBSERVADOR": ["inicio", "resumen"],
+    "CLIENTE_OBSERVADOR": ["inicio", "resumen", "compartidas"],
     None: ["inicio"],  # sin membresía y Dirección global (superusuario sin membresía)
 }
+
+
+def test_sin_clave_el_mandante_no_tiene_la_entrada(settings):
+    settings.CLAVE_SEUDONIMO = None
+    visibles = modulos.modulos_visibles("CLIENTE_OBSERVADOR", "FX-P1")
+    assert [m["clave"] for m in visibles] == ["inicio", "resumen"]
 
 
 def _todo_menos_visor(m: modulos.Modulo, codigo: str | None) -> str | None:
@@ -46,7 +52,14 @@ def test_matriz_de_roles_contra_la_tabla_escrita_a_mano(rol):
 
 def test_orden_de_secciones():
     secciones = [m.clave for m in modulos.CATALOGO if m.zona == modulos.SECCIONES]
-    assert secciones == ["resumen", "topografia", "seguimiento", "visor", "personas"]
+    assert secciones == [
+        "resumen",
+        "topografia",
+        "seguimiento",
+        "compartidas",
+        "visor",
+        "personas",
+    ]
 
 
 def test_ruta_inexistente_no_genera_enlace_ni_error():
@@ -54,8 +67,7 @@ def test_ruta_inexistente_no_genera_enlace_ni_error():
     for rol in roles.ROLES:
         visibles = modulos.modulos_visibles(rol, "FX-P1")
         esperado = ["inicio", "resumen"]
-        if rol != "CLIENTE_OBSERVADOR":
-            esperado.append("seguimiento")
+        esperado.append("compartidas" if rol == "CLIENTE_OBSERVADOR" else "seguimiento")
         assert [m["clave"] for m in visibles] == esperado
     assert [m["clave"] for m in modulos.modulos_visibles(None, "FX-P1")] == ["inicio"]
     for rol in [*roles.ROLES, None]:

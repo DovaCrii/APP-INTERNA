@@ -36,6 +36,22 @@ HECHOS = {
     "COMPARTIR": "Compartida con el Mandante",
     "DEJAR_DE_COMPARTIR": "Se dejó de compartir con el Mandante",
 }
+#: acción -> lo que lee el Mandante en «Novedades» (encargo 33); lo que no figura aquí no se le muestra
+NOVEDADES = {
+    "COMPARTIR": "Compartida con usted",
+    "INICIAR": "En curso",
+    "RESOLVER": "Resuelta, por verificar",
+    "VERIFICAR_CERRAR": "Verificada y cerrada",
+    "RECHAZAR_RESOLUCION": "Volvió a estar en curso",
+    "DESCARTAR": "Descartada",
+    "REABRIR": "Reabierta",
+    "REASIGNAR": "Se actualizó el responsable o el vencimiento",
+}
+#: personas tal como las ve el Mandante: nunca un nombre ni un id (ADR 0042, enmienda 2026-12-24)
+EQUIPO = "Equipo J.E.J."
+AUTOR_USTED = "Usted"
+AUTOR_MANDANTE = "Mandante"
+AUTOR_ANTERIOR = "Participante anterior"
 #: texto obligatorio de una acción -> (rótulo del campo, mensaje si falta)
 TEXTOS = {
     "resolucion": ("Resolución", "Escriba la resolución."),
@@ -44,6 +60,34 @@ TEXTOS = {
 MSJ_REASIGNAR_SIN_CAMBIO = "Elija un responsable o una fecha distintos."
 MSJ_SIN_PERMISO = "Su rol no permite esta acción."
 MSJ_COMENTARIO_VACIO = "Escriba el comentario."
+MSJ_COMENTARIO_NO_COMPARTIDA = "La incidencia no está compartida: el comentario no se guardó."
+MSJ_COMENTARIO_LARGO = "El comentario admite hasta 4.000 caracteres."
+MSJ_COMENTARIO_ENVIADO = "Comentario enviado."
+#: largo máximo del comentario del Mandante (valor de interfaz, no de ingeniería)
+LARGO_COMENTARIO = 4000
+#: visibilidad de un comentario -> contexto de `core/_estado_linea.html`
+VISIBILIDAD_COMENTARIO = {
+    "COMPARTIDO": {"nivel": "informacion", "icono": "users", "texto": "Visible para el Mandante"},
+    "INTERNO": {"nivel": "sin-dato", "icono": "file-text", "texto": "Interno"},
+}
+MARCA_COMPARTIDA = {"nivel": "informacion", "icono": "users", "texto": "Compartida"}
+MARCA_SIN_RESPUESTA = {
+    "nivel": "advertencia",
+    "icono": "alert-triangle",
+    "texto": "Comentario del Mandante sin respuesta",
+}
+
+# --- visibilidad para el Mandante (encargo 33, detalle interno) ---------------------------------
+MSJ_SOLO_COORDINADOR = "Solo un Coordinador o Dirección puede cambiar esta visibilidad."
+MSJ_NO_DISPONIBLE = (
+    "La vista del Mandante no está disponible para esta incidencia. Avise al administrador."
+)
+MSJ_SIN_LECTURA = "Marque que leyó lo que verá el Mandante."
+MSJ_SIN_MOTIVO = "Escriba por qué deja de compartirla."
+EXITO_VISIBILIDAD = {
+    "COMPARTIR": "compartida con el Mandante.",
+    "DEJAR_DE_COMPARTIR": "se dejó de compartir con el Mandante.",
+}
 
 
 # --- declarar avance (encargo 32) --------------------------------------------------------------

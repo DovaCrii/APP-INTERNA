@@ -24,6 +24,8 @@ def main() -> int:
     )
     # clave de las cuentas FIXTURE con ingreso real: la entrega Playwright o se genera al azar; no se muestra
     env.setdefault("JEJ_FX_CLAVE", secrets.token_urlsafe(18))
+    # clave de la referencia del Mandante (encargo 33): al azar en cada corrida; no se muestra
+    env.setdefault("JEJ_CLAVE_SEUDONIMO", secrets.token_urlsafe(32))
     for sufijo in ("", "-wal", "-shm"):
         Path(SERVER / ".local" / f"e2e.sqlite3{sufijo}").unlink(missing_ok=True)
     (SERVER / ".local").mkdir(exist_ok=True)

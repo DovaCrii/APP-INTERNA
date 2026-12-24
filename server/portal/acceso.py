@@ -60,10 +60,13 @@ def proyecto_visible(user, codigo: str) -> tuple[Project, str]:
     return project, rol
 
 
-def vista_proyecto(accion: str | None = None, solo_internos: bool = False):
+def vista_proyecto(
+    accion: str | None = None, solo_internos: bool = False, solo_mandante: bool = False
+):
     """Vista de un proyecto: `vista(request, project, rol, **kwargs)`. Sin `accion` basta con ser miembro.
 
-    `solo_internos` deja fuera al Mandante (404) donde la matriz no tiene una acción que lo exprese.
+    `solo_internos` deja fuera al Mandante (404) donde la matriz no tiene una acción que lo exprese;
+    `solo_mandante`, a los roles internos (404: forma cruzada, ADR 0042).
     """
 
     def decorador(vista):
@@ -71,6 +74,8 @@ def vista_proyecto(accion: str | None = None, solo_internos: bool = False):
         def envoltura(request, codigo, *args, **kwargs):
             project, rol = proyecto_visible(request.user, codigo)
             if solo_internos and rol == roles.CLIENTE_OBSERVADOR:
+                raise Http404
+            if solo_mandante and rol != roles.CLIENTE_OBSERVADOR:
                 raise Http404
             if accion and not roles.puede(rol, accion):
                 if rol == roles.CLIENTE_OBSERVADOR:

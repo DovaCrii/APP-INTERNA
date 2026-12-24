@@ -317,7 +317,10 @@ def comentar(
     incidencia: Incidencia, usuario, texto: str, visible_mandante: bool = False
 ) -> ComentarioIncidencia:
     """Comenta. La visibilidad nace INTERNO (falla cerrado); el Mandante siempre escribe COMPARTIDO
-    (ignora `visible_mandante`); en una incidencia interna no se acepta COMPARTIDO (ADR 0030)."""
+    (ignora `visible_mandante`); en una incidencia interna no se acepta COMPARTIDO (ADR 0030).
+
+    La visibilidad se decide sobre la fila releída con bloqueo: el objeto recibido puede estar desactualizado."""
+    incidencia = Incidencia.objects.select_for_update().get(pk=incidencia.pk)
     p = _exigir_perfil(usuario, incidencia.project)
     compartida = incidencia.visibilidad == "COMPARTIDA_MANDANTE"
     if p == "AD" or (p == "MA" and not compartida):

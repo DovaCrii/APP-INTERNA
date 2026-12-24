@@ -3,7 +3,7 @@
 - Estado: aceptado (2026-12-15, usuario; ficha O-5)
 - Fecha: 2026-12-10
 - Origen: `docs/ux/FICHA_SEGUIMIENTO_11B.md` (hallazgo 6), aprobada por el usuario
-- Enmienda (en la presentación HTML): ver ADR 0042 (seudónimo de la referencia y de las personas para el Mandante en el HTML; la API de §1 no cambia).
+- Enmiendas: ADR 0042 (seudónimos en el HTML) y enmienda 2026-12-24, al final (eventos sin notas; la API de Seguimiento responde 403 al Mandante).
 
 ## Contexto
 ADR 0029 §1 dice que el Mandante ve solo lo `COMPARTIDA_MANDANTE`, en lectura y comentando. Faltaba definir qué ve
@@ -26,3 +26,7 @@ rechazo) escritas antes de decidir compartir.
 - Mostrar todo el historial: filtra notas internas.
 - Filtrar el historial por fecha: el reloj puede desordenarse; se usa el orden de los eventos.
 - Comentarios compartidos por defecto: falla abierto.
+
+## Enmienda 2026-12-24 (usuario; ficha `docs/ux/FICHA_E33_VISTA_MANDANTE.md`)
+1. En la pantalla del Mandante, los eventos compartidos muestran solo el hecho y la fecha, sin notas. La resolución y el motivo de descarte vigentes se muestran aparte.
+2. El Mandante no usa la API de Seguimiento: recibe 403 (ADR 0042, enmienda 2026-12-24, punto 1). La proyección de la Decisión 1 sigue en el kernel y alimenta su pantalla, que no muestra ids de persona.
