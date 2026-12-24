@@ -155,6 +155,8 @@ test.describe.serial("vista del Mandante", () => {
         await abrir(page, "fx-mandante", ruta);
         const d = await desborde(page);
         expect(d.scrollWidth).toBeLessThanOrEqual(d.innerWidth);
+        await expect.poll(() => page.evaluate(() => matchMedia("(forced-colors: active)").matches)).toBe(true);
+        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
         await page.screenshot({ path: `${CARPETA}/${ancho}x800-forced-colors-${nombre}.png`, fullPage: true });
       }
     }

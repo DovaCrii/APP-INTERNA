@@ -36,6 +36,8 @@ Controles negativos ejecutados en T4: al quitar `solo_mandante` fallan 3 pruebas
 
 Capturas (no versionadas): `web-viewer/capturas/gestion/e33/`, a 360 y 1280 px, ambos temas y colores forzados emulados.
 
+Las capturas de colores forzados conservan la paleta del sitio aunque `matchMedia("(forced-colors: active)")` es verdadero (causa NV): no sirven como evidencia visual. El contraste alto real de Windows sigue NV.
+
 Efecto en coordenadas, unidades y precisión: ninguno. El Mandante no recibe coordenadas.
 
 ## 5. Revisión rutinaria (`reviewer`, estática)
