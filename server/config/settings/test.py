@@ -5,6 +5,7 @@ from django.core.exceptions import ImproperlyConfigured
 from .base import *  # noqa: F403
 
 SECRET_KEY = "solo-para-pruebas"
+CLAVE_SEUDONIMO = "FIXTURE-clave-seudonimo-solo-para-pruebas"  # solo pruebas
 ALLOWED_HOSTS = [*ALLOWED_HOSTS, "testserver"]  # noqa: F405
 if os.environ.get("JEJ_DB_ENGINE", "").strip().lower() == "postgresql":
     # Paridad con producción (ADR 0002): `base` ya construyó DATABASES con PostgreSQL y pool desde

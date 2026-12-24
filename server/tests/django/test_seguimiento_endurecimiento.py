@@ -138,7 +138,8 @@ def test_notificacion_interna_no_se_ve_si_ahora_es_mandante(proyecto, inc, g):
         _c(g["pr2"]).get("/api/v1/notificaciones").json()["items"] == []
     )  # incidencia no compartida
     Incidencia.objects.filter(pk=inc.pk).update(visibilidad="COMPARTIDA_MANDANTE")
-    assert len(_c(g["pr2"]).get("/api/v1/notificaciones").json()["items"]) == 1
+    # ni compartida: la notificación lleva `INC-` y el Mandante no usa esta API (ADR 0042)
+    assert _c(g["pr2"]).get("/api/v1/notificaciones").json()["items"] == []
 
 
 # --- (17) contador con carrera

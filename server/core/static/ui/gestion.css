@@ -1616,6 +1616,21 @@ tbody tr.sel > .col-id {
     grid-column: 4;
   }
 }
+/* vista del Mandante (E33): lo que se va a compartir, en un recuadro dentro del panel */
+.seg-previa {
+  padding: var(--esp-3);
+  border: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.seg-previa > * + * {
+  margin-block-start: var(--esp-3);
+}
+.seg-previa > * + dl {
+  margin-block-start: var(--esp-3);
+}
+.seg-previa h4 {
+  margin-block-end: 0;
+}
 .seg-casilla {
   display: flex;
   align-items: center;
@@ -1843,7 +1858,8 @@ tbody tr.sel > .col-id {
   .seg-tabla .col-programa,
   .seg-tabla .col-peso,
   .seg-tabla .col-programado,
-  .seg-tabla .col-verificado {
+  .seg-tabla .col-verificado,
+  .seg-tabla .col-tipo {
     display: none;
   }
   .seg-tabla th,
@@ -2317,6 +2333,9 @@ main.ingreso {
   }
   .ico {
     stroke: currentColor;
+  }
+  .barra-lateral .ramo .ico {
+    color: CanvasText;
   }
   :focus-visible {
     outline: 2px solid Highlight;

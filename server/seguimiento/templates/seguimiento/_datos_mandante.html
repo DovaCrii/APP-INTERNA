@@ -1,0 +1,10 @@
+{% load gestion %}<dl>
+  <dt>Estado</dt><dd>{% include "core/_estado_linea.html" with e=d.estado %}</dd>
+  <dt>Tipo</dt><dd>{{ d.tipo }}</dd>
+  <dt>Prioridad</dt><dd{% if d.alta %} class="seg-alta"{% endif %}>{{ d.prioridad }}</dd>
+  <dt>Vence</dt><dd>{{ d.vence }}</dd>
+  <dt>Línea</dt><dd><span class="mono">{{ d.linea }}</span></dd>
+  <dt>Elemento</dt><dd><span class="mono">{{ d.elemento }}</span></dd>
+  <dt>Responsable</dt><dd>{{ d.responsable }}</dd>
+  <dt>Compartida el</dt><dd>{{ d.compartida_el }}</dd>
+</dl>

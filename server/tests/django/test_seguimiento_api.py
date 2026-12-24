@@ -8,8 +8,8 @@ import pytest
 from accounts.models import Membership, User
 from django.test import Client
 from jej_kernel import contratos
-from projects.models import ProjectParameters
-from seguimiento.models import AvanceElemento
+from projects.models import Project, ProjectParameters
+from seguimiento.models import AvanceElemento, ComentarioIncidencia, Notificacion
 
 pytestmark = pytest.mark.django_db
 B = "/api/v1"
@@ -139,34 +139,56 @@ def test_detalle_lista_acciones_y_filtros(crear, P, g):
     assert len(g["co"].get(f"{P}/incidencias?q=FIXTURE").json()) == 1
 
 
-def test_mandante_solo_ve_compartidas_y_el_resto_404(crear, P, g):
+def test_el_mandante_recibe_403_igual_para_compartida_interna_o_inexistente(crear, P, g):
     crear()
+    crear()
+    _post(
+        g["co"], f"{P}/incidencias/INC-000001/acciones/COMPARTIR", {"version": 1, "confirmar": True}
+    )
     ma = _c(g["ma"])
-    assert ma.get(f"{P}/incidencias").json() == []
-    assert ma.get(f"{P}/incidencias/INC-000001").status_code == 404
-    assert _post(ma, f"{P}/incidencias/INC-000001/comentarios", {"texto": "x"}).status_code == 404
-    assert (
+    respuestas = []
+    for inc in ("INC-000001", "INC-000002", "INC-999999", "no-es-codigo"):
+        url = f"{P}/incidencias/{inc}"
+        respuestas += [
+            ma.get(url),
+            _post(ma, f"{url}/comentarios", {"texto": "x"}),
+            _post(ma, f"{url}/acciones/DESCARTAR", {"version": 2, "motivo": "x"}),
+        ]
+    cuerpo = {"linea": "FX-L1", "jej_id": "FX-L1-S04", "tipo": "DEFECTO", "titulo": "t",
+              "prioridad": "ALTA", "responsable": "U-0001"}  # fmt: skip
+    respuestas += [
+        ma.get(f"{P}/incidencias"),
+        _post(ma, f"{P}/incidencias", cuerpo),
+        _post(ma, f"{P}/incidencias", {**cuerpo, "linea": "NO-EXISTE"}),
         _post(
-            g["co"],
-            f"{P}/incidencias/INC-000001/acciones/COMPARTIR",
-            {"version": 1, "confirmar": True},
-        ).status_code
-        == 200
+            ma,
+            f"{P}/avance",
+            {"linea": "NO-EXISTE", "jej_id": "x", "completado": True, "fecha": "2026-01-02"},
+        ),
+        _post(ma, f"{P}/avance/999999/verificar", {"fecha": "2026-01-02"}),
+        ma.get(f"{P}/bandeja"),
+    ]
+    assert {r.status_code for r in respuestas} == {403}
+    assert len({r.content for r in respuestas}) == 1
+    assert ComentarioIncidencia.objects.count() == 0
+
+
+def test_notificaciones_solo_de_los_proyectos_donde_es_interno(crear, P, g, proyecto, coordinador):
+    crear()
+    otro = Project.objects.create(codigo="FX-SEGUNDO", nombre="Segundo (FIXTURE)")
+    Membership.objects.create(user=g["pr2"], project=otro, rol="ESPECIALISTA")
+    ajena = Notificacion.objects.create(
+        destinatario=g["pr2"], project=otro, tipo="CORTE_EMITIDO", texto="FIXTURE del segundo"
     )
-    d = ma.get(f"{P}/incidencias/INC-000001").json()
-    assert d["modo_lectura"] is True and d["acciones"] == []
-    assert len(ma.get(f"{P}/incidencias").json()) == 1
-    assert (
-        _post(ma, f"{P}/incidencias/INC-000001/comentarios", {"texto": "Gracias"}).status_code
-        == 201
-    )
-    assert (
-        _post(
-            ma, f"{P}/incidencias/INC-000001/acciones/DESCARTAR", {"version": 2, "motivo": "x"}
-        ).status_code
-        == 403
-    )
-    assert ma.get(f"{P}/bandeja").status_code == 403
+    Membership.objects.filter(user=g["pr2"], project=proyecto).update(rol="CLIENTE_OBSERVADOR")
+    c = _c(g["pr2"])
+    datos = c.get(f"{B}/notificaciones").json()
+    assert [n["id"] for n in datos["items"]] == [ajena.pk] and datos["sin_leer"] == 1
+    primera = Notificacion.objects.get(destinatario=g["pr2"], project=proyecto)
+    assert _post(c, f"{B}/notificaciones/{primera.pk}/leer", {}).status_code == 404
+    assert _post(c, f"{B}/notificaciones/leer_todas", {}).json() == {"leidas": 1}
+    primera.refresh_from_db()
+    assert primera.leida_en is None
 
 
 def test_bandeja_notificaciones(crear, P, g):
@@ -236,54 +258,37 @@ def test_cronograma_avance_y_corte_por_api(P, g, proyecto, linea, dv1, monkeypat
 
 
 # --- ADR 0030: qué ve el Mandante
-def test_el_mandante_no_ve_historial_ni_comentarios_internos(crear, P, g):
+def test_compartir_exige_confirmar_y_el_equipo_ve_todo(crear, P, g):
+    # lo que ve y no ve el Mandante se prueba en test_seg_mandante_datos y test_seg_ui_mandante
     crear()
     url = f"{P}/incidencias/INC-000001"
     pr2, co, rv, ma = _c(g["pr2"]), g["co"], g["rv"], _c(g["ma"])
     _post(pr2, f"{url}/acciones/INICIAR", {"version": 1})
     _post(pr2, f"{url}/acciones/RESOLVER", {"version": 2, "resolucion": "ok (FIXTURE)"})
-    # nota interna anterior a compartir (rechazo) y comentario interno
     _post(rv, f"{url}/acciones/RECHAZAR_RESOLUCION", {"version": 3, "motivo": "secreto-1"})
     assert (
         _post(rv, f"{url}/comentarios", {"texto": "secreto-2"}).json()["visibilidad"] == "INTERNO"
     )
-    assert ma.get(url).status_code == 404 and ma.get(f"{P}/incidencias").json() == []
-    # compartir exige confirmar
     assert _post(co, f"{url}/acciones/COMPARTIR", {"version": 4}).status_code == 422
     assert (
         _post(co, f"{url}/acciones/COMPARTIR", {"version": 4, "confirmar": True}).status_code == 200
     )
     assert (
-        _post(
-            rv, f"{url}/comentarios", {"texto": "visible-3", "visible_mandante": True}
-        ).status_code
-        == 201
+        _post(rv, f"{url}/comentarios", {"texto": "visible-3", "visible_mandante": True}).json()[
+            "visibilidad"
+        ]
+        == "COMPARTIDO"
     )
-    r = ma.get(url)
-    detalle, lista = r.json(), ma.get(f"{P}/incidencias").json()
-    for cuerpo in (r.content.decode(), json.dumps(lista, ensure_ascii=False)):
-        assert "secreto-1" not in cuerpo and "secreto-2" not in cuerpo
-    assert [e["accion"] for e in detalle["incidencia"]["historial"]] == ["COMPARTIR"]
-    assert [e["accion"] for e in lista[0]["historial"]] == ["COMPARTIR"]
-    assert [c["texto"] for c in detalle["comentarios"]] == ["visible-3"]
-    assert contratos.errores("issue-1", detalle["incidencia"]) == []
-    # el Mandante comenta y queda COMPARTIDO aunque pida lo contrario
-    c = _post(ma, f"{url}/comentarios", {"texto": "del mandante", "visible_mandante": False})
-    assert c.status_code == 201 and c.json()["visibilidad"] == "COMPARTIDO"
-    assert "secreto-2" not in json.dumps(ma.get(url).json())
-    # el equipo sí ve todo
-    assert {x["texto"] for x in g["co"].get(url).json()["comentarios"]} >= {
-        "secreto-2",
-        "visible-3",
-    }
+    assert ma.get(url).status_code == 403 and ma.get(f"{P}/incidencias").status_code == 403
+    assert {x["texto"] for x in co.get(url).json()["comentarios"]} >= {"secreto-2", "visible-3"}
 
 
-def test_dejar_de_compartir_da_404_al_mandante_y_solo_el_coordinador(crear, P, g):
+def test_dejar_de_compartir_solo_el_coordinador(crear, P, g):
     crear()
     url = f"{P}/incidencias/INC-000001"
     ma = _c(g["ma"])
     _post(g["co"], f"{url}/acciones/COMPARTIR", {"version": 1, "confirmar": True})
-    assert ma.get(url).status_code == 200
+    assert ma.get(url).status_code == 403
     for quien in (g["rv"], g["pr"], _c(g["pr2"])):
         assert (
             _post(
@@ -298,16 +303,7 @@ def test_dejar_de_compartir_da_404_al_mandante_y_solo_el_coordinador(crear, P, g
         {"version": 2, "motivo": "por error (FIXTURE)"},
     )
     assert r.status_code == 200 and r.json()["incidencia"]["visibilidad"] == "INTERNA"
-    assert ma.get(url).status_code == 404 and ma.get(f"{P}/incidencias").json() == []
-    assert _post(ma, f"{url}/comentarios", {"texto": "x"}).status_code == 404
-    # volver a compartir: ve cada periodo compartido, no el interno ni la nota del motivo
-    _post(g["co"], f"{url}/acciones/COMPARTIR", {"version": 3, "confirmar": True})
-    cuerpo = ma.get(url).content.decode()
-    assert "por error" not in cuerpo
-    assert [e["accion"] for e in json.loads(cuerpo)["incidencia"]["historial"]] == [
-        "COMPARTIR",
-        "COMPARTIR",
-    ]
+    assert ma.get(url).status_code == 403
 
 
 def test_comentario_compartido_en_incidencia_interna_da_422(crear, P, g):

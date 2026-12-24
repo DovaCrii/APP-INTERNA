@@ -58,3 +58,13 @@ modal (antes 768 px). Se mantienen §3, §4 y §5. Detalle:
 - Que el lienzo WebGL persista entre pantallas (NV: lo mide el spike de la ficha).
 - Rendimiento en el equipo p340.
 - Que «Disponible» signifique apto para producción: el visor sigue con datos FIXTURE.
+
+## Enmienda 2026-12-24 (usuario; ficha `docs/ux/FICHA_E33_VISTA_MANDANTE.md`): vista del Mandante
+Reemplaza en §5 el punto «Mandante».
+
+**Mandante:** ve Inicio, Resumen (con la banda «Modo lectura · Mandante»), **Incidencias compartidas** y Ayuda cuando exista.
+1. Incidencias compartidas tiene rutas propias: `seguimiento/compartidas/` y `seguimiento/compartidas/<R-…>/`. Solo muestra incidencias con visibilidad COMPARTIDA_MANDANTE y permite comentar.
+2. Los roles internos reciben 404 en esas rutas. El Mandante recibe 404 en las demás rutas de Seguimiento.
+3. Sin `JEJ_CLAVE_SEUDONIMO`, la entrada no aparece y las rutas responden 404.
+4. Topografía responde 404 hasta que exista el ADR 0037 (reservado). Documentos, avance, bandeja y actividad responden 404.
+5. La entrada es del catálogo único (§4) y depende del rol; no agrega acciones a la matriz de permisos.

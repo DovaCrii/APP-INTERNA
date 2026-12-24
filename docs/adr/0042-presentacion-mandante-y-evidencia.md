@@ -16,7 +16,7 @@
    - Forma cruzada: `INC-…` pedido por el Mandante y `R-…` pedido por un interno dan 404.
    - Si la clave falta, la vista del Mandante responde 404 (falla cerrado).
    - Si dos incidencias de un proyecto colisionan en la misma referencia `R-`, la vista responde 404 y registra el hecho (falla cerrado).
-2. **Límite explícito.** `/api/v1/` sigue entregando `U-nnnn`, `INC-`, `version` y SHA al Mandante hasta la etapa E-I; la brecha B17 sigue abierta en la API. La Decisión 1 enmienda el ADR 0030 §1 solo en el HTML.
+2. **Límite explícito.** `/api/v1/` sigue entregando `U-nnnn`, `INC-`, `version` y SHA al Mandante hasta la etapa E-I; la brecha B17 sigue abierta en la API. La Decisión 1 enmienda el ADR 0030 §1 solo en el HTML. **Reemplazada por la enmienda 2026-12-24, punto 1.**
 3. **Evidencia = verificación registrada por un Revisor distinto del declarante.** Textos fijos: «Declarado, sin evidencia» y «Declarado y verificado por revisor». No es respaldo documental ni prueba en terreno.
 4. **Enmienda al ADR 0035 §4.** La franja achurada conserva su significado «no verificado» y se aplica a: FIXTURE, georreferencia no validada y declaración de avance sin verificar. No la llevan los estados RESUELTA o CERRADA ni la integridad de documentos (ficha O-2). Siempre va con ícono y palabra.
 
@@ -36,3 +36,9 @@
 - Que el Mandante no pueda enumerar incidencias por la API.
 - Avance verificado en terreno.
 - Que la referencia `R-` sea irreversible para quien tenga la clave.
+
+## Enmienda 2026-12-24 (usuario; ficha `docs/ux/FICHA_E33_VISTA_MANDANTE.md`)
+1. Reemplaza la Decisión 2: la API de Seguimiento responde 403 al Mandante, sin distinguir si la incidencia existe o está compartida. `/notificaciones` no le entrega elementos de proyectos donde es Mandante. Los contratos no cambian.
+2. En comentarios, el Mandante ve «Usted», «Mandante», «Equipo J.E.J.» o «Participante anterior». Nunca nombres ni ids.
+3. Los roles internos pueden ver la referencia `R-` dentro del detalle interno. La ruta con `R-` les sigue respondiendo 404.
+4. En incidencias se usan las palabras del estado. «Declarado y verificado por revisor» queda para el avance, porque una incidencia también puede verificarla un Coordinador o su autor.

@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
-from django.urls import path
+from django.urls import path, register_converter
 
-from seguimiento import vistas
+from seguimiento import vistas, vistas_mandante
+from seguimiento.convertidores import ReferenciaMandante
+
+register_converter(ReferenciaMandante, "ref")
 
 app_name = "seg"
 
@@ -16,4 +19,6 @@ urlpatterns = [
     path("bandeja/", vistas.bandeja, name="bandeja"),
     path("incidencias/nueva/", vistas.crear, name="crear"),
     path("incidencias/<int:numero>/", vistas.incidencia, name="incidencia"),
+    path("compartidas/", vistas_mandante.compartidas, name="compartidas"),
+    path("compartidas/<ref:ref>/", vistas_mandante.compartida, name="compartida"),
 ]

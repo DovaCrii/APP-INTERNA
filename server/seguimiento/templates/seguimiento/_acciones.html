@@ -17,7 +17,8 @@
         </label>
         <label class="seg-campo">Vencimiento<input type="date" name="vence" value="{{ a.vence }}"></label>
         {% else %}
-        <label class="seg-campo">{{ a.rotulo }}<textarea name="texto">{{ a.texto }}</textarea></label>
+        <label class="seg-campo">{{ a.rotulo }}<textarea name="texto"{% if a.lo_vera %} aria-describedby="vera-{{ a.accion }}"{% endif %}>{{ a.texto }}</textarea></label>
+        {% if a.lo_vera %}<p class="muted" id="vera-{{ a.accion }}">El Mandante verá este texto.</p>{% endif %}
         {% endif %}
         <button type="submit"{% if a.principal %} class="boton--primario"{% endif %}>{{ a.etiqueta }}</button>
       </form>

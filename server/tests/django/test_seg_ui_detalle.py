@@ -137,6 +137,9 @@ def test_sin_csrf_403(mundo):
 
 def test_comentarios_siempre_internos(mundo):
     r = _enviar(mundo["co"], mundo["inc"], "COMENTAR", texto="Revisar.", visible_mandante="1")
+    assert r.status_code == 422 and ComentarioIncidencia.objects.count() == 0
+    assert "La incidencia no está compartida: el comentario no se guardó." in r.content.decode()
+    r = _enviar(mundo["co"], mundo["inc"], "COMENTAR", texto="Revisar.")
     assert r.status_code == 302
     assert list(ComentarioIncidencia.objects.values_list("visibilidad", flat=True)) == ["INTERNO"]
     assert _enviar(mundo["co"], mundo["inc"], "COMENTAR", texto="  ").status_code == 422

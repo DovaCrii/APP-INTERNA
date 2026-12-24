@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from django.utils.csp import CSP
 
 from .db import construir_databases
@@ -119,6 +120,12 @@ CSRF_FAILURE_VIEW = "portal.vistas.fallo_csrf"
 ENTORNO = os.environ.get("JEJ_ENTORNO", "PRUEBA")
 # `admin/` solo se publica con DEBUG o si se pide explícitamente (ADR 0040 §3).
 ADMIN_DJANGO = os.environ.get("JEJ_ADMIN_DJANGO") == "1"
+
+# --- Vista del Mandante (encargo 33, ADR 0042 §1): clave dedicada de la referencia `R-`. Sin valor por defecto y sin
+# reemplazo por `SECRET_KEY`: sin clave, la vista del Mandante no existe (404). Una clave corta impide iniciar.
+CLAVE_SEUDONIMO = os.environ.get("JEJ_CLAVE_SEUDONIMO") or None
+if CLAVE_SEUDONIMO is not None and len(CLAVE_SEUDONIMO) < 32:
+    raise ImproperlyConfigured("JEJ_CLAVE_SEUDONIMO debe tener al menos 32 caracteres")
 
 # --- Registro de documentos (Entregable -> Revision). Archivos fuera del repositorio.
 ALMACEN_DIR = Path(os.environ.get("JEJ_ALMACEN_DIR") or (LOCAL_DIR / "almacen"))
