@@ -99,7 +99,7 @@ def test_crear_422_y_403(crear, P, g, linea):
         },
     )
     assert r.status_code == 403
-    assert _c(g["ext"]).get(f"{P}/incidencias").status_code == 403
+    assert _c(g["ext"]).get(f"{P}/incidencias").status_code == 404
 
 
 def test_flujo_por_api_con_409_y_403(crear, P, g):

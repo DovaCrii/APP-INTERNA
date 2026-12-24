@@ -1,8 +1,8 @@
 """API django-ninja del registro de documentos y de la administración de membresías.
 
 Autenticación por sesión de Django (con CSRF en las rutas autenticadas). No hay auto-registro: las
-cuentas las crea un administrador fuera de esta API. Errores de rol -> 403 (igual para «no es miembro»
-y para «no existe el proyecto», para no revelar qué proyectos existen).
+cuentas las crea un administrador fuera de esta API. No miembro o proyecto inexistente -> 404 idéntico
+(ADR 0043 D1); miembro sin permiso para la acción -> 403.
 """
 
 from __future__ import annotations
@@ -18,7 +18,6 @@ from django.http import FileResponse, JsonResponse
 from django.middleware.csrf import CsrfViewMiddleware, get_token
 from ninja import File, Form, NinjaAPI, Schema, Status, UploadedFile
 from ninja.security import django_auth
-from projects.models import Project
 
 from registro import almacen, servicios
 from registro.models import Entregable, Revision
@@ -43,6 +42,11 @@ def _json(request, status: int, detalle: str, **extra):
 @api.exception_handler(acceso.SinPermiso)
 def _sin_permiso(request, exc):
     return _json(request, 403, "Sin permiso para esta acción.")
+
+
+@api.exception_handler(acceso.NoMiembro)
+def _no_miembro(request, exc):
+    return _json(request, 404, "No encontrada.")
 
 
 @api.exception_handler(almacen.CargaRechazada)
@@ -70,13 +74,6 @@ def _integridad(request, exc):
     return _json(
         request, 409, "El archivo almacenado no coincide con su SHA-256.", codigo="integridad"
     )
-
-
-def _proyecto(codigo: str) -> Project:
-    p = Project.objects.filter(codigo=codigo).first()
-    if p is None:
-        raise acceso.SinPermiso("proyecto desconocido")  # mismo 403: no se revela qué existe
-    return p
 
 
 # --- sesión ---------------------------------------------------------------------------------------
@@ -146,20 +143,20 @@ def _revision_out(r: Revision) -> dict:
 
 @api.get("/proyectos/{codigo}/entregables")
 def listar_entregables(request, codigo: str):
-    p = _proyecto(codigo)
+    p = acceso.proyecto_de_miembro(request.user, codigo)
     acceso.exigir(request.user, p, "registro.ver")
     return [_entregable_out(e) for e in Entregable.objects.filter(project=p)]
 
 
 @api.post("/proyectos/{codigo}/entregables", response={201: dict})
 def crear_entregable(request, codigo: str, datos: EntregableIn):
-    p = _proyecto(codigo)
+    p = acceso.proyecto_de_miembro(request.user, codigo)
     e = servicios.crear_entregable(p, request.user, datos.codigo, datos.titulo)
     return Status(201, _entregable_out(e))
 
 
-def _entregable(codigo: str, ecodigo: str) -> Entregable:
-    p = _proyecto(codigo)
+def _entregable(user, codigo: str, ecodigo: str) -> Entregable:
+    p = acceso.proyecto_de_miembro(user, codigo)
     e = Entregable.objects.filter(project=p, codigo=ecodigo).first()
     if e is None:
         raise acceso.SinPermiso("entregable desconocido")
@@ -168,7 +165,7 @@ def _entregable(codigo: str, ecodigo: str) -> Entregable:
 
 @api.get("/proyectos/{codigo}/entregables/{ecodigo}/revisiones")
 def listar_revisiones(request, codigo: str, ecodigo: str):
-    e = _entregable(codigo, ecodigo)
+    e = _entregable(request.user, codigo, ecodigo)
     acceso.exigir(request.user, e.project, "registro.ver")
     return [_revision_out(r) for r in e.revisiones.select_related("fuente")]
 
@@ -181,14 +178,14 @@ def subir_revision(
     correlativo: Form[str],
     archivo: File[UploadedFile],
 ):
-    e = _entregable(codigo, ecodigo)
+    e = _entregable(request.user, codigo, ecodigo)
     r = servicios.subir_revision(e, request.user, correlativo, archivo)
     return Status(201, _revision_out(r))
 
 
 @api.get("/proyectos/{codigo}/entregables/{ecodigo}/revisiones/{correlativo}/archivo")
 def descargar(request, codigo: str, ecodigo: str, correlativo: str):
-    e = _entregable(codigo, ecodigo)
+    e = _entregable(request.user, codigo, ecodigo)
     acceso.exigir(request.user, e.project, "registro.descargar")
     r = (
         Revision.objects.select_related("fuente")
@@ -216,7 +213,7 @@ class MembresiaIn(Schema):
 
 @api.get("/proyectos/{codigo}/membresias")
 def listar_membresias(request, codigo: str):
-    p = _proyecto(codigo)
+    p = acceso.proyecto_de_miembro(request.user, codigo)
     acceso.exigir(request.user, p, "administracion.membresias")
     return [
         {"usuario": m.user.username, "rol": m.rol}
@@ -228,7 +225,7 @@ def listar_membresias(request, codigo: str):
 
 @api.post("/proyectos/{codigo}/membresias")
 def asignar_membresia(request, codigo: str, datos: MembresiaIn):
-    p = _proyecto(codigo)
+    p = acceso.proyecto_de_miembro(request.user, codigo)
     acceso.exigir(request.user, p, "administracion.membresias")
     if datos.rol not in roles.ROLES:
         return _json(request, 422, "Rol desconocido.")
