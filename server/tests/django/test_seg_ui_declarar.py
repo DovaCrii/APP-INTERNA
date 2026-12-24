@@ -72,7 +72,7 @@ def test_get_muestra_los_tramos_con_su_estado_y_sin_opcion_elegida(sembrado):
     r = _cliente().get(_url())
     html = r.content.decode()
     assert r.status_code == 200
-    assert "<title>Declarar avance · Seguimiento FX-P1 · Plataforma J.E.J.</title>" in html
+    assert "<title>Declarar avance · Seguimiento FX-P1 · Levantamiento Digital</title>" in html
     assert "11 tramos · versión de diseño 2" in html
     assert 'name="fecha" value="2026-12-31"' in html
     assert not re.search(r'name="que"[^>]* checked', html)
