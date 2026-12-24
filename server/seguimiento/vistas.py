@@ -976,6 +976,7 @@ def contexto_avance(request, project, rol: str) -> dict:
     contexto.update(_entradas_a_declarar(project, rol, p["linea"], elemento))
     contexto["hoy"] = servicios.hoy_santiago().isoformat()
     if p["linea"]:
+        contexto["hoy_texto"] = servicios.hoy_santiago().strftime("%d-%m-%Y")
         contexto["por_verificar"] = _declaraciones_por_verificar(project, p)
     if not res:
         return contexto
@@ -1270,6 +1271,17 @@ def declarar(request, project, rol):
             invalido = True
     filas = _filas_de_tramos(project, linea, dv, hoy, marcados) if dv else []
     ultimo = crono.ultimo_corte(linea) if linea else None
+    no_guardado = None
+    if error and not filas:  # sin formulario que reenviar: lo enviado se muestra en lectura
+        etiquetas = {valor: etiqueta for valor, etiqueta, _ in presentacion.QUE_DECLARA}
+        fecha = _fecha_param(valores["fecha"])
+        no_guardado = {
+            "tramos": [t.replace("\x00", "")[:64] for t in request.POST.getlist("tramo")],
+            "que": etiquetas.get(valores["que"], "Sin elegir"),
+            "fecha": fecha.strftime("%d-%m-%Y") if fecha else "Sin indicar",
+            "motivo": valores["motivo"].replace("\x00", ""),
+        }
+    cron = Cronograma.objects.filter(project=project).order_by("-version").first()
     contexto = contexto_base(project, rol, "avance")
     contexto.update(
         {
@@ -1278,7 +1290,9 @@ def declarar(request, project, rol):
             "dv": dv,
             "filas": filas,
             "ultimo": ultimo,
-            "hay_cronograma": Cronograma.objects.filter(project=project).exists(),
+            "hay_cronograma": cron is not None,
+            "hay_fixture": bool(cron and cron.es_fixture),
+            "no_guardado": no_guardado,
             "sin_version": _sin_version(linea) if linea and not dv else "",
             "opciones": presentacion.QUE_DECLARA,
             "v": valores,

@@ -468,3 +468,38 @@ test("panel del tramo: anular abierto, con axe y sin desborde", async ({ page })
   await expect(page.getByRole("button", { name: "Anular declaración" }).first()).toBeVisible();
   await capturarEstado(page, "panel-anular", CARPETA_E32);
 });
+
+/** Tras el envío, el aviso y el campo enfocado están a la vez en la ventana. */
+async function errorALaVista(page: Page) {
+  await expect(page.locator("#error-declarar")).toBeInViewport();
+  await expect(page.locator(":focus")).toBeInViewport();
+}
+
+test("declarar a 360×800: el error y el campo enfocado se ven juntos", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await abrir(page, "fx-modelador", DECLARAR);
+  await page.getByRole("checkbox", { name: "FX-L1-S11" }).check();
+  await botonDeclarar(page).click(); // sin «qué declara»
+  await expect(page.getByRole("alert")).toContainText("Elija qué declara.");
+  await errorALaVista(page);
+  await page.getByRole("radio", { name: "Completado", exact: true }).check();
+  await page.getByLabel("Fecha del hecho").fill("");
+  await botonDeclarar(page).click();
+  await expect(page.getByRole("alert")).toContainText("Indique la fecha del hecho.");
+  await errorALaVista(page);
+  await page.getByLabel("Fecha del hecho").fill("2026-12-18");
+  await botonDeclarar(page).click();
+  await expect(page.getByRole("alert")).toContainText("escriba el motivo.");
+  await errorALaVista(page);
+  await abrir(page, "fx-modelador", DECLARAR);
+  await marcar(page, "FX-L1-S01");
+  await botonDeclarar(page).click();
+  await expect(page.getByRole("alert")).toContainText("Sin cambio:");
+  await errorALaVista(page);
+});
+
+test("panel del tramo: anular deshabilitado para el Modelador", async ({ page }) => {
+  await abrir(page, "fx-modelador", `${SEG}/avance/?elemento=FX-L1-S02`);
+  await expect(page.getByRole("button", { name: "Anular declaración" })).toBeDisabled();
+  await capturarEstado(page, "panel-anular-deshabilitado", CARPETA_E32);
+});

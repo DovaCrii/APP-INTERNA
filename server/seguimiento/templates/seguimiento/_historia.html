@@ -48,7 +48,7 @@
         <input type="hidden" name="accion" value="ANULAR">
         <input type="hidden" name="declaracion" value="{{ d.pk }}">
         <p class="muted">Deja de contarse desde ahora. Los cortes de avance emitidos no cambian.</p>
-        <label class="seg-campo">Motivo<textarea name="motivo">{{ d.motivo }}</textarea></label>
+        <label class="seg-campo">Motivo<textarea name="motivo"{% if d.abierta %} aria-invalid="true" aria-describedby="error-avance" autofocus{% endif %}>{{ d.motivo }}</textarea></label>
         <button type="submit">Anular declaración</button>
       </form>
     </details>

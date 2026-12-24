@@ -100,3 +100,11 @@ def test_lo_escrito_para_anular_no_llena_el_formulario_de_verificar(sembrado):
         _url(), {"accion": "ANULAR", "declaracion": _decl().pk, "motivo": "ajeno FIXTURE"}
     )
     assert r.status_code == 403 and "ajeno FIXTURE</textarea>" not in r.content.decode()
+
+
+def test_el_error_de_anular_queda_asociado_al_motivo(sembrado):
+    atributos = 'aria-invalid="true" aria-describedby="error-avance" autofocus'
+    assert atributos not in _cliente().get(_url()).content.decode()
+    html = _anular(motivo="").content.decode()
+    assert 'id="error-avance" role="alert"' in html
+    assert f'<textarea name="motivo" {atributos}>' in html

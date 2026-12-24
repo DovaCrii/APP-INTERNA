@@ -348,3 +348,11 @@ def test_por_verificar_no_multiplica_las_consultas(sembrado):
     uno = consultas()
     declarar([f"FX-L1-S{7 + n % 5:02d}" for n in range(50)])
     assert consultas() == uno
+
+
+def test_por_verificar_dice_hasta_que_fecha(sembrado, monkeypatch):
+    from seguimiento import servicios
+
+    monkeypatch.setattr(servicios, "hoy_santiago", lambda: dt.date(2026, 12, 31))
+    html = _cliente("fx-revisor").get(_url(consulta="?ver=2026-12-18")).content.decode()
+    assert "Declarado hasta hoy, 31-12-2026" in _pendientes(html)

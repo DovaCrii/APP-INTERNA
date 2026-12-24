@@ -15,6 +15,7 @@ from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from jej_kernel import contratos
 from projects.models import Project
 from seguimiento import cronograma as crono
 from seguimiento import servicios
@@ -259,6 +260,7 @@ def test_sin_cronograma_permite_declarar(sembrado):
     c = _cliente("fx-sc-modelador")
     html = c.get(_url(codigo="FX-SC")).content.decode()
     assert "Sin cronograma: puede declarar, pero el avance no se calcula" in html
+    assert "estado--fixture" not in html
     assert c.post(_url(codigo="FX-SC"), _datos("S07")).status_code == 302
     assert "Sin cronograma:" not in _cliente().get(_url()).content.decode()
 
@@ -310,3 +312,70 @@ def test_las_consultas_no_dependen_de_las_declaraciones(sembrado):
         for n in range(50)
     )  # fmt: skip
     assert consultas() == base
+
+
+# --- correcciones de diseño (C1, C2, C3, M1) ---
+def _sin_version_ni_tramos(sembrado, caso) -> str:
+    """Devuelve el código de una línea que no permite declarar."""
+    if caso == "sin_version":
+        Line.objects.create(project=sembrado, codigo="FX-L2", dueno="PLATAFORMA")
+        return "FX-L2"
+    dv = DesignVersion.objects.get(line__project=sembrado, estado="VIGENTE")
+    DesignVersion.objects.filter(pk=dv.pk).update(route_model={**dv.route_model, "tramos": []})
+    return "FX-L1"
+
+
+@pytest.mark.parametrize("caso", ["sin_version", "sin_tramos"])
+def test_sin_formulario_se_muestra_lo_enviado(sembrado, caso):
+    linea = _sin_version_ni_tramos(sembrado, caso)
+    antes = AvanceElemento.objects.count()
+    html = _cliente().get(_url(f"?linea={linea}")).content.decode()
+    assert "Declaración que no se guardó" not in html
+    r = _cliente().post(_url(), _datos("S07", "S08", linea=linea, motivo="<script>x</script>"))
+    html = r.content.decode()
+    assert r.status_code == 422 and html.count('id="error-declarar"') == 1
+    bloque = html.split('id="h-no-guardado"')[1].split("</section>")[0]
+    for texto in ("FX-L1-S07, FX-L1-S08", "Completado", "23-12-2026", "&lt;script&gt;x"):
+        assert texto in bloque, texto
+    assert "<script>x" not in html
+    assert AvanceElemento.objects.count() == antes
+
+
+def test_marca_fixture_segun_el_cronograma(sembrado):
+    marca = "estado--fixture"
+    r = _cliente().get(_url())
+    assert r.context["hay_fixture"] and marca in r.content.decode()
+    csv = (contratos.DIR_FIXTURES / "cronograma" / "fx_cronograma.csv").read_text(encoding="utf-8")
+    u = User.objects.get(username="fx-coordinador")
+    crono.importar_cronograma(sembrado, u, csv + "\n", "real.csv", es_fixture=False)
+    r = _cliente().get(_url())
+    assert not r.context["hay_fixture"] and marca not in r.content.decode()
+
+
+@pytest.mark.parametrize(
+    ("cambios", "antes_de"),
+    [
+        ({"que": ""}, "<fieldset"),
+        ({"fecha": ""}, ">Fecha del hecho"),
+        ({"motivo": "", "fecha": "2026-12-18"}, ">Motivo ("),
+    ],
+)
+def test_el_error_queda_junto_al_campo(sembrado, cambios, antes_de):
+    html = _cliente().post(_url(), _datos("S07", **cambios)).content.decode()
+    assert html.count('id="error-declarar"') == 1
+    aviso = html.index('id="error-declarar"')
+    assert html.index('id="h-declaracion"') < aviso < html.index(antes_de, aviso) < aviso + 700
+
+
+def test_el_error_de_tramos_queda_arriba(sembrado):
+    html = _cliente().post(_url(), _datos("S01")).content.decode()
+    assert html.count('id="error-declarar"') == 1
+    assert html.index('id="error-declarar"') < html.index('id="h-tramos"')
+
+
+def test_las_migas_dicen_declarar_avance(sembrado):
+    migas = _cliente().get(_url()).content.decode().split('aria-label="Migas de pan"')[1]
+    migas = migas.split("</nav>")[0]
+    assert '<li aria-current="page">Declarar avance</li>' in migas
+    avance = reverse("seg:avance", kwargs={"codigo": "FX-P1"})
+    assert f'href="{avance}?linea=FX-L1">Avance</a>' in migas

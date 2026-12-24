@@ -269,6 +269,10 @@ Los textos de estado, tipo, prioridad e historial salen de `server/seguimiento/p
 | No completado | El tramo dejó de estar terminado desde la fecha indicada | Incompleto |
 | Fecha del hecho | Fecha en que ocurrió lo declarado, no la del registro | Fecha de registro |
 | Anular declaración | La declaración deja de contarse desde ahora; no se borra | Borrar declaración, Eliminar declaración |
+| Última declaración | Fecha y persona de la declaración más reciente no anulada del tramo | Último avance |
+| Declaraciones por verificar | Tramos cuya última declaración es «Completado» y no tiene verificación | Pendientes |
+| Declaraciones vigentes | Declaraciones no anuladas de un tramo | Declaraciones activas |
+| Declaración que no se guardó | Lo enviado cuando la línea no permite declarar | Borrador |
 
 ## Topografía · cadenas del servidor
 
