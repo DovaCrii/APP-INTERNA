@@ -30,7 +30,13 @@ from topografia.presentacion import en_linea
 
 from seguimiento import consultas, contrato, curva, historia, presentacion, servicios
 from seguimiento import cronograma as crono
-from seguimiento.models import AvanceElemento, CorteAvance, Cronograma, Incidencia
+from seguimiento.models import (
+    AvanceElemento,
+    CorteAvance,
+    Cronograma,
+    Incidencia,
+    VinculoTareaElemento,
+)
 
 #: filas por página de la lista de incidencias (valor de interfaz, no de ingeniería)
 FILAS_POR_PAGINA = 50
@@ -224,10 +230,11 @@ def responsables(project) -> list[tuple[str, str]]:
 
 
 class Rechazo(Exception):
-    def __init__(self, estado: int, mensaje: str):
+    def __init__(self, estado: int, mensaje: str, campo: str = ""):
         super().__init__(mensaje)
         self.estado = estado
         self.mensaje = mensaje
+        self.campo = campo
 
 
 def _relaciones(inc, user) -> frozenset:
@@ -1031,3 +1038,171 @@ def actividad(request, project, rol):
         }
     )
     return render(request, "seguimiento/actividad.html", contexto)
+
+
+# --- declarar avance (encargo 32) ----------------------------------------------------------------
+
+#: estado declarado de un tramo (0, 1, 2) en el texto visible de la página de declarar
+ESTADOS_DECLARADOS = ("Pendiente", "Declarado, sin evidencia", "Declarado y verificado por revisor")
+
+
+def _tramos_de(dv) -> list[str]:
+    return [t["id"] for t in dv.route_model.get("tramos", [])] if dv else []
+
+
+def _validar_declaracion(post, linea, dv) -> dict:
+    """Primer error en el orden de la ficha E32; devuelve los datos listos para el servicio."""
+    if any("\x00" in v for _, valores in post.lists() for v in valores):
+        raise Rechazo(422, "El texto tiene un carácter no permitido.", "motivo")
+    if dv is None:
+        raise Rechazo(422, _sin_version(linea))
+    tramos = list(dict.fromkeys(post.getlist("tramo")))
+    if not tramos:
+        raise Rechazo(422, "Elija al menos un tramo.", "tramo")
+    vigentes = set(_tramos_de(dv))
+    ajenos = [t for t in tramos if t not in vigentes]
+    if ajenos:
+        raise Rechazo(422, presentacion.tramos_inexistentes(ajenos), "tramo")
+    que = post.get("que", "")
+    if que not in {valor for valor, *_ in presentacion.QUE_DECLARA}:
+        raise Rechazo(422, "Elija qué declara.", "que")
+    fecha = _fecha_param(post.get("fecha", ""))
+    if fecha is None:
+        raise Rechazo(422, "Indique la fecha del hecho.", "fecha")
+    if fecha > servicios.hoy_santiago():
+        raise Rechazo(422, "La fecha del hecho no puede ser futura.", "fecha")
+    motivo = post.get("motivo", "").strip()
+    ultimo = crono.ultimo_corte(linea)
+    if ultimo and fecha <= ultimo.fecha_corte and not motivo:
+        raise Rechazo(
+            422,
+            "Esa fecha es igual o anterior al último corte de avance emitido: escriba el motivo.",
+            "motivo",
+        )
+    return {"tramos": tramos, "completado": que == "completado", "fecha": fecha, "motivo": motivo}
+
+
+def _sin_version(linea) -> str:
+    return f"La línea {linea.codigo} no tiene una versión de diseño vigente: no se puede declarar."
+
+
+def _vigente_de(linea):
+    return DesignVersion.objects.filter(line=linea, estado="VIGENTE").first()
+
+
+def _declarar(request, project, linea) -> dict:
+    """Declara por el servicio (todo o nada). Devuelve los datos declarados o lanza `Rechazo`."""
+    datos = _validar_declaracion(request.POST, linea, _vigente_de(linea))
+    try:
+        crono.declarar_tramos(
+            project, request.user, linea, datos["tramos"], datos["completado"], datos["fecha"],
+            motivo=datos["motivo"],
+        )  # fmt: skip
+    except crono.SinCambio as e:
+        mensaje = presentacion.sin_cambio(
+            e.tramos, datos["completado"], datos["fecha"].strftime("%d-%m-%Y")
+        )
+        raise Rechazo(409, mensaje, "tramo") from None
+    except crono.DatoInvalido:
+        # algo cambió entre la validación y el registro (corte o versión nuevos): se repite la validación
+        _validar_declaracion(request.POST, linea, _vigente_de(linea))
+        raise
+    return datos
+
+
+def _filas_de_tramos(project, linea, dv, hoy, marcados) -> list[dict]:
+    """Tramos vigentes en el orden de las tareas del último cronograma y luego del trazado."""
+    tramos = _tramos_de(dv)
+    tarea_de: dict[str, tuple[int, str]] = {}
+    cron = Cronograma.objects.filter(project=project).order_by("-version").first()
+    if cron:
+        vinculos = (
+            VinculoTareaElemento.objects.filter(tarea__cronograma=cron)
+            .select_related("tarea")
+            .order_by("tarea_id")
+        )
+        for v in vinculos:
+            tarea_de.setdefault(v.jej_id, (v.tarea_id, v.tarea.nombre))
+    estados = crono.estados_declarados(linea, hoy)
+    filas = []
+    sin_tarea = float("inf")
+    for i in sorted(tramos, key=lambda t: tarea_de.get(t, (sin_tarea, ""))[0]):
+        e = estados.get(i)
+        estado = e["estado"] if e else 0
+        filas.append(
+            {
+                "id": i,
+                "tarea": tarea_de[i][1] if i in tarea_de else "Sin tarea",
+                "estado": estado,
+                "estado_texto": ESTADOS_DECLARADOS[estado],
+                "ultima": f"{e['fecha']:%d-%m-%Y} · {nombre_persona(e['persona'])}"
+                if e
+                else "Sin declaraciones",
+                "marcado": i in marcados,
+            }
+        )
+    return filas
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@vista_proyecto("seguimiento.declarar_avance")
+def declarar(request, project, rol):
+    error, estado, campo, invalido = "", 200, "", False
+    lineas = list(Line.objects.filter(project=project).order_by("codigo"))
+    hoy = servicios.hoy_santiago()
+    if request.method == "POST":
+        codigo = request.POST.get("linea", "")
+        linea = next((x for x in lineas if x.codigo == codigo), None)
+        if linea is None:
+            raise Http404
+        try:
+            datos = _declarar(request, project, linea)
+        except Rechazo as r:
+            error, estado, campo = r.mensaje, r.estado, r.campo
+        else:
+            aviso = presentacion.declarado(
+                linea.codigo, datos["tramos"], datos["completado"],
+                datos["fecha"].strftime("%d-%m-%Y"),
+            )  # fmt: skip
+            messages.success(request, aviso)
+            consulta = {"linea": linea.codigo, "ver": "previa", "fecha": hoy.isoformat()}
+            if len(datos["tramos"]) == 1:
+                consulta["elemento"] = datos["tramos"][0]
+            url = reverse("seg:avance", kwargs={"codigo": project.codigo})
+            return redirect(f"{url}?{urlencode(consulta)}")
+        marcados = set(request.POST.getlist("tramo"))
+        valores = {k: request.POST.get(k, "") for k in ("que", "fecha", "motivo")}
+    else:
+        pedida = request.GET.get("linea", "")
+        linea = next((x for x in lineas if x.codigo == pedida), None)
+        invalido = bool(pedida) and linea is None
+        linea = linea or (lineas[0] if lineas else None)
+        marcados = set()
+        valores = {"que": "", "fecha": hoy.isoformat(), "motivo": ""}
+    dv = _vigente_de(linea) if linea else None
+    if request.method != "POST":
+        tramo = request.GET.get("tramo", "")
+        if tramo and tramo in _tramos_de(dv):
+            marcados = {tramo}
+        elif tramo:
+            invalido = True
+    filas = _filas_de_tramos(project, linea, dv, hoy, marcados) if dv else []
+    ultimo = crono.ultimo_corte(linea) if linea else None
+    contexto = contexto_base(project, rol, "avance")
+    contexto.update(
+        {
+            "lineas": lineas,
+            "linea_sel": linea,
+            "dv": dv,
+            "filas": filas,
+            "ultimo": ultimo,
+            "hay_cronograma": Cronograma.objects.filter(project=project).exists(),
+            "sin_version": _sin_version(linea) if linea and not dv else "",
+            "opciones": presentacion.QUE_DECLARA,
+            "v": valores,
+            "error": error,
+            "campo": campo,
+            "invalido": invalido,
+        }
+    )
+    return render(request, "seguimiento/declarar.html", contexto, status=estado)

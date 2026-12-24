@@ -46,6 +46,55 @@ MSJ_SIN_PERMISO = "Su rol no permite esta acción."
 MSJ_COMENTARIO_VACIO = "Escriba el comentario."
 
 
+# --- declarar avance (encargo 32) --------------------------------------------------------------
+
+#: opciones de «Qué declara»: (valor enviado, etiqueta, ayuda)
+QUE_DECLARA = (
+    ("completado", "Completado", "El tramo quedó terminado en la fecha indicada."),
+    ("no_completado", "No completado", "El tramo dejó de estar terminado desde la fecha indicada."),
+)
+#: tramos que se nombran en un error antes de «y {n} más»
+TRAMOS_NOMBRADOS = 5
+#: corte de un texto enviado que no es un tramo vigente
+LARGO_TRAMO_ENVIADO = 64
+
+
+def lista_tramos(tramos: list[str]) -> str:
+    """Hasta 5 identificadores y luego «y {n} más»."""
+    nombrados = ", ".join(tramos[:TRAMOS_NOMBRADOS])
+    resto = len(tramos) - TRAMOS_NOMBRADOS
+    return f"{nombrados} y {resto} más" if resto > 0 else nombrados
+
+
+def tramos_inexistentes(tramos: list[str]) -> str:
+    verbo = "no existe" if len(tramos) == 1 else "no existen"
+    texto = lista_tramos([t[:LARGO_TRAMO_ENVIADO] for t in tramos])
+    return f"{texto}: {verbo} en la versión de diseño vigente. Revise la selección."
+
+
+def sin_cambio(tramos: list[str], completado: bool, fecha: str) -> str:
+    uno = len(tramos) == 1
+    if completado:
+        verbo = "ya figura" if uno else "ya figuran"
+    else:
+        verbo = "no figura" if uno else "no figuran"
+    quitar = "Quítelo" if uno else "Quítelos"
+    return (
+        f"Sin cambio: {lista_tramos(tramos)} {verbo} completado al {fecha}. "
+        f"{quitar} de la selección."
+    )
+
+
+def declarado(linea: str, tramos: list[str], completado: bool, fecha: str) -> str:
+    """Aviso de éxito."""
+    falta = " Falta la verificación de un Revisor." if completado else ""
+    que = "completado" if completado else "no completado"
+    if len(tramos) == 1:
+        return f"{tramos[0]}: declarado {que} al {fecha}.{falta}"
+    que = "completados" if completado else "no completados"
+    return f"{linea}: {len(tramos)} tramos declarados {que} al {fecha}.{falta}"
+
+
 def estado(clave: str) -> dict:
     """Contexto de `core/_estado_linea.html`."""
     nivel, icono, texto = ESTADOS[clave]
