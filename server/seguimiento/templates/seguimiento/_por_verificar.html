@@ -1,0 +1,8 @@
+<section class="seccion seccion--panel" aria-labelledby="h-verificar">
+  <header><h2 id="h-verificar">Declaraciones por verificar</h2></header>
+  <div class="panel-cuerpo">
+    {% if por_verificar %}
+    <ul class="seg-hechos">{% for d in por_verificar %}<li><a class="mono" href="{{ d.url }}">{{ d.tramo }}</a> · <span class="sin-corte">{{ d.fecha }}</span> · {{ d.quien }}</li>{% endfor %}</ul>
+    {% else %}<p class="muted">No hay declaraciones por verificar en {{ linea_sel.codigo }}.</p>{% endif %}
+  </div>
+</section>

@@ -939,6 +939,21 @@ def _entradas_a_declarar(project, rol: str, linea, elemento: str) -> dict:
     return salida
 
 
+def _declaraciones_por_verificar(project, p: dict) -> list[dict]:
+    """Tramos de la línea cuyo último evento está completado y sin verificar (una sola consulta)."""
+    estados = crono.estados_declarados(p["linea"], servicios.hoy_santiago())
+    return [
+        {
+            "tramo": tramo,
+            "fecha": e["fecha"].strftime("%d-%m-%Y"),
+            "quien": nombre_persona(e["persona"]),
+            "url": _url_avance(project, p, elemento=tramo) + "#h-historia",
+        }
+        for tramo, e in sorted(estados.items(), key=lambda x: (x[1]["fecha"], x[0]))
+        if e["estado"] == 1
+    ]
+
+
 def contexto_avance(request, project, rol: str) -> dict:
     p = parametros_avance(request, project)
     elemento = request.GET.get("elemento", "").replace("\x00", "")[:64]
@@ -960,6 +975,8 @@ def contexto_avance(request, project, rol: str) -> dict:
         contexto["declaraciones"] = _por_verificar(project, rol, request.user, p["linea"], elemento)
     contexto.update(_entradas_a_declarar(project, rol, p["linea"], elemento))
     contexto["hoy"] = servicios.hoy_santiago().isoformat()
+    if p["linea"]:
+        contexto["por_verificar"] = _declaraciones_por_verificar(project, p)
     if not res:
         return contexto
     if p["previa"]:
