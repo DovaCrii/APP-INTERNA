@@ -1,7 +1,7 @@
 """Catálogo único de módulos de la gestión (ADR 0040 §4, encargo 28 S1): zona, orden, ruta y acción.
 
 Una entrada es visible si y solo si su ruta resuelve y el rol la permite. **Primero se resuelve la ruta y después
-se consulta la matriz**: `visor.ver` todavía no existe (ADR 0040 §7) y consultarla lanza `AccionDesconocida`.
+se consulta la matriz**: un módulo sin ruta puede nombrar una acción que aún no está en ella.
 Lo que no resuelve no aparece, sin «próximamente».
 """
 
