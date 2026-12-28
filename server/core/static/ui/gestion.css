@@ -1302,6 +1302,10 @@ th .mono {
 }
 .ultimo header {
   flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.ultimo header > a {
+  margin-inline-start: auto;
 }
 .cadena {
   display: grid;
@@ -1429,6 +1433,9 @@ th .mono {
 .plano .plano__id {
   fill: var(--text);
   font-weight: 500;
+  stroke: var(--surface);
+  stroke-width: 3px;
+  paint-order: stroke;
 }
 .plano__cuadricula {
   fill: none;
@@ -1462,6 +1469,17 @@ th .mono {
   padding: var(--esp-3) var(--esp-4);
   border-block-start: 1px solid var(--divisor);
   font-size: var(--fs-12);
+}
+/* dentro del panel los datos del marco se separan por espacio, sin separadores sueltos al saltar de línea */
+.ultimo__marco .linea-marco {
+  column-gap: var(--esp-4);
+}
+.ultimo__marco .linea-marco li {
+  padding-inline: 0;
+  border-inline-end: 0;
+}
+.ultimo__nota + .ultimo__nota {
+  padding-block-start: 0;
 }
 .d015 {
   --d: 0.15s;
@@ -2126,6 +2144,10 @@ form.seg-accion > input[type="hidden"] + * {
   }
   .cadena__etapa .riel {
     margin: 0;
+  }
+  /* sin líneas entre etapas no se explican líneas */
+  .cadena__lineas {
+    display: none;
   }
 }
 

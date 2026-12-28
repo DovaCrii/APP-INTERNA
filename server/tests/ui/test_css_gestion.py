@@ -317,6 +317,10 @@ def test_border_se_reasigna_con_el_divisor_de_gestion():
 def test_sin_reglas_repetidas_ni_sin_efecto():
     css = _css()
     assert len(re.findall(r"^\.ultimo > \.seccion \{", css, re.M)) == 1
-    assert ".ultimo__marco .linea-marco {" not in css
+    # el `flex-wrap` repetido no vuelve; la separación por `gap` de E41b T5 sí tiene efecto
+    assert all(
+        "flex-wrap" not in c
+        for c in re.findall(r"^\.ultimo__marco \.linea-marco \{([^{}]*)\}", css, re.M)
+    )
     cabecera = re.search(r"^thead th \{([^{}]*)\}", css, re.M).group(1)
     assert "min-block-size" not in cabecera
