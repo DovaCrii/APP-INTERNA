@@ -37,11 +37,11 @@ El código de la invitación viaja en la query (`/invitacion/?t=…`). **No se p
 
 | Comando | Resultado |
 |---|---|
-| `pytest -m "not e2e"` | 2579 pasadas, 7 fallan, 25 omitidas, 2 deseleccionadas |
+| `pytest -m "not e2e"` | 2581 pasadas, 7 fallan, 25 omitidas, 2 deseleccionadas |
 | `pytest -m e2e` | 2 pasadas, 7 omitidas |
 | `ruff check`, `ruff format --check`, `lint_schemas`, `makemigrations --check` | verde |
 | Vitest; `tsc --noEmit` | 813 pasadas; verde |
-| E2E de gestión (Playwright, configuración temporal) | 293 pasadas |
+| E2E de gestión (Playwright, configuración temporal) | 294 pasadas |
 
 Las 7 fallas son de `server/tests/docs/test_hook_reviewer.py`. En `e41` (`56246ad`, sin estos cambios) el mismo archivo da 7 fallas y 28 pasadas: son previas y no dependen de esta rama. No se tocó `.claude`.
 
@@ -84,6 +84,20 @@ Notas:
 - El aviso de incidencias en «Quitar acceso» conserva la palabra «Advertencia».
 - Los 44 px se midieron en botones y enlaces con forma de botón del contenido, no en la cabecera ni en enlaces de texto.
 - Al añadir el segundo enlace, el menú de usuario falló la regla de tamaño de objetivo de axe; se corrigió con el alto mínimo por enlace.
+
+### Correcciones del visto bueno de Opus
+- Los roles se ofrecen como Topógrafo, Coordinador, Dirección, Especialista, Modelador y Revisor; «Invitar» y «Agregar con cuenta» parten en Topógrafo.
+- «Segundo factor activo. La clave no se vuelve a mostrar.» aparece una sola vez, en la caja, con `role="status"`.
+- «Quitar acceso» muestra nombre y usuario juntos y luego la frase, que pasa a empezar con «Dejará de ver…» para no repetir el nombre.
+
+Pruebas confirmadas:
+
+| Qué | Dónde |
+|---|---|
+| Aviso visible de «Copiar», éxito y error | `cuentas-diseno.spec.ts` (la de éxito se agregó en esta vuelta) |
+| Menú en sesión normal y limitada | `cuentas-diseno.spec.ts` y `test_revision_seguridad.py::test_el_menu_no_ofrece_lo_que_la_sesion_limitada_no_puede_abrir` |
+| Segundo factor obligatorio con «Cerrar sesión» | La misma prueba de `test_revision_seguridad.py` (la comprobación de la salida se agregó en esta vuelta). No hay E2E: el servidor de prueba no obliga el segundo factor |
+| Orden de los roles | `test_personas.py` y `cuentas-diseno.spec.ts` |
 
 ## Pendiente de decisión del usuario
 Código QR para activar el segundo factor (sección D): no se implementó; requiere una dependencia nueva y un ADR.

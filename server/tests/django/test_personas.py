@@ -159,3 +159,19 @@ def test_anular_y_crear_otro_enlace(c, proyecto, jefe):
     assert c.get(_url("personas_anular", proyecto, nueva.pk)).status_code == 405
     c.post(_url("personas_anular", proyecto, nueva.pk))
     assert not invitaciones.pendientes(proyecto).exists()
+
+
+@pytest.mark.parametrize("pantalla", ["personas_invitar", "personas_agregar"])
+def test_los_roles_se_ofrecen_en_orden_y_parte_en_topografo(c, proyecto, pantalla):
+    html = c.get(_url(pantalla, proyecto)).content.decode()
+    selector = html.split('<select id="rol"')[1].split("</select>")[0]
+    valores = [v.split('"')[0] for v in selector.split('value="')[1:]]
+    assert valores == [
+        "TOPOGRAFO",
+        "COORDINADOR",
+        "DIRECCION",
+        "ESPECIALISTA",
+        "MODELADOR",
+        "REVISOR",
+    ]
+    assert "selected" not in selector  # sin elección previa, el navegador toma el primero

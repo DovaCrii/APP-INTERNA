@@ -60,7 +60,11 @@ for (const ancho of [1280, 360]) {
     await admin.getByRole("link", { name: "Cambiar rol de fx-especialista" }).click();
     await medir("rol");
 
+    await admin.goto(`${PERSONAS}invitar/`);
+    await expect(admin.getByLabel("Rol en este proyecto")).toHaveValue("TOPOGRAFO");
+    await medir("invitar");
     await admin.goto(`${PERSONAS}agregar/`);
+    await expect(admin.getByLabel("Rol en este proyecto")).toHaveValue("TOPOGRAFO");
     await medir("agregar");
     await admin.getByLabel("Usuario").fill("fx-no-existe");
     await admin.getByRole("button", { name: "Agregar" }).click();
@@ -126,4 +130,15 @@ test("si el portapapeles rechaza, el aviso se ve y el enlace queda seleccionado"
   await expect(page.locator("[data-copia-aviso]")).toHaveText("No se pudo copiar. Selecciónelo y cópielo.");
   await expect(page.locator("[data-copia-aviso]")).toBeVisible();
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(enlace);
+});
+
+test("al copiar bien, el aviso «Copiado» se ve", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.resolve() } });
+  });
+  await invitar(page, "fx-copiado");
+  await expect(page.locator("[data-copia-aviso]")).toHaveText(""); // control: antes de copiar no hay aviso
+  await page.getByRole("button", { name: "Copiar enlace" }).click();
+  await expect(page.locator("[data-copia-aviso]")).toHaveText("Copiado");
+  await expect(page.locator("[data-copia-aviso]")).toBeVisible();
 });

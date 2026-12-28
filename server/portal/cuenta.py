@@ -27,7 +27,6 @@ MSJ_CODIGO = "Código incorrecto."
 MSJ_CODIGOS = "Demasiados códigos incorrectos. Espere {n} {unidad}."
 MSJ_ACTUAL = "La contraseña actual no es correcta."
 MSJ_CAMBIADA = "Contraseña cambiada. Se cerraron sus otras sesiones."
-MSJ_FACTOR = "Segundo factor activo"
 MSJ_ACTUALES = "Demasiados intentos con la contraseña actual. Espere {n} {unidad}."
 
 
@@ -199,7 +198,6 @@ def segundo_factor(request):
             totp.marcar_sesion(request, user)
             if obligado:
                 return redirect(destino or "portal:inicio")
-            messages.success(request, MSJ_FACTOR)
             return redirect("portal:segundo_factor")
         estado = 429 if resultado == totp.BLOQUEADO else 200
         error = _mensaje_fallo(user, resultado)

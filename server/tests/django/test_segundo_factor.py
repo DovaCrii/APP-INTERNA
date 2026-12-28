@@ -199,7 +199,7 @@ def test_interno_sin_factor_va_obligado_a_activarlo(client, db):
     assert r["Location"] == "/cuenta/contrasena/"
     assert client.get(reverse(INICIO)).status_code == 200
     html = client.get(pantalla).content.decode()
-    assert "ya está activo" in html and factor.secreto not in html
+    assert "La clave no se vuelve a mostrar." in html and factor.secreto not in html
     assert totp.en_grupos(factor.secreto) not in html
 
 

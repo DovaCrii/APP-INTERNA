@@ -25,7 +25,15 @@ from accounts.models import Invitacion, Membership, User
 PERMISO = "administracion.membresias"
 
 #: ADMIN se otorga solo por comando y el Mandante no se invita en esta versión.
-ROLES_OFRECIDOS = tuple(r for r in roles.ROLES if r not in (roles.ADMIN, roles.CLIENTE_OBSERVADOR))
+#: en el orden del selector (el primero queda elegido), según la maqueta aprobada
+ROLES_OFRECIDOS = (
+    "TOPOGRAFO",
+    "COORDINADOR",
+    "DIRECCION",
+    "ESPECIALISTA",
+    "MODELADOR",
+    "REVISOR",
+)
 
 _USUARIO = re.compile(r"[A-Za-z0-9.-]+")
 

@@ -275,10 +275,11 @@ def test_el_menu_no_ofrece_lo_que_la_sesion_limitada_no_puede_abrir(settings):
     html = _cliente(cuenta("fx-lim")).get(reverse("portal:segundo_factor")).content.decode()
     assert ">Segundo factor</a>" not in html and ">Cambiar contraseña</a>" not in html
     assert "Cancelar" not in html
+    assert 'class="cuenta__salir"' in html  # obligado: la salida va en la propia pantalla
     settings.SEGUNDO_FACTOR_OBLIGATORIO = False
     html = _cliente(cuenta("fx-libre")).get(reverse("portal:segundo_factor")).content.decode()
     assert ">Segundo factor</a>" in html and ">Cambiar contraseña</a>" in html  # control
-    assert "Cancelar" in html
+    assert "Cancelar" in html and 'class="cuenta__salir"' not in html
 
 
 def test_activar_voluntario_vuelve_a_la_pantalla_y_bloqueado_da_429(settings):
@@ -288,7 +289,10 @@ def test_activar_voluntario_vuelve_a_la_pantalla_y_bloqueado_da_429(settings):
     c.get(url)
     factor = SegundoFactor.objects.get(user=u)
     r = c.post(url, {"codigo": codigo_vigente(factor)}, follow=True)
-    assert r.redirect_chain == [(url, 302)] and "Segundo factor activo" in r.content.decode()
+    html = r.content.decode()
+    assert r.redirect_chain == [(url, 302)]
+    assert html.count("Segundo factor activo") == 1
+    assert '<p role="status">Segundo factor activo. La clave no se vuelve a mostrar.</p>' in html
     otro = _cliente(cuenta("fx-blo"))
     otro.get(url)
     for _ in range(settings.LOGIN_MAX_FALLOS - 1):
