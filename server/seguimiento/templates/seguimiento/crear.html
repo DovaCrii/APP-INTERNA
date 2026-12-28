@@ -7,39 +7,47 @@
   <form class="panel-cuerpo" method="post" data-una-vez>
     {% csrf_token %}
     {% if error and not campo %}{% include "seguimiento/_error_crear.html" %}{% endif %}
-    {% if campo == "linea" %}{% include "seguimiento/_error_crear.html" %}{% endif %}
+    {% if campo == "linea" %}<div class="seg-campo-error">{% include "seguimiento/_error_crear.html" %}{% endif %}
     <label class="seg-campo">Línea
       <select name="linea"{% if campo == "linea" %} aria-invalid="true" aria-describedby="error-crear" autofocus{% endif %}>{% for c in lineas %}<option value="{{ c }}"{% if v.linea == c %} selected{% endif %}>{{ c }}</option>{% endfor %}</select>
     </label>
-    {% if campo == "jej_id" %}{% include "seguimiento/_error_crear.html" %}{% endif %}
+    {% if campo == "linea" %}</div>{% endif %}
+    {% if campo == "jej_id" %}<div class="seg-campo-error">{% include "seguimiento/_error_crear.html" %}{% endif %}
     <label class="seg-campo">Elemento
       <input type="text" name="jej_id" value="{{ v.jej_id }}" maxlength="64" list="elementos" autocomplete="off"{% if campo == "jej_id" %} aria-invalid="true" aria-describedby="error-crear" autofocus{% endif %}>
     </label>
+    {% if campo == "jej_id" %}</div>{% endif %}
     <datalist id="elementos">{% for e in elementos %}<option value="{{ e }}"></option>{% endfor %}</datalist>
-    {% if campo == "tipo" %}{% include "seguimiento/_error_crear.html" %}{% endif %}
+    {% if campo == "tipo" %}<div class="seg-campo-error">{% include "seguimiento/_error_crear.html" %}{% endif %}
     <label class="seg-campo">Tipo
       <select name="tipo"{% if campo == "tipo" %} aria-invalid="true" aria-describedby="error-crear" autofocus{% endif %}><option value="">Elija el tipo</option>{% for c, t in tipos %}<option value="{{ c }}"{% if v.tipo == c %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
     </label>
-    {% if campo == "prioridad" %}{% include "seguimiento/_error_crear.html" %}{% endif %}
+    {% if campo == "tipo" %}</div>{% endif %}
+    {% if campo == "prioridad" %}<div class="seg-campo-error">{% include "seguimiento/_error_crear.html" %}{% endif %}
     <label class="seg-campo">Prioridad
       <select name="prioridad"{% if campo == "prioridad" %} aria-invalid="true" aria-describedby="error-crear" autofocus{% endif %}><option value="">Elija la prioridad</option>{% for c, t in prioridades %}<option value="{{ c }}"{% if v.prioridad == c %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
     </label>
-    {% if campo == "titulo" %}{% include "seguimiento/_error_crear.html" %}{% endif %}
+    {% if campo == "prioridad" %}</div>{% endif %}
+    {% if campo == "titulo" %}<div class="seg-campo-error seg-ancha">{% include "seguimiento/_error_crear.html" %}{% endif %}
     <label class="seg-campo seg-ancha">Título
       <input type="text" name="titulo" value="{{ v.titulo }}" maxlength="200"{% if campo == "titulo" %} aria-invalid="true" aria-describedby="error-crear" autofocus{% endif %}>
     </label>
-    {% if campo == "descripcion" %}{% include "seguimiento/_error_crear.html" %}{% endif %}
+    {% if campo == "titulo" %}</div>{% endif %}
+    {% if campo == "descripcion" %}<div class="seg-campo-error seg-ancha">{% include "seguimiento/_error_crear.html" %}{% endif %}
     <label class="seg-campo seg-ancha">Descripción (opcional)
       <textarea name="descripcion"{% if campo == "descripcion" %} aria-invalid="true" aria-describedby="error-crear" autofocus{% endif %}>{{ v.descripcion }}</textarea>
     </label>
-    {% if campo == "responsable" %}{% include "seguimiento/_error_crear.html" %}{% endif %}
+    {% if campo == "descripcion" %}</div>{% endif %}
+    {% if campo == "responsable" %}<div class="seg-campo-error">{% include "seguimiento/_error_crear.html" %}{% endif %}
     <label class="seg-campo">Responsable
       <select name="responsable"{% if campo == "responsable" %} aria-invalid="true" aria-describedby="error-crear" autofocus{% endif %}><option value="">Elija el responsable</option>{% for c, t in responsables %}<option value="{{ c }}"{% if v.responsable == c %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
     </label>
-    {% if campo == "vence" %}{% include "seguimiento/_error_crear.html" %}{% endif %}
+    {% if campo == "responsable" %}</div>{% endif %}
+    {% if campo == "vence" %}<div class="seg-campo-error">{% include "seguimiento/_error_crear.html" %}{% endif %}
     <label class="seg-campo">Vencimiento (opcional)
       <input type="date" name="vence" value="{{ v.vence }}"{% if campo == "vence" %} aria-invalid="true" aria-describedby="error-crear" autofocus{% endif %}>
     </label>
+    {% if campo == "vence" %}</div>{% endif %}
     <button type="submit" class="boton--primario">Crear incidencia</button>
   </form>
 </section>

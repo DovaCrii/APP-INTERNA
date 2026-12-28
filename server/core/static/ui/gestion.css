@@ -1639,9 +1639,10 @@ tbody tr.sel > .col-id {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--esp-3) var(--esp-4);
   }
+  /* la fila se alinea por abajo: un error sobre un campo no desplaza el control vecino */
   .seg-formulario > form > * {
     margin-block-start: 0;
-    align-self: start;
+    align-self: end;
   }
   .seg-formulario > form > .aviso,
   .seg-formulario > form > .seg-ancha,
@@ -1651,6 +1652,11 @@ tbody tr.sel > .col-id {
   .seg-formulario > form > button {
     justify-self: start;
   }
+}
+.seg-campo-error {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
 }
 .seg-campo input,
 .seg-campo select {

@@ -589,3 +589,27 @@ test("E41b T6: «Quitar filtros» centrado con los campos y el motivo de un bot�
   expect(parrafos.length).toBeGreaterThan(0);
   expect(parrafos.every(Boolean)).toBe(true);
 });
+
+// --- E41c C5: con error en un campo, la grilla de «Nueva incidencia» no se descuadra -----------------------------
+for (const campo of ["linea", "jej_id", "tipo", "prioridad"] as const) {
+  test(`E41c C5 nueva incidencia a 1440 con error en ${campo}: cada par comparte fila y el error va antes`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await abrir(page, "fx-coordinador", `${SEG}/incidencias/nueva/`);
+    await page.getByLabel("Elemento").fill(campo === "jej_id" ? "NO-EXISTE" : "FX-L1-S04");
+    if (campo !== "tipo") await page.getByLabel("Tipo").selectOption("DEFECTO");
+    if (campo !== "prioridad") await page.getByLabel("Prioridad").selectOption("ALTA");
+    await page.getByLabel("Título").fill("Incidencia FIXTURE");
+    await page.getByLabel("Responsable").selectOption({ label: "fx-modelador" });
+    if (campo === "linea") await page.locator("select[name=linea]").evaluate((s: HTMLSelectElement) => (s.selectedOptions[0].value = "NO"));
+    await page.getByRole("button", { name: "Crear incidencia" }).click();
+    await expect(page.locator(`[name=${campo}]`)).toHaveAttribute("aria-invalid", "true");
+    const abajo = async (n: string) => {
+      const c = (await page.locator(`[name=${n}]`).boundingBox())!;
+      return c.y + c.height;
+    };
+    expect(Math.abs((await abajo("linea")) - (await abajo("jej_id")))).toBeLessThanOrEqual(1);
+    expect(Math.abs((await abajo("tipo")) - (await abajo("prioridad")))).toBeLessThanOrEqual(1);
+    const antes = await page.evaluate((n) => !!(document.getElementById("error-crear")!.compareDocumentPosition(document.querySelector(`[name=${n}]`)!) & Node.DOCUMENT_POSITION_FOLLOWING), campo);
+    expect(antes).toBe(true);
+  });
+}
