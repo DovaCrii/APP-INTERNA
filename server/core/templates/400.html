@@ -1,0 +1,25 @@
+{% load static gestion %}<!doctype html>
+{# autónoma (sin base.html, usuario ni consultas): se dibuja cuando algo ya falló #}
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Solicitud no válida · Levantamiento Digital</title>
+  <link rel="stylesheet" href="{% static 'ui/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'ui/gestion.css' %}">
+</head>
+<body>
+  <header class="cabecera">
+    <span class="marca"><img class="logo" src="{% static 'ui/marca/LD_icono_oscuro.svg' %}" alt="" width="28" height="28">Levantamiento Digital</span>
+  </header>
+  <div class="app-cuerpo">
+    <main id="contenido" tabindex="-1">
+      <div class="pagina">
+        <h1 class="solo-lectores">Solicitud no válida</h1>
+        {% include "core/_error.html" with titulo="La solicitud no es válida." detalle="" %}
+        {% url "portal:inicio" as inicio %}{% if inicio %}<p><a href="{{ inicio }}">Ir a Inicio</a></p>{% endif %}
+      </div>
+    </main>
+  </div>
+</body>
+</html>
