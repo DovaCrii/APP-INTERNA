@@ -11,10 +11,11 @@ import re
 
 from accounts import acceso, bloqueo, roles
 from accounts.models import Membership, User
-from core import audit
+from core import audit, seguridad
 from core.entradas import rechazar_nulos
 from django.contrib.auth import authenticate, login, logout
 from django.core.exceptions import ValidationError
+from django.db.models import OuterRef, Subquery
 from django.http import FileResponse, JsonResponse
 from django.middleware.csrf import CsrfViewMiddleware, get_token
 from ninja import File, Form, NinjaAPI, Schema, Status, UploadedFile
@@ -47,11 +48,13 @@ def _json(request, status: int, detalle: str, **extra):
 
 @api.exception_handler(acceso.SinPermiso)
 def _sin_permiso(request, exc):
+    seguridad.registrar(seguridad.ACCESO_DENEGADO, request, estado=403)
     return _json(request, 403, "Sin permiso para esta acción.")
 
 
 @api.exception_handler(acceso.NoMiembro)
 def _no_miembro(request, exc):
+    seguridad.registrar(seguridad.ACCESO_DENEGADO, request, estado=404)
     return _json(request, 404, "No encontrada.")
 
 
@@ -106,7 +109,8 @@ def iniciar_sesion(request, datos: LoginIn):
         return _json(request, 415, "El inicio de sesión exige Content-Type: application/json.")
     if not _verificar_csrf(request):
         return _json(request, 403, "Falta o es inválido el token CSRF.")
-    if bloqueo.esta_bloqueado(datos.username):
+    if bloqueo.esta_bloqueado(datos.username):  # corta antes de `authenticate`: sin señal
+        seguridad.registrar(seguridad.INGRESO_BLOQUEADO, request, estado=429)
         return _json(request, 429, "Cuenta bloqueada temporalmente por intentos fallidos.")
     usuario = authenticate(request, username=datos.username, password=datos.password)
     if usuario is None:
@@ -127,13 +131,8 @@ class EntregableIn(Schema):
     titulo: str
 
 
-def _entregable_out(e: Entregable) -> dict:
-    v = e.revision_vigente
-    return {
-        "codigo": e.codigo,
-        "titulo": e.titulo,
-        "revision_vigente": v.correlativo if v else None,
-    }
+def _entregable_out(e: Entregable, vigente: str | None) -> dict:
+    return {"codigo": e.codigo, "titulo": e.titulo, "revision_vigente": vigente}
 
 
 def _revision_out(r: Revision) -> dict:
@@ -151,28 +150,34 @@ def _revision_out(r: Revision) -> dict:
 def listar_entregables(request, codigo: str):
     p = acceso.proyecto_de_miembro(request.user, codigo)
     acceso.exigir(request.user, p, "registro.ver")
-    return [_entregable_out(e) for e in Entregable.objects.filter(project=p)]
+    # correlativo vigente por subconsulta, con el orden de `Entregable.revision_vigente`
+    ultima = Revision.objects.filter(entregable=OuterRef("pk")).order_by("-id")
+    filas = Entregable.objects.filter(project=p).annotate(
+        vigente=Subquery(ultima.values("correlativo")[:1])
+    )
+    return [_entregable_out(e, e.vigente) for e in filas]
 
 
 @api.post("/proyectos/{codigo}/entregables", response={201: dict})
 def crear_entregable(request, codigo: str, datos: EntregableIn):
     p = acceso.proyecto_de_miembro(request.user, codigo)
     e = servicios.crear_entregable(p, request.user, datos.codigo, datos.titulo)
-    return Status(201, _entregable_out(e))
+    return Status(201, _entregable_out(e, None))  # recién creado: sin revisiones
 
 
-def _entregable(user, codigo: str, ecodigo: str) -> Entregable:
+def _entregable(user, codigo: str, ecodigo: str, accion: str) -> Entregable:
+    """Membresía, permiso y búsqueda, en ese orden: sin permiso no se sabe si el entregable existe."""
     p = acceso.proyecto_de_miembro(user, codigo)
+    acceso.exigir(user, p, accion)
     e = Entregable.objects.filter(project=p, codigo=ecodigo).first()
     if e is None:
-        raise acceso.SinPermiso("entregable desconocido")
+        raise acceso.NoMiembro(ecodigo)
     return e
 
 
 @api.get("/proyectos/{codigo}/entregables/{ecodigo}/revisiones")
 def listar_revisiones(request, codigo: str, ecodigo: str):
-    e = _entregable(request.user, codigo, ecodigo)
-    acceso.exigir(request.user, e.project, "registro.ver")
+    e = _entregable(request.user, codigo, ecodigo, "registro.ver")
     return [_revision_out(r) for r in e.revisiones.select_related("fuente")]
 
 
@@ -184,15 +189,14 @@ def subir_revision(
     correlativo: Form[str],
     archivo: File[UploadedFile],
 ):
-    e = _entregable(request.user, codigo, ecodigo)
+    e = _entregable(request.user, codigo, ecodigo, "registro.subir_revision")
     r = servicios.subir_revision(e, request.user, correlativo, archivo)
     return Status(201, _revision_out(r))
 
 
 @api.get("/proyectos/{codigo}/entregables/{ecodigo}/revisiones/{correlativo}/archivo")
 def descargar(request, codigo: str, ecodigo: str, correlativo: str):
-    e = _entregable(request.user, codigo, ecodigo)
-    acceso.exigir(request.user, e.project, "registro.descargar")
+    e = _entregable(request.user, codigo, ecodigo, "registro.descargar")
     r = (
         Revision.objects.select_related("fuente")
         .filter(entregable=e, correlativo=correlativo)

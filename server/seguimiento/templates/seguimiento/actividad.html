@@ -30,7 +30,7 @@
       </li>
       {% endfor %}
     </ul>
-    {% empty %}<p class="muted">Sin registros para estos filtros.</p>{% endfor %}
+    {% empty %}<p class="muted">{% if filtros %}Sin registros para estos filtros.{% else %}Aún no hay actividad en este proyecto.{% endif %}</p>{% endfor %}
   </div>
   {% if paginas > 1 %}
   <nav class="paginacion panel-cuerpo" aria-label="Páginas de la actividad">

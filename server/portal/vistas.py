@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 
 from accounts import bloqueo, roles
 from core import modulos
+from core.entradas import tiene_caracter_no_permitido
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
@@ -34,6 +35,8 @@ MSJ_CERRADA = "Sesión cerrada."
 
 def destino_valido(request, destino: str) -> str | None:
     """`next` del mismo host, que empieza con «/» y no es la portada ni las rutas de entrada y salida."""
+    if tiene_caracter_no_permitido(destino):
+        return None
     if not destino.startswith("/") or not url_has_allowed_host_and_scheme(
         destino, allowed_hosts={request.get_host()}, require_https=request.is_secure()
     ):

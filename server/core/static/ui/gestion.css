@@ -58,6 +58,7 @@
   --surface-3: var(--gestion-surface-3);
   --hover-bg: var(--gestion-hover-bg);
   --divisor: var(--gestion-divisor);
+  --border: var(--gestion-divisor);
   --border-panel: var(--gestion-border-panel);
   --text-muted: var(--gestion-text-muted);
 }
@@ -151,6 +152,15 @@ a:hover {
   font-weight: 400;
   overflow-wrap: anywhere;
 }
+/* un código dentro de un título crece con él */
+h1 .mono {
+  font-size: var(--fs-20);
+  font-weight: 500;
+}
+h2 .mono {
+  font-size: var(--fs-14);
+  font-weight: 500;
+}
 .sin-corte {
   white-space: nowrap;
   overflow-wrap: normal;
@@ -190,6 +200,10 @@ a:hover {
 main:focus {
   outline: none;
   box-shadow: none;
+}
+/* sobre el botón principal el anillo se separa: entre ambos se ve el halo */
+.boton--primario:focus-visible {
+  outline-offset: 2px;
 }
 
 /* ---- saltar al contenido ---- */
@@ -301,6 +315,15 @@ main {
   color: var(--on-header);
   font-weight: 500;
 }
+/* en angosto, con cuatro niveles o más, «Inicio» se omite: ya está en el menú */
+@media (max-width: 40rem) {
+  .migas li:first-child:nth-last-child(n + 4) {
+    display: none;
+  }
+  .migas li:first-child:nth-last-child(n + 4) + li::before {
+    content: none;
+  }
+}
 
 .encabezado {
   display: flex;
@@ -373,8 +396,21 @@ button:active {
   color: var(--on-primary);
   border-color: var(--primary);
 }
-.boton--primario:hover {
+/* hover: se subraya el texto; el fondo no cambia (encargo 41 T7) */
+.boton--primario:not(:disabled, [aria-disabled="true"]):hover {
   background: var(--primary);
+  text-decoration: underline;
+}
+/* pulsado: sin esto gana `button:active` y el texto --on-primary queda sobre --pulsado-bg */
+.boton--primario:not(:disabled, [aria-disabled="true"]):active {
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: inset 0 0 0 2px var(--on-primary);
+}
+.boton--primario:not(:disabled, [aria-disabled="true"]):focus-visible:active {
+  box-shadow:
+    inset 0 0 0 2px var(--on-primary),
+    0 0 0 4px var(--focus-halo);
 }
 .boton--compacto {
   min-block-size: var(--objetivo-min);
@@ -641,10 +677,17 @@ button:disabled:hover {
     padding: var(--esp-2) 0;
     font-size: var(--fs-12);
     line-height: 1rem;
+    letter-spacing: -0.025em;
     text-align: center;
   }
   :root[data-menu="plegado"] .barra-lateral:has(.barra-lateral__secciones) button.barra-lateral__cerrar {
     display: none;
+  }
+  /* la marca de sección queda junto al ícono: no toca el rótulo */
+  :root[data-menu="plegado"] .barra-lateral:has(.barra-lateral__secciones) [aria-current="page"]::before,
+  :root[data-menu="plegado"] .barra-lateral:has(.barra-lateral__secciones) .ramo::before {
+    inset-block: var(--esp-2) auto;
+    block-size: 1.25rem;
   }
 }
 /* bajo 60rem la misma barra va dentro de un panel modal */
@@ -992,8 +1035,15 @@ button:disabled:hover {
   flex-wrap: nowrap;
   white-space: nowrap;
 }
-.cifras + .tabla-region {
+.cifras + .aviso-tabla + .tabla-region {
   margin-block-start: var(--esp-5);
+}
+/* con el aviso oculto, la tabla sigue pegada al encabezado de su sección */
+@media (min-width: 40.01rem) {
+  .seccion > header + .aviso-tabla + .tabla-region {
+    margin-block-start: 0;
+    border-block-start: 0;
+  }
 }
 table {
   inline-size: 100%;
@@ -1019,7 +1069,6 @@ thead th {
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
-  min-block-size: var(--h-cabecera-tabla);
   background: var(--surface-3);
   font-weight: 600;
   white-space: nowrap;
@@ -1028,6 +1077,11 @@ thead th {
 th.num,
 td.num {
   text-align: right;
+}
+/* el encabezado numérico usa la misma letra que los demás; las celdas siguen en mono */
+thead th.num {
+  font-family: var(--font-ui);
+  font-size: var(--fs-13);
 }
 tbody tr:nth-child(even) {
   background: var(--zebra);
@@ -1062,6 +1116,7 @@ th .mono {
   outline-offset: -2px;
 }
 .aviso-tabla {
+  display: none;
   font-size: var(--fs-12);
   color: var(--text-muted);
 }
@@ -1081,6 +1136,21 @@ th .mono {
 }
 .filtros select {
   min-inline-size: var(--w-celda);
+}
+.filtros > a {
+  display: inline-flex;
+  align-items: center;
+  block-size: var(--control-h);
+}
+select {
+  padding-inline: var(--esp-3);
+}
+/* botón deshabilitado con motivo: el motivo queda completo al lado o completo debajo */
+p:has(> button:disabled) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-3);
 }
 .conteo {
   font-size: var(--fs-13);
@@ -1106,6 +1176,15 @@ th .mono {
 .error-pagina {
   border-color: var(--border-panel);
   box-shadow: var(--elev-panel);
+}
+/* un mensaje, un recuadro: el borde es el del error y el estado de dentro no dibuja otra caja */
+.error-pagina {
+  border-color: var(--error-fg);
+}
+.error-pagina .estado {
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 .aviso {
   border-color: var(--aviso-fg);
@@ -1226,6 +1305,10 @@ th .mono {
   font-weight: 400;
   white-space: nowrap;
 }
+/* la línea base la pone el texto y no el ícono; el ícono sigue centrado */
+.estado--linea > .texto {
+  align-self: baseline;
+}
 .estado--linea.estado--error .ico {
   color: var(--error-fg);
 }
@@ -1247,12 +1330,10 @@ th .mono {
   gap: var(--esp-5);
   align-items: start;
 }
+/* panel, como `.pan` de la maqueta D2; sin sombra: `--elev-panel` está reservada a cuatro paneles (E28) */
 .ultimo > .seccion {
   margin: 0;
   min-inline-size: 0;
-}
-/* panel, como `.pan` de la maqueta D2; sin sombra: `--elev-panel` está reservada a cuatro paneles (E28) */
-.ultimo > .seccion {
   background: var(--surface);
   border: 1px solid var(--border-strong);
 }
@@ -1264,6 +1345,10 @@ th .mono {
 }
 .ultimo header {
   flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.ultimo header > a {
+  margin-inline-start: auto;
 }
 .cadena {
   display: grid;
@@ -1391,6 +1476,9 @@ th .mono {
 .plano .plano__id {
   fill: var(--text);
   font-weight: 500;
+  stroke: var(--surface);
+  stroke-width: 3px;
+  paint-order: stroke;
 }
 .plano__cuadricula {
   fill: none;
@@ -1425,8 +1513,16 @@ th .mono {
   border-block-start: 1px solid var(--divisor);
   font-size: var(--fs-12);
 }
+/* dentro del panel los datos del marco se separan por espacio, sin separadores sueltos al saltar de línea */
 .ultimo__marco .linea-marco {
-  flex-wrap: wrap;
+  column-gap: var(--esp-4);
+}
+.ultimo__marco .linea-marco li {
+  padding-inline: 0;
+  border-inline-end: 0;
+}
+.ultimo__nota + .ultimo__nota {
+  padding-block-start: 0;
 }
 .d015 {
   --d: 0.15s;
@@ -1561,9 +1657,10 @@ tbody tr.sel > .col-id {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--esp-3) var(--esp-4);
   }
+  /* la fila se alinea por abajo: un error sobre un campo no desplaza el control vecino */
   .seg-formulario > form > * {
     margin-block-start: 0;
-    align-self: start;
+    align-self: end;
   }
   .seg-formulario > form > .aviso,
   .seg-formulario > form > .seg-ancha,
@@ -1573,6 +1670,11 @@ tbody tr.sel > .col-id {
   .seg-formulario > form > button {
     justify-self: start;
   }
+}
+.seg-campo-error {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
 }
 .seg-campo input,
 .seg-campo select {
@@ -1584,6 +1686,7 @@ tbody tr.sel > .col-id {
   margin-block-start: var(--esp-4);
   padding: var(--esp-2) var(--esp-3);
   background: var(--surface-2);
+  margin-block-end: var(--esp-3);
 }
 .seg-evento {
   display: grid;
@@ -1672,6 +1775,10 @@ tbody tr.sel > .col-id {
   margin: 0;
   padding: 0;
 }
+/* más separación entre ítems que dentro de cada uno: cada muestra queda junto a su texto */
+.seg-leyenda {
+  column-gap: var(--esp-6);
+}
 .seg-leyenda li {
   display: flex;
   align-items: center;
@@ -1725,6 +1832,7 @@ tbody tr.sel > .col-id {
   display: block;
   inline-size: 100%;
   min-inline-size: 28rem;
+  max-inline-size: 40rem;
 }
 .seg-curva text {
   font-family: var(--font-mono);
@@ -1840,6 +1948,28 @@ tbody tr.sel > .col-id {
   max-block-size: 24rem;
   overflow-y: auto;
 }
+/* bandeja: las columnas coinciden entre tramos; el título ocupa el resto */
+@media (min-width: 73rem) {
+  .seg-tabla--fija {
+    table-layout: fixed;
+    inline-size: 100%;
+  }
+  .seg-tabla--fija th.col-id {
+    inline-size: 7.5rem;
+  }
+  .seg-tabla--fija th.col-prio {
+    inline-size: 5.5rem;
+  }
+  .seg-tabla--fija th.col-estado {
+    inline-size: 12rem;
+  }
+  .seg-tabla--fija th.col-resp {
+    inline-size: 9.5rem;
+  }
+  .seg-tabla--fija th.col-vence {
+    inline-size: 12rem;
+  }
+}
 @media (min-width: 73rem) {
   .seg-tabla--detalle .col-prio,
   .seg-tabla--detalle .col-resp {
@@ -1859,7 +1989,8 @@ tbody tr.sel > .col-id {
   .seg-tabla .col-peso,
   .seg-tabla .col-programado,
   .seg-tabla .col-verificado,
-  .seg-tabla .col-tipo {
+  .seg-tabla .col-tipo,
+  .seg-tabla .col-ancha {
     display: none;
   }
   .seg-tabla th,
@@ -1875,6 +2006,52 @@ tbody tr.sel > .col-id {
     align-items: flex-start;
     gap: var(--esp-1);
     margin-block-start: var(--esp-2);
+  }
+  /* incidencias: los datos fluyen en filas con salto para acortar la lista */
+  .seg-tabla--incidencias .seg-angosta {
+    flex-direction: row;
+    flex-wrap: wrap;
+    column-gap: var(--esp-3);
+  }
+  .seg-angosta .estado--linea {
+    white-space: normal;
+  }
+  .col-nombre {
+    overflow-wrap: anywhere;
+  }
+  .aviso-tabla {
+    display: block;
+  }
+  /* bajo las tarjetas el aviso ocupa la separación de 16 px antes de la tabla, sin sumarse a ella */
+  .cifras + .aviso-tabla {
+    margin-block-start: 0;
+    line-height: 1rem;
+  }
+  .cifras + .aviso-tabla + .tabla-region {
+    margin-block-start: 0;
+  }
+}
+@media (min-width: 40.01rem) and (max-width: 59.99rem) {
+  .seg-tabla--incidencias th,
+  .seg-tabla--incidencias td {
+    padding-inline: var(--esp-2);
+  }
+  .seg-tabla--incidencias .col-titulo {
+    min-inline-size: 9rem;
+  }
+}
+/* tareas en el ancho intermedio: caben todas las columnas; las fechas pueden partirse */
+@media (min-width: 40.01rem) and (max-width: 59.99rem) {
+  .seg-tabla--tareas th,
+  .seg-tabla--tareas td {
+    padding-inline: var(--esp-2);
+  }
+  .seg-tabla--tareas .seg-barra {
+    inline-size: 8rem;
+  }
+  .seg-tabla--tareas .col-programa .muted {
+    display: block;
+    max-inline-size: 8rem;
   }
 }
 .seg-curva.seg-curva--angosta {
@@ -1950,19 +2127,24 @@ form.seg-accion > * + * {
 .seg-franja {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--esp-3);
+  inline-size: fit-content;
+  max-inline-size: 100%;
   list-style: none;
-  margin: 0 0 var(--esp-5);
+  margin: var(--esp-3) 0 var(--esp-5);
   padding: 0;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
 }
 .seg-franja li {
   display: flex;
   align-items: center;
   gap: var(--esp-3);
   padding: var(--esp-2) var(--esp-3);
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
+  border-inline-end: 1px solid var(--divisor);
   font-size: var(--fs-13);
+}
+.seg-franja li:last-child {
+  border-inline-end: 0;
 }
 .seg-alta {
   font-weight: 600;
@@ -1983,6 +2165,16 @@ form.seg-accion > * + * {
 }
 .aviso.seg-aviso--error {
   border-color: var(--error-fg);
+}
+/* el ícono lleva el color del borde */
+.seg-aviso > .ico {
+  color: var(--aviso-fg);
+}
+.seg-aviso--ok > .ico {
+  color: var(--ok-fg);
+}
+.seg-aviso--error > .ico {
+  color: var(--error-fg);
 }
 .seccion--panel > header .conteo {
   display: inline-flex;
@@ -2055,10 +2247,15 @@ form.seg-accion > input[type="hidden"] + * {
   .cadena__etapa .riel {
     margin: 0;
   }
+  /* sin líneas entre etapas no se explican líneas */
+  .cadena__lineas {
+    display: none;
+  }
 }
 
 /* ---- resumen del proyecto (encargo 31, T7) ---- */
 .modo-lectura {
+  inline-size: fit-content;
   font-size: var(--fs-13);
   font-weight: 600;
   padding: var(--esp-3) var(--esp-4);

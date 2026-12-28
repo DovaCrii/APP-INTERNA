@@ -4,7 +4,8 @@
 {% block migas %}
 <nav class="migas" aria-label="Migas de pan">
   <ol>
-    <li>{{ project.codigo }}</li>
+    <li><a href="{% url 'portal:inicio' %}">Inicio</a></li>
+    <li><a href="{% url 'portal:resumen' project.codigo %}">{{ project.codigo }}</a></li>
     <li>Topografía</li>
     <li aria-current="page">{{ lev }}</li>
   </ol>

@@ -1,6 +1,7 @@
 """Endurecimiento de servicios (revisión Opus del encargo 1)."""
 
 import copy
+import datetime as dt
 
 import pytest
 from accounts.models import Membership, User
@@ -8,6 +9,10 @@ from core.models import AuditEvent
 from design import services as svc
 from design.models import ChangeSet, ChangeSetCongelado, DesignVersion, Line, VersionInmutable
 from projects.models import ProjectParameters
+from seguimiento import cronograma as cr
+from seguimiento import presentacion
+from seguimiento import servicios as seg
+from seguimiento.models import AvanceElemento, Incidencia
 
 from tests.kernel import helpers as h
 
@@ -203,3 +208,158 @@ def test_el_job_de_qa_se_encola_solo_al_confirmar(linea, autor, django_capture_o
     assert ChangeSet.objects.get(pk=cs.pk).qa_informe is None  # aún no corrió
     callbacks[0]()
     assert ChangeSet.objects.get(pk=cs.pk).qa_informe is not None
+
+
+# ---- topes de texto internos (E41 T5, hallazgo A-06; D2: se reutiliza LARGO_COMENTARIO) -----------------
+
+MAXIMO = presentacion.LARGO_COMENTARIO
+JUSTO = "x" * MAXIMO
+PASADO = "x" * (MAXIMO + 1)
+_EN_FECHA = dt.date(2026, 12, 1)  # FIXTURE
+
+
+def _incidencia(proyecto, coordinador, linea, autor, **kw):
+    return seg.crear_incidencia(
+        proyecto, coordinador, linea, "FX-L1-S01", "DEFECTO", "t (FIXTURE)", "ALTA", autor, **kw
+    )
+
+
+def test_la_descripcion_tiene_tope(proyecto, linea, dv1, coordinador, autor):
+    with pytest.raises(seg.TextoDemasiadoLargo, match="4.000 caracteres"):
+        _incidencia(proyecto, coordinador, linea, autor, descripcion=PASADO)
+    assert not Incidencia.objects.exists()  # sin correlativo consumido ni texto truncado
+    assert _incidencia(proyecto, coordinador, linea, autor, descripcion=JUSTO).descripcion == JUSTO
+
+
+def test_el_salto_de_linea_de_un_formulario_cuenta_como_uno(
+    proyecto, linea, dv1, coordinador, autor
+):
+    texto = "a\r\n" * (MAXIMO // 2)
+    assert _incidencia(proyecto, coordinador, linea, autor, descripcion=texto).descripcion == texto
+
+
+def test_el_comentario_tiene_tope(proyecto, linea, dv1, coordinador, autor):
+    inc = _incidencia(proyecto, coordinador, linea, autor)
+    with pytest.raises(seg.TextoDemasiadoLargo):
+        seg.comentar(inc, coordinador, PASADO)
+    assert not inc.comentarios.exists()
+    assert seg.comentar(inc, coordinador, JUSTO).texto == JUSTO
+
+
+@pytest.mark.parametrize(("accion", "campo"), [("RESOLVER", "resolucion"), ("DESCARTAR", "motivo")])
+def test_la_resolucion_y_el_motivo_tienen_tope(
+    proyecto, linea, dv1, coordinador, autor, accion, campo
+):
+    inc = _incidencia(proyecto, coordinador, linea, autor)
+    quien = autor if accion == "RESOLVER" else coordinador
+    if accion == "RESOLVER":
+        inc = seg.transicionar(inc, autor, "INICIAR", inc.version)
+    with pytest.raises(seg.TextoDemasiadoLargo):
+        seg.transicionar(inc, quien, accion, inc.version, {campo: PASADO})
+    inc.refresh_from_db()
+    assert getattr(inc, campo) != PASADO
+    assert (
+        getattr(seg.transicionar(inc, quien, accion, inc.version, {campo: JUSTO}), campo) == JUSTO
+    )
+
+
+def test_los_motivos_del_avance_tienen_tope(proyecto, linea, dv1, coordinador, autor, revisor):
+    with pytest.raises(cr.TextoDemasiadoLargo):
+        cr.declarar_tramos(proyecto, autor, linea, ["FX-L1-S01"], True, _EN_FECHA, motivo=PASADO)
+    assert not AvanceElemento.objects.exists()
+    (a,) = cr.declarar_tramos(proyecto, autor, linea, ["FX-L1-S01"], True, _EN_FECHA, motivo=JUSTO)
+    with pytest.raises(cr.TextoDemasiadoLargo):
+        cr.verificar_avance(a, revisor, _EN_FECHA, motivo=PASADO)
+    cr.verificar_avance(a, revisor, _EN_FECHA, motivo=JUSTO)
+    with pytest.raises(cr.TextoDemasiadoLargo):
+        cr.anular_avance(a, coordinador, PASADO)
+    assert cr.anular_avance(a, coordinador, JUSTO).motivo == JUSTO
+
+
+def test_un_registro_antiguo_mas_largo_se_lee_y_cambia_de_estado(
+    proyecto, linea, dv1, coordinador, autor, client
+):
+    inc = _incidencia(proyecto, coordinador, linea, autor)
+    viejo = "v" * (MAXIMO * 2)
+    Incidencia.objects.filter(pk=inc.pk).update(descripcion=viejo)
+    inc = seg.transicionar(inc, autor, "INICIAR", inc.version)
+    assert inc.descripcion == viejo and inc.estado == "EN_CURSO"
+    client.force_login(coordinador)
+    r = client.get(f"/api/v1/proyectos/{proyecto.codigo}/incidencias/{inc.codigo}")
+    assert r.status_code == 200 and r.json()["incidencia"]["descripcion"] == viejo
+
+
+def test_la_api_responde_422_sobre_el_tope(proyecto, linea, dv1, coordinador, autor, client):
+    inc = _incidencia(proyecto, coordinador, linea, autor)
+    client.force_login(coordinador)
+    url = f"/api/v1/proyectos/{proyecto.codigo}/incidencias/{inc.codigo}/comentarios"
+    r = client.post(url, {"texto": PASADO}, content_type="application/json")
+    assert r.status_code == 422 and "4.000" in r.json()["detalle"]
+    r = client.post(url, {"texto": JUSTO}, content_type="application/json")
+    assert r.status_code == 201
+
+
+def test_las_pantallas_rechazan_con_el_maximo_y_conservan_el_texto(
+    proyecto, linea, dv1, coordinador, autor, client
+):
+    inc = _incidencia(proyecto, coordinador, linea, autor)
+    client.force_login(coordinador)
+    base = f"/proyectos/{proyecto.codigo}/seguimiento"
+    r = client.post(f"{base}/incidencias/{inc.numero}/", {"accion": "COMENTAR", "texto": PASADO})
+    assert r.status_code == 422
+    assert "El comentario admite hasta 4.000 caracteres." in r.content.decode()
+    assert PASADO in r.content.decode() and not inc.comentarios.exists()
+
+    r = client.post(
+        f"{base}/incidencias/{inc.numero}/",
+        {"accion": "DESCARTAR", "version": inc.version, "texto": PASADO},
+    )
+    assert r.status_code == 422 and "El texto admite hasta 4.000 caracteres." in r.content.decode()
+    assert PASADO in r.content.decode()
+
+    r = client.post(
+        f"{base}/incidencias/nueva/",
+        {
+            "linea": "FX-L1",
+            "jej_id": "FX-L1-S01",
+            "tipo": "DEFECTO",
+            "titulo": "t",
+            "prioridad": "ALTA",
+            "responsable": f"U-{autor.pk:04d}",
+            "descripcion": PASADO,
+        },  # fmt: skip
+    )
+    assert r.status_code == 422 and "El texto admite hasta 4.000 caracteres." in r.content.decode()
+    assert PASADO in r.content.decode()
+
+    r = client.post(
+        f"{base}/avance/declarar/",
+        {
+            "linea": "FX-L1",
+            "tramo": "FX-L1-S01",
+            "que": "completado",
+            "fecha": "2026-12-01",
+            "motivo": PASADO,
+        },  # fmt: skip
+    )
+    assert r.status_code == 422 and "El texto admite hasta 4.000 caracteres." in r.content.decode()
+    assert PASADO in r.content.decode() and not AvanceElemento.objects.exists()
+
+
+def test_dejar_de_compartir_con_motivo_demasiado_largo_no_cambia_nada(
+    proyecto, linea, dv1, coordinador, autor, client
+):
+    inc = _incidencia(proyecto, coordinador, linea, autor)
+    client.force_login(coordinador)
+    url = f"/proyectos/{proyecto.codigo}/seguimiento/incidencias/{inc.numero}/"
+    r = client.post(url, {"accion": "COMPARTIR", "version": inc.version, "leido": "1"})
+    assert r.status_code == 302
+    inc.refresh_from_db()
+    version = inc.version
+
+    r = client.post(url, {"accion": "DEJAR_DE_COMPARTIR", "version": version, "texto": PASADO})
+    html = r.content.decode()
+    assert r.status_code == 422 and "El texto admite hasta 4.000 caracteres." in html
+    assert PASADO in html
+    inc.refresh_from_db()
+    assert inc.visibilidad == "COMPARTIDA_MANDANTE" and inc.version == version

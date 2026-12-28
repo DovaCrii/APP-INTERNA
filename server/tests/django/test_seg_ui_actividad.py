@@ -5,7 +5,7 @@ from __future__ import annotations
 from io import StringIO
 
 import pytest
-from accounts.models import User
+from accounts.models import Membership, User
 from django.core.management import call_command
 from django.test import Client
 from django.urls import reverse
@@ -54,7 +54,6 @@ def test_filtros_pagina_e_invalidos(sembrado):
 
 
 def test_administrador_403_mandante_404(sembrado):
-    from accounts.models import Membership
     from projects.models import Project
 
     admin = User.objects.create_user("fx-admin-act", password=None)
@@ -74,3 +73,20 @@ def test_marca_fixture_en_actividad(sembrado):
     assert _ver().context["hay_fixture"] is True
     Incidencia.objects.filter(project__codigo="FX-P1").update(es_fixture=False)
     assert _ver().context["hay_fixture"] is False
+
+
+# --- E41b T6 (V-18): el texto de la actividad vacía corresponde a su causa --------------------------------
+
+
+def test_actividad_vacia_sin_filtros_no_habla_de_filtros(proyecto):
+    u = User.objects.create_user("fx-sin-actividad", password=None)
+    Membership.objects.create(user=u, project=proyecto, rol="COORDINADOR")
+    c = Client()
+    c.force_login(u)
+    url = reverse("seg:actividad", kwargs={"codigo": proyecto.codigo})
+    html = c.get(url).content.decode()
+    assert "Aún no hay actividad en este proyecto." in html
+    assert "Sin registros para estos filtros." not in html
+    # control negativo: con filtro y sin resultados se mantiene el texto de los filtros
+    html = c.get(url + "?elemento=NO-HAY").content.decode()
+    assert "Sin registros para estos filtros." in html and "Aún no hay actividad" not in html

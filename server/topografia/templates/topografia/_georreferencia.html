@@ -8,7 +8,8 @@
 
 <section class="seccion" aria-labelledby="h-historial">
   <header><h2 id="h-historial">Historial del marco</h2><span class="conteo">{{ historial|length }} versi{{ historial|length|pluralize:"ón,ones" }}</span></header>
-  <div class="tabla-region" role="region" tabindex="0" aria-label="Historial del marco">
+  <p class="aviso-tabla">Si la tabla no cabe, deslícela hacia el lado.</p>
+  <div class="tabla-region" role="region" tabindex="0" aria-label="Tabla de versiones del marco">
     <table>
       <caption class="solo-lectores">Historial del marco</caption>
       <thead><tr><th scope="col" class="col-id num">Versión</th><th scope="col">Marco</th><th scope="col">Estado</th><th scope="col">Registrado</th></tr></thead>
@@ -18,7 +19,7 @@
           <th scope="row" class="col-id num">{{ h.version }}</th>
           <td><span class="mono">{{ h.marco_id }}</span>{% if h.vigente %} <span class="muted">vigente</span>{% endif %}</td>
           <td>{{ h.etiqueta }} <span class="mono muted">{{ h.estado }}</span></td>
-          <td>{{ h.creado }}</td>
+          <td>{% with p=h.creado.split %}<span class="sin-corte">{{ p.0 }}</span> {{ p.1 }}{% endwith %}</td>
         </tr>
       {% endfor %}
       </tbody>

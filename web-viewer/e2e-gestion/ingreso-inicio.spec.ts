@@ -279,3 +279,73 @@ for (const esquema of ESQUEMAS) {
     await page.screenshot({ path: `${CARPETA}/1024x800-${esquema}-levantamiento.png` });
   });
 }
+
+// --- E41b T3 (V-02): a 360 la georreferencia y el control de cada levantamiento se ven sin desplazar ------------
+const REGION_LEV = "Levantamientos registrados recientemente";
+
+for (const ancho of [360, 1280]) {
+  test(`E41b T3 Inicio ${ancho}: georreferencia y control de cada levantamiento sin desplazar ni duplicar`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    await abrir(page, "fx-dos-proyectos", "/inicio/");
+    const region = page.getByRole("region", { name: REGION_LEV });
+    // control negativo: un nombre de 200 caracteres y el estado más largo no cortan texto
+    await region.evaluate((r) => {
+      r.querySelector("tbody td a")!.textContent = "Levantamiento FIXTURE de nombre largo ".repeat(6).slice(0, 200);
+      for (const t of r.querySelectorAll("tbody tr:first-child .estado--linea .texto")) t.textContent = "EPSG declarado, NO validada";
+    });
+    const medida = await region.evaluate((r) => ({ s: r.scrollWidth, c: r.clientWidth }));
+    const d = await desborde(page);
+    expect(d.scrollWidth).toBeLessThanOrEqual(d.innerWidth);
+    if (ancho === 360) {
+      expect(medida.s).toBeLessThanOrEqual(medida.c);
+      const fila = region.locator("tbody tr").first();
+      await expect(fila.locator(".seg-angosta .estado--linea")).toHaveCount(2);
+      for (const estado of await fila.locator(".seg-angosta .estado--linea .texto").all()) await expect(estado).toBeInViewport();
+    } else {
+      await expect(region.locator(".seg-angosta").first()).toBeHidden();
+      await expect(region.locator("thead th", { hasText: "Georreferencia" })).toBeVisible();
+    }
+    // la fecha de Registro no se parte
+    const alturas = await region.locator(".sin-corte").evaluateAll((els) => els.filter((e) => e.getClientRects().length).map((e) => e.getClientRects().length));
+    expect(alturas.length).toBeGreaterThan(0);
+    expect(alturas.every((n) => n === 1)).toBe(true);
+  });
+}
+
+// --- E41b T5 (V-10 a V-12): franja agrupada, sin separadores sueltos, leyenda acorde al ancho y rótulos legibles ---
+const ADVERTENCIA_GEORREF = "El control en tolerancia no valida la georreferencia.";
+
+for (const ancho of [360, 768, 1440]) {
+  test(`E41b T5 Inicio ${ancho}: leyenda acorde al ancho, línea de marco sin bordes y rótulos con contorno`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    await abrir(page, "fx-dos-proyectos", "/inicio/");
+    // control negativo: la advertencia sobre la georreferencia se ve en los tres anchos
+    await expect(page.locator(".cadena__leyenda")).toContainText(ADVERTENCIA_GEORREF);
+    await expect(page.locator(".cadena__leyenda")).toBeVisible();
+    const lineas = page.getByText("Línea continua:", { exact: false });
+    if (ancho < 1024) await expect(lineas).toBeHidden();
+    else await expect(lineas).toBeVisible();
+    const bordes = await page.locator(".ultimo__marco .linea-marco li").evaluateAll((els) =>
+      els.map((e) => {
+        const s = getComputedStyle(e);
+        return [s.borderInlineEndWidth, s.paddingLeft, s.paddingRight].join(" ");
+      }),
+    );
+    expect(bordes.length).toBe(5);
+    expect(new Set(bordes)).toEqual(new Set(["0px 0px 0px"]));
+    const contorno = await page.locator(".plano .plano__id").first().evaluate((e) => {
+      const s = getComputedStyle(e);
+      return [s.strokeWidth, s.paintOrder, s.stroke === "none"].join(" ");
+    });
+    expect(contorno).toBe("3px stroke false");
+    // el enlace del último levantamiento queda al extremo derecho y lo demás agrupado a la izquierda
+    const franja = await page.locator(".ultimo header").first().evaluate((h) => {
+      const cajas = [...h.children].map((c) => c.getBoundingClientRect());
+      const r = h.getBoundingClientRect();
+      const margen = parseFloat(getComputedStyle(h).paddingRight);
+      return { derecha: Math.abs(r.right - margen - cajas.at(-1)!.right), hueco: cajas[1].left - cajas[0].right, gap: parseFloat(getComputedStyle(h).columnGap) };
+    });
+    expect(franja.derecha).toBeLessThanOrEqual(1);
+    if (ancho === 1440) expect(Math.abs(franja.hueco - franja.gap)).toBeLessThanOrEqual(1);
+  });
+}

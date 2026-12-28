@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from core.entradas import MSJ_NULO, tiene_caracter_no_permitido
 from django import forms
 
 #: largo del campo `username` de Django; uno más largo no puede ser una cuenta.
@@ -11,3 +12,10 @@ LARGO_USUARIO_MAX = 150
 class FormularioIngreso(forms.Form):
     username = forms.CharField(error_messages={"required": "Ingrese su usuario."})
     password = forms.CharField(strip=False, error_messages={"required": "Ingrese su contraseña."})
+
+    def clean(self):
+        datos = super().clean()
+        for campo, valor in list(datos.items()):
+            if tiene_caracter_no_permitido(valor):
+                self.add_error(campo, MSJ_NULO)  # la vista muestra el mensaje común de credenciales
+        return datos

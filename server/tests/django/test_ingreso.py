@@ -177,3 +177,36 @@ def test_post_sin_csrf_da_403_con_texto_propio(usuario, ruta):
 
 def test_ingreso_no_se_guarda_en_cache(client, db):
     assert "no-store" in client.get(reverse("portal:ingresar"))["Cache-Control"]
+
+
+# --- sustitutos Unicode sueltos (E41 T4): llegan con un `multipart` de charset distinto de UTF-8 --------
+
+
+def _multipart(client, campos: dict[str, str]):
+    cuerpo = "".join(
+        f'--BB\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'
+        for k, v in campos.items()
+    )
+    return client.generic(
+        "POST",
+        reverse("portal:ingresar"),
+        f"{cuerpo}--BB--\r\n".encode("ascii"),
+        content_type="multipart/form-data; boundary=BB; charset=raw_unicode_escape",
+    )
+
+
+@pytest.mark.parametrize("campo", ["username", "password"])
+def test_un_sustituto_suelto_muestra_el_mensaje_comun(client, usuario, campo):
+    r = _multipart(client, {"username": "fx-ingreso", "password": CLAVE, campo: "a\\ud800"})
+    assert r.status_code == 200 and CREDENCIALES in r.content.decode()
+
+
+def test_un_sustituto_en_next_se_descarta(client, usuario):
+    r = _multipart(client, {"username": "fx-ingreso", "password": CLAVE, "next": "/a\\ud800"})
+    assert r.status_code == 302 and r["Location"] == reverse("portal:inicio")
+
+
+def test_un_nombre_con_tildes_y_emoji_no_se_rechaza(client, db):
+    User.objects.create_user("fx-ñandú", password="clave-\U0001f600-larga-7421")
+    r = _enviar(client, "fx-ñandú", "clave-\U0001f600-larga-7421")
+    assert r.status_code == 302
