@@ -105,13 +105,17 @@ def entorno(request) -> dict:
 
 
 def sin_cache_con_sesion(get_response):
-    """Toda página HTML servida con sesión lleva `Cache-Control: no-store` («Atrás» no la muestra tras salir)."""
+    """Nada servido con sesión queda en caché (`no-store`): «Atrás» no lo muestra tras salir.
+
+    El HTML siempre; lo demás (JSON, descargas) solo si no trae su propio `Cache-Control`.
+    """
 
     def middleware(request):
         respuesta = get_response(request)
         usuario = getattr(request, "user", None)
         if usuario is not None and usuario.is_authenticated:
-            if respuesta.get("Content-Type", "").startswith("text/html"):
+            es_html = respuesta.get("Content-Type", "").startswith("text/html")
+            if es_html or not respuesta.has_header("Cache-Control"):
                 respuesta["Cache-Control"] = "no-store"
         return respuesta
 
