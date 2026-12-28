@@ -105,6 +105,12 @@ Ficha E-H2 (2026-12-14). Aplica a `pixi run e2e-visor` y `pixi run e2e-gestion`,
 | 2026-12-28 | d55aff1 (E42) | local: Windows 11 | `npx playwright test -c <config temporal que lanza dev_fx.py sin pixi>` | 252 | 248 | 4 | 0 | log local temporal (no versionado) | código: `target-size` en los enlaces del Resumen al haber dos secciones; corregido en 03fc2ad |
 | 2026-12-28 | 03fc2ad (E42) | local: Windows 11 | `npx playwright test -c <config temporal que lanza dev_fx.py sin pixi>` | 252 | 252 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
 | 2026-12-28 | 03fc2ad + fuente.ts sin commit (E42) | local: Windows 11 | `npx playwright test` (tras `gen_visor_fx.py`) | 494 | 494 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-28 | e5bddca + sin commit (E42) | local: Windows 11 | `playwright test visor-datos` | 39 | 39 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-28 | e5bddca + sin commit (E42) | local: Windows 11 | `playwright test -c (tmp) archivos-3d` | 12 | 12 | 0 | 0 | log local temporal (no versionado) | verde; la captura mostró datos encimados a 360, corregido y con aserción |
+| 2026-12-28 | e5bddca + sin commit (E42) | local: Windows 11 | `playwright test -c (tmp) archivos-3d` | 12 | 12 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-28 | b0c5286 (E42) | local: Windows 11 | `pytest -m e2e` | 12 | 2 | 0 | 10 | log local temporal (no versionado) | verde, 10 omitidas; local, contexto (no es gate) |
+| 2026-12-28 | b0c5286 (E42) | local: Windows 11 | `playwright test -c (tmp gestión, sin pixi)` | 297 | 297 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-28 | b0c5286 (E42) | local: Windows 11 | `playwright test (visor)` | 500 | 500 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
 Notas del registro:
 - «Omitidas» = 0 porque el reporte de Playwright de cada job no muestra línea de omitidas; «Total» = pasadas + fallidas [H, derivado del log].
 - Corridas de e2e-gestion en verde sobre commits de PR (gate, PR 25 a 30): 6 de 6, 56 pasadas cada una; en main (push) se vieron además 40aea3f, 806910a, fb795cc, b522725 y 93bf1ca en verde (el push de 950f648 seguía en curso al registrar: NV). No es una tasa de estabilidad (§6).
