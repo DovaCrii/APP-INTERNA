@@ -320,4 +320,3 @@ def test_sin_reglas_repetidas_ni_sin_efecto():
     assert ".ultimo__marco .linea-marco {" not in css
     cabecera = re.search(r"^thead th \{([^{}]*)\}", css, re.M).group(1)
     assert "min-block-size" not in cabecera
-
