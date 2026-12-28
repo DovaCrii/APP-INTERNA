@@ -21,6 +21,8 @@ Mapa de dónde está cada cosa. No se copia contenido de `docs/`: se enlaza. La 
 | Índice de ADR: estado, planificados inexistentes y números reservados | `docs/adr/README.md` |
 | Qué hace y qué no hace el visor (estado por función) | `docs/visor/CONTRATO_FUNCIONAL.md` |
 | Diseño de interfaz | `docs/ux/ESPEC_UX_UI_v01.md` |
+| Resumen operativo del diseño aprobado | `DESIGN.md` |
+| Auditoría con kit v2 y correcciones (encargo 41) | `docs/ux/FICHA_E41_AUDITORIA.md` |
 | Versiones de dependencias | `docs/VERSIONES.md` |
 | Plantilla de PR | `docs/PR_TEMPLATE.md` |
 | Configuración de Claude Code: inventario, brechas frente a prácticas externas y decisiones D1 a D7 pendientes | `docs/CLAUDE_CODE_CONFIG.md` |
