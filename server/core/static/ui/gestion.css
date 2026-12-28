@@ -1134,6 +1134,15 @@ th .mono {
   border-color: var(--border-panel);
   box-shadow: var(--elev-panel);
 }
+/* un mensaje, un recuadro: el borde es el del error y el estado de dentro no dibuja otra caja */
+.error-pagina {
+  border-color: var(--error-fg);
+}
+.error-pagina .estado {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
 .aviso {
   border-color: var(--aviso-fg);
 }
@@ -2009,6 +2018,16 @@ form.seg-accion > * + * {
 }
 .aviso.seg-aviso--error {
   border-color: var(--error-fg);
+}
+/* el ícono lleva el color del borde */
+.seg-aviso > .ico {
+  color: var(--aviso-fg);
+}
+.seg-aviso--ok > .ico {
+  color: var(--ok-fg);
+}
+.seg-aviso--error > .ico {
+  color: var(--error-fg);
 }
 .seccion--panel > header .conteo {
   display: inline-flex;

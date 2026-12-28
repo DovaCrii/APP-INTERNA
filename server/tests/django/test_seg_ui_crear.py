@@ -178,4 +178,3 @@ def test_las_cabeceras_de_las_tablas_de_seguimiento_declaran_su_alcance():
         if "scope=" not in th
     ]
     assert malas == []
-

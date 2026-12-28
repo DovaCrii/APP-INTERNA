@@ -319,3 +319,56 @@ def test_truncar_y_fecha_casos_borde():
     assert truncar_medio("a" * 16) == "aaaaaaaa…aaaaaa"
     assert truncar_medio(None) == "sin dato"
     assert fecha_hora_cl(None) == "sin dato" and fecha_hora_cl("no es fecha") == "sin dato"
+
+
+# --- un mensaje, un recuadro (E41b T2, V-05 a V-07) -------------------------------------------------------
+
+
+def _hoja() -> str:
+    css = (RAIZ / "server" / "core" / "static" / "ui" / "gestion.css").read_text(encoding="utf-8")
+    return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+
+
+def _regla(selector: str) -> str:
+    """Cuerpo de las reglas cuyo selector es exactamente `selector`."""
+    return "".join(
+        cuerpo
+        for selectores, cuerpo in re.findall(r"([^{}]+)\{([^{}]*)\}", _hoja())
+        if selector in [s.strip() for s in selectores.split(",")]
+    )
+
+
+def test_el_estado_dentro_del_error_no_dibuja_otra_caja():
+    cuerpo = _regla(".error-pagina .estado")
+    for declaracion in ("border: 0", "background: transparent", "padding: 0"):
+        assert declaracion in cuerpo
+    assert "border-color: var(--error-fg)" in _regla(".error-pagina")
+    assert _regla(".estado") and "border: 0" not in _regla(".estado")  # fuera del error no cambia
+
+
+@pytest.mark.parametrize(
+    ("selector", "token"),
+    [
+        (".seg-aviso > .ico", "--aviso-fg"),
+        (".seg-aviso--error > .ico", "--error-fg"),
+        (".seg-aviso--ok > .ico", "--ok-fg"),
+    ],
+)
+def test_el_icono_del_aviso_tiene_el_color_del_borde(selector, token):
+    assert f"color: var({token})" in _regla(selector)
+
+
+def test_el_elemento_que_cambio_usa_el_mismo_aviso_que_los_demas():
+    html = render_to_string(
+        "seguimiento/_detalle.html",
+        {
+            "f": {"aviso": "El elemento cambió.", "estado": {}},
+            "inc": {},
+            "project": {"codigo": "FX"},
+        },
+    )
+    assert re.search(
+        r'<p class="aviso seg-aviso"><svg[^>]*>\s*<use href="[^"]*#alert-triangle"></use></svg>\s*'
+        r"<span>El elemento cambió\. El estado de la incidencia no cambió\.</span></p>",
+        html,
+    )
