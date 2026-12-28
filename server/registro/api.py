@@ -11,7 +11,7 @@ import re
 
 from accounts import acceso, bloqueo, roles
 from accounts.models import Membership, User
-from core import audit
+from core import audit, seguridad
 from core.entradas import rechazar_nulos
 from django.contrib.auth import authenticate, login, logout
 from django.core.exceptions import ValidationError
@@ -47,11 +47,13 @@ def _json(request, status: int, detalle: str, **extra):
 
 @api.exception_handler(acceso.SinPermiso)
 def _sin_permiso(request, exc):
+    seguridad.registrar(seguridad.ACCESO_DENEGADO, request, estado=403)
     return _json(request, 403, "Sin permiso para esta acción.")
 
 
 @api.exception_handler(acceso.NoMiembro)
 def _no_miembro(request, exc):
+    seguridad.registrar(seguridad.ACCESO_DENEGADO, request, estado=404)
     return _json(request, 404, "No encontrada.")
 
 
@@ -106,7 +108,8 @@ def iniciar_sesion(request, datos: LoginIn):
         return _json(request, 415, "El inicio de sesión exige Content-Type: application/json.")
     if not _verificar_csrf(request):
         return _json(request, 403, "Falta o es inválido el token CSRF.")
-    if bloqueo.esta_bloqueado(datos.username):
+    if bloqueo.esta_bloqueado(datos.username):  # corta antes de `authenticate`: sin señal
+        seguridad.registrar(seguridad.INGRESO_BLOQUEADO, request, estado=429)
         return _json(request, 429, "Cuenta bloqueada temporalmente por intentos fallidos.")
     usuario = authenticate(request, username=datos.username, password=datos.password)
     if usuario is None:

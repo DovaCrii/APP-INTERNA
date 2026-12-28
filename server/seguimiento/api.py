@@ -13,6 +13,7 @@ import datetime as dt
 
 from accounts import acceso, roles
 from accounts.models import Membership
+from core import seguridad
 from core.entradas import rechazar_nulos
 from design.models import Line
 from django.conf import settings
@@ -56,12 +57,15 @@ class NoEncontrada(Exception):
 
 @api.exception_handler(acceso.SinPermiso)
 def _h403(request, exc):
+    seguridad.registrar(seguridad.ACCESO_DENEGADO, request, estado=403)
     return _json(403, "Sin permiso para esta acción.")
 
 
 @api.exception_handler(acceso.NoMiembro)
 @api.exception_handler(NoEncontrada)
 def _h404(request, exc):
+    if isinstance(exc, acceso.NoMiembro):
+        seguridad.registrar(seguridad.ACCESO_DENEGADO, request, estado=404)
     return _json(404, "No encontrada.")
 
 
@@ -73,6 +77,8 @@ def _h409(request, exc):
 @api.exception_handler(servicios.TransicionNoPermitida)
 def _htr(request, exc):
     st = {"PERMISO": 403, "ESTADO": 409, "TEXTO": 422}[exc.causa]
+    if st == 403:
+        seguridad.registrar(seguridad.ACCESO_DENEGADO, request, estado=403)
     return _json(st, str(exc), codigo=exc.causa)
 
 

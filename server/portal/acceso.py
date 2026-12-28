@@ -11,11 +11,16 @@ from functools import wraps
 
 from accounts import roles
 from accounts.acceso import rol_de
+from core import seguridad
 from django.conf import settings
 from django.contrib.auth.views import redirect_to_login
 from django.http import Http404, HttpResponse
 from django.shortcuts import render
 from projects.models import Project
+
+
+class SinAcceso(Http404):
+    """404 que responde a un permiso (no miembro o rol sin la acción): queda en el registro de seguridad."""
 
 
 def pagina_403(request):
@@ -44,9 +49,15 @@ def con_sesion(vista):
         if not request.user.is_authenticated:
             return _sin_sesion(request)
         try:
-            return vista(request, *args, **kwargs)
+            respuesta = vista(request, *args, **kwargs)
+        except SinAcceso:
+            seguridad.registrar(seguridad.ACCESO_DENEGADO, request, estado=404)
+            return pagina_404(request)
         except Http404:
             return pagina_404(request)
+        if respuesta.status_code == 403:
+            seguridad.registrar(seguridad.ACCESO_DENEGADO, request, estado=403)
+        return respuesta
 
     return envoltura
 
@@ -56,7 +67,7 @@ def proyecto_visible(user, codigo: str) -> tuple[Project, str]:
     project = Project.objects.filter(codigo=codigo).first()
     rol = rol_de(user, project) if project else None
     if rol is None:
-        raise Http404
+        raise SinAcceso
     return project, rol
 
 
@@ -74,12 +85,12 @@ def vista_proyecto(
         def envoltura(request, codigo, *args, **kwargs):
             project, rol = proyecto_visible(request.user, codigo)
             if solo_internos and rol == roles.CLIENTE_OBSERVADOR:
-                raise Http404
+                raise SinAcceso
             if solo_mandante and rol != roles.CLIENTE_OBSERVADOR:
-                raise Http404
+                raise SinAcceso
             if accion and not roles.puede(rol, accion):
                 if rol == roles.CLIENTE_OBSERVADOR:
-                    raise Http404
+                    raise SinAcceso
                 return pagina_403(request)
             return vista(request, project, rol, *args, **kwargs)
 
