@@ -41,7 +41,8 @@ Descartadas: B (mantener el paso original, sesgo de hasta 1 mm por eje) y C (par
 - **Apariencia:** color del IFC, sin texturas, Draco, meshopt ni KTX2 en esta versión.
 - **Tablas** (contrato `viewer-ifc-elements-1`): `elementos.json` (número, GlobalId, clase, nombre) y `propiedades/<bloque>.json`, descargado al elegir.
 - **Omitidos:** `GEOMETRIA_FALLIDA`, `SIN_TRIANGULOS`, `HUECO` o `ESPACIO`, con detalle opcional.
-- **Pendiente para T4:** tolerancia de triangulación de curvas; requiere valor con fuente o decisión del usuario.
+- **Tolerancia de triangulación (decisión del usuario, 2026-12-28, comunicada por el coordinador de la sesión): opción A.** `tolerancia_lineal` = 0,001 m y `tolerancia_angular` = 0,3490658503988659 rad (20°). Siguen siendo argumentos obligatorios sin valor por defecto. En los paquetes reales se declaran en `parametros` con esta `fuente`: «Decisión del usuario, 2026-12-28; 1 mm: valor de IfcOpenShell 0.8 (`src/ifcgeom/ConversionSettings.h`); 20°: rango de 12° a 20° de la guía de mallado de Open CASCADE». En pruebas, `FIXTURE`.
+  - Referencias: <https://raw.githubusercontent.com/IfcOpenShell/IfcOpenShell/v0.8.0/src/ifcgeom/ConversionSettings.h> y <https://occt3d.com/dev/doc/overview/html/occt_user_guides__mesh.html> (citadas por la ficha de Opus; no se volvieron a abrir al registrar).
 
 ## Consecuencias
 - Un formato y un contrato nuevos; 3 archivos por nube.
