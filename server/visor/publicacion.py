@@ -27,6 +27,8 @@ from visor.servicios import ErrorVisor, exigir_publicador
 #: Nombre reservado del manifiesto: no se lista en `archivos`.
 MANIFIESTO = "paquete.json"
 _BLOQUE = 1024 * 1024
+#: Lo que puede traer cada tipo de paquete.
+EXTENSIONES = {"NUBE": (".json", ".bin"), "IFC": (".json", ".glb")}
 SIN_ACCESO = "No se pudo acceder a la carpeta de paquetes. No se marcó nada."
 
 
@@ -91,6 +93,9 @@ def _comprobar_manifiesto(m: dict) -> None:
         raise ErrorVisor("El manifiesto repite rutas.")
     if MANIFIESTO in claves:
         raise ErrorVisor(f"{MANIFIESTO} es el manifiesto y no se lista en los archivos.")
+    admitidas = EXTENSIONES[m["tipo"]]
+    if ajenas := [r for r in rutas if Path(r).suffix not in admitidas]:
+        raise ErrorVisor(f"Extensión no admitida: {ajenas[:5]}")
     if m["entrada"] not in rutas:
         raise ErrorVisor("La entrada no está entre los archivos.")
     caja = m["caja_local_m"]
@@ -125,6 +130,25 @@ def _contenidos(tesela) -> list[str]:
     return uris
 
 
+def _comprobar_glb(ruta: Path) -> None:
+    """Un GLB no puede pedir nada fuera de sí mismo: sus `uri` de imágenes y búferes solo `data:`."""
+    with ruta.open("rb") as f:
+        cabecera = f.read(20)
+        if len(cabecera) < 20 or cabecera[:4] != b"glTF" or cabecera[16:20] != b"JSON":
+            raise ErrorVisor(f"{ruta.name} no es un GLB válido.")
+        largo = int.from_bytes(cabecera[12:16], "little")
+        if largo > ruta.stat().st_size - 20:
+            raise ErrorVisor(f"{ruta.name} no es un GLB válido.")
+        try:
+            doc = json.loads(f.read(largo).decode("utf-8"))
+            partes = [*doc.get("images", []), *doc.get("buffers", [])]
+            uris = [p["uri"] for p in partes if "uri" in p]
+        except (ValueError, TypeError, AttributeError) as e:
+            raise ErrorVisor(f"{ruta.name} no es un GLB válido.") from e
+    if any(not str(u).startswith("data:") for u in uris):
+        raise ErrorVisor(f"{ruta.name} pide datos externos.")
+
+
 def _comprobar_contenido(m: dict, carpeta: Path) -> None:
     """Lo que solo se ve abriendo los archivos: la nube sin comprimir y las teselas declaradas."""
     if m["tipo"] == "NUBE":
@@ -134,6 +158,9 @@ def _comprobar_contenido(m: dict, carpeta: Path) -> None:
         if meta.get("points") != m["nube"]["puntos_publicados_adim"]:
             raise ErrorVisor("metadata.json no tiene los puntos que declara el manifiesto.")
         return
+    for a in m["archivos"]:
+        if a["ruta"].endswith(".glb"):
+            _comprobar_glb(carpeta / a["ruta"])
     usados = set(_contenidos(_json(carpeta / "tileset.json").get("root")))
     teselas = {a["ruta"] for a in m["archivos"] if a["ruta"].endswith(".glb")}
     if usados != teselas:
@@ -342,8 +369,12 @@ def verificar(project=None) -> tuple[list[str], int]:
             )
         elif malos:
             with transaction.atomic():
+                # pudo retirarse mientras se calculaban las huellas: se relee bloqueado
+                actual = PaqueteVisor.objects.select_for_update().get(pk=p.pk)
+                if actual.estado != PaqueteVisor.PUBLICADO:
+                    continue
                 p.estado = PaqueteVisor.DANADO
-                p.save()
+                p.save(update_fields=["estado"])
                 audit.registrar(
                     "PAQUETE_DANADO", "PaqueteVisor", p.pk, origen="SISTEMA",
                     proyecto=p.archivo.project, antes={"estado": PaqueteVisor.PUBLICADO},

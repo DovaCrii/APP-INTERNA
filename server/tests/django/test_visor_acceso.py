@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 
 import pytest
@@ -122,6 +123,32 @@ def test_todo_lo_no_permitido_es_el_mismo_404(mundo):
     r = _cliente(topo).get(_datos(mundo), HTTP_IF_NONE_MATCH=etag)
     assert r.status_code == 404
     assert cuerpos == {r.content}
+
+
+def test_los_404_de_permiso_quedan_en_el_registro_de_seguridad(mundo, caplog):
+    caplog.set_level(logging.INFO, logger="jej.seguridad")
+
+    def eventos():
+        return [json.loads(r.getMessage()) for r in caplog.records if r.name == "jej.seguridad"]
+
+    otro = "00000000-0000-0000-0000-000000000000"
+    for usuario, url in [
+        (mundo["vecino"], _datos(mundo)),
+        (mundo["mandante"], _datos(mundo)),
+        (mundo["vecino"], _datos(mundo, codigo="FX-OTRO")),
+        (mundo["topo"], reverse("visor:datos", args=["FX-ACC", otro, "octree.bin"])),
+    ]:
+        c = _cliente(usuario)
+        caplog.clear()  # el ingreso también se registra
+        assert c.get(url).status_code == 404
+        (e,) = eventos()
+        assert (e["evento"], e["estado"], e["ruta"]) == ("ACCESO_DENEGADO", 404, "visor:datos")
+        assert e["usuario"] == usuario.pk
+    c = _cliente(mundo["topo"])
+    caplog.clear()  # control negativo: una ruta no declarada o un acceso válido no se registran
+    assert c.get(_datos(mundo, "no-declarado.bin")).status_code == 404
+    assert c.get(_datos(mundo)).status_code == 200
+    assert eventos() == []
 
 
 def test_304_despues_de_autorizar(mundo):

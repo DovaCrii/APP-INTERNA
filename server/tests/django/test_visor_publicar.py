@@ -17,6 +17,14 @@ from visor import publicacion, servicios
 from visor.models import ArchivoVisor, PaqueteVisor
 
 
+def _glb(doc: dict | None = None) -> bytes:
+    """GLB mínimo: cabecera y el bloque JSON."""
+    texto = json.dumps(doc or {"asset": {"version": "2.0"}}).encode()
+    texto += b" " * (-len(texto) % 4)
+    cabecera = b"glTF" + (2).to_bytes(4, "little") + (20 + len(texto)).to_bytes(4, "little")
+    return cabecera + len(texto).to_bytes(4, "little") + b"JSON" + texto
+
+
 def _base(nombre: str) -> dict:
     return contratos.cargar_json(contratos.DIR_FIXTURES / "visor_paquete" / f"{nombre}.json")
 
@@ -36,7 +44,7 @@ def _armar(carpeta: Path, tipo: str = "NUBE", cambiar=None, **contenidos) -> Pat
         datos = {
             "tileset.json": json.dumps(tileset).encode(),
             "elementos.json": b"{}",
-            "teselas/0.glb": b"FIXTURE glb",
+            "teselas/0.glb": _glb(),
             "propiedades/0.json": b"{}",
         }
     datos.update({k.replace("__", "."): v for k, v in contenidos.items()})
@@ -156,7 +164,42 @@ MALOS = {
         {"tileset__json": b'{"root": {"content": {"uri": "../x.glb"}}}'},
         "teselas",
     ),  # fmt: skip
+    "extension": ("IFC", None, {"extra__html": b"<p>x</p>"}, "Extensión"),
+    "glb_roto": ("IFC", None, {"teselas/0__glb": b"FIXTURE no es glb"}, "GLB válido"),
+    "glb_externo": (
+        "IFC",
+        None,
+        {"teselas/0__glb": _glb({"images": [{"uri": "https://otro.example/a.png"}]})},
+        "datos externos",
+    ),  # fmt: skip
+    "glb_bufer_externo": (
+        "IFC",
+        None,
+        {"teselas/0__glb": _glb({"buffers": [{"uri": "../a.bin"}]})},
+        "externos",
+    ),  # fmt: skip
 }
+
+
+def test_glb_con_datos_incrustados_se_admite(proyecto, raiz, tmp_path):
+    glb = _glb({"buffers": [{"uri": "data:application/octet-stream;base64,AA=="}]})
+    _carpeta()
+    _publicar(_armar(tmp_path / "origen", "IFC", **{"teselas/0__glb": glb}))
+
+
+def test_verificar_no_pisa_un_retiro_concurrente(proyecto, raiz, tmp_path, monkeypatch):
+    _carpeta()
+    _publicar(_armar(tmp_path / "origen"))
+    archivo = ArchivoVisor.objects.get()
+
+    def retirado_mientras_revisa(paquete):
+        _retirar(archivo)
+        return ["FIXTURE: no coincide"]
+
+    monkeypatch.setattr(publicacion, "problemas_de", retirado_mientras_revisa)
+    _orden("verificar")
+    assert PaqueteVisor.objects.get().estado == "RETIRADO"
+    assert not AuditEvent.objects.filter(accion="PAQUETE_DANADO").exists()
 
 
 @pytest.mark.parametrize("caso", list(MALOS))

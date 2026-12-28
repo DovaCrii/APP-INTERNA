@@ -14,6 +14,7 @@ from pathlib import Path
 
 from accounts import roles
 from accounts.models import Membership
+from core import seguridad
 from django.conf import settings
 from django.http import FileResponse, HttpResponse, StreamingHttpResponse
 from django.utils.http import parse_etags
@@ -33,6 +34,12 @@ def _simple(estado: int, texto: str) -> HttpResponse:
 
 def _no_existe() -> HttpResponse:
     return _simple(404, "No existe.")
+
+
+def _denegado(request) -> HttpResponse:
+    """El mismo 404, y queda en el registro de seguridad: no es miembro, sin permiso o paquete ajeno."""
+    seguridad.registrar(seguridad.ACCESO_DENEGADO, request, estado=404)
+    return _no_existe()
 
 
 def _danado() -> HttpResponse:
@@ -63,11 +70,13 @@ def datos(request, codigo: str, uuid, ruta: str):
         return _simple(401, "Su sesión venció.")
     membresia = Membership.objects.filter(user=request.user, project__codigo=codigo).first()
     if membresia is None or not roles.puede(membresia.rol, "visor.ver"):
-        return _no_existe()
+        return _denegado(request)
     paquete = PaqueteVisor.objects.filter(
         uuid=uuid, archivo__project_id=membresia.project_id
     ).first()
-    if paquete is None or paquete.estado == PaqueteVisor.RETIRADO:
+    if paquete is None:
+        return _denegado(request)
+    if paquete.estado == PaqueteVisor.RETIRADO:
         return _no_existe()
     declarado = _declarado(paquete, ruta)
     if declarado is None:

@@ -74,6 +74,14 @@ def test_ruta_inexistente_no_genera_enlace_ni_error():
         assert modulos.modulos_visibles(rol, "FX-P1", resolver=lambda m, c: None) == []
 
 
+def test_control_negativo_una_accion_fuera_de_la_matriz_falla(monkeypatch):
+    """Un módulo ficticio con ruta resuelta y una acción inventada no aparece: lanza."""
+    ficticio = modulos.Modulo("fx", modulos.SECCIONES, 9, "FX", "fx:ruta", "fx.inventada")
+    monkeypatch.setattr(modulos, "CATALOGO", (*modulos.CATALOGO, ficticio))
+    with pytest.raises(roles.AccionDesconocida):
+        modulos.modulos_visibles("TOPOGRAFO", "FX", resolver=_todo)
+
+
 # --- levantamientos -----------------------------------------------------------------------------------
 
 
