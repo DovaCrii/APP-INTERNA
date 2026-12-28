@@ -311,3 +311,35 @@ for (const [ancho, conInicio] of [
     }
   });
 }
+
+// --- E41c R2: en ancho normal la tabla queda pegada al encabezado de su sección ----------------------------------
+// «Puntos de comprobación» no tiene fixture sembrada (marco sin vínculo con puntos): se arma en la página la misma
+// estructura de `_control.html` (header, aviso y región) y se mide igual que las otras dos.
+function medirBajoCabecera(tabla: HTMLElement) {
+  const s = getComputedStyle(tabla);
+  const cabecera = tabla.parentElement!.querySelector(":scope > header")!;
+  return { hueco: tabla.getBoundingClientRect().top - cabecera.getBoundingClientRect().bottom, margen: s.marginTop, borde: s.borderTopWidth };
+}
+
+for (const ancho of [768, 1280, 1440] as const) {
+  test(`E41c R2 ${ancho}: las tres tablas quedan sin margen ni borde bajo su encabezado`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    const medidas: Record<string, ReturnType<typeof medirBajoCabecera>> = {};
+    await entrar(page, `${ORIGEN}?pestana=resumen`);
+    medidas.resumen = await page.getByRole("region", { name: "Etapas del levantamiento" }).evaluate(medirBajoCabecera);
+    await entrar(page, `${ORIGEN}?pestana=georreferencia`);
+    medidas.historial = await page.getByRole("region", { name: "Tabla de versiones del marco" }).evaluate(medirBajoCabecera);
+    await entrar(page, `${ORIGEN}?pestana=control`);
+    await page.evaluate((aviso) => {
+      document.querySelector("main")!.insertAdjacentHTML(
+        "beforeend",
+        `<section class="seccion"><header><h2>Puntos de control</h2></header><p class="aviso-tabla">${aviso}</p><div class="tabla-region" role="region" tabindex="0" aria-label="Puntos de comprobación"><table><thead><tr><th scope="col" class="col-id">ID</th></tr></thead><tbody><tr><th scope="row">FIXTURE</th></tr></tbody></table></div></section>`,
+      );
+    }, AVISO_TABLA);
+    medidas.comprobacion = await page.getByRole("region", { name: "Puntos de comprobación" }).evaluate(medirBajoCabecera);
+    for (const [nombre, m] of Object.entries(medidas)) {
+      expect(Math.abs(m.hueco), `${nombre}: hueco ${m.hueco} px`).toBeLessThanOrEqual(0.5);
+      expect([m.margen, m.borde], nombre).toEqual(["0px", "0px"]);
+    }
+  });
+}

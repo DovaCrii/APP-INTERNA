@@ -645,9 +645,7 @@ test("E41c C7: Tareas a 768 no se corta y «Desviación» queda a la vista, con 
   expect(await region.locator("thead th:visible").count()).toBe(8);
 });
 
-// PENDIENTE (ficha E41c C7: «si no alcanza, informar la medida y detenerse»): con letter-spacing -0.02em «Seguimiento»
-// deja 1,9 px a la izquierda (antes 0,6) en Chrome para Windows. El umbral de 2 px no se baja; decide Opus.
-test.fixme("E41c C7: barra plegada con al menos 2 px libres a cada lado de los rótulos, sin bajar de 12 px", async ({ page }) => {
+test("E41c C7: barra plegada con al menos 2 px libres a cada lado de los rótulos, sin bajar de 12 px", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await abrir(page, "fx-coordinador", `${SEG}/incidencias/`);
   await page.getByRole("button", { name: "Plegar" }).click();
@@ -670,3 +668,19 @@ test.fixme("E41c C7: barra plegada con al menos 2 px libres a cada lado de los r
     expect(x.px).toBeGreaterThanOrEqual(12);
   }
 });
+
+// --- E41c R1: en la barra plegada la marca de sección termina antes del rótulo ------------------------------------
+for (const [nombre, ruta, marca] of [["Incidencias", "incidencias/", '[aria-current="page"]'], ["Bandeja", "bandeja/", ".ramo"]] as const) {
+  test(`E41c R1 ${nombre}: la barra de acento de ${marca} termina antes del rótulo`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await abrir(page, "fx-coordinador", `${SEG}/${ruta}`);
+    await page.getByRole("button", { name: "Plegar" }).click();
+    const m = await page.locator(`.barra-lateral ${marca}`).first().evaluate((a) => {
+      const s = getComputedStyle(a, "::before");
+      const fin = a.getBoundingClientRect().top + parseFloat(s.top) + parseFloat(s.height);
+      return { fin, rotulo: a.querySelector("span")!.getBoundingClientRect().top, alto: parseFloat(s.height) };
+    });
+    expect(m.alto).toBeGreaterThan(0);
+    expect(m.fin, `${m.fin} > ${m.rotulo}`).toBeLessThanOrEqual(m.rotulo);
+  });
+}

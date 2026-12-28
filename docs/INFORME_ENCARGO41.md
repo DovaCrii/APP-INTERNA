@@ -43,7 +43,9 @@ D1, D3, D4, D5 y D7 no se implementan en este encargo.
 | C4 | Una fila de glosario por concepto, con prueba que lo vigila |
 | C5 (N1) | El error de un campo ocupa su celda; la grilla de «Nueva incidencia» queda alineada por abajo |
 | C6 (N2) | Anillo de foco del botón principal separado 2 px |
-| C7 (N3, N4) | La tabla de Tareas cabe a 768 px. Barra plegada: ver «Pendiente» |
+| C7 (N3, N4) | La tabla de Tareas cabe a 768 px y los rótulos de la barra plegada dejan al menos 2 px por lado |
+| R1 | Barra plegada: `letter-spacing: -0.025em` y la marca de sección queda junto al ícono, antes del rótulo |
+| R2 (defecto de C2) | Sobre 40rem la tabla vuelve a quedar pegada al encabezado de su sección, sin margen ni borde |
 
 C1 a C4 resuelven las cuatro consultas que habían quedado abiertas (A-11, V-04, migas y glosario).
 
@@ -55,10 +57,6 @@ C1 a C4 resuelven las cuatro consultas que habían quedado abiertas (A-11, V-04,
   - La prueba del glosario excluye solo el enlace exacto del código del proyecto dentro de `nav.migas`, con control negativo.
   - Las pruebas de orden de tabulación de `levantamiento.spec.ts` esperan la secuencia exacta con esos enlaces.
 
-### Pendiente
-
-- **C7, barra plegada.** El criterio pide al menos 2 px libres por lado. Con `letter-spacing: -0.02em`, «Seguimiento» a 12 px deja 1,9 px a la izquierda (antes 0,6) en Chrome para Windows. Faltan 0,1 px. La prueba quedó como `test.fixme` en `seguimiento.spec.ts`, sin bajar el umbral. Decide Opus.
-
 ## Desviaciones
 
 - `/health/` queda fuera de `no-store`: la prueba vigente exige que no lleve `Cache-Control`.
@@ -68,6 +66,8 @@ C1 a C4 resuelven las cuatro consultas que habían quedado abiertas (A-11, V-04,
 - E41b T3: a 768 px solo se exige sin recorte la lista de incidencias. La tabla de tareas de Avance se cortaba a 768 px (823 sobre 734); corregido en E41c C7.
 - E41b T5: se ajustó una aserción que el propio encargo agregó en T7; ahora vigila que no vuelva el `flex-wrap` repetido y permite la separación por `gap`.
 - E41c C2: la primera versión del aviso rompió la separación de 16 px bajo las tarjetas de Control (dos fallos E27 C1). Se corrigió en un commit propio: bajo las tarjetas, el aviso ocupa esa separación.
+- E41c R2: el aviso de C2 quedaba entre el encabezado y la tabla y dejaba 8 px y un borde en ancho normal; lo confirmó el revisor. La tabla «Puntos de comprobación» no tiene fixture sembrada: su prueba arma en la página la misma estructura de la plantilla, no la dibuja el servidor.
+- E41c C3: ocultar «Inicio» hasta 40rem es una regla común: afecta a todas las migas de 4 o más niveles, no solo a las del levantamiento.
 - E41c C5: la alineación por abajo se aplica a todos los campos del formulario, con o sin error.
 - El E2E de gestión se corrió con una configuración temporal fuera del repositorio. `playwright.gestion.config.ts` lanza `pixi run dev-fx` sin `--skip-deps`, que ejecuta `npm ci` y borra `node_modules`; no se cambió `pixi.toml`.
 
@@ -80,7 +80,7 @@ C1 a C4 resuelven las cuatro consultas que habían quedado abiertas (A-11, V-04,
 | `test-py` | 2407 pasadas, 21 omitidas, 2 deseleccionadas | 2296 pasadas, 21 omitidas |
 | `test-visor` (Vitest) | 813 pasadas | 809 |
 | `e2e` | 2 pasadas, 7 omitidas | igual |
-| E2E de gestión (configuración temporal) | 279 pasadas, 1 omitida (el `fixme` de C7), después del último cambio de código | 249 |
+| E2E de gestión (configuración temporal) | 285 pasadas, después del último cambio de código | 249 |
 | `build-visor` | verde; sin fixtures cambiados | - |
 
 No ejecutados:
@@ -98,8 +98,34 @@ Capturas «después» (scratchpad, `capturas_despues`): las 258 del guion origin
 - Los 404 por visibilidad del Mandante (`vistas_mandante.py`) y la notificación ajena en la API de seguimiento no quedan en el registro de seguridad.
 - Un ingreso fallido hecho con sesión abierta registra el usuario de esa sesión.
 - La auditoría `LOGIN_BLOQUEADO` sigue guardando el nombre escrito.
-- Las capturas de E41c no tienen revisión visual de Opus.
+- Las capturas de R1 y R2 no tienen revisión visual de Opus.
 
 ## Efecto en coordenadas, unidades y precisión
 
 Ninguno. No se tocan `contracts/`, `reglas.py`, `geo-core`, `tokens.css`, migraciones ni dependencias. En el plano de control solo se agrega contorno a los rótulos.
+
+## Archivos tocados
+
+66 archivos respecto de `encargo-34-robustez`:
+
+- `.github/workflows`: `ci.yml`
+- `.`: `DESIGN.md`
+- `docs`: `INFORME_ENCARGO41.md`
+- `docs/ux`: `FICHA_E41_AUDITORIA.md`, `GLOSARIO_UI.md`
+- `knowledge`: `ESTADO.md`, `INDEX.md`
+- `server/accounts`: `acceso.py`, `apps.py`, `senales.py`
+- `server/config/settings`: `prod.py`
+- `server/config`: `urls.py`
+- `server/core`: `entradas.py`, `seguridad.py`
+- `server/core/static/ui`: `gestion.css`
+- `server/core/templates`: `400.html`, `500.html`
+- `server/portal`: `acceso.py`, `formularios.py`, `vistas.py`
+- `server/portal/templates/portal`: `_levantamientos.html`
+- `server/registro`: `api.py`
+- `server/seguimiento`: `api.py`, `cronograma.py`, `presentacion.py`, `servicios.py`, `vistas.py`, `vistas_mandante.py`
+- `server/seguimiento/templates/seguimiento`: `_detalle.html`, `_error_crear.html`, `_tabla_incidencias.html`, `_tareas.html`, `actividad.html`, `avance.html`, `crear.html`, `declarar.html`
+- `server/tests/django`: `test_entradas_hostiles.py`, `test_ingreso.py`, `test_navegacion_d.py`, `test_paginas_error.py`, `test_registro_api.py`, `test_registro_seguridad.py`, `test_seg_ui_actividad.py`, `test_seg_ui_avance.py`, `test_seg_ui_avance_post.py`, `test_seg_ui_bandeja.py`, `test_seg_ui_crear.py`, `test_seg_ui_entradas.py`, `test_seguimiento_cronograma.py`, `test_servicios_endurecidos.py`, `test_sesion.py`, `test_vista_levantamiento.py`, `urls_error.py`
+- `server/tests/ui`: `test_css_gestion.py`, `test_parciales.py`
+- `server/topografia/templates/topografia`: `_cadena.html`, `_control.html`, `_derivados.html`, `_georreferencia.html`, `_resumen.html`, `levantamiento.html`
+- `web-viewer/e2e-gestion`: `ingreso-inicio.spec.ts`, `levantamiento.spec.ts`, `seguimiento.spec.ts`, `sistema-d.spec.ts`
+- `web-viewer/test`: `contraste.test.ts`

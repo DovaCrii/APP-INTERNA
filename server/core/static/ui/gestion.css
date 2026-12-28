@@ -677,11 +677,17 @@ button:disabled:hover {
     padding: var(--esp-2) 0;
     font-size: var(--fs-12);
     line-height: 1rem;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
     text-align: center;
   }
   :root[data-menu="plegado"] .barra-lateral:has(.barra-lateral__secciones) button.barra-lateral__cerrar {
     display: none;
+  }
+  /* la marca de sección queda junto al ícono: no toca el rótulo */
+  :root[data-menu="plegado"] .barra-lateral:has(.barra-lateral__secciones) [aria-current="page"]::before,
+  :root[data-menu="plegado"] .barra-lateral:has(.barra-lateral__secciones) .ramo::before {
+    inset-block: var(--esp-2) auto;
+    block-size: 1.25rem;
   }
 }
 /* bajo 60rem la misma barra va dentro de un panel modal */
@@ -1031,6 +1037,13 @@ button:disabled:hover {
 }
 .cifras + .aviso-tabla + .tabla-region {
   margin-block-start: var(--esp-5);
+}
+/* con el aviso oculto, la tabla sigue pegada al encabezado de su sección */
+@media (min-width: 40.01rem) {
+  .seccion > header + .aviso-tabla + .tabla-region {
+    margin-block-start: 0;
+    border-block-start: 0;
+  }
 }
 table {
   inline-size: 100%;
