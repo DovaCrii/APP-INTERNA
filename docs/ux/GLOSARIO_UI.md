@@ -209,6 +209,7 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 | Cerrar menú | Botón que cierra el panel | Ocultar panel lateral |
 | Plegar | Reduce la barra a íconos con rótulo | Colapsar |
 | Desplegar | Devuelve la barra a su ancho completo | Expandir |
+| Archivos 3D | Sección del proyecto: nubes y modelos publicados, ordenados en carpetas (encargo 42) | — |
 
 ### Seguimiento (encargo 30)
 
