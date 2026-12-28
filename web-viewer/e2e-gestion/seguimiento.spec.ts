@@ -632,3 +632,41 @@ for (const esquema of ["light", "dark"] as const) {
     expect(razon(e.fondo, e.halo), "botón frente al halo").toBeGreaterThanOrEqual(3);
   });
 }
+
+// --- E41c C7: la tabla de Tareas cabe a 768 y los rótulos de la barra plegada no tocan los bordes ----------------
+test("E41c C7: Tareas a 768 no se corta y «Desviación» queda a la vista, con todas las columnas", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await abrir(page, "fx-coordinador", `${SEG}/avance/?ver=2026-12-18`);
+  const region = page.getByRole("region", { name: "Tabla de tareas" });
+  const m = await region.evaluate((r) => ({ s: r.scrollWidth, c: r.clientWidth }));
+  expect(m.s, `${m.s} > ${m.c}`).toBeLessThanOrEqual(m.c);
+  await region.scrollIntoViewIfNeeded();
+  await expect(region.locator("thead th", { hasText: "Desviación" })).toBeInViewport();
+  expect(await region.locator("thead th:visible").count()).toBe(8);
+});
+
+// PENDIENTE (ficha E41c C7: «si no alcanza, informar la medida y detenerse»): con letter-spacing -0.02em «Seguimiento»
+// deja 1,9 px a la izquierda (antes 0,6) en Chrome para Windows. El umbral de 2 px no se baja; decide Opus.
+test.fixme("E41c C7: barra plegada con al menos 2 px libres a cada lado de los rótulos, sin bajar de 12 px", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await abrir(page, "fx-coordinador", `${SEG}/incidencias/`);
+  await page.getByRole("button", { name: "Plegar" }).click();
+  const medidas = await page.locator(".barra-lateral").first().evaluate((barra) => {
+    const b = barra.getBoundingClientRect();
+    const salida: { texto: string; izq: number; der: number; px: number }[] = [];
+    const paseo = document.createTreeWalker(barra, NodeFilter.SHOW_TEXT);
+    for (let n = paseo.nextNode(); n; n = paseo.nextNode()) {
+      const rango = document.createRange();
+      rango.selectNodeContents(n);
+      const r = rango.getBoundingClientRect();
+      if (!n.textContent!.trim() || r.width <= 1) continue;
+      salida.push({ texto: n.textContent!.trim(), izq: r.left - b.left, der: b.right - r.right, px: parseFloat(getComputedStyle(n.parentElement!).fontSize) });
+    }
+    return salida;
+  });
+  expect(medidas.map((x) => x.texto)).toContain("Seguimiento");
+  for (const x of medidas) {
+    expect(Math.min(x.izq, x.der), `${x.texto}: ${x.izq.toFixed(1)} y ${x.der.toFixed(1)} px`).toBeGreaterThanOrEqual(2);
+    expect(x.px).toBeGreaterThanOrEqual(12);
+  }
+});
