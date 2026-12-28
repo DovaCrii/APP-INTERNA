@@ -8,10 +8,10 @@ Convenciones: español de Chile; sustantivo para paneles, infinitivo o sustantiv
 
 | Término | Qué es | No usar |
 |---|---|---|
-| Vista | Encuadre, proyección, presentación y ayuda | Cámara, Ver |
-| Modelo | Apertura de paneles del modelo y vistas guardadas | Datos |
+| Vista | Encuadre, proyección, presentación y ayuda. En el visor y en «Archivos 3D»: pestaña de color y tamaño de punto (nube) | Cámara, Ver, Apariencia |
+| Modelo | Apertura de paneles del modelo y vistas guardadas. En el visor y en «Archivos 3D»: tipo de archivo: modelo IFC («Modelo IFC») | Datos |
 | Corte | Caja de sección | Sección, Cortar |
-| Medir | Mediciones entre puntos | Regla |
+| Medir | Mediciones entre puntos. En el visor y en «Archivos 3D»: distancia entre dos puntos reales (tecla M); no se guarda | Regla |
 | Boceto | Trazado 3D de rutas y notas | Dibujo, Croquis |
 | Comparar | Comparación entre dos versiones de diseño | Diff, Diferencias |
 | Resultados | Resultados de cálculo (sin motor, vacío con motivo) | Salidas |
@@ -22,7 +22,7 @@ Convenciones: español de Chile; sustantivo para paneles, infinitivo o sustantiv
 |---|---|---|
 | Árbol | Jerarquía de elementos del modelo | Estructura, Jerarquía |
 | Capas | Capas, visibilidad e «Ignorar fondo en snap» | Niveles, Layers |
-| Vistas | Vistas guardadas y versiones | Escenas |
+| Vistas | Vistas guardadas y versiones. En el visor y en «Archivos 3D»: grupo de vistas fijas en pantallas angostas | Escenas |
 | Propiedades | Atributos del elemento seleccionado | Atributos, Info |
 | Medición | Lista y detalle de mediciones | Medidas |
 | Corte | Caja de sección: seis valores E/N/EL (m), aplicar, ajustar a selección y restablecer | Sección |
@@ -84,7 +84,7 @@ Convenciones: español de Chile; sustantivo para paneles, infinitivo o sustantiv
 | Error | Fallo que impide la acción | Fallo, Problema |
 | Advertencia | Condición a revisar (por ejemplo, georreferencia NO validada) | Alerta, Warning |
 | Correcto | Acción o dato verificado | OK, Éxito |
-| Información | Dato neutro | Info |
+| Información | Dato neutro. En el visor y en «Archivos 3D»: original, SHA-256, precisión y «Qué no demuestra» | Info, Acerca de |
 | FIXTURE | Valor sintético sin fuente de ingeniería | Demo, Ejemplo, Mock |
 | sin dato | Atributo ausente; siempre literal y en minúscula | N/A, vacío, —, null |
 | No aplica | La comparación o el atributo no corresponde a ese elemento (no es un dato faltante); siempre literal | N/A, no corresponde |
@@ -154,7 +154,7 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 | Sistema local | Nombre del sistema local declarado (caso C) | Sistema propio |
 | Documento | Documento de respaldo de la declaración | Respaldo |
 | Validó | Persona que registró la validación, distinta de quien declaró | Aprobó |
-| Versión | Número de versión del marco | Revisión |
+| Versión | Número de versión del marco. En el visor y en «Archivos 3D»: número de la publicación que se está viendo | Revisión |
 | Estado | Columna con ícono y palabra | Situación |
 | ID | Identificador del punto de control | Código |
 | Uso | Ajuste o Comprobación | Rol del punto |
@@ -332,18 +332,12 @@ Ingreso sin separador de miles; la copia técnica usa punto. D-NUM (aprobada el 
 | Encuadrar | Muestra todo el archivo (tecla Z) | Zoom total |
 | Planta, Frontal, Lateral, Isométrica | Vistas fijas (teclas 1, 2, 3 y 0) | Superior, Axonométrica |
 | Paralela | Proyección paralela activada o no (tecla P) | Ortográfica |
-| Vistas | Grupo de vistas fijas en pantallas angostas | — |
-| Medir | Distancia entre dos puntos reales (tecla M); no se guarda | Regla |
 | Cortar | Abre la caja de corte en X, Y, Z locales | Sección |
 | Enfocar | Encuadra el elemento elegido (tecla F, solo IFC) | — |
 | Panel | Abre o cierra el panel lateral o la hoja inferior | Dock |
-| Vista | Pestaña de color y tamaño de punto (nube) | Apariencia |
 | Elemento | Pestaña de buscador y propiedades (IFC) | Objeto |
-| Información | Original, SHA-256, precisión y «Qué no demuestra» | Acerca de |
 | Coordenadas locales (m) | X, Y, Z del paquete, sin georreferencia; nunca E/N | — |
 | Carpetas | Árbol donde se ordenan los archivos de «Archivos 3D» | — |
 | Nube | Tipo de archivo: nube de puntos (p. ej. «Nube LAZ») | — |
-| Modelo | Tipo de archivo: modelo IFC («Modelo IFC») | — |
 | Abrir | Abre el archivo en el visor | — |
-| Versión | Número de la publicación que se está viendo | Revisión |
 | Tamaño del original | Peso del archivo de origen, en kB, MB o GB decimales | — |
