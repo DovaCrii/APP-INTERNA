@@ -1029,7 +1029,7 @@ button:disabled:hover {
   flex-wrap: nowrap;
   white-space: nowrap;
 }
-.cifras + .tabla-region {
+.cifras + .aviso-tabla + .tabla-region {
   margin-block-start: var(--esp-5);
 }
 table {
@@ -2008,6 +2008,14 @@ tbody tr.sel > .col-id {
   }
   .aviso-tabla {
     display: block;
+  }
+  /* bajo las tarjetas el aviso ocupa la separación de 16 px antes de la tabla, sin sumarse a ella */
+  .cifras + .aviso-tabla {
+    margin-block-start: 0;
+    line-height: 1rem;
+  }
+  .cifras + .aviso-tabla + .tabla-region {
+    margin-block-start: 0;
   }
 }
 @media (min-width: 40.01rem) and (max-width: 59.99rem) {
