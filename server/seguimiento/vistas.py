@@ -308,9 +308,8 @@ def _cambiar_visibilidad(request, inc, rol: str, accion: str) -> str:
     compartida = inc.visibilidad == "COMPARTIDA_MANDANTE"
     datos = {}
     if accion == "COMPARTIR":
-        ref = referencia.de(inc)
-        # sin vista previa no se comparte: nadie podría haber leído lo que verá el Mandante
-        _exigir(ref and mandante.vista_previa(inc, ref), presentacion.MSJ_NO_DISPONIBLE)
+        # `servicios.compartir` lo vuelve a exigir; aquí va antes por el orden de los avisos
+        _exigir(servicios.compartible(inc), presentacion.MSJ_NO_DISPONIBLE)
         _exigir(request.POST.get("leido"), presentacion.MSJ_SIN_LECTURA)
         datos["confirmar"] = True
     else:
@@ -321,7 +320,10 @@ def _cambiar_visibilidad(request, inc, rol: str, accion: str) -> str:
     if compartida == (accion == "COMPARTIR"):  # alguien cambió la visibilidad entretanto
         raise _conflicto(inc.pk)
     try:
-        servicios.transicionar(inc, request.user, accion, int(version), datos)
+        if accion == "COMPARTIR":
+            servicios.compartir(inc, request.user, int(version), datos)
+        else:
+            servicios.transicionar(inc, request.user, accion, int(version), datos)
     except servicios.ConflictoVersion:
         raise _conflicto(inc.pk) from None
     except servicios.TransicionNoPermitida as e:
@@ -559,6 +561,8 @@ def _crear(request, project) -> Incidencia:
         )  # fmt: skip
     except servicios.TransicionNoPermitida:
         raise Rechazo(403, presentacion.MSJ_SIN_PERMISO) from None
+    except contratos.ContratoInvalido:
+        raise Rechazo(422, "No se pudo crear la incidencia con esos datos.") from None
     except servicios.DatoInvalido as e:
         mensaje = str(e)
         raise Rechazo(422, mensaje[:1].upper() + mensaje[1:].rstrip(".") + ".") from None
@@ -950,6 +954,7 @@ def _verificar(request, project, rol: str) -> str:
         a.fecha_declaracion <= fecha <= servicios.hoy_santiago(),
         "La verificación va entre la fecha declarada y hoy.",
     )
+    _sin_nulos(request.POST)
     motivo = request.POST.get("motivo", "").strip()
     ultimo = crono.ultimo_corte(a.line)
     _exigir(
@@ -1010,6 +1015,7 @@ def _anular(request, project, rol: str) -> str:
 
 def _emitir(request, project, rol: str) -> dt.date:
     post = request.POST
+    _sin_nulos(post)
     linea = get_object_or_404(Line, project=project, codigo=post.get("linea", ""))
     version = post.get("cronograma", "")
     if not (version.isdecimal() and len(version) < 9):

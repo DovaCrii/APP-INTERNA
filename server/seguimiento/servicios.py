@@ -8,6 +8,7 @@ exactamente 1 fila; si otra persona la movió antes, se lanza `ConflictoVersion`
 
 from __future__ import annotations
 
+import math
 from datetime import UTC, datetime
 
 from accounts import roles
@@ -22,7 +23,7 @@ from jej_kernel import comparar, georref_estado
 from jej_kernel import seguimiento as kernel
 from projects.models import ProjectParameters
 
-from seguimiento import contrato
+from seguimiento import contrato, presentacion, referencia
 from seguimiento.models import (
     ComentarioIncidencia,
     ContadorIncidencia,
@@ -80,6 +81,28 @@ def _ahora_iso() -> str:
 MSJ_RESPONSABLE = (
     "El responsable debe ser un miembro del proyecto con un rol que opera incidencias."
 )
+
+
+def _finito(valor) -> bool:
+    """¿No hay NaN ni infinito en ningún nivel? El esquema los admite como «number»; las bases, no."""
+    if isinstance(valor, float):
+        return math.isfinite(valor)
+    if isinstance(valor, dict):
+        return all(_finito(v) for v in valor.values())
+    if isinstance(valor, list):
+        return all(_finito(v) for v in valor)
+    return True
+
+
+def compartible(incidencia: Incidencia) -> bool:
+    """¿Se puede compartir? Exige referencia utilizable y que la vista del Mandante se pueda construir.
+
+    Sin vista previa nadie podría haber leído lo que verá el Mandante (ADR 0042).
+    """
+    from seguimiento import mandante  # aquí: `mandante` importa este módulo vía `consultas`
+
+    ref = referencia.de(incidencia)
+    return bool(ref and mandante.vista_previa(incidencia, ref))
 
 
 def _resolver_responsable(project, valor):
@@ -179,6 +202,8 @@ def crear_incidencia(
     )  # tras el permiso: no filtra existencia
     if not georref_estado.punto_proyectado_permitido(punto):
         raise DatoInvalido(MSJ_PUNTO_NO_ABSOLUTO)
+    if not (_finito(punto) and _finito(camara)):
+        raise DatoInvalido("punto y cámara solo admiten números finitos")
     dv, clase = _ancla(line, jej_id)
     ct = _tomar_contador(project)
     ContadorIncidencia.objects.filter(pk=ct.pk).update(ultimo=F("ultimo") + 1)
@@ -195,6 +220,9 @@ def crear_incidencia(
         incidencia=inc, ts=timezone.now(), actor=usuario, accion="CREAR",
         estado_nuevo="ABIERTA", nota="", version_resultante=1,
     )  # fmt: skip
+    contrato.validar(
+        inc
+    )  # dentro de la transacción: si no cumple `issue/1`, no queda nada guardado
     audit.registrar(
         "INCIDENCIA_CREADA", "Incidencia", inc.codigo, actor=usuario, proyecto=project,
         despues={"tipo": tipo, "jej_id": jej_id, "responsable": id_persona(responsable.pk)},
@@ -269,6 +297,17 @@ def transicionar(
     inc.refresh_from_db()
     _avisar(inc, accion, usuario, resolvio_antes=inc_resuelta_antes(actual))
     return inc
+
+
+def compartir(incidencia: Incidencia, usuario, version_esperada: int, datos: dict):
+    """COMPARTIR pedido por una persona (API o pantalla): además exige que el Mandante pueda verla.
+
+    El permiso y la confirmación los sigue resolviendo `transicionar`, que responde primero por ellos.
+    """
+    puede = perfil(usuario, incidencia.project) == "CO" and datos.get("confirmar") is True
+    if puede and not compartible(incidencia):
+        raise DatoInvalido(presentacion.MSJ_NO_DISPONIBLE)
+    return transicionar(incidencia, usuario, "COMPARTIR", version_esperada, datos)
 
 
 def inc_resuelta_antes(actual: dict):

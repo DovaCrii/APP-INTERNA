@@ -1,8 +1,13 @@
-# Continuidad del proceso (2026-12-21; base PR 32; Encargo 21 en rama local)
+# Continuidad del proceso (2026-12-24)
 
-Registro vivo para retomar el trabajo; lo mantiene la skill `continuidad-de-proceso`. Estado del producto: `knowledge/ESTADO.md`. Marcas: [H] verificado, [E] estimación, NV no verificado. Al reanudar, contrasta con `git` y `gh` antes de confiar en esta tabla.
+Registro vivo para retomar el trabajo; lo mantiene la skill `continuidad-de-proceso`. Estado del producto y línea base: `knowledge/ESTADO.md`. Marcas: [H] verificado, [E] estimación, NV no verificado. Al reanudar, contrasta con `git` y `gh` antes de confiar en esta tabla.
 
-## Bloques (plan GNSS: conexión a proveedores y rescate de AeroGeo)
+## Ahora
+- `main` en `12c70cb` (PR 44); sin PR abiertos [H: `gh`, 2026-12-24].
+- Rama local `encargo-34-robustez` (sobre `main` con los PR 43 y 44), sin push ni PR: `docs/INFORME_ENCARGO34.md`. Publicarla requiere autorización del usuario.
+- Después: encargo 35 (cuentas y membresías; requiere ficha de Opus y las decisiones A2 a A4) y encargo 36 (operación; A5 y A6).
+
+## Bloques (plan GNSS: conexión a proveedores y rescate de AeroGeo; registro del 2026-12-21)
 | Bloque | Estado | Dónde | Verificación |
 |---|---|---|---|
 | B1 documento de rescate del proceso GNSS | fusionado (PR 25, `fb795cc`) | `docs/topo/PROCESO_GNSS_AEROGEO.md` | [H] CI 4/4 verde sobre `6df9654` |
@@ -18,16 +23,12 @@ Registro vivo para retomar el trabajo; lo mantiene la skill `continuidad-de-proc
 | Encargo 21: vuelo AeroGeo como candidato (T1 a T8) | fusionado (PR 33, `c9ce80b`); reviewer apto con observaciones, corregidas salvo un hueco conocido del esquema | `docs/INFORME_ENCARGO21.md`, `docs/ux/FICHA_E21_VUELO_AEROGEO.md`, ADR 0045 | [H] pytest 1476 / Vitest 693 en local; CI no corrido |
 | B4 cadena T02 a RINEX de base (AeroGeo) | **en espera** | AeroGeo | depende de D-7 y D-9 |
 
-## Ramas y PR
-- Encargo 24 (E24b), rama local `encargo-24-visor-marcos` (desde `9fa6ac0`, worktree `APP-INTERNA-wt/e24b`), sin push: E24b-D y E24b-E aplicadas. Próximo paso: correr `pixi run e2e-visor` completa con el equipo libre y registrar el resultado en `docs/INFORME_ENCARGO24.md` §9; push y PR solo con autorización del usuario.
-- Rama local sin subir: `encargo-23-patrones-ecma` (desde `c9ce80b`; validador ECMA y registro de decisiones). Subir y abrir PR solo con autorización del usuario.
-- `main` en `c9ce80b` desde el PR 33 (antes `950f648`) [H: `git rev-parse origin/main` tras fetch]. Sin PR abiertos [H: `gh pr list --state open` vacío].
-- Rama local sin subir: `docs-continuidad-e2e` (base `950f648`; worktree `APP-INTERNA-wt/continuidad-e2e`; solo `docs/PROTOCOLO_E2E.md` y este archivo). Subir y abrir PR solo con autorización del usuario.
-- Falla E2E registrada: run `49607142579` (PR 29), `v2-corte.spec.ts:113`, clasificación PROVISIONAL «intermitente probable [E], no probada»; el reintento pasó. Si repite sin cambios de código: candidata a `@inestable` (ficha y autorización). Run `49603551544`: `verificar` falló en setup-pixi (infraestructura).
-- Fusionadas con su worktree sin retirar [H: `git branch --merged origin/main`]: `encargo-20-gnss-descargas` (`APP-INTERNA-higiene`), `docs-skill-bloques`, `docs-continuidad-estado`, `docs-claude-config`, `docs-continuidad-contexto`, y las de `-wt/`: `adr`, `v3`, `mvp`, `topo`, `topo-ui`, `gestion`, `perfil`, `hard`, `flaky`. El retiro necesita autorización del usuario, uno por uno.
-- No fusionadas [H]: `encargo-8-hid-agua` (raíz), `encargo-9-visor-v2` (`-wt/visor`), `docs-fichas-piloto-lan` (`-wt/fichas`; respaldo en bundle).
-- Respaldo de AeroGeo (antes de B2): ZIP en `D:\I+D\_respaldos_git\`, sin B2 ni B3. AeroGeo no es repo Git.
-- Sin autorización y sin avanzar (cada uno aparte): negativo de `e2e-gestion`, PR de fichas, retiro de worktrees, decisiones D1 a D11 de la ficha E-20, E-B, F-nav, O-1, O-2.
+## Ramas y worktrees
+- Fusionados (PR 34 a 44): encargos 23, 24, 27, 28 y 30 a 33. El retiro de worktrees ya fusionados necesita autorización del usuario, uno por uno.
+- Sin fusionar [H: `git branch --no-merged origin/main`, 2026-12-24]: `config-secretos`, `docs-fichas-piloto-lan`, `encargo-28-local`, `encargo-28-sistema-visual-d`, `encargo-29-mallas-3dtiles`, `encargo-8-hid-agua`, `encargo-9-visor-v2`. Que aparezcan aquí no dice si su contenido ya entró por otra rama (NV).
+- Sin autorización y sin avanzar (cada uno aparte): negativo de `e2e-gestion`, PR de fichas, decisiones D1 a D11 de la ficha E-20, E-B, F-nav, O-1, O-2.
+- Falla E2E registrada: `v2-corte.spec.ts:113` (run `49607142579`), «intermitente probable» [E], sin diagnóstico; `docs/PROTOCOLO_E2E.md`.
+- Respaldo de AeroGeo (antes de B2): ZIP fuera del repositorio, sin B2 ni B3. AeroGeo no es repo Git.
 
 ## Pendiente del usuario
 - D1, D2 y D3 de `docs/CLAUDE_CODE_CONFIG.md` (statusLine, hook del reviewer, script de secretos); revisar D4 a D7.
@@ -38,8 +39,7 @@ Registro vivo para retomar el trabajo; lo mantiene la skill `continuidad-de-proc
 - C-15 (EPSG, datum vertical, UTM contra plano local): solo el usuario.
 
 ## Próximo paso
-Encargo 21 está fusionado (PR 33, `c9ce80b`) y el ADR 0045 aceptado (2026-12-22). Encargo 23 (validador ECMA, opción K) en rama local `encargo-23-patrones-ecma`, sin push ni PR; después E24b (`docs/ux/FICHA_E24_VISOR_MARCOS.md`, rama `encargo-24-visor-marcos`, su PR se abre tras el de E23). Fase 2 (capa «Fotos del vuelo» en el visor) espera G1-T10 y una ficha de diseño de Opus; prueba local opcional con un vuelo real fuera del repositorio. Lo anterior:
-Revisar `git diff origin/main` de `docs-continuidad-e2e` y, si el usuario autoriza, subir la rama y abrir su PR; después, que el usuario responda D1 a D3.
+Que el usuario decida publicar `encargo-34-robustez`; luego verificar en la CI el job `linux-pg` (pruebas `pg` nuevas). Siguen sin decidir A2 a A8 de la auditoría del 2026-12-24, C-15 y el ADR 0044. Del registro del 2026-12-21, sin verificar si siguen abiertos (NV): D1 a D7 de `docs/CLAUDE_CODE_CONFIG.md`; D-6 (rotar las credenciales de descarga), D-7 y D-9; Git o ZIP para AeroGeo.
 
 ## No afirmar
 Precisión PPK/RTK/PPP validada (fase 4 de AeroGeo abierta); aptitud para entregables; C-15 resuelta; que los términos de GEOCOM o CDDIS permitan uso automatizado; que los patrones heredados de proveedores sigan vigentes; «sin regresiones» (visor reconstruido, ADR 0023); «E2E estable» (la falla de `v2-corte.spec.ts:113` sigue sin diagnóstico).

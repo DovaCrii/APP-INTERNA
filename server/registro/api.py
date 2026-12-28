@@ -12,6 +12,7 @@ import re
 from accounts import acceso, bloqueo, roles
 from accounts.models import Membership, User
 from core import audit
+from core.entradas import rechazar_nulos
 from django.contrib.auth import authenticate, login, logout
 from django.core.exceptions import ValidationError
 from django.http import FileResponse, JsonResponse
@@ -29,6 +30,7 @@ api = NinjaAPI(
     urls_namespace="registro",
     openapi_url=None,  # sin documentación publicada (tampoco /docs): el repo es la referencia
 )
+api.add_decorator(rechazar_nulos)
 
 _ESTADO_CARGA = {
     "demasiado-grande": 413,

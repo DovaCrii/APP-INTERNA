@@ -22,9 +22,12 @@ from seguimiento.models import ComentarioIncidencia, Incidencia
 
 def a_id(persona: str) -> int:
     try:
-        return int(persona.removeprefix("U-"))
+        numero = int(persona.removeprefix("U-"))
     except ValueError:
-        raise servicios.DatoInvalido(f"id de persona inválido: {persona}") from None
+        numero = None
+    if numero is None or not -(2**63) <= numero < 2**63:  # entero de 64 bits de la clave
+        raise servicios.DatoInvalido(f"id de persona inválido: {persona[:40]}")
+    return numero
 
 
 def incidencias_visibles(project, perfil: str) -> QuerySet:

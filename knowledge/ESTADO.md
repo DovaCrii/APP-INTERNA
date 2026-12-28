@@ -1,44 +1,41 @@
-# Estado del proyecto (actualizado 2026-12-15, rama `docs-continuidad-estado`, desde `main` en `40aea3f`)
+# Estado del proyecto (actualizado 2026-12-24, rama `encargo-34-robustez`)
 
-## Encargo 24 (E24b, marcos en el visor): E24b-E aplicada, falta la suite completa (2026-12-22)
-Rama `encargo-24-visor-marcos`, sin push ni PR. Decisiones del usuario: U1 = A, U2 = A (cambia E24a §4.1), tabla T9, U3 y M4 = opción A (en local el absoluto exige «@»). Verificado en local: 1614 pytest, 732 Vitest, pruebas dirigidas. `e2e-visor` completa pendiente sobre el último commit. Abierto: la copia entrega `100.000`, que la línea de comandos rechaza (decisión aparte). Para el corte 6: mover el cursor no debe cambiar repetidamente el tamaño del lienzo. Detalle: `docs/INFORME_ENCARGO24.md` §9.
-
-## Encargo 33 (vista del Mandante): implementado, en verde en local (2026-12-24)
-Rama local `encargo-33-vista-mandante` (desde `origin/main`), sin push ni PR. T0 a T8 (M1, M3 a M6 = A; M2 = B: la API de Seguimiento responde 403 al Mandante; B17 cerrada solo ahí). Cada servidor necesita `JEJ_CLAVE_SEUDONIMO`. Correcciones de Opus (B1, B2, M1 a M6) aplicadas. Local: 2194 pytest, 809 Vitest, e2e-gestion 249. Pendiente: que Opus mire las capturas, concurrencia en PostgreSQL (NV), revisar la documentación abierta de la API y autorización del usuario para push y PR. Detalle: `docs/INFORME_ENCARGO33.md`. No es medida de CI.
-
-## Encargo 32 (declarar avance en pantalla): implementado, en verde en local (2026-12-24)
-Rama local `encargo-32-declarar-avance` (desde `encargo-30-seguimiento-ui`), sin push ni PR. T0 a T8 (D1, D2 y D3 = A). La API responde 409 a una declaración sin cambio. Pendiente: revisión de diseño de Opus, concurrencia en PostgreSQL (NV) y los puntos abiertos del informe. Detalle: `docs/INFORME_ENCARGO32.md`. No es medida de CI.
-
-## Encargo 31 (ingreso, Inicio y Resumen): implementado y corregido, en verde en local (2026-12-23)
-Rama `encargo-31-ingreso-inicio` (desde la cabeza de E28, PR 38), sin push ni PR. T0 a T8 y C1 a C7. Local sobre 1839449: 1832 pytest, 809 Vitest, e2e-gestion 173, e2e-visor 461. Pendiente: segunda mirada de Opus a las capturas y decidir la sombra de los paneles nuevos. Detalle: `docs/INFORME_ENCARGO31.md`. No es medida de CI.
-
-## Encargo 30 (pantallas de Seguimiento): implementado, en verde en local (2026-12-23)
-Rama local `encargo-30-seguimiento-ui` (desde `encargo-31-ingreso-inicio`, con `api-404-no-miembro` fusionada), sin push ni PR. T0 a T12 y correcciones de la revisión rutinaria. Correcciones de diseño de Opus (B1 a B4, M1 a M13 y textos) aplicadas. Luego R1 a R9. Local sobre 922d0fb: 2064 pytest, 809 Vitest, e2e-gestion 230 (sobre 581447e), e2e 2 (7 omitidas); e2e-visor 461 sobre 6ea7726 (el visor no cambió). Pendiente: decisión de publicar y los puntos abiertos del §6 del informe. Detalle: `docs/INFORME_ENCARGO30.md`. No es medida de CI.
+`main` en `12c70cb` incluye hasta el PR 44 (encargos 23, 24, 27, 28, 30 a 33, API 404 y documentación de la API cerrada); sin PR abiertos [H: `gh pr list`, 2026-12-24].
 
 ## Línea base vigente
-Medida en CI el 2026-12-15 sobre `5d3e955` (rama `docs-skill-bloques`, PR 27; run `49598110607`, 4 jobs verdes; jobs: verificar `152733568602`, e2e-visor `152733568024`, e2e-gestion `152733568451`, linux-pg `152733568417`). Es el último run completo y verde sobre un árbol equivalente a `main` (`40aea3f` fusiona ese commit; entre `8ad5454` y aquí entraron los encargos 19 y 20, el ADR 0044, el bloque `descargas` y las skills) [H]. Los conteos se copiaron de los logs de esos jobs (`gh api .../actions/jobs/<id>/logs`); es UNA corrida y no una garantía estadística de estabilidad. Medida anterior (2026-12-14, `8ad5454`, run `49372849586`): 1268 / 1269 pytest, 693 Vitest, 389 e2e-visor, 56 e2e-gestion.
+Última CI verde de `main`: run `51598696552` sobre `eb36765` (PR 42, 2026-12-24), 4 jobs verdes; conteos copiados de los logs de esos jobs [H]. **No incluye los PR 43 y 44**: la CI de `2290fa3` y `12c70cb` estaba en curso al escribir esto. Es UNA corrida, no una garantía de estabilidad.
 
 | Job (SO) | Medida | Resultado [H] |
 |---|---|---|
 | verificar (Windows) | lint (`ruff`, `lint_schemas`) | verde; `lint_schemas`: 0 hallazgos |
-| verificar (Windows) | pytest (`pixi run test`) | **1321 pasadas**, 10 omitidas, 2 deseleccionadas (e2e) |
-| verificar (Windows) | Vitest | **693 pruebas** en 32 archivos (sin cambio) |
-| verificar (Windows) | E2E Django (`pixi run e2e`) | 2 pasadas, 7 omitidas |
-| e2e-visor (Windows) | Playwright visor | **389 pasadas** (18,7 min) |
-| e2e-gestion (Windows) | Playwright gestión | **56 pasadas** (1,2 min) |
-| linux-pg (Ubuntu) | pytest incl. `pg` (`test-py`) | **1322 pasadas**, 9 omitidas, 2 deseleccionadas |
-| linux-pg (Ubuntu) | E2E Django | 2 pasadas, 7 omitidas |
-| linux-pg (Ubuntu) | migraciones desde cero en PostgreSQL | sin error (`migrate` termina; 12 apps; las líneas `ERROR` de PostgreSQL del log son de pruebas negativas de restricciones) |
-| linux-pg (Ubuntu) | `makemigrations --check --dry-run` | «No changes detected» |
+| verificar (Windows) | pytest | **2136 pasadas**, 12 omitidas, 2 deseleccionadas (e2e) |
+| verificar (Windows) | Vitest | **809 pruebas** en 36 archivos |
+| verificar (Windows) | E2E Django | 2 pasadas, 7 omitidas |
+| e2e-visor (Windows) | Playwright visor | **461 pasadas** |
+| e2e-gestion (Windows) | Playwright gestión | **241 pasadas** |
+| linux-pg (Ubuntu) | pytest incl. `pg` | **2138 pasadas**, 10 omitidas, 2 deseleccionadas |
+| linux-pg (Ubuntu) | E2E Django · `makemigrations --check` | 2 pasadas, 7 omitidas · «No changes detected» |
 
-- Diferencia de Python entre Windows y linux-pg: 1321 pasadas / 10 omitidas frente a 1322 / 9. Las 2 pruebas `pg` (`test_concurrencia_pg.py`, `skipif` si el motor no es PostgreSQL) se omiten en Windows. Se esperaba una diferencia de 2 y se observa 1: la causa de la omisión restante **NV** (los logs no traen `-rs` con los motivos; podrían ser opcionales según el entorno pixi, p. ej. `ifcopenshell`, `wntr`). Es un hallazgo abierto, no se explica por estimación.
-- Windows y linux-pg no se compararon en igualdad de entorno pixi (default frente a `s1b`) [H: los logs listan dependencias distintas].
-- La estabilidad de `e2e-gestion` NO está demostrada: este run suma una corrida verde (56 pasadas); NV cuántas corridas verdes seguidas hay en total; el protocolo (`docs/PROTOCOLO_E2E.md`) exige ≥3 para dar el job por estable.
-- Estado de ramas y PR (2026-12-15): `main` en `40aea3f` incluye hasta el PR 27 (`gh pr list --state merged`); sin PR abiertos. Las ramas y worktrees ya fusionados no se retiran aquí (retiro con autorización del usuario). Registro vivo del proceso GNSS y de los bloques: `knowledge/CONTINUIDAD.md`.
-- Revisión de brechas de Opus con el backlog E-H a E-I y las decisiones D1 a D9: `docs/ux/REVISION_BRECHAS_2026-12-14.md`.
+- La causa de cada prueba omitida es NV (los logs no traen `-rs`).
+
+## Encargo 34 (robustez y verdad documental): implementado en rama local, sin push ni PR (2026-12-24)
+Siembras con `SIEMBRA_FX`, entradas hostiles, carreras, ajustes de producción y este documento. Las pruebas `pg` nuevas no se ejecutaron. Detalle y medidas locales: `docs/INFORME_ENCARGO34.md`. Fuera de alcance y pendientes de decisión del usuario: cuentas y membresías, `clasificacion_max`, operación (respaldo y despliegue) y la corrección de `CLAUDE.md` sobre el siguiente ADR libre (0047).
+
+## Encargos 23, 24, 27, 28 y 30 a 33: fusionados en `main`
+| Encargo | PR | Informe | Pendiente declarado al cerrar |
+|---|---|---|---|
+| 33 vista del Mandante | 44 | `docs/INFORME_ENCARGO33.md` | Revisión de capturas por Opus; cada servidor necesita `JEJ_CLAVE_SEUDONIMO` |
+| API sin documentación publicada | 43 | `docs/INFORME_API404.md` (404 a no miembro, PR 40) | |
+| 32 declarar avance en pantalla | 42 | `docs/INFORME_ENCARGO32.md` | Revisión de diseño de Opus y puntos abiertos del informe |
+| 30 pantallas de Seguimiento | 41 | `docs/INFORME_ENCARGO30.md` | Puntos abiertos del §6 |
+| 31 ingreso, Inicio y Resumen | 39 | `docs/INFORME_ENCARGO31.md` | Segunda mirada de Opus; sombra de los paneles nuevos |
+| 28 sistema visual D | 38 | `docs/INFORME_ENCARGO28.md` | Tablas cortadas a 1024 y 360; contraste del ejemplo de «Comando» |
+| 27 estados tintados | 37 | `docs/INFORME_ENCARGO27.md` | Revisión de capturas por Opus |
+| 24 marcos en el visor | 36 | `docs/INFORME_ENCARGO24.md` | La copia entrega `100.000`, que la línea de comandos rechaza |
+| 23 patrones ECMA | 34 | `docs/INFORME_ENCARGO23.md` | |
 
 ## Histórico: confirmado [H] por encargo
-Las líneas base y los «sin push ni PR» de cada entrada eran ciertos al cerrar ese encargo; la vigente es la sección anterior.
+Las líneas base y los «sin push ni PR» de cada entrada eran ciertos al cerrar ese encargo; la vigente es la sección «Línea base vigente».
 - Encargo 1 (contratos, kernel, Django) cerrado: `docs/INFORME_ENCARGO1.md`. Encargo 2 (visor mínimo reconstruido) cerrado en la rama `encargo-2-visor-min`: `docs/INFORME_ENCARGO2.md`. Encargo 3 (tokens de diseño, tema claro/oscuro, marca, fuentes y a11y del visor) fusionado en `encargo-2-visor-min` mediante el PR #2: `docs/INFORME_ENCARGO3.md`, ADR 0024 (aceptado 2026-12-15). `main` contiene los encargos 1 a 4 (PR #3 fusionado el 2026-12-10).
 - Encargo 4 (higiene: CI con e2e/build-visor/e2e-visor, README, vitest 5.1.2 con 0 vulnerabilidades, h1 y landmarks, axe sin violaciones, tareas `cov-py`/`cov-ts`): `docs/INFORME_ENCARGO4.md`. El job `e2e-visor` de CI pasa (arreglo: depende de `npm-ci`) y ya no tiene `continue-on-error`.
 - Spike S1b cerrado: `docs/INFORME_SPIKE_S1B.md`. PostgreSQL con pool cumple p95 ≤ 200 ms hasta 5 M filas; SQLite IMMEDIATE hasta 1 M. Defecto abierto: `publicar` con dos ChangeSets sobre la misma base da `IntegrityError` en vez de `BaseDesactualizada` en PostgreSQL (va al encargo de correcciones).

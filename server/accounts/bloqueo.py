@@ -24,6 +24,7 @@ import math
 from datetime import timedelta
 
 from core import audit
+from core.models import AuditEvent
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
@@ -60,7 +61,29 @@ def _bloquear(fila: IntentoLogin, ahora) -> None:
     IntentoLogin.objects.filter(pk=fila.pk).update(
         bloqueado_hasta=ahora + timedelta(seconds=settings.LOGIN_BLOQUEO_SEGUNDOS)
     )
-    audit.registrar("LOGIN_BLOQUEADO", "User", fila.clave, origen="SISTEMA")
+    # el nombre tecleado llega a 150 y `objeto_id` admite menos: si no cabe, se referencia la fila
+    cabe = len(fila.clave) <= AuditEvent._meta.get_field("objeto_id").max_length
+    audit.registrar(
+        "LOGIN_BLOQUEADO",
+        "User",
+        fila.clave if cabe else f"IntentoLogin:{fila.pk}",
+        origen="SISTEMA",
+        despues=None if cabe else {"clave": fila.clave},
+    )
+
+
+#: veces que se intenta tomar la fila si un ingreso correcto la borra entremedio
+_INTENTOS_DE_FILA = 3
+
+
+def _fila_bloqueada(clave: str) -> IntentoLogin | None:
+    """Fila del contador, creada si falta y bloqueada. Un ingreso correcto simultáneo la puede borrar."""
+    for _ in range(_INTENTOS_DE_FILA):
+        IntentoLogin.objects.get_or_create(clave=clave)
+        fila = IntentoLogin.objects.select_for_update().filter(clave=clave).first()
+        if fila is not None:
+            return fila
+    return None
 
 
 @transaction.atomic
@@ -75,8 +98,9 @@ def reservar_intento(username: str | None) -> bool:
     if not k:
         return True  # sin nombre no hay nada que contar; el backend lo rechaza igual
     ahora = _ahora()
-    IntentoLogin.objects.get_or_create(clave=k)
-    fila = IntentoLogin.objects.select_for_update().get(clave=k)
+    fila = _fila_bloqueada(k)
+    if fila is None:
+        return False  # falla cerrado: sin contador no se verifica la contraseña
     if fila.bloqueado_hasta is not None:
         if fila.bloqueado_hasta > ahora:
             return False

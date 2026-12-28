@@ -21,4 +21,5 @@ if DATABASES["default"]["ENGINE"] != "django.db.backends.sqlite3":
 
 DEBUG = True
 E2E_LOGIN = True
+SIEMBRA_FX = True  # SQLite propio, comprobado arriba
 DATABASES["default"]["NAME"] = LOCAL_DIR / "e2e.sqlite3"

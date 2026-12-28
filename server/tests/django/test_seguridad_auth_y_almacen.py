@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 
 import pytest
 from accounts import bloqueo
@@ -225,3 +226,51 @@ def test_descarga_de_archivo_alterado_o_ausente_falla(proyecto, usuario):
     with pytest.raises(servicios.IntegridadRota):
         servicios.abrir_para_descarga(r, usuario)
     assert AuditEvent.objects.filter(accion="INTEGRIDAD_ROTA").count() == 2
+
+
+# --- encargo 34 (hallazgo 13b y 13c): carreras sin PostgreSQL, con el cruce forzado -------------
+def test_un_ingreso_exitoso_que_borra_la_fila_no_rompe_al_siguiente(usuario, monkeypatch):
+    """Otro ingreso correcto borra la fila entre que se crea y se bloquea: se reintenta."""
+    original = IntentoLogin.objects.get_or_create
+    borradas = []
+
+    def crear_y_borrar(**kw):
+        resultado = original(**kw)
+        if not borradas:
+            borradas.append(1)
+            bloqueo.registrar_exito("proy")
+        return resultado
+
+    monkeypatch.setattr(IntentoLogin.objects, "get_or_create", crear_y_borrar)
+    assert bloqueo.reservar_intento("proy") is True
+    assert IntentoLogin.objects.get(clave="proy").fallos == 1
+
+
+def test_dos_subidas_iguales_no_comparten_archivo_temporal(tmp_path):
+    """Una segunda escritura completa ocurre mientras la primera aún tiene su temporal abierto."""
+    destino = tmp_path / "fuentes" / "igual.pdf"
+    primera_dentro, segunda_lista = threading.Event(), threading.Event()
+    errores = []
+
+    def primera():
+        def volcar(salida):
+            salida.write(PDF)
+            primera_dentro.set()
+            assert segunda_lista.wait(30)
+
+        try:
+            almacen._escribir_de_una_pieza(destino, volcar)
+        except Exception as e:  # noqa: BLE001
+            errores.append(e)
+
+    hilo = threading.Thread(target=primera)
+    hilo.start()
+    assert primera_dentro.wait(30)
+    try:
+        almacen._escribir_de_una_pieza(destino, lambda salida: salida.write(PDF))
+    finally:
+        segunda_lista.set()
+        hilo.join(30)
+    assert not errores and not hilo.is_alive()
+    assert destino.read_bytes() == PDF
+    assert list(destino.parent.iterdir()) == [destino]

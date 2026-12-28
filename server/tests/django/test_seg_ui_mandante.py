@@ -76,7 +76,7 @@ def test_lista_y_detalle_sin_datos_internos(mundo):
         assert not PROHIBIDO.search(html), PROHIBIDO.search(html)
         assert r["Cache-Control"] == "no-store"
     html = c.get(_detalle(ref)).content.decode()
-    assert f"<title>{ref} · Incidencias compartidas · Plataforma J.E.J.</title>" in html
+    assert f"<title>{ref} · Incidencias compartidas · Levantamiento Digital</title>" in html
     assert "<script>x()" not in html and "&lt;script&gt;x()" in html
     assert "Equipo J.E.J." in html and "Aún no hay comentarios." in html
     assert "Compartida con usted" in html and "seg-cuerpo--detalle" not in html

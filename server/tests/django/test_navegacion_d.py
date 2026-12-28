@@ -44,7 +44,7 @@ def test_cabecera_con_marca_migas_y_menu_de_usuario(client, lev):
     assert "Usuario: fx-topografo" in menu and 'id="boton-tema"' in menu
     assert 'id="boton-densidad"' in menu
     assert "Salir" not in html and "Perfil<" not in html
-    assert f"<title>Levantamiento: {lev.nombre} · Plataforma J.E.J.</title>" in html
+    assert f"<title>Levantamiento: {lev.nombre} · Levantamiento Digital</title>" in html
 
 
 def _sin_datos_del_proyecto(html: str, lev) -> None:

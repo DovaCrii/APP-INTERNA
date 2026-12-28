@@ -6,7 +6,8 @@ import pytest
 from accounts.models import Membership, User
 from django.test import Client
 from django.urls import reverse
-from seguimiento import servicios
+from jej_kernel import contratos
+from seguimiento import contrato, servicios
 from seguimiento.models import ContadorIncidencia, Incidencia
 
 pytestmark = pytest.mark.django_db
@@ -113,3 +114,12 @@ def test_el_error_al_crear_lleva_la_clase_de_error():
     c.force_login(User.objects.get(username="fx-coordinador"))
     r = c.post(reverse("seg:crear", kwargs={"codigo": "FX-P1"}), {"linea": "FX-L1"})
     assert r.status_code == 422 and 'seg-aviso--error" role="alert"' in r.content.decode()
+
+
+def test_si_la_incidencia_no_cumple_el_contrato_da_422_y_no_guarda(mundo, monkeypatch):
+    def rechazar(inc):
+        raise contratos.ContratoInvalido("issue-1", ["FIXTURE"])
+
+    monkeypatch.setattr(contrato, "validar", rechazar)
+    r = _cliente(mundo["co"]).post(_url(), _datos(mundo))
+    assert r.status_code == 422 and not Incidencia.objects.exists()

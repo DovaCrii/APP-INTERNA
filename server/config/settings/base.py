@@ -71,6 +71,10 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = int(
 # Inicio de sesión SOLO para el E2E de gestión (ADR 0035, T7). Solo `config.settings.e2e` lo activa; ver `core/e2e.py`.
 E2E_LOGIN = False
 
+# Siembra de datos FIXTURE (`sembrar_topo_fx`, `sembrar_seguimiento_fx`): lo sembrado es inmutable, así que está
+# apagada salvo en desarrollo con SQLite (`local`), pruebas y el E2E.
+SIEMBRA_FX = False
+
 ROOT_URLCONF = "config.urls"
 ASGI_APPLICATION = "config.asgi.application"
 TEMPLATES = [

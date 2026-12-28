@@ -5,9 +5,11 @@ from __future__ import annotations
 from io import StringIO
 
 import pytest
+from accounts.models import User
 from design.models import ChangeSet, DesignVersion
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from jej_kernel import contratos
+from projects.models import Project
 from seguimiento import cronograma as crono
 from seguimiento.models import (
     AvanceElemento,
@@ -67,3 +69,11 @@ def test_siembra_sobre_los_datos_de_topografia():
     call_command("sembrar_topo_fx", verbosity=0)
     _sembrar()
     assert Incidencia.objects.filter(project__codigo="FX-P1").count() == 8
+
+
+def test_sin_permiso_de_siembra_falla_y_no_crea_nada(settings):
+    settings.SIEMBRA_FX = False
+    with pytest.raises(CommandError, match="SIEMBRA_FX"):
+        _sembrar()
+    assert not Project.objects.exists() and not User.objects.exists()
+    assert not any(_conteos())
