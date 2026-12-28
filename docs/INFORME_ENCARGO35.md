@@ -37,11 +37,11 @@ El código de la invitación viaja en la query (`/invitacion/?t=…`). **No se p
 
 | Comando | Resultado |
 |---|---|
-| `pytest -m "not e2e"` | 2568 pasadas, 7 fallan, 25 omitidas, 2 deseleccionadas |
+| `pytest -m "not e2e"` | 2579 pasadas, 7 fallan, 25 omitidas, 2 deseleccionadas |
 | `pytest -m e2e` | 2 pasadas, 7 omitidas |
 | `ruff check`, `ruff format --check`, `lint_schemas`, `makemigrations --check` | verde |
 | Vitest; `tsc --noEmit` | 813 pasadas; verde |
-| E2E de gestión (Playwright, configuración temporal) | 289 pasadas |
+| E2E de gestión (Playwright, configuración temporal) | 293 pasadas |
 
 Las 7 fallas son de `server/tests/docs/test_hook_reviewer.py`. En `e41` (`56246ad`, sin estos cambios) el mismo archivo da 7 fallas y 28 pasadas: son previas y no dependen de esta rama. No se tocó `.claude`.
 
@@ -49,14 +49,13 @@ Las 7 fallas son de `server/tests/docs/test_hook_reviewer.py`. En `e41` (`56246a
 - Pruebas `pg` (concurrencia), incluida la de doble aceptación.
 - `e2e-visor` y `build-visor`: no se tocó el visor.
 - Lector de pantalla y accesibilidad más allá de axe.
-- Revisión de capturas por Opus y nueva revisión de las correcciones.
+- Visto bueno de Opus sobre las capturas nuevas y nueva revisión de las correcciones de seguridad.
 
 ## Desviaciones de la ficha
 - Agregado: `cuenta restablecer --quitar-segundo-factor` (teléfono perdido) y `cuenta clasificar`.
 - `proyecto cargar-parametros` **no reemplaza** un conjunto VIGENTE: el estado solo admite BORRADOR o VIGENTE y la regla de reemplazo no está definida. Para Opus.
 - `linea importar` acepta `exchange/1` o `route-model/1`; para `exchange/1` usa el código de la línea como `linea.id`. La QA la corre el worker.
-- `linea crear` no escribe auditoría (la ficha pide usar `design.services`, que no tiene alta de líneas). Para Opus.
-- El contador de fallos de la contraseña actual es el del ingreso: agotarlo también bloquea el ingreso de esa cuenta durante el plazo.
+- `linea crear` usa `design.services.crear_linea` (nuevo, sin cambios de modelo) y audita `LINEA_CREADA`.
 - Se ajustaron expectativas de pruebas existentes (matriz de rutas, resumen, barra lateral, navegación, API de registro, configuración) por rutas, enlaces y tipos nuevos.
 - En `test.py` y `e2e.py` el segundo factor no es obligatorio; las pruebas que lo cubren lo activan.
 
@@ -68,10 +67,25 @@ Las 7 fallas son de `server/tests/docs/test_hook_reviewer.py`. En `e41` (`56246a
 - El hook del reviewer (`reviewer-solo-lectura.ps1`, línea 25) evalúa `$(` dentro de comillas dobles, según la revisión; no verificado ni tocado.
 - Coordenadas, unidades y precisión: sin efecto. `contracts/`, `reglas.py`, `geo-core` y la matriz de roles: sin cambios. Sin dependencias nuevas.
 
-## Para Opus (diseño no definido en las fichas)
-- Sin enlace de menú para activar el segundo factor de forma voluntaria.
-- En 360 px las filas de «Personas» se apilan sin etiquetas.
-- «Cambiar rol», «Agregar con cuenta» y las pantallas de cuenta no estaban en la maqueta.
-- «Cerrar sesión» de las pantallas obligatorias ocupa todo el ancho.
+## Revisión de diseño de Opus (aplicada: secciones A, B y C)
+| Punto | Aplicado |
+|---|---|
+| A1 | La contraseña actual tiene contador propio (`CAMBIO:<pk>`, auditado como `CLAVE_ACTUAL_BLOQUEADA`); no comparte con el ingreso. Cambiaron dos pruebas de `test_revision_seguridad.py` porque cambió la regla |
+| A2, A3 | «Personas» a 360 px con etiquetas por celda; estados «Activa», «Falta segundo factor» y «Desactivada» sin la palabra del nivel (solo ahí) |
+| A4 a A6 | Marca en ingreso, código e invitación; caja de formulario; «Cerrar sesión» al ancho del texto; 44 px en pantalla angosta o táctil |
+| A7, A8 | Menú con «Segundo factor», oculto en sesión limitada; aviso visible al copiar y selección del texto si falla |
+| B9 a B13 | Cambiar rol, Agregar con cuenta, segundo factor en tres pasos (obligado o voluntario), confirmaciones y textos |
+| C | `cuentas-diseno.spec.ts` (44 px, filas, menú, portapapeles y capturas a 1280 y 360 px en claro y oscuro) |
+
+Además: la prueba `pg` de doble aceptación pone la barrera después de comprobar que el usuario está libre (**NV**: no se ejecutó).
+
+Notas:
+- El parámetro `solo_texto` vive en `core/estados.py`; la plantilla del estado no cambió.
+- El aviso de incidencias en «Quitar acceso» conserva la palabra «Advertencia».
+- Los 44 px se midieron en botones y enlaces con forma de botón del contenido, no en la cabecera ni en enlaces de texto.
+- Al añadir el segundo enlace, el menú de usuario falló la regla de tamaño de objetivo de axe; se corrigió con el alto mínimo por enlace.
+
+## Pendiente de decisión del usuario
+Código QR para activar el segundo factor (sección D): no se implementó; requiere una dependencia nueva y un ADR.
 
 Capturas: `web-viewer/capturas/gestion/e35/` (no versionadas).
