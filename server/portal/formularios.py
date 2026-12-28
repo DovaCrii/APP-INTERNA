@@ -40,3 +40,31 @@ class FormularioContrasena(forms.Form):
             if tiene_caracter_no_permitido(valor):
                 self.add_error(campo, MSJ_NULO)
         return datos
+
+
+class _SinNulos(forms.Form):
+    def clean(self):
+        datos = super().clean()
+        for campo, valor in list(datos.items()):
+            if tiene_caracter_no_permitido(valor):
+                self.add_error(campo, MSJ_NULO)
+        return datos
+
+
+class FormularioRol(_SinNulos):
+    rol = forms.CharField(error_messages={"required": "Elija un rol."})
+
+
+class FormularioPersona(FormularioRol):
+    usuario = forms.CharField(
+        max_length=LARGO_USUARIO_MAX, error_messages={"required": "Ingrese el usuario."}
+    )
+
+
+class FormularioInvitar(FormularioPersona):
+    nombre = forms.CharField(max_length=150, error_messages={"required": "Ingrese el nombre."})
+
+
+class FormularioAceptar(_SinNulos):
+    password = forms.CharField(strip=False, error_messages={"required": "Ingrese una contraseña."})
+    repetir = forms.CharField(strip=False, error_messages={"required": "Repita la contraseña."})

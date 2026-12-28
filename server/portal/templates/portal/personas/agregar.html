@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block titulo %}Agregar con cuenta · {{ project.codigo }} · Levantamiento Digital{% endblock %}
+{% block contenido %}
+<section class="cuenta pagina" aria-labelledby="h-agregar">
+  <h1 id="h-agregar">Agregar con cuenta</h1>
+  {% if error %}<div class="ingreso__error" role="alert">{% include "core/_error.html" with titulo=error detalle="" %}</div>{% endif %}
+  <form method="post" action="{% url 'portal:personas_agregar' project.codigo %}" novalidate data-una-vez>
+    {% csrf_token %}
+    <div class="campo">
+      <label for="usuario">Usuario</label>
+      <input id="usuario" name="usuario" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" value="{{ datos.usuario }}"{% if error %} autofocus aria-invalid="true"{% endif %}>
+    </div>
+    {% include "portal/personas/_campo_rol.html" with elegido=datos.rol %}
+    <div class="cuenta__acciones">
+      <button type="submit" class="boton boton--primario">Agregar</button>
+      <a class="boton" href="{% url 'portal:personas' project.codigo %}">Cancelar</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

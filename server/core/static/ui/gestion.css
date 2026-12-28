@@ -2649,3 +2649,39 @@ main.cuenta {
   gap: var(--esp-3);
   align-items: center;
 }
+
+/* ---- personas (encargo 35-ext): mismos campos y tablas; en angosto cada fila se apila ---- */
+.campo select {
+  inline-size: 100%;
+  min-block-size: 2.25rem;
+  padding: 0 var(--esp-4);
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radio-2);
+}
+.personas-pagina {
+  display: grid;
+  gap: var(--esp-5);
+  align-content: start;
+}
+.personas-pagina h1 {
+  font-size: var(--fs-16);
+}
+.personas-pagina h2 {
+  font-size: var(--fs-13);
+}
+@media (max-width: 40rem) {
+  .personas thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .personas tr,
+  .personas td {
+    display: block;
+  }
+}

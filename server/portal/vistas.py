@@ -41,7 +41,9 @@ def destino_valido(request, destino: str) -> str | None:
         destino, allowed_hosts={request.get_host()}, require_https=request.is_secure()
     ):
         return None
-    propias = {reverse(f"portal:{n}") for n in ("portada", "ingresar", "salir", "codigo")}
+    propias = {
+        reverse(f"portal:{n}") for n in ("portada", "ingresar", "salir", "codigo", "invitacion")
+    }
     return None if urlsplit(destino).path in propias else destino
 
 
