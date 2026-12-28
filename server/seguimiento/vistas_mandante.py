@@ -10,6 +10,7 @@ from urllib.parse import urlencode
 
 from accounts.acceso import SinPermiso
 from core import modulos
+from core.entradas import MSJ_NULO, sin_caracteres_no_permitidos, tiene_caracter_no_permitido
 from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import redirect, render
@@ -87,8 +88,8 @@ def compartidas(request, project, rol):
 def _comentar(request, inc) -> str:
     """Guarda el comentario; devuelve el mensaje de error (vacío si quedó). Solo se lee `texto`."""
     texto = request.POST.get("texto", "")
-    if "\x00" in texto:
-        return "El texto tiene un carácter no permitido."
+    if tiene_caracter_no_permitido(texto):
+        return MSJ_NULO
     texto = texto.replace("\r\n", "\n").strip()
     if not texto:
         return presentacion.MSJ_COMENTARIO_VACIO
@@ -120,6 +121,10 @@ def compartida(request, project, rol, ref: str):
         estado = 422
     contexto = _contexto_base(project, rol, es_lista=False)
     contexto.update(
-        {"d": datos, "error": error, "texto": request.POST.get("texto", "").replace("\x00", "")}
+        {
+            "d": datos,
+            "error": error,
+            "texto": sin_caracteres_no_permitidos(request.POST.get("texto", "")),
+        }
     )
     return render(request, "seguimiento/compartida.html", contexto, status=estado)

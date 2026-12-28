@@ -14,6 +14,7 @@ from accounts import roles
 from accounts.acceso import SinPermiso
 from accounts.models import Membership, User
 from core import modulos
+from core.entradas import MSJ_NULO, sin_caracteres_no_permitidos, tiene_caracter_no_permitido
 from core.formato import formato_es_cl
 from design.models import DesignVersion, Line
 from django.contrib import messages
@@ -188,7 +189,7 @@ def lista_incidencias(request, project, rol: str) -> dict:
             filtros[campo] = valor
         else:
             invalido = True
-    texto = request.GET.get("q", "").replace("\x00", "").strip()
+    texto = sin_caracteres_no_permitidos(request.GET.get("q", "")).strip()
     if texto:
         filtros["q"] = texto[:200]
     if invalido:
@@ -297,8 +298,13 @@ def _datos_de_accion(inc, accion: str, post) -> dict:
 
 
 def _sin_nulos(post) -> None:
-    """PostgreSQL no admite el byte NUL en texto: se rechaza antes de llegar a la base."""
-    _exigir(not any("\x00" in v for v in post.values()), "El texto tiene un carácter no permitido.")
+    """Byte NUL y sustitutos sueltos se rechazan antes de llegar a la base."""
+    _exigir(not tiene_caracter_no_permitido(list(post.values())), MSJ_NULO)
+
+
+def _limpio(datos) -> dict:
+    """Lo enviado, listo para volver a la pantalla: un sustituto suelto no se puede escribir en la respuesta."""
+    return {k: sin_caracteres_no_permitidos(v) for k, v in datos.items()}
 
 
 def _cambiar_visibilidad(request, inc, rol: str, accion: str) -> str:
@@ -518,7 +524,7 @@ def incidencia(request, project, rol, numero: int):
         try:
             aviso = _actuar(request, inc, rol)
         except Rechazo as r:
-            error, estado, enviado = r.mensaje, r.estado, request.POST.dict()
+            error, estado, enviado = r.mensaje, r.estado, _limpio(request.POST)
             inc = consulta.get(pk=inc.pk)
         else:
             messages.success(request, aviso)
@@ -603,7 +609,7 @@ def crear(request, project, rol):
             "tipos": presentacion.TIPOS.items(),
             "prioridades": presentacion.PRIORIDADES.items(),
             "responsables": responsables(project),
-            "v": request.POST,
+            "v": _limpio(request.POST),
             "error": error,
         }
     )
@@ -1070,7 +1076,7 @@ def _declaraciones_por_verificar(project, p: dict) -> list[dict]:
 
 def contexto_avance(request, project, rol: str) -> dict:
     p = parametros_avance(request, project)
-    elemento = request.GET.get("elemento", "").replace("\x00", "")[:64]
+    elemento = sin_caracteres_no_permitidos(request.GET.get("elemento", ""))[:64]
     res, motivo = _resultado(request, project, p)
     contexto = contexto_base(project, rol, "avance")
     contexto.update(p)
@@ -1175,7 +1181,7 @@ def avance(request, project, rol):
                 return redirect(f"{url}?{consulta}")
             raise Rechazo(422, "Esa acción no está disponible en esta pantalla.")
         except Rechazo as r:
-            error, estado, enviado = r.mensaje, r.estado, request.POST.dict()
+            error, estado, enviado = r.mensaje, r.estado, _limpio(request.POST)
     contexto = contexto_avance(request, project, rol)
     contexto.update({"error": error, "enviado": enviado})
     if contexto["linea_sel"] and contexto["elemento"]:
@@ -1198,7 +1204,7 @@ def actividad(request, project, rol):
             invalido = True
         elif valor:
             filtros[campo] = valor
-    elemento = q.get("elemento", "").replace("\x00", "").strip()[:64]
+    elemento = sin_caracteres_no_permitidos(q.get("elemento", "")).strip()[:64]
     if elemento:
         filtros["elemento"] = elemento
     if invalido:
@@ -1249,8 +1255,8 @@ def _tramos_de(dv) -> list[str]:
 
 def _validar_declaracion(post, linea, dv) -> dict:
     """Primer error en el orden de la ficha E32; devuelve los datos listos para el servicio."""
-    if any("\x00" in v for _, valores in post.lists() for v in valores):
-        raise Rechazo(422, "El texto tiene un carácter no permitido.", "motivo")
+    if tiene_caracter_no_permitido([valores for _, valores in post.lists()]):
+        raise Rechazo(422, MSJ_NULO, "motivo")
     if dv is None:
         raise Rechazo(422, _sin_version(linea))
     tramos = list(dict.fromkeys(post.getlist("tramo")))
@@ -1368,7 +1374,7 @@ def declarar(request, project, rol):
             url = reverse("seg:avance", kwargs={"codigo": project.codigo})
             return redirect(f"{url}?{urlencode(consulta)}")
         marcados = set(request.POST.getlist("tramo"))
-        valores = {k: request.POST.get(k, "") for k in ("que", "fecha", "motivo")}
+        valores = {k: _limpio(request.POST).get(k, "") for k in ("que", "fecha", "motivo")}
     else:
         pedida = request.GET.get("linea", "")
         linea = next((x for x in lineas if x.codigo == pedida), None)
@@ -1390,10 +1396,10 @@ def declarar(request, project, rol):
         etiquetas = {valor: etiqueta for valor, etiqueta, _ in presentacion.QUE_DECLARA}
         fecha = _fecha_param(valores["fecha"])
         no_guardado = {
-            "tramos": [t.replace("\x00", "")[:64] for t in request.POST.getlist("tramo")],
+            "tramos": [sin_caracteres_no_permitidos(t)[:64] for t in request.POST.getlist("tramo")],
             "que": etiquetas.get(valores["que"], "Sin elegir"),
             "fecha": fecha.strftime("%d-%m-%Y") if fecha else "Sin indicar",
-            "motivo": valores["motivo"].replace("\x00", ""),
+            "motivo": sin_caracteres_no_permitidos(valores["motivo"]),
         }
     cron = Cronograma.objects.filter(project=project).order_by("-version").first()
     contexto = contexto_base(project, rol, "avance")

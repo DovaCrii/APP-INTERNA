@@ -52,6 +52,36 @@ def test_post_con_nul_o_superindice_no_da_500(sembrado):
     assert r.status_code == 422 and Incidencia.objects.count() == antes
 
 
+def _multipart(c, url, campos):
+    """Cuerpo `multipart` con un charset que sí decodifica un sustituto suelto (E41 T4)."""
+    cuerpo = "".join(
+        f'--BB\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'
+        for k, v in campos.items()
+    )
+    return c.generic(
+        "POST",
+        url,
+        f"{cuerpo}--BB--\r\n".encode("ascii"),
+        content_type="multipart/form-data; boundary=BB; charset=raw_unicode_escape",
+    )
+
+
+def test_post_con_un_sustituto_suelto_no_da_500(sembrado):
+    inc = Incidencia.objects.get(numero=2)
+    c, sus = _cliente(), "a\\ud800"
+    antes = (Incidencia.objects.count(), inc.comentarios.count())
+    casos = [
+        (_detalle(inc), {"accion": "COMENTAR", "texto": sus}),
+        (reverse("seg:crear", kwargs=KW), {"linea": "FX-L1", "titulo": sus}),
+        (reverse("seg:avance", kwargs=KW), {"accion": "EMITIR", "linea": sus}),
+        (reverse("seg:declarar", kwargs=KW) + "?linea=FX-L1", {"linea": "FX-L1", "motivo": sus}),
+    ]
+    for url, campos in casos:
+        r = _multipart(c, url, campos)
+        assert r.status_code == 422, (url, r.status_code)
+    assert antes == (Incidencia.objects.count(), inc.comentarios.count())
+
+
 def test_cambiar_solo_el_vencimiento_no_reasigna_si_el_responsable_ya_no_opera(sembrado):
     inc = Incidencia.objects.get(numero=2)
     actual = inc.responsable_id
