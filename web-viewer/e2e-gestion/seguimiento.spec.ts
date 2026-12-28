@@ -2,7 +2,7 @@
 // Mide desborde, axe en ambos temas y solicitudes externas, con control negativo. No prueba lector de pantalla ni cumplimiento global de WCAG.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { desborde } from "./medidas";
+import { desborde, razon } from "./medidas";
 
 const BASE = "http://127.0.0.1:8791";
 const CARPETA = "capturas/gestion/e30";
@@ -611,5 +611,24 @@ for (const campo of ["linea", "jej_id", "tipo", "prioridad"] as const) {
     expect(Math.abs((await abajo("tipo")) - (await abajo("prioridad")))).toBeLessThanOrEqual(1);
     const antes = await page.evaluate((n) => !!(document.getElementById("error-crear")!.compareDocumentPosition(document.querySelector(`[name=${n}]`)!) & Node.DOCUMENT_POSITION_FOLLOWING), campo);
     expect(antes).toBe(true);
+  });
+}
+
+// --- E41c C6: el anillo de foco del botón principal se separa del botón -------------------------------------------
+for (const esquema of ["light", "dark"] as const) {
+  test(`E41c C6 ${esquema}: anillo separado 2 px, con contraste 3:1 frente al halo, y botón frente al halo`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: esquema, reducedMotion: "reduce" });
+    await abrir(page, "fx-coordinador", `${SEG}/incidencias/nueva/`);
+    await page.getByLabel("Vencimiento (opcional)").focus();
+    const boton = page.getByRole("button", { name: "Crear incidencia" });
+    for (let i = 0; i < 5 && !(await boton.evaluate((b) => b === document.activeElement)); i++) await page.keyboard.press("Tab");
+    const e = await boton.evaluate((b) => {
+      const s = getComputedStyle(b);
+      return { offset: s.outlineOffset, anillo: s.outlineColor, fondo: s.backgroundColor, halo: s.boxShadow.match(/rgba?\([^)]*\)/)![0], sombra: s.boxShadow };
+    });
+    expect(e.offset).toBe("2px");
+    expect(e.sombra).toContain("0px 0px 0px 4px");
+    expect(razon(e.anillo, e.halo), "anillo frente al halo").toBeGreaterThanOrEqual(3);
+    expect(razon(e.fondo, e.halo), "botón frente al halo").toBeGreaterThanOrEqual(3);
   });
 }

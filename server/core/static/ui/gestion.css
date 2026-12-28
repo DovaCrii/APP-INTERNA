@@ -201,6 +201,10 @@ main:focus {
   outline: none;
   box-shadow: none;
 }
+/* sobre el botón principal el anillo se separa: entre ambos se ve el halo */
+.boton--primario:focus-visible {
+  outline-offset: 2px;
+}
 
 /* ---- saltar al contenido ---- */
 .saltar {
