@@ -63,7 +63,8 @@ MSJ_COMENTARIO_VACIO = "Escriba el comentario."
 MSJ_COMENTARIO_NO_COMPARTIDA = "La incidencia no está compartida: el comentario no se guardó."
 MSJ_COMENTARIO_LARGO = "El comentario admite hasta 4.000 caracteres."
 MSJ_COMENTARIO_ENVIADO = "Comentario enviado."
-#: largo máximo del comentario del Mandante (valor de interfaz, no de ingeniería)
+MSJ_TEXTO_LARGO = "El texto admite hasta 4.000 caracteres."
+#: largo máximo de un texto libre: comentarios, descripción, resolución y motivos (valor de interfaz, no de ingeniería)
 LARGO_COMENTARIO = 4000
 #: visibilidad de un comentario -> contexto de `core/_estado_linea.html`
 VISIBILIDAD_COMENTARIO = {

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 import pytest
 from accounts.models import Membership, User
 from django.test import Client
@@ -123,3 +126,55 @@ def test_si_la_incidencia_no_cumple_el_contrato_da_422_y_no_guarda(mundo, monkey
     monkeypatch.setattr(contrato, "validar", rechazar)
     r = _cliente(mundo["co"]).post(_url(), _datos(mundo))
     assert r.status_code == 422 and not Incidencia.objects.exists()
+
+
+# --- error junto al campo y foco (E41 T8, hallazgos A-17 y A-18) ------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("cambios", "campo"),
+    [
+        ({"linea": "OTRA"}, "linea"),
+        ({"jej_id": ""}, "jej_id"),
+        ({"jej_id": "NO-EXISTE"}, "jej_id"),
+        ({"tipo": "X"}, "tipo"),
+        ({"titulo": "  "}, "titulo"),
+        ({"titulo": "a" * 201}, "titulo"),
+        ({"prioridad": ""}, "prioridad"),
+        ({"responsable": ""}, "responsable"),
+        ({"responsable": "U-99999"}, "responsable"),
+        ({"vence": "mañana"}, "vence"),
+        ({"descripcion": "x" * 4001}, "descripcion"),
+    ],
+)
+def test_el_error_queda_junto_al_campo_y_solo_ese_recibe_el_foco(mundo, cambios, campo):
+    html = _cliente(mundo["co"]).post(_url(), _datos(mundo, **cambios)).content.decode()
+    controles = re.findall(r"<(?:input|select|textarea)\b[^>]*>", html)
+    marcados = [c for c in controles if "aria-invalid" in c or "autofocus" in c]
+    assert len(marcados) == 1, marcados
+    assert f'name="{campo}"' in marcados[0]
+    for atributo in ('aria-invalid="true"', 'aria-describedby="error-crear"', "autofocus"):
+        assert atributo in marcados[0]
+    assert html.count('id="error-crear"') == 1 and html.count('role="alert"') == 1
+    assert html.index('id="error-crear"') < html.index(f'name="{campo}"')
+
+
+def test_un_error_general_no_marca_ningun_campo(mundo):
+    html = _cliente(mundo["co"]).post(_url(), _datos(mundo, descripcion="a\x00")).content.decode()
+    assert 'role="alert"' in html
+    assert "aria-invalid" not in html and "autofocus" not in html
+
+
+def test_sin_error_no_hay_aria_invalid(mundo):
+    html = _cliente(mundo["co"]).get(_url()).content.decode()
+    assert "aria-invalid" not in html and "error-crear" not in html
+
+
+def test_las_cabeceras_de_las_tablas_de_seguimiento_declaran_su_alcance():
+    malas = [
+        f"{p.name}: {th}"
+        for p in sorted((Path(__file__).parents[2] / "seguimiento" / "templates").rglob("*.html"))
+        for th in re.findall(r"<th(?![a-z])[^>]*>", p.read_text(encoding="utf-8"))
+        if "scope=" not in th
+    ]
+    assert malas == []

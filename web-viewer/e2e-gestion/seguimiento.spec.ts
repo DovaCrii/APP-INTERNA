@@ -2,7 +2,7 @@
 // Mide desborde, axe en ambos temas y solicitudes externas, con control negativo. No prueba lector de pantalla ni cumplimiento global de WCAG.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { desborde } from "./medidas";
+import { desborde, razon } from "./medidas";
 
 const BASE = "http://127.0.0.1:8791";
 const CARPETA = "capturas/gestion/e30";
@@ -221,7 +221,8 @@ for (const [nombre, usuario, ruta] of [
 ] as const) {
   test(`${nombre}: las tablas no cortan columnas a 360 ni a 1280`, async ({ page }) => {
     await abrir(page, usuario, ruta);
-    for (const ancho of [360, 1280]) {
+    // a 768 solo se exige la lista de incidencias (E41b T3, V-03)
+    for (const ancho of nombre === "lista" ? [360, 768, 1280] : [360, 1280]) {
       await page.setViewportSize({ width: ancho, height: 800 });
       if (ancho === 360 && nombre === "lista con detalle") {
         // a este ancho la lista no se muestra: se comprueba el detalle
@@ -503,3 +504,183 @@ test("panel del tramo: anular deshabilitado para el Modelador", async ({ page })
   await expect(page.getByRole("button", { name: "Anular declaración" })).toBeDisabled();
   await capturarEstado(page, "panel-anular-deshabilitado", CARPETA_E32);
 });
+
+test("crear: el error queda junto al campo, con el foco en él y sin violaciones de axe (E41 T8)", async ({ page }) => {
+  await abrir(page, "fx-coordinador", `${SEG}/incidencias/nueva/`);
+  await page.getByLabel("Elemento").fill("FX-L1-S01");
+  await page.getByRole("button", { name: "Crear incidencia" }).click();
+  await expect(page.getByLabel("Tipo")).toBeFocused();
+  await expect(page.getByLabel("Tipo")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("[autofocus], [aria-invalid]")).toHaveCount(1);
+  await expect(page.getByLabel("Elemento")).toHaveValue("FX-L1-S01");
+  expect(await violaciones(page)).toEqual([]);
+});
+
+// --- E41b T3 (V-03): en angosto los datos de la incidencia fluyen en filas ------------------------------------
+test("E41b T3 incidencias a 360: los datos bajo el título comparten filas; a 1280 no se duplican", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await abrir(page, "fx-coordinador", `${SEG}/incidencias/`);
+  const datos = page.locator(".seg-tabla tbody tr").first().locator(".seg-angosta > *");
+  const tops = await datos.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect(tops.length).toBe(4);
+  expect(new Set(tops).size).toBeLessThan(tops.length);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.locator(".seg-tabla .seg-angosta").first()).toBeHidden();
+});
+
+// --- E41b T4 (V-08, V-09): la curva no se estira y cada muestra de la leyenda queda junto a su texto ------------
+test("E41b T4 avance a 1440: rótulos de la curva entre 12 y 14 px y leyenda separada por ítem", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await abrir(page, "fx-coordinador", `${SEG}/avance/?ver=2026-12-18`);
+  const px = () =>
+    page.locator("svg.seg-curva:not(.seg-curva--angosta)").evaluate((svg: SVGSVGElement) => {
+      const escala = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+      return [...svg.querySelectorAll("text")].map((t) => parseFloat(getComputedStyle(t).fontSize) * escala);
+    });
+  const rotulos = await px();
+  expect(rotulos.length).toBeGreaterThan(0);
+  for (const r of rotulos) {
+    expect(r).toBeGreaterThanOrEqual(12);
+    expect(r).toBeLessThanOrEqual(14);
+  }
+  const sep = await page.locator(".seg-leyenda").first().evaluate((u) => {
+    const li = u.querySelector("li")!;
+    return [parseFloat(getComputedStyle(u).columnGap), parseFloat(getComputedStyle(li).columnGap)];
+  });
+  expect(sep[0]).toBeGreaterThan(sep[1]);
+  // control negativo: sin el ancho máximo los rótulos se agrandan
+  await page.addStyleTag({ content: ".seg-curva { max-inline-size: none !important; }" });
+  expect(Math.max(...(await px()))).toBeGreaterThan(14);
+});
+
+// --- E41b T6 (V-15 a V-17): columnas de la bandeja alineadas, filtros y motivos de botones ----------------------
+test("E41b T6 bandeja a 1440: las columnas de todas las tablas empiezan en la misma posición", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await abrir(page, "fx-coordinador", `${SEG}/bandeja/`);
+  const inicios = () => page.locator(".seg-tabla").evaluateAll((t) => t.map((tabla) => [...tabla.querySelectorAll("thead th")].map((th) => th.getBoundingClientRect().left)));
+  const desajuste = async () => {
+    const filas = await inicios();
+    expect(filas.length).toBeGreaterThan(1);
+    return Math.max(...filas.flatMap((f) => f.map((x, i) => Math.abs(x - filas[0][i]))));
+  };
+  expect(await desajuste()).toBeLessThanOrEqual(1);
+  expect(await tablasCortadas(page)).toEqual([]);
+  // control negativo: con anchos automáticos dejan de coincidir
+  await page.addStyleTag({ content: ".seg-tabla--fija { table-layout: auto !important; } .seg-tabla--fija th { inline-size: auto !important; }" });
+  expect(await desajuste()).toBeGreaterThan(1);
+});
+
+test("E41b T6: «Quitar filtros» centrado con los campos y el motivo de un botón deshabilitado queda entero", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await abrir(page, "fx-coordinador", `${SEG}/incidencias/?q=zzzz-sin-coincidencias`);
+  const centro = async (s: string) => {
+    const c = (await page.locator(s).first().boundingBox())!;
+    return c.y + c.height / 2;
+  };
+  expect(Math.abs((await centro(".filtros > a")) - (await centro(".filtros button")))).toBeLessThanOrEqual(1);
+  await abrir(page, "fx-revisor", `${SEG}/avance/?ver=previa&fecha=2026-12-22&base=2026-12-18&elemento=FX-L1-S05`);
+  const parrafos = await page.locator("p:has(> button:disabled)").evaluateAll((ps) =>
+    ps.map((p) => {
+      const b = p.querySelector("button")!.getBoundingClientRect();
+      const m = p.querySelector("span")!.getBoundingClientRect();
+      return m.left >= b.right || m.top >= b.bottom;
+    }),
+  );
+  expect(parrafos.length).toBeGreaterThan(0);
+  expect(parrafos.every(Boolean)).toBe(true);
+});
+
+// --- E41c C5: con error en un campo, la grilla de «Nueva incidencia» no se descuadra -----------------------------
+for (const campo of ["linea", "jej_id", "tipo", "prioridad"] as const) {
+  test(`E41c C5 nueva incidencia a 1440 con error en ${campo}: cada par comparte fila y el error va antes`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await abrir(page, "fx-coordinador", `${SEG}/incidencias/nueva/`);
+    await page.getByLabel("Elemento").fill(campo === "jej_id" ? "NO-EXISTE" : "FX-L1-S04");
+    if (campo !== "tipo") await page.getByLabel("Tipo").selectOption("DEFECTO");
+    if (campo !== "prioridad") await page.getByLabel("Prioridad").selectOption("ALTA");
+    await page.getByLabel("Título").fill("Incidencia FIXTURE");
+    await page.getByLabel("Responsable").selectOption({ label: "fx-modelador" });
+    if (campo === "linea") await page.locator("select[name=linea]").evaluate((s: HTMLSelectElement) => (s.selectedOptions[0].value = "NO"));
+    await page.getByRole("button", { name: "Crear incidencia" }).click();
+    await expect(page.locator(`[name=${campo}]`)).toHaveAttribute("aria-invalid", "true");
+    const abajo = async (n: string) => {
+      const c = (await page.locator(`[name=${n}]`).boundingBox())!;
+      return c.y + c.height;
+    };
+    expect(Math.abs((await abajo("linea")) - (await abajo("jej_id")))).toBeLessThanOrEqual(1);
+    expect(Math.abs((await abajo("tipo")) - (await abajo("prioridad")))).toBeLessThanOrEqual(1);
+    const antes = await page.evaluate((n) => !!(document.getElementById("error-crear")!.compareDocumentPosition(document.querySelector(`[name=${n}]`)!) & Node.DOCUMENT_POSITION_FOLLOWING), campo);
+    expect(antes).toBe(true);
+  });
+}
+
+// --- E41c C6: el anillo de foco del botón principal se separa del botón -------------------------------------------
+for (const esquema of ["light", "dark"] as const) {
+  test(`E41c C6 ${esquema}: anillo separado 2 px, con contraste 3:1 frente al halo, y botón frente al halo`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: esquema, reducedMotion: "reduce" });
+    await abrir(page, "fx-coordinador", `${SEG}/incidencias/nueva/`);
+    await page.getByLabel("Vencimiento (opcional)").focus();
+    const boton = page.getByRole("button", { name: "Crear incidencia" });
+    for (let i = 0; i < 5 && !(await boton.evaluate((b) => b === document.activeElement)); i++) await page.keyboard.press("Tab");
+    const e = await boton.evaluate((b) => {
+      const s = getComputedStyle(b);
+      return { offset: s.outlineOffset, anillo: s.outlineColor, fondo: s.backgroundColor, halo: s.boxShadow.match(/rgba?\([^)]*\)/)![0], sombra: s.boxShadow };
+    });
+    expect(e.offset).toBe("2px");
+    expect(e.sombra).toContain("0px 0px 0px 4px");
+    expect(razon(e.anillo, e.halo), "anillo frente al halo").toBeGreaterThanOrEqual(3);
+    expect(razon(e.fondo, e.halo), "botón frente al halo").toBeGreaterThanOrEqual(3);
+  });
+}
+
+// --- E41c C7: la tabla de Tareas cabe a 768 y los rótulos de la barra plegada no tocan los bordes ----------------
+test("E41c C7: Tareas a 768 no se corta y «Desviación» queda a la vista, con todas las columnas", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await abrir(page, "fx-coordinador", `${SEG}/avance/?ver=2026-12-18`);
+  const region = page.getByRole("region", { name: "Tabla de tareas" });
+  const m = await region.evaluate((r) => ({ s: r.scrollWidth, c: r.clientWidth }));
+  expect(m.s, `${m.s} > ${m.c}`).toBeLessThanOrEqual(m.c);
+  await region.scrollIntoViewIfNeeded();
+  await expect(region.locator("thead th", { hasText: "Desviación" })).toBeInViewport();
+  expect(await region.locator("thead th:visible").count()).toBe(8);
+});
+
+test("E41c C7: barra plegada con al menos 2 px libres a cada lado de los rótulos, sin bajar de 12 px", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await abrir(page, "fx-coordinador", `${SEG}/incidencias/`);
+  await page.getByRole("button", { name: "Plegar" }).click();
+  const medidas = await page.locator(".barra-lateral").first().evaluate((barra) => {
+    const b = barra.getBoundingClientRect();
+    const salida: { texto: string; izq: number; der: number; px: number }[] = [];
+    const paseo = document.createTreeWalker(barra, NodeFilter.SHOW_TEXT);
+    for (let n = paseo.nextNode(); n; n = paseo.nextNode()) {
+      const rango = document.createRange();
+      rango.selectNodeContents(n);
+      const r = rango.getBoundingClientRect();
+      if (!n.textContent!.trim() || r.width <= 1) continue;
+      salida.push({ texto: n.textContent!.trim(), izq: r.left - b.left, der: b.right - r.right, px: parseFloat(getComputedStyle(n.parentElement!).fontSize) });
+    }
+    return salida;
+  });
+  expect(medidas.map((x) => x.texto)).toContain("Seguimiento");
+  for (const x of medidas) {
+    expect(Math.min(x.izq, x.der), `${x.texto}: ${x.izq.toFixed(1)} y ${x.der.toFixed(1)} px`).toBeGreaterThanOrEqual(2);
+    expect(x.px).toBeGreaterThanOrEqual(12);
+  }
+});
+
+// --- E41c R1: en la barra plegada la marca de sección termina antes del rótulo ------------------------------------
+for (const [nombre, ruta, marca] of [["Incidencias", "incidencias/", '[aria-current="page"]'], ["Bandeja", "bandeja/", ".ramo"]] as const) {
+  test(`E41c R1 ${nombre}: la barra de acento de ${marca} termina antes del rótulo`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await abrir(page, "fx-coordinador", `${SEG}/${ruta}`);
+    await page.getByRole("button", { name: "Plegar" }).click();
+    const m = await page.locator(`.barra-lateral ${marca}`).first().evaluate((a) => {
+      const s = getComputedStyle(a, "::before");
+      const fin = a.getBoundingClientRect().top + parseFloat(s.top) + parseFloat(s.height);
+      return { fin, rotulo: a.querySelector("span")!.getBoundingClientRect().top, alto: parseFloat(s.height) };
+    });
+    expect(m.alto).toBeGreaterThan(0);
+    expect(m.fin, `${m.fin} > ${m.rotulo}`).toBeLessThanOrEqual(m.rotulo);
+  });
+}

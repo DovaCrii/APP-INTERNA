@@ -24,6 +24,7 @@
     <div><dt>Tolerancia vertical</dt><dd class="num">{{ puntos.tolerancias.residuo_h_mm.valor|cifra_mm }}</dd><dd class="muted">{{ puntos.tolerancias.residuo_h_mm.fuente }}</dd></div>
   </dl>
   </div>
+  <p class="aviso-tabla">Si la tabla no cabe, deslícela hacia el lado.</p>
   <div class="tabla-region tabla-region--una-linea" role="region" tabindex="0" aria-label="Puntos de control del vínculo">
     <table>
       <caption class="solo-lectores">Puntos de control del vínculo</caption>
@@ -46,6 +47,7 @@
     </table>
   </div>
   {% else %}
+  <p class="aviso-tabla">Si la tabla no cabe, deslícela hacia el lado.</p>
   <div class="tabla-region" role="region" tabindex="0" aria-label="Puntos de comprobación">
     <table>
       <caption class="solo-lectores">Puntos de comprobación</caption>

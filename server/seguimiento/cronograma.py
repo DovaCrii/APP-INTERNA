@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from accounts import acceso
+from accounts import acceso, roles
 from core import audit
 from design.models import DesignVersion, Line
 from django.conf import settings
@@ -23,7 +23,12 @@ from seguimiento.models import (
     TareaCronograma,
     VinculoTareaElemento,
 )
-from seguimiento.servicios import ErrorDeSeguimiento, hoy_santiago, perfil
+from seguimiento.servicios import (
+    ErrorDeSeguimiento,
+    TextoDemasiadoLargo,
+    exigir_largo,
+    hoy_santiago,
+)
 
 
 class CronogramaRechazado(ErrorDeSeguimiento):
@@ -152,6 +157,7 @@ def ultimo_corte(line) -> CorteAvance | None:
 def _exigir_motivo_si_es_tardio(line, fecha: date, motivo: str) -> str:
     """Si la fecha del hecho es <= la del último corte emitido, el motivo es obligatorio (ADR 0031)."""
     motivo = (motivo or "").strip()
+    exigir_largo(motivo)
     k = ultimo_corte(line)
     if k is not None and fecha <= k.fecha_corte and not motivo:
         raise DatoInvalido(
@@ -301,6 +307,7 @@ def anular_avance(avance_el: AvanceElemento, usuario, motivo: str) -> AnulacionA
     _bloquear_linea(avance_el.line)
     if not (motivo or "").strip():
         raise DatoInvalido("Para anular una declaración indica el motivo.")
+    exigir_largo(motivo.strip())
     try:
         with transaction.atomic():
             an = AnulacionAvance.objects.create(
@@ -424,9 +431,6 @@ def emitir_corte(
             f"Ya existe un corte emitido posterior ({_dmy(k.fecha_corte)}) para {line.codigo}; "
             "los cortes se emiten en orden de fecha."
         )
-    Line.objects.select_for_update().get(
-        pk=line.pk
-    )  # serializa emisiones de la misma línea (orden y auditoría)
     ahora = timezone.now()  # = conocido_a del cálculo = emitido_en del corte (auditable)
     dv, res, _ = _calcular(project, line, cronograma, fecha_corte, ahora)
     try:
@@ -444,7 +448,7 @@ def emitir_corte(
     from accounts.models import Membership
 
     for m in Membership.objects.filter(project=project).select_related("user"):
-        if m.user_id != usuario.pk and perfil(m.user, project) in ("CO", "PR", "RV"):
+        if m.user_id != usuario.pk and roles.perfil_kernel(m.rol) in ("CO", "PR", "RV"):
             Notificacion.objects.create(
                 destinatario=m.user, project=project, tipo="CORTE_EMITIDO", corte=corte,
                 texto=f"Corte de avance emitido: {fecha_corte.isoformat()}",
@@ -475,7 +479,8 @@ def auditar_corte(corte: CorteAvance) -> bool:
 
 
 __all__ = [
-    "CorteNoEmitible", "CronogramaRechazado", "DatoInvalido", "Duplicado", "SinCambio", "declarar_avance",
+    "CorteNoEmitible", "CronogramaRechazado", "DatoInvalido", "Duplicado", "SinCambio",
+    "TextoDemasiadoLargo", "declarar_avance",
     "declarar_tramos", "estados_declarados",
     "emitir_corte", "importar_cronograma", "verificar_avance", "vista_previa", "anular_avance",
     "auditar_corte", "ultimo_corte",

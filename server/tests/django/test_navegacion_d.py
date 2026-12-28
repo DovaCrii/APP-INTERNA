@@ -39,7 +39,13 @@ def test_cabecera_con_marca_migas_y_menu_de_usuario(client, lev):
     assert 'aria-label="Migas de pan"' in cab and html.count('aria-label="Migas de pan"') == 1
     for texto in (lev.project.codigo, "Topografía", f"LEV-{lev.pk}"):
         assert texto in cab
-    assert "<a " not in cab  # lo que no tiene ruta va como texto
+    # lo que no tiene ruta va como texto: solo Inicio y el proyecto son enlaces
+    assert re.findall(r'<a href="([^"]+)">([^<]+)</a>', cab) == [
+        ("/inicio/", "Inicio"),
+        (f"/proyectos/{lev.project.codigo}/", lev.project.codigo),
+    ]
+    assert cab.count("<a ") == 2
+    assert "<li>Topografía</li>" in cab and f'<li aria-current="page">{lev}</li>' in cab
     menu = re.search(r'<details class="menu-usuario">.*?</details>', cab, re.S).group(0)
     assert "Usuario: fx-topografo" in menu and 'id="boton-tema"' in menu
     assert 'id="boton-densidad"' in menu
@@ -78,3 +84,19 @@ def test_el_404_no_muestra_nombre_ni_codigo_del_proyecto(client, lev):
 
 def test_control_negativo_la_pagina_con_acceso_si_muestra_el_codigo(client, lev):
     assert lev.project.codigo in _pagina(client, lev)[1]
+
+
+# --- E41b T7 (V-19): migas del levantamiento con enlaces ---------------------------------------------------
+
+
+def test_migas_del_levantamiento_enlazan_inicio_y_proyecto(client, lev):
+    html = _pagina(client, lev)[1]
+    migas = re.search(r'<nav class="migas".*?</nav>', html, re.S).group(0)
+    assert re.findall(r'<a href="([^"]+)">([^<]+)</a>', migas) == [
+        ("/inicio/", "Inicio"),
+        (f"/proyectos/{lev.project.codigo}/", lev.project.codigo),
+    ]
+    niveles = [
+        re.sub(r"<[^>]+>", "", li).strip() for li in re.findall(r"<li[^>]*>(.*?)</li>", migas)
+    ]
+    assert niveles == ["Inicio", lev.project.codigo, "Topografía", str(lev)]

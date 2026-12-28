@@ -14,6 +14,7 @@ from accounts import roles
 from accounts.acceso import SinPermiso
 from accounts.models import Membership, User
 from core import modulos
+from core.entradas import MSJ_NULO, sin_caracteres_no_permitidos, tiene_caracter_no_permitido
 from core.formato import formato_es_cl
 from design.models import DesignVersion, Line
 from django.contrib import messages
@@ -188,7 +189,7 @@ def lista_incidencias(request, project, rol: str) -> dict:
             filtros[campo] = valor
         else:
             invalido = True
-    texto = request.GET.get("q", "").replace("\x00", "").strip()
+    texto = sin_caracteres_no_permitidos(request.GET.get("q", "")).strip()
     if texto:
         filtros["q"] = texto[:200]
     if invalido:
@@ -297,8 +298,13 @@ def _datos_de_accion(inc, accion: str, post) -> dict:
 
 
 def _sin_nulos(post) -> None:
-    """PostgreSQL no admite el byte NUL en texto: se rechaza antes de llegar a la base."""
-    _exigir(not any("\x00" in v for v in post.values()), "El texto tiene un carácter no permitido.")
+    """Byte NUL y sustitutos sueltos se rechazan antes de llegar a la base."""
+    _exigir(not tiene_caracter_no_permitido(list(post.values())), MSJ_NULO)
+
+
+def _limpio(datos) -> dict:
+    """Lo enviado, listo para volver a la pantalla: un sustituto suelto no se puede escribir en la respuesta."""
+    return {k: sin_caracteres_no_permitidos(v) for k, v in datos.items()}
 
 
 def _cambiar_visibilidad(request, inc, rol: str, accion: str) -> str:
@@ -324,6 +330,8 @@ def _cambiar_visibilidad(request, inc, rol: str, accion: str) -> str:
             servicios.compartir(inc, request.user, int(version), datos)
         else:
             servicios.transicionar(inc, request.user, accion, int(version), datos)
+    except servicios.TextoDemasiadoLargo as e:
+        raise Rechazo(422, str(e)) from None
     except servicios.ConflictoVersion:
         raise _conflicto(inc.pk) from None
     except servicios.TransicionNoPermitida as e:
@@ -348,6 +356,8 @@ def _actuar(request, inc, rol: str) -> str:
             servicios.comentar(inc, request.user, texto, visible)
         except SinPermiso:
             raise Rechazo(403, presentacion.MSJ_SIN_PERMISO) from None
+        except servicios.TextoDemasiadoLargo as e:
+            raise Rechazo(422, str(e)) from None
         except servicios.DatoInvalido:
             raise Rechazo(422, presentacion.MSJ_COMENTARIO_NO_COMPARTIDA) from None
         return f"{inc.codigo}: comentario agregado."
@@ -518,7 +528,7 @@ def incidencia(request, project, rol, numero: int):
         try:
             aviso = _actuar(request, inc, rol)
         except Rechazo as r:
-            error, estado, enviado = r.mensaje, r.estado, request.POST.dict()
+            error, estado, enviado = r.mensaje, r.estado, _limpio(request.POST)
             inc = consulta.get(pk=inc.pk)
         else:
             messages.success(request, aviso)
@@ -533,9 +543,20 @@ def incidencia(request, project, rol, numero: int):
     return render(request, "seguimiento/incidencia.html", contexto, status=estado)
 
 
-def _exigir(condicion, mensaje: str) -> None:
+def _exigir(condicion, mensaje: str, campo: str = "") -> None:
     if not condicion:
-        raise Rechazo(422, mensaje)
+        raise Rechazo(422, mensaje, campo)
+
+
+def _campo_del_error(e: servicios.DatoInvalido) -> str:
+    """Campo del formulario de crear al que corresponde un error del servicio; vacío si es general."""
+    if isinstance(e, servicios.TextoDemasiadoLargo):
+        return "descripcion"
+    if str(e) == servicios.MSJ_RESPONSABLE:
+        return "responsable"
+    if str(e).startswith("el elemento "):
+        return "jej_id"
+    return "linea" if str(e).startswith("la línea ") else ""
 
 
 def _crear(request, project) -> Incidencia:
@@ -544,15 +565,18 @@ def _crear(request, project) -> Incidencia:
     _sin_nulos(p)
     titulo = p.get("titulo", "").strip()
     linea = Line.objects.filter(project=project, codigo=p.get("linea", "")).first()
-    _exigir(linea, "Elija la línea.")
+    _exigir(linea, "Elija la línea.", "linea")
     jej_id = p.get("jej_id", "").strip()
-    _exigir(jej_id, "Indique el elemento.")
-    _exigir(p.get("tipo") in presentacion.TIPOS, "Elija el tipo.")
-    _exigir(titulo, "Escriba el título.")
-    _exigir(len(titulo) <= 200, "El título admite hasta 200 caracteres.")
-    _exigir(p.get("prioridad") in presentacion.PRIORIDADES, "Elija la prioridad.")
-    _exigir(p.get("responsable"), "Elija el responsable.")
-    vence = _fecha(p.get("vence", ""))
+    _exigir(jej_id, "Indique el elemento.", "jej_id")
+    _exigir(p.get("tipo") in presentacion.TIPOS, "Elija el tipo.", "tipo")
+    _exigir(titulo, "Escriba el título.", "titulo")
+    _exigir(len(titulo) <= 200, "El título admite hasta 200 caracteres.", "titulo")
+    _exigir(p.get("prioridad") in presentacion.PRIORIDADES, "Elija la prioridad.", "prioridad")
+    _exigir(p.get("responsable"), "Elija el responsable.", "responsable")
+    try:
+        vence = _fecha(p.get("vence", ""))
+    except Rechazo as r:
+        raise Rechazo(r.estado, r.mensaje, "vence") from None
     try:
         return servicios.crear_incidencia(
             project, request.user, linea, jej_id, p["tipo"], titulo, p["prioridad"],
@@ -565,7 +589,9 @@ def _crear(request, project) -> Incidencia:
         raise Rechazo(422, "No se pudo crear la incidencia con esos datos.") from None
     except servicios.DatoInvalido as e:
         mensaje = str(e)
-        raise Rechazo(422, mensaje[:1].upper() + mensaje[1:].rstrip(".") + ".") from None
+        raise Rechazo(
+            422, mensaje[:1].upper() + mensaje[1:].rstrip(".") + ".", _campo_del_error(e)
+        ) from None
 
 
 def _elementos(project) -> list[str]:
@@ -582,12 +608,12 @@ def _elementos(project) -> list[str]:
 def crear(request, project, rol):
     if not _opera(rol):
         return pagina_403(request)
-    error, estado = "", 200
+    error, estado, campo = "", 200, ""
     if request.method == "POST":
         try:
             inc = _crear(request, project)
         except Rechazo as r:
-            error, estado = r.mensaje, r.estado
+            error, estado, campo = r.mensaje, r.estado, r.campo
         else:
             messages.success(request, f"{inc.codigo}: creada.")
             return redirect("seg:incidencia", codigo=project.codigo, numero=inc.numero)
@@ -603,8 +629,9 @@ def crear(request, project, rol):
             "tipos": presentacion.TIPOS.items(),
             "prioridades": presentacion.PRIORIDADES.items(),
             "responsables": responsables(project),
-            "v": request.POST,
+            "v": _limpio(request.POST),
             "error": error,
+            "campo": campo,
         }
     )
     return render(request, "seguimiento/crear.html", contexto, status=estado)
@@ -963,6 +990,8 @@ def _verificar(request, project, rol: str) -> str:
     )
     try:
         crono.verificar_avance(a, request.user, fecha, motivo=motivo)
+    except crono.TextoDemasiadoLargo as e:
+        raise Rechazo(422, str(e)) from None
     except crono.Duplicado:
         raise Rechazo(409, "Esa declaración ya fue verificada o anulada.") from None
     except crono.DatoInvalido:
@@ -1008,6 +1037,8 @@ def _anular(request, project, rol: str) -> str:
     _exigir(motivo, "Escriba el motivo.")
     try:
         crono.anular_avance(a, request.user, motivo)
+    except crono.TextoDemasiadoLargo as e:
+        raise Rechazo(422, str(e)) from None
     except crono.Duplicado:
         raise Rechazo(409, "Esa declaración ya fue anulada.") from None
     return f"{a.jej_id}: declaración del {a.fecha_declaracion:%d-%m-%Y} anulada."
@@ -1070,7 +1101,7 @@ def _declaraciones_por_verificar(project, p: dict) -> list[dict]:
 
 def contexto_avance(request, project, rol: str) -> dict:
     p = parametros_avance(request, project)
-    elemento = request.GET.get("elemento", "").replace("\x00", "")[:64]
+    elemento = sin_caracteres_no_permitidos(request.GET.get("elemento", ""))[:64]
     res, motivo = _resultado(request, project, p)
     contexto = contexto_base(project, rol, "avance")
     contexto.update(p)
@@ -1175,7 +1206,7 @@ def avance(request, project, rol):
                 return redirect(f"{url}?{consulta}")
             raise Rechazo(422, "Esa acción no está disponible en esta pantalla.")
         except Rechazo as r:
-            error, estado, enviado = r.mensaje, r.estado, request.POST.dict()
+            error, estado, enviado = r.mensaje, r.estado, _limpio(request.POST)
     contexto = contexto_avance(request, project, rol)
     contexto.update({"error": error, "enviado": enviado})
     if contexto["linea_sel"] and contexto["elemento"]:
@@ -1198,7 +1229,7 @@ def actividad(request, project, rol):
             invalido = True
         elif valor:
             filtros[campo] = valor
-    elemento = q.get("elemento", "").replace("\x00", "").strip()[:64]
+    elemento = sin_caracteres_no_permitidos(q.get("elemento", "")).strip()[:64]
     if elemento:
         filtros["elemento"] = elemento
     if invalido:
@@ -1249,8 +1280,8 @@ def _tramos_de(dv) -> list[str]:
 
 def _validar_declaracion(post, linea, dv) -> dict:
     """Primer error en el orden de la ficha E32; devuelve los datos listos para el servicio."""
-    if any("\x00" in v for _, valores in post.lists() for v in valores):
-        raise Rechazo(422, "El texto tiene un carácter no permitido.", "motivo")
+    if tiene_caracter_no_permitido([valores for _, valores in post.lists()]):
+        raise Rechazo(422, MSJ_NULO, "motivo")
     if dv is None:
         raise Rechazo(422, _sin_version(linea))
     tramos = list(dict.fromkeys(post.getlist("tramo")))
@@ -1300,6 +1331,8 @@ def _declarar(request, project, linea) -> dict:
             e.tramos, datos["completado"], datos["fecha"].strftime("%d-%m-%Y")
         )
         raise Rechazo(409, mensaje, "tramo") from None
+    except crono.TextoDemasiadoLargo as e:
+        raise Rechazo(422, str(e), "motivo") from None
     except crono.DatoInvalido:
         # algo cambió entre la validación y el registro (corte o versión nuevos): se repite la validación
         _validar_declaracion(request.POST, linea, _vigente_de(linea))
@@ -1368,7 +1401,7 @@ def declarar(request, project, rol):
             url = reverse("seg:avance", kwargs={"codigo": project.codigo})
             return redirect(f"{url}?{urlencode(consulta)}")
         marcados = set(request.POST.getlist("tramo"))
-        valores = {k: request.POST.get(k, "") for k in ("que", "fecha", "motivo")}
+        valores = {k: _limpio(request.POST).get(k, "") for k in ("que", "fecha", "motivo")}
     else:
         pedida = request.GET.get("linea", "")
         linea = next((x for x in lineas if x.codigo == pedida), None)
@@ -1390,10 +1423,10 @@ def declarar(request, project, rol):
         etiquetas = {valor: etiqueta for valor, etiqueta, _ in presentacion.QUE_DECLARA}
         fecha = _fecha_param(valores["fecha"])
         no_guardado = {
-            "tramos": [t.replace("\x00", "")[:64] for t in request.POST.getlist("tramo")],
+            "tramos": [sin_caracteres_no_permitidos(t)[:64] for t in request.POST.getlist("tramo")],
             "que": etiquetas.get(valores["que"], "Sin elegir"),
             "fecha": fecha.strftime("%d-%m-%Y") if fecha else "Sin indicar",
-            "motivo": valores["motivo"].replace("\x00", ""),
+            "motivo": sin_caracteres_no_permitidos(valores["motivo"]),
         }
     cron = Cronograma.objects.filter(project=project).order_by("-version").first()
     contexto = contexto_base(project, rol, "avance")

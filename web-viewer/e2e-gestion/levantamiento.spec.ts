@@ -40,6 +40,9 @@ for (const { ancho, alto } of MATRIZ) {
         expect(r.passes.length, "axe no evaluó nada").toBeGreaterThan(10);
         const graves = r.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
         expect(graves.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+        // E41 T8: `landmark-unique` es moderada, así que no entra en «graves» y se exige aparte
+        const repetidas = r.violations.filter((v) => v.id === "landmark-unique");
+        expect(repetidas.map((v) => v.nodes.map((n) => n.target.join(" ")).join(" | ")), "regiones con nombre repetido").toEqual([]);
 
         const a = await auditar(page, { pesos: PESOS_GESTION });
         expect(a.nodos).toBeGreaterThan(15);
@@ -97,7 +100,11 @@ test("1280×800: la cabecera mide 44 px, lleva las migas y su foco contrasta ≥
   await entrar(page, ORIGEN);
   expect((await page.locator("header.cabecera").boundingBox())!.height).toBe(44);
   await expect(page.locator("header.cabecera .migas")).toBeVisible();
-  await page.keyboard.press("Tab");
+  // E41c C3: las migas enlazan Inicio y el proyecto antes del menú de usuario
+  for (const esperado of ["Ir al contenido", "Inicio", "FX-P1"]) {
+    await page.keyboard.press("Tab");
+    expect((await paradaActual(page)).etiqueta).toBe(esperado);
+  }
   await page.keyboard.press("Tab");
   const p = await paradaActual(page);
   expect(p.etiqueta).toContain("Usuario:");
@@ -132,7 +139,10 @@ for (const { ancho, alto } of MATRIZ) {
     }
     expect(paradas[0]).toBe("Ir al contenido");
     if (ancho < 960) expect(paradas[1]).toBe("Menú"); // bajo 60rem la cabecera abre la barra (encargo 28, S3)
-    expect(paradas[ancho < 960 ? 2 : 1]).toContain("Usuario: fx-topografo");
+    // E41c C3: tras «Menú» (bajo 960 px) van «Inicio» (sobre 640 px), el código y «Usuario»
+    const antes = ["Ir al contenido", ...(ancho < 960 ? ["Menú"] : []), ...(ancho > 640 ? ["Inicio"] : []), "FX-P1"];
+    expect(paradas.slice(0, antes.length)).toEqual(antes);
+    expect(paradas[antes.length]).toContain("Usuario: fx-topografo");
     for (const esperado of ["Abrir en el visor", "Copiar SHA-256", "Resumen", "Derivados", "Todos", "Filtrar"]) {
       expect(paradas.some((x) => x.startsWith(esperado)), `falta la parada «${esperado}» en ${paradas.join(" | ")}`).toBe(true);
     }
@@ -267,3 +277,69 @@ test("el destino sin puntos muestra el estado vacío y no hay solicitudes a domi
   await entrar(page, `${ORIGEN}?pestana=resumen`);
   expect(externas).toEqual([]);
 });
+
+// --- E41c C2 (V-04): hasta 40rem cada tabla de Topografía avisa que se desplaza; en pantallas mayores no --------
+const AVISO_TABLA = "Si la tabla no cabe, deslícela hacia el lado.";
+
+for (const pestana of PESTANAS) {
+  test(`E41c C2 ${pestana}: el aviso de la tabla se ve a 360 y no a 768`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await entrar(page, `${ORIGEN}?pestana=${pestana}`);
+    await expect(page.getByText(AVISO_TABLA)).toHaveCount(await page.locator(".tabla-region").count());
+    await expect(page.getByText(AVISO_TABLA).first()).toBeVisible();
+    await page.setViewportSize({ width: 768, height: 900 });
+    await expect(page.getByText(AVISO_TABLA).first()).toBeHidden();
+  });
+}
+
+// --- E41b T7 (V-19): migas con enlaces; en angosto «Inicio» se oculta y la cabecera no crece --------------------
+for (const [ancho, conInicio] of [
+  [360, false],
+  [768, true],
+  [1280, true],
+] as const) {
+  test(`E41b T7 ${ancho}: migas del levantamiento`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    await entrar(page, `${ORIGEN}?pestana=georreferencia`);
+    const migas = page.getByRole("navigation", { name: "Migas de pan" });
+    await expect(migas.getByRole("link", { name: "FX-P1" })).toBeVisible();
+    if (conInicio) await expect(migas.getByRole("link", { name: "Inicio" })).toBeVisible();
+    else {
+      await expect(migas.getByText("Inicio")).toBeHidden();
+      expect(await migas.locator("li").nth(1).evaluate((li) => getComputedStyle(li, "::before").content)).toBe("none");
+      expect((await page.locator("header.cabecera").boundingBox())!.height).toBeLessThanOrEqual(72);
+    }
+  });
+}
+
+// --- E41c R2: en ancho normal la tabla queda pegada al encabezado de su sección ----------------------------------
+// «Puntos de comprobación» no tiene fixture sembrada (marco sin vínculo con puntos): se arma en la página la misma
+// estructura de `_control.html` (header, aviso y región) y se mide igual que las otras dos.
+function medirBajoCabecera(tabla: HTMLElement) {
+  const s = getComputedStyle(tabla);
+  const cabecera = tabla.parentElement!.querySelector(":scope > header")!;
+  return { hueco: tabla.getBoundingClientRect().top - cabecera.getBoundingClientRect().bottom, margen: s.marginTop, borde: s.borderTopWidth };
+}
+
+for (const ancho of [768, 1280, 1440] as const) {
+  test(`E41c R2 ${ancho}: las tres tablas quedan sin margen ni borde bajo su encabezado`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    const medidas: Record<string, ReturnType<typeof medirBajoCabecera>> = {};
+    await entrar(page, `${ORIGEN}?pestana=resumen`);
+    medidas.resumen = await page.getByRole("region", { name: "Etapas del levantamiento" }).evaluate(medirBajoCabecera);
+    await entrar(page, `${ORIGEN}?pestana=georreferencia`);
+    medidas.historial = await page.getByRole("region", { name: "Tabla de versiones del marco" }).evaluate(medirBajoCabecera);
+    await entrar(page, `${ORIGEN}?pestana=control`);
+    await page.evaluate((aviso) => {
+      document.querySelector("main")!.insertAdjacentHTML(
+        "beforeend",
+        `<section class="seccion"><header><h2>Puntos de control</h2></header><p class="aviso-tabla">${aviso}</p><div class="tabla-region" role="region" tabindex="0" aria-label="Puntos de comprobación"><table><thead><tr><th scope="col" class="col-id">ID</th></tr></thead><tbody><tr><th scope="row">FIXTURE</th></tr></tbody></table></div></section>`,
+      );
+    }, AVISO_TABLA);
+    medidas.comprobacion = await page.getByRole("region", { name: "Puntos de comprobación" }).evaluate(medirBajoCabecera);
+    for (const [nombre, m] of Object.entries(medidas)) {
+      expect(Math.abs(m.hueco), `${nombre}: hueco ${m.hueco} px`).toBeLessThanOrEqual(0.5);
+      expect([m.margen, m.borde], nombre).toEqual(["0px", "0px"]);
+    }
+  });
+}

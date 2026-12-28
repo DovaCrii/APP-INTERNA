@@ -2,7 +2,7 @@
 
 Fuente única de los nombres que ve el usuario. Cada etiqueta de la cinta, pestaña, panel y estado debe figurar aquí con ese texto exacto; los sinónimos de la columna «No usar» no deben aparecer como etiqueta. Lo comprueba `web-viewer/test/glosario.test.ts` (si cambias una etiqueta, cambia esta tabla en el mismo commit).
 
-Convenciones: español de Chile; sustantivo para paneles, infinitivo o sustantivo de acción para comandos; sin signos de exclamación; «sin dato» siempre en minúscula y literal; números con coma decimal y separador de miles solo desde 1.000 (`formatoEsCL`); copia técnica con punto decimal.
+Convenciones: español de Chile; sustantivo para paneles, infinitivo o sustantivo de acción para comandos; sin signos de exclamación; «sin dato» siempre en minúscula y literal; números con coma decimal y separador de miles solo desde 1.000 (`formatoEsCL`); copia técnica con punto decimal. Un término tiene una sola fila; solo se repite si nombra cosas distintas (Corte, EPSG declarado y En curso).
 
 ## Pestañas de la cinta
 
@@ -98,12 +98,12 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 | Término | Uso | No usar |
 |---|---|---|
 | Georreferencia NO validada | Frase de la advertencia en todo estado distinto de `EPSG_VALIDADO` (literal del kernel) | Georreferencia pendiente, Sin validar |
-| Sin declarar | `PENDIENTE_DECLARAR` | Pendiente de declarar |
+| Sin declarar | `PENDIENTE_DECLARAR` | Pendiente de declarar, Desconocido |
 | Sin georreferencia | `SIN_GEOREFERENCIA` (caso B) | Sin CRS |
 | Local declarado | `LOCAL_DECLARADO` (caso C) | Sistema propio |
 | Vinculado | `VINCULADO` (B o C con vínculo confirmado) | Enlazado |
 | EPSG declarado | `EPSG_DECLARADO` (caso A, por verificar) | EPSG confirmado |
-| Georreferencia validada | `EPSG_VALIDADO`: una persona distinta de quien declaró registró la comprobación | Georreferencia certificada |
+| Georreferencia validada | `EPSG_VALIDADO`: una persona distinta de quien declaró registró la comprobación | Georreferencia certificada, Certificada, Aprobada |
 
 ### Estado de un derivado
 
@@ -121,7 +121,6 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 | Tipo | Formato del archivo | Extensión |
 | SHA-256 | Huella del archivo; truncada 8…6 y completa en el documento | Hash, Checksum |
 | Marco vigente | Última versión del marco de georreferencia | Marco actual |
-| Georreferencia | Estado de georreferencia | Geo |
 | Procedencia | FIXTURE o sin marca FIXTURE | Origen del dato |
 | EPSG declarado | Código escrito por una persona; la plataforma no lo valida | EPSG real |
 | Datum vertical | Cota declarada | Cota base |
@@ -133,7 +132,7 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 | Control | Sección: puntos de control | Verificación |
 | Derivados | Sección: productos de procesamiento, con filtro por estado | Salidas |
 | Ficha técnica | Retirada del detalle del levantamiento en T9 (duplicaba el cajetín); el término se conserva por compatibilidad | Metadatos |
-| Puntos de control | Tabla de puntos con coordenadas E, N, EL en m y residuos en mm | Puntos de referencia |
+| Puntos de control | Tabla de puntos con coordenadas E, N, EL en m y residuos en mm y su plano en Inicio | Puntos de referencia, Mapa |
 | Historial del marco | Versiones del marco, la vigente primero | Bitácora |
 | Qué no demuestra | Límites de lo que muestra la pantalla | Descargo |
 | Abrir en el visor | Acción hacia el visor; deshabilitada con el motivo a la vista | Visualizar |
@@ -146,6 +145,7 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 | Certezas del levantamiento | Título (oculto a la vista) del cajetín | Resumen de certezas |
 | Etapa | Columna del resumen: paso del flujo del levantamiento | Fase |
 | Siguiente paso | Columna del resumen: enlace a la sección que corresponde | Acción sugerida |
+| Si la tabla no cabe, deslícela hacia el lado. | Aviso sobre las tablas de Topografía en pantallas angostas | Haga scroll |
 | Subida | Etapa: registro del archivo | Carga del archivo |
 | Cabecera leída | Etapa: indica si hay cabecera registrada; su contenido no se muestra antes de declarar | Cabecera detectada |
 | Subido por | Persona que registró el levantamiento | Cargado por |
@@ -154,8 +154,6 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 | Sistema local | Nombre del sistema local declarado (caso C) | Sistema propio |
 | Documento | Documento de respaldo de la declaración | Respaldo |
 | Validó | Persona que registró la validación, distinta de quien declaró | Aprobó |
-| Vínculo | Identificador del vínculo confirmado con otro marco | Enlace |
-| Marco | Identificador de la versión del marco | Frame |
 | Versión | Número de versión del marco | Revisión |
 | Estado | Columna con ícono y palabra | Situación |
 | ID | Identificador del punto de control | Código |
@@ -177,7 +175,7 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 | Resultado | Comparación del punto de comprobación con la tolerancia declarada | Veredicto |
 | SHA de salida | Huella del archivo generado por un derivado | Hash de salida |
 | Actualizado | Fecha y hora de la última actualización (hora de Chile) | Modificado |
-| Filtrar | Aplica el filtro por estado (GET, sin JavaScript) | Buscar |
+| Filtrar | Aplica los filtros, GET, sin JavaScript | Buscar |
 | Tema | Alterna automático, claro y oscuro (clave `jej.tema`, como el visor) | Modo |
 | Densidad | Alterna compacta y cómoda (clave `jej.densidad`, como el visor) | Tamaño |
 | Ir al contenido | Enlace para saltar la cabecera | Saltar |
@@ -194,16 +192,14 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 | Levantamientos registrados recientemente | Bloque de Inicio con los últimos levantamientos | Accesos recientes |
 | Último levantamiento | Bloque de Inicio con las etapas del levantamiento más nuevo | Destacado |
 | Ver levantamiento | Enlace al detalle | Abrir ficha |
-| Puntos de control | Bloque de Inicio con el plano de control | Mapa |
 | Ver tabla de control | Enlace a la pestaña Control | — |
-| Secciones del proyecto | Bloque del Resumen con las secciones disponibles | Módulos |
+| Secciones del proyecto | Bloque del Resumen con las secciones disponibles y nombre accesible de la lista | Módulos |
 | Inicio | Página de entrada tras ingresar: proyectos y levantamientos a los que se tiene acceso | Portada, Dashboard |
 | Proyecto | Rótulo del bloque con nombre, código y rol | Faena |
 | Su rol | Antecede al rol de la persona en el proyecto | Su perfil |
 | Modo lectura | Antecede a «Mandante» | Solo lectura |
 | Levantamientos | Rótulo de la lista, agrupada por georreferencia validada o no validada, con su total | Escaneos |
 | Archivado | Marca de un levantamiento retirado con motivo | Borrado |
-| Secciones del proyecto | Nombre accesible de la lista de secciones | Módulos |
 | Ver todos | Enlace a la lista completa, con su total | Mostrar más |
 | Menú | Botón de la cabecera que abre la barra bajo 60rem | Hamburguesa |
 | Cerrar menú | Botón que cierra el panel | Ocultar panel lateral |
@@ -251,13 +247,13 @@ Los textos de estado, tipo, prioridad e historial salen de `server/seguimiento/p
 | Responsable: antes …, ahora … | Nota de una reasignación, con nombres y fechas | De … a … |
 | Cerrar detalle | Vuelve a la lista sin incidencia elegida | Ocultar |
 | Volver a la lista | Enlace de Nueva incidencia a la lista | Atrás |
-| Filtrar | Aplica los filtros de la lista | Buscar |
 | Quitar filtros | Vuelve a la lista completa | Limpiar |
 | Abierta | Estado de una incidencia sin iniciar | Nueva |
 | En curso | Estado de una incidencia iniciada | En proceso |
 | Resuelta, por verificar | Resuelta y sin verificación de otra persona | Terminada |
 | Cerrada (verificada) | Verificada y cerrada | Finalizada |
 | Descartada | Cerrada sin resolución, con motivo | Anulada |
+| Aún no hay actividad en este proyecto. | Actividad sin registros ni filtros | Sin registros para estos filtros |
 
 ### Declarar avance (encargo 32)
 
@@ -312,12 +308,10 @@ Fuente: `server/topografia/textos.py`. Texto exacto; las plantillas llevan `{mar
 |---|---|---|---|
 | Topografía | Sección del proyecto: levantamientos, georreferencia y derivados | Wireframe A.0 | Topo |
 | Levantamiento | Archivo de captura (LAS, LAZ, COPC, GeoTIFF o manifiesto AeroGeo) con SHA-256 inmutable | A.1 | Escaneo, Relevamiento, Survey |
-| Georreferencia | Datos y estado del marco de un levantamiento; seis estados derivados, nunca editados | G1 | Georeferencia, Geolocalización |
+| Georreferencia | Datos y estado del marco de un levantamiento; seis estados derivados, nunca editados | G1 | Georeferencia, Geolocalización, Geo |
 | Declarar georreferencia | Acción humana que registra caso, CRS, unidades y documento | A.3 | Autodetectar, Detectar CRS, Asignar CRS |
-| Georreferencia validada | Estado EPSG_VALIDADO; el validador es distinto del declarante | G1 | Certificada, Aprobada |
-| Sin declarar | Insignia de PENDIENTE_DECLARAR | A.1 | Desconocido |
-| Marco | Marco de coordenadas por levantamiento (ADR 0032) | ADR 0032 | Frame |
-| Vínculo | Similitud 2D + Δh entre dos marcos, confirmada por una persona | G1 | Calibración |
+| Marco | Marco de coordenadas por levantamiento (ADR 0032) y su identificador de versión | ADR 0032 | Frame |
+| Vínculo | Similitud 2D + Δh entre dos marcos, confirmada por una persona y su identificador | G1 | Calibración, Enlace |
 | PTL | Plano topográfico local (`plano_local@1` de AeroGeo) | textos.py | — |
 | Ajuste | Uso de un punto que entra al cálculo del vínculo | frame-link-1 | Amarre |
 | Comprobación | Uso de un punto independiente que solo verifica | frame-link-1 | Chequeo, Check |

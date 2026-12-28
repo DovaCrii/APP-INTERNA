@@ -98,3 +98,14 @@ def test_sin_nada_que_atender_lo_dice_y_no_dibuja_paneles(proyecto):
     html = c.get(reverse("seg:bandeja", kwargs={"codigo": proyecto.codigo})).content.decode()
     assert "No tiene incidencias por atender." in html and "seccion--panel" not in html
     assert html.count('<strong class="mono">0</strong>') == 6
+
+
+# --- E41b T6 (V-15): las tablas de la bandeja comparten anchos de columna ---------------------------------
+
+
+def test_las_tablas_de_la_bandeja_llevan_la_clase_de_anchos_fijos_y_la_lista_no(mundo):
+    c = _cliente(mundo["co"])
+    html = c.get(_url()).content.decode()
+    assert html.count("seg-tabla--fija") == html.count("<table") > 1
+    lista = c.get(reverse("seg:incidencias", kwargs={"codigo": "FX-PROY"})).content.decode()
+    assert "<table" in lista and "seg-tabla--fija" not in lista

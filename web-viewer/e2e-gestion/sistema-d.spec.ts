@@ -502,3 +502,49 @@ for (const esquema of ["light", "dark"] as const)
     await tabularHasta(page, '.barra-lateral [aria-current="page"]');
     await page.screenshot({ path: `${CARPETA}/1280x800-light-activo-con-foco.png` });
   });
+
+// --- E41b T1 (V-01): el texto de un estado comparte línea base con el texto de su fila --------------------------
+/** Diferencia máxima (px) entre la línea base de cada estado en línea y la de una celda de texto de su misma fila. */
+const desajusteDeLineaBase = (page: Page, filas: string, vecina: string) =>
+  page.evaluate(
+    ([selFilas, selVecina]) => {
+      const base = (el: Element) => {
+        const marca = document.createElement("span");
+        marca.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
+        el.prepend(marca);
+        const y = marca.getBoundingClientRect().top;
+        marca.remove();
+        return y;
+      };
+      const difs: number[] = [];
+      for (const fila of document.querySelectorAll(selFilas)) {
+        const texto = fila.querySelector("td:not(.col-titulo) > .estado--linea > .texto");
+        const vecino = fila.querySelector(selVecina);
+        if (texto && vecino) difs.push(Math.abs(base(texto) - base(vecino)));
+      }
+      return { n: difs.length, max: Math.max(0, ...difs) };
+    },
+    [filas, vecina] as const,
+  );
+
+const LINEA_BASE: [string, string, string, string, string][] = [
+  ["incidencias", "fx-coordinador", "/proyectos/FX-P1/seguimiento/incidencias/", ".seg-tabla tbody tr", "td.col-prio"],
+  ["detalle", "fx-coordinador", "/proyectos/FX-P1/seguimiento/incidencias/1/", ".seg-tabla tbody tr", "td.col-id a"],
+  ["inicio", "fx-coordinador", "/inicio/", "table tbody tr", "td.mono:last-child"],
+];
+
+for (const [nombre, usuario, ruta, filas, vecina] of LINEA_BASE) {
+  for (const esquema of ["light", "dark"] as const) {
+    test(`E41b T1 ${nombre} ${esquema}: la línea base del estado difiere 1 px o menos`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: esquema });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await entrar(page, ruta, usuario);
+      const d = await desajusteDeLineaBase(page, filas, vecina);
+      expect(d.n, "no se midió ningún estado").toBeGreaterThan(0);
+      expect(d.max).toBeLessThanOrEqual(1);
+      // control negativo: con el texto centrado junto al ícono, como antes, la medida lo detecta
+      await page.addStyleTag({ content: ".estado--linea > .texto { align-self: center !important; }" });
+      expect((await desajusteDeLineaBase(page, filas, vecina)).max).toBeGreaterThan(1);
+    });
+  }
+}

@@ -5,13 +5,18 @@ on:
   push:
     branches: [main]
 
+# Solo lectura del código; ningún trabajo escribe en el repositorio.
+permissions:
+  contents: read
+
 jobs:
   verificar:
     # Windows: es la plataforma de trabajo y la que valida pixi.lock
     runs-on: windows-latest
+    timeout-minutes: 20 # observado 4-5 min
     steps:
-      - uses: actions/checkout@v4
-      - uses: prefix-dev/setup-pixi@v0.8.1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: prefix-dev/setup-pixi@ba3bb36eb2066252b2363392b7739741bb777659 # v0.8.1
         with:
           locked: true
       - run: pixi run lint
@@ -22,15 +27,16 @@ jobs:
   e2e-visor:
     # Playwright usa el Chrome instalado (channel "chrome"); windows-latest lo trae.
     runs-on: windows-latest
+    timeout-minutes: 60 # observado 18-30 min
     steps:
-      - uses: actions/checkout@v4
-      - uses: prefix-dev/setup-pixi@v0.8.1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: prefix-dev/setup-pixi@ba3bb36eb2066252b2363392b7739741bb777659 # v0.8.1
         with:
           locked: true
       - run: pixi run e2e-visor
       - name: Subir test-results (trazas) solo si falla
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-visor-test-results
           path: web-viewer/test-results/
@@ -41,15 +47,16 @@ jobs:
     # Django + Playwright (Chrome instalado), servidor FIXTURE dev-fx en 127.0.0.1:8791 (ADR 0035). Ficha E-H2.
     # Sin continue-on-error, sin retries y sin --repeat-each: bloqueante por protocolo (docs/PROTOCOLO_E2E.md).
     runs-on: windows-latest
+    timeout-minutes: 30 # observado 6-7 min
     steps:
-      - uses: actions/checkout@v4
-      - uses: prefix-dev/setup-pixi@v0.8.1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: prefix-dev/setup-pixi@ba3bb36eb2066252b2363392b7739741bb777659 # v0.8.1
         with:
           locked: true
       - run: pixi run e2e-gestion
       - name: Subir test-results (trazas) solo si falla
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-gestion-test-results
           path: web-viewer/test-results/
@@ -60,6 +67,7 @@ jobs:
     # Paridad con producción (ADR 0002): PostgreSQL con pool. Ejecuta las pruebas Python (incluye las
     # marcadas `pg`), los E2E de Django y las migraciones desde cero en PostgreSQL.
     runs-on: ubuntu-latest
+    timeout-minutes: 20 # observado 3-4 min
     services:
       postgres:
         image: postgres:17
@@ -87,8 +95,8 @@ jobs:
       JEJ_DB_POOL_MIN: "2"
       JEJ_DB_POOL_MAX: "10"
     steps:
-      - uses: actions/checkout@v4
-      - uses: prefix-dev/setup-pixi@v0.8.1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: prefix-dev/setup-pixi@ba3bb36eb2066252b2363392b7739741bb777659 # v0.8.1
         with:
           locked: true
           # psycopg y psycopg-pool solo existen en el feature s1b (pixi.toml); el entorno por defecto no los trae.

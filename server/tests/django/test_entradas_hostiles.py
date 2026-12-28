@@ -231,3 +231,44 @@ def test_pantallas_con_identificador_enorme_no_dan_500(m, consulta):
     base = f"/proyectos/{m['p'].codigo}/seguimiento/incidencias/"
     assert m["co"].get(base + consulta).status_code < 500
     assert m["co"].get(f"{base}{ENORME}/").status_code < 500
+
+
+# --- sustitutos Unicode sueltos (E41 T4, hallazgo A-05): U+D800 a U+DFFF no se pueden guardar ni mostrar ------
+
+SUSTITUTO = "a\ud800"
+#: texto válido que no debe rechazarse (tildes, ñ, emoji y plano suplementario)
+VALIDO = "ñandú á é \U0001f600 \U00010348"
+
+
+def _cambiar(valor, nuevo):
+    if isinstance(valor, dict):
+        return {k: _cambiar(v, nuevo) for k, v in valor.items()}
+    return nuevo if valor == NUL else valor
+
+
+def _casos_con_cuerpo(casos):
+    return [c for c in casos if c[3] is not None and _cambiar(c[3], None) != c[3]]
+
+
+@pytest.mark.parametrize(
+    "prefijo,quien,metodo,ruta,cuerpo",
+    [("S", *c) for c in _casos_con_cuerpo(CASOS_SEGUIMIENTO)]
+    + [("R", *c) for c in _casos_con_cuerpo(CASOS_REGISTRO)],
+)
+def test_un_sustituto_suelto_da_422_sin_cambios(m, prefijo, quien, metodo, ruta, cuerpo):
+    antes = _foto()
+    r = _enviar(m[quien], metodo, m[prefijo] + ruta, _cambiar(cuerpo, SUSTITUTO))
+    assert r.status_code == 422, (r.status_code, r.content[:300])
+    assert _foto() == antes
+
+
+@pytest.mark.parametrize("campo", ["username", "password"])
+def test_un_sustituto_al_iniciar_sesion_por_la_api_da_422(m, campo):
+    datos = {"username": "autor", "password": "x", campo: SUSTITUTO}
+    assert _post(_cliente(), "/api/auth/login", datos).status_code == 422
+
+
+def test_el_texto_valido_se_acepta_igual(m):
+    r = _post(m["co"], m["R"] + "/entregables", {"codigo": "FX-E9", "titulo": VALIDO})
+    assert r.status_code == 201, r.content[:300]
+    assert Entregable.objects.get(codigo="FX-E9").titulo == VALIDO

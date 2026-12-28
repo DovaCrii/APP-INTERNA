@@ -18,7 +18,11 @@ def rol_de(user, project) -> str | None:
 
 
 class NoMiembro(Exception):
-    """El proyecto no existe o el usuario no es miembro: no se distinguen (ADR 0043 D1, 404)."""
+    """Lo pedido no existe para este usuario: 404 (ADR 0043 D1).
+
+    Cubre el proyecto inexistente, el usuario que no es miembro (no se distinguen) y el entregable inexistente
+    de un proyecto en el que sí tiene permiso. Los tres quedan en el registro como ACCESO_DENEGADO.
+    """
 
 
 def proyecto_de_miembro(user, codigo: str):

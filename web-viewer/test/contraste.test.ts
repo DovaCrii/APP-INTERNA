@@ -272,6 +272,13 @@ describe("encargo 28: variante A de gestión", () => {
   for (const [tema, t] of Object.entries(TEMAS)) {
     it(`separación entre superficies y roles distintos (${tema})`, () => expect(problemasSuperficies(rolesA(t), tema === "claro" ? 5 : 1.5)).toEqual([]));
     it(`texto y bordes de control sobre las superficies de gestión (${tema})`, () => expect(problemasTextoGestion(t)).toEqual([]));
+    // E41 T7: el botón principal conserva --primary y --on-primary también pulsado (antes caía en --pulsado-bg)
+    it(`texto del botón principal en reposo y pulsado (${tema})`, () => {
+      expect(contraste(valor(gestion(t), "on-primary"), valor(gestion(t), "primary"))).toBeGreaterThanOrEqual(4.5);
+    });
+    it(`control negativo: --on-primary sobre --pulsado-bg no se lee (${tema})`, () => {
+      expect(contraste(valor(gestion(t), "on-primary"), valor(gestion(t), "pulsado-bg"))).toBeLessThan(4.5);
+    });
     it(`control negativo: la paleta D2 falla en panel/fondo y franja (${tema})`, () => {
       const malos = problemasSuperficies(rolesD2(t), tema === "claro" ? 5 : 1.5).join("; ");
       expect(malos).toContain("panel/fondo:");

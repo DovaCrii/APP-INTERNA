@@ -107,5 +107,7 @@ LOGGING = {
     "loggers": {
         "django": {"handlers": ["consola"], "level": "WARNING", "propagate": False},
         "django.request": {"level": "ERROR"},  # los 4xx llevan la ruta y no son fallas del servidor
+        # eventos de ingreso y denegación (E41 T1): una línea JSON cada uno, sin lo tecleado ni IP
+        "jej.seguridad": {"handlers": ["consola"], "level": "INFO", "propagate": False},
     },
 }

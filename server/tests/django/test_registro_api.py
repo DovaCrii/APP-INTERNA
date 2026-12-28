@@ -15,8 +15,11 @@ from accounts import bloqueo
 from accounts.models import IntentoLogin, Membership, User
 from core.models import AuditEvent, AuditoriaInmutable, SourceFile
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.test import Client, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import clear_url_caches
+from registro import servicios as registro
 from registro.models import Entregable, Revision
 
 PDF = b"%PDF-1.4\n% FIXTURE sintetico, sin datos reales\n1 0 obj<<>>endobj\n%%EOF\n"
@@ -247,13 +250,36 @@ def test_administrador_lista_y_asigna_sin_crear_cuentas(proyecto, admin, mandant
     assert not User.objects.filter(username="nuevo").exists()
 
 
-def test_no_miembro_y_proyecto_inexistente_404_entregable_inexistente_403(proyecto, entregable, db):
+def test_no_miembro_proyecto_y_entregable_inexistentes_404(proyecto, entregable, db):
     externo = _usuario("externo", proyecto, None)
     c = _cliente(externo)
     assert c.get(BASE + "/entregables").status_code == 404
     assert c.get("/api/proyectos/NO-EXISTE/entregables").status_code == 404
     coord = _usuario("c2", proyecto, "COORDINADOR")
-    assert _cliente(coord).get(BASE + "/entregables/NO-EXISTE/revisiones").status_code == 403
+    assert _cliente(coord).get(BASE + "/entregables/NO-EXISTE/revisiones").status_code == 404
+
+
+def _las_tres_rutas(cliente, ecodigo):
+    base = f"{BASE}/entregables/{ecodigo}/revisiones"
+    archivo = SimpleUploadedFile("plano.pdf", PDF, "application/pdf")
+    return [
+        cliente.get(base),
+        cliente.post(base, {"correlativo": "P09", "archivo": archivo}),
+        cliente.get(base + "/P01/archivo"),
+    ]
+
+
+# ADR 0043 D1 (decisión de E41c C1): el 403 es del miembro sin permiso y se decide antes de buscar el entregable
+def test_entregable_inexistente_404_a_quien_tiene_permiso_en_las_tres_rutas(entregable, coord):
+    assert [r.status_code for r in _las_tres_rutas(_cliente(coord), "NO-EXISTE")] == [404] * 3
+
+
+def test_sin_permiso_403_identico_exista_o_no_el_entregable(entregable, mandante):
+    c = _cliente(mandante)
+    existe = _las_tres_rutas(c, "FX-ENT-1")
+    no_existe = _las_tres_rutas(c, "NO-EXISTE")
+    assert [r.status_code for r in existe + no_existe] == [403] * 6
+    assert [r.content for r in existe] == [r.content for r in no_existe]
 
 
 def test_crear_entregable_por_rol(proyecto, coord, proyectista):
@@ -406,3 +432,33 @@ def test_listados(proyecto, entregable, proyectista):
         {"codigo": "FX-ENT-1", "titulo": "Entregable fixture", "revision_vigente": "P01"}
     ]
     assert c.get(URL_REV).json()[0]["sha256"] == hashlib.sha256(PDF).hexdigest()
+
+
+# --- consultas del listado (E41 T6, hallazgo A-07) ------------------------------------------------
+
+
+def _entregables_con_revisiones(proyecto, usuario, desde, hasta):
+    for i in range(desde, hasta):
+        e = registro.crear_entregable(proyecto, usuario, f"FX-N{i:02d}", "FIXTURE")
+        if i % 2:  # la mitad sin revisión
+            for c in ("P02", "P01"):  # la vigente es la última emitida, no la de mayor correlativo
+                datos = SimpleUploadedFile("a.pdf", PDF + f"{i}{c}".encode(), "application/pdf")
+                registro.subir_revision(e, usuario, c, datos)
+
+
+def test_el_listado_no_consulta_por_entregable(proyecto, coord):
+    c = _cliente(coord)
+    _entregables_con_revisiones(proyecto, coord, 0, 1)
+    with CaptureQueriesContext(connection) as con_uno:
+        assert len(c.get(BASE + "/entregables").json()) == 1
+    _entregables_con_revisiones(proyecto, coord, 1, 20)
+    with CaptureQueriesContext(connection) as con_veinte:
+        filas = c.get(BASE + "/entregables").json()
+    assert len(filas) == 20 and len(con_veinte) == len(con_uno)
+    esperado = {e.codigo: e.revision_vigente for e in Entregable.objects.filter(project=proyecto)}
+    assert {f["codigo"]: f["revision_vigente"] for f in filas} == {
+        k: (v.correlativo if v else None) for k, v in esperado.items()
+    }
+    assert [f["codigo"] for f in filas] == [
+        e.codigo for e in Entregable.objects.filter(project=proyecto)
+    ]
