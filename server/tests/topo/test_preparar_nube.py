@@ -236,3 +236,71 @@ def test_con_el_convertidor_real(tmp_path, color, lados):
         convertir=None,
     )
     assert m["nube"]["puntos_publicados_adim"] == 5000
+
+
+def _laz_marcado(ruta, formato, version, clases, retenidos):
+    a = np.zeros(
+        len(clases),
+        dtype=[("X", "f8"), ("Y", "f8"), ("Z", "f8"), ("Intensity", "u2")]
+        + [("Classification", "u1"), ("Withheld", "u1")],
+    )
+    a["X"], a["Y"], a["Intensity"] = np.arange(len(a)), np.arange(len(a)) % 5, 100
+    a["Classification"], a["Withheld"] = clases, retenidos
+    w = {"type": "writers.las", "filename": str(ruta), "minor_version": version}
+    w["dataformat_id"] = formato
+    for e in "xyz":
+        w[f"scale_{e}"], w[f"offset_{e}"] = 0.001, 0.0
+    pdal.Pipeline(json.dumps([w]), arrays=[a]).execute()
+    return ruta
+
+
+@pytest.mark.parametrize("formato,version", [(1, 2), (6, 4)])
+def test_ruido_y_retenidos_se_publican_y_se_avisan(tmp_path, monkeypatch, formato, version):
+    monkeypatch.setattr(nube, "PUNTOS_POR_BLOQUE", 4)
+    clases = [1, 7, 18, 7, 2, 2, 2, 2, 2, 18]
+    retenidos = [0, 1, 0, 0, 1, 0, 0, 0, 0, 1]  # dos de ellos además son ruido
+    origen = _laz_marcado(tmp_path / "marcas_fx.laz", formato, version, clases, retenidos)
+    m = _preparar(tmp_path, origen)
+    assert m["nube"]["puntos_publicados_adim"] == 10 and m["nube"]["puntos_invalidos_adim"] == 0
+    assert m["que_no_demuestra"][-1] == (
+        "No separa el ruido: incluye 4 puntos clasificados como ruido "
+        "y 3 marcados como retenidos en el original."
+    )
+
+
+def test_sin_marcas_no_hay_aviso(tmp_path):
+    m = _preparar(tmp_path, _nube(tmp_path))
+    assert m["que_no_demuestra"] == list(nube.QUE_NO_DEMUESTRA)
+
+
+def test_marcas_ilegibles_nunca_se_informan_como_cero(tmp_path, monkeypatch):
+    original = nube._bloques
+
+    def sin_withheld(ruta):
+        for a in original(ruta):
+            yield a[[n for n in a.dtype.names if n != "Withheld"]]
+
+    monkeypatch.setattr(nube, "_bloques", sin_withheld)
+    m = _preparar(tmp_path, _nube(tmp_path))
+    assert "No se pudo comprobar si hay puntos retenidos." in m["que_no_demuestra"]
+    assert not any("0 marcados" in t for t in m["que_no_demuestra"])
+
+
+@pytest.mark.parametrize("campo,atributo", [("Red", "color"), ("Intensity", "intensidad")])
+def test_un_solo_valor_en_el_ultimo_bloque_conserva_el_atributo(
+    tmp_path, monkeypatch, campo, atributo
+):
+    monkeypatch.setattr(nube, "PUNTOS_POR_BLOQUE", 4)
+    a = np.zeros(
+        10,
+        dtype=[("X", "f8"), ("Y", "f8"), ("Z", "f8"), ("Intensity", "u2")]
+        + [("Red", "u2"), ("Green", "u2"), ("Blue", "u2")],
+    )
+    a["X"] = np.arange(10)
+    a[campo][-1] = 1
+    ruta = tmp_path / "ultimo_fx.laz"
+    w = {"type": "writers.las", "filename": str(ruta), "minor_version": 4, "dataformat_id": 7}
+    for e in "xyz":
+        w[f"scale_{e}"], w[f"offset_{e}"] = 0.001, 0.0
+    pdal.Pipeline(json.dumps([w]), arrays=[a]).execute()
+    assert _preparar(tmp_path, ruta)["nube"]["atributos"] == [atributo]

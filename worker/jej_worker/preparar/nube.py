@@ -29,6 +29,7 @@ EXTENSION_MAX_M = 8192.0  # el convertidor usa max(paso, lado / 2^30): sobre est
 ERROR_MAX_MM = 0.01
 ARCHIVOS_POTREE = ("metadata.json", "hierarchy.bin", "octree.bin")
 MANIFIESTO = "paquete.json"
+CLASES_RUIDO = (7, 18)  # ruido bajo y ruido alto (tabla de clases de la especificación LAS)
 PUNTOS_POR_BLOQUE = 1_000_000  # solo acota la memoria; no afecta el resultado
 QUE_NO_DEMUESTRA = (
     "No demuestra exactitud absoluta del levantamiento ni georreferencia.",
@@ -88,21 +89,57 @@ def _huella(grilla, intensidad, rgb) -> int:
     return int(h.sum(dtype=np.uint64))
 
 
+def _sumar(total: int | None, bloque, dimension: str, condicion) -> int | None:
+    if total is None or dimension not in bloque.dtype.names:
+        return None
+    return total + int(condicion(bloque[dimension]).sum())
+
+
+def _avisos_de_marcas(ruido: int | None, retenidos: int | None) -> list[str]:
+    """Los puntos de ruido y retenidos se publican (no se borra nada), pero se avisa cuántos son."""
+    avisos = []
+    if ruido is None:
+        avisos.append("No se pudo comprobar si hay puntos clasificados como ruido.")
+    if retenidos is None:
+        avisos.append("No se pudo comprobar si hay puntos retenidos.")
+    partes = []
+    if ruido is not None and (ruido or retenidos):
+        partes.append(f"{ruido} puntos clasificados como ruido")
+    if retenidos is not None and (ruido or retenidos):
+        partes.append(f"{retenidos} marcados como retenidos")
+    if partes:
+        avisos.append(f"No separa el ruido: incluye {' y '.join(partes)} en el original.")
+    return avisos
+
+
 def _medir(origen: Path, factor: float) -> dict:
     import numpy as np
 
     minimo, maximo = np.full(3, np.inf), np.full(3, -np.inf)
     n, color, intensidad = 0, False, False
+    # None = la marca no se pudo leer: nunca se informa como cero
+    ruido: int | None = 0
+    retenidos: int | None = 0
     for a in _bloques(origen):
         if not len(a):
             continue
         xyz = _xyz(a, factor)
         minimo, maximo = np.minimum(minimo, xyz.min(axis=0)), np.maximum(maximo, xyz.max(axis=0))
         n += len(a)
+        ruido = _sumar(ruido, a, "Classification", lambda v: np.isin(v, CLASES_RUIDO))
+        retenidos = _sumar(retenidos, a, "Withheld", lambda v: v != 0)
         intensidad = intensidad or bool(a["Intensity"].any())
         if "Red" in a.dtype.names:
             color = color or bool(a["Red"].any() or a["Green"].any() or a["Blue"].any())
-    return {"n": n, "min": minimo, "max": maximo, "color": color, "intensidad": intensidad}
+    return {
+        "n": n,
+        "min": minimo,
+        "max": maximo,
+        "color": color,
+        "intensidad": intensidad,
+        "ruido": ruido,
+        "retenidos": retenidos,
+    }
 
 
 def _a_grilla(origen: Path, destino: Path, factor: float, desplazamiento, color: bool) -> None:
@@ -369,7 +406,7 @@ def preparar(
                 "escaneos_adim": None,
                 "imagenes_no_mostradas_adim": 0,
             },
-            "que_no_demuestra": list(QUE_NO_DEMUESTRA),
+            "que_no_demuestra": [*QUE_NO_DEMUESTRA, *_avisos_de_marcas(m["ruido"], m["retenidos"])],
         }
         contratos.validar("viewer-package-1", manifiesto)
         (paquete / MANIFIESTO).write_text(
