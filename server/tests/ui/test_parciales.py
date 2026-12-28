@@ -372,3 +372,24 @@ def test_el_elemento_que_cambio_usa_el_mismo_aviso_que_los_demas():
         r"<span>El elemento cambió\. El estado de la incidencia no cambió\.</span></p>",
         html,
     )
+
+
+# --- E41c C4: una fila de glosario por concepto ----------------------------------------------------------
+
+#: términos que nombran cosas distintas y por eso tienen dos filas
+_REPETIDOS_PERMITIDOS = {"Corte", "EPSG declarado", "En curso"}
+
+
+def _repetidos(filas: list[list[str]]) -> set[str]:
+    terminos = [f[0] for f in filas if f[0] != "Término"]
+    return {t for t in terminos if terminos.count(t) > 1}
+
+
+def test_cada_termino_del_glosario_tiene_una_sola_fila():
+    assert _repetidos(_filas_glosario()) == _REPETIDOS_PERMITIDOS
+
+
+def test_control_negativo_una_fila_repetida_se_detecta():
+    filas = _filas_glosario()
+    marco = next(f for f in filas if f[0] == "Marco")
+    assert "Marco" in _repetidos([*filas, marco])
