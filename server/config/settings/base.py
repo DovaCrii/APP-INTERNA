@@ -120,6 +120,8 @@ LOGIN_BLOQUEO_SEGUNDOS = int(os.environ.get("JEJ_LOGIN_BLOQUEO_SEGUNDOS", "900")
 # --- Cuentas (encargo 35).
 # Vigencia de una clave temporal: 72 h (decisión U10; propuesta operativa, sin norma).
 CLAVE_TEMPORAL_SEGUNDOS = 72 * 3600
+# Vigencia del enlace de invitación: el mismo plazo aprobado en U10.
+INVITACION_SEGUNDOS = 72 * 3600
 # Plazo entre la contraseña correcta y el código: 5 min. Política operativa (FIXTURE), sin fuente.
 SEGUNDO_FACTOR_ESPERA_SEGUNDOS = 300
 # Segundo factor obligatorio para cuentas INTERNO; opcional para el resto (decisión U3).

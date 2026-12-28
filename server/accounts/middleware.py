@@ -34,9 +34,7 @@ class RestriccionDeCuenta:
 
     def process_view(self, request, view_func, view_args, view_kwargs):
         user = request.user
-        if not user.is_authenticated or request.path.startswith(
-            (settings.STATIC_URL, "/health/")
-        ):
+        if not user.is_authenticated or request.path.startswith((settings.STATIC_URL, "/health/")):
             return None
         nombre = request.resolver_match.view_name
         es_api = request.path_info.startswith("/api/")

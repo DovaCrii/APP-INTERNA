@@ -78,6 +78,20 @@ def crear(username, tipo, *, nombre="", apellido="", actor=None, usuario_so=None
 
 
 @transaction.atomic
+def crear_con_clave(username, clave, *, nombre="", actor=None, usuario_so=None) -> User:
+    """Cuenta INTERNO con la clave que eligió su dueño (invitación): sin clave temporal."""
+    validar_usuario_nuevo(username)
+    user = User(username=username, tipo=User.INTERNO, first_name=nombre)
+    user.set_password(clave)
+    user.save()
+    _auditar(
+        "CUENTA_CREADA", "User", user.pk, actor, usuario_so,
+        despues={"usuario": user.username, "tipo": user.tipo},
+    )  # fmt: skip
+    return user
+
+
+@transaction.atomic
 def restablecer(user, *, quitar_segundo_factor=False, actor=None, usuario_so=None) -> str:
     """Nueva clave temporal. Cambiar la clave cierra las sesiones abiertas (hash de sesión de Django)."""
     user = User.objects.select_for_update().get(pk=user.pk)

@@ -1,0 +1,174 @@
+"""Invitaciones de un solo uso para personal interno (encargo 35-ext).
+
+El código del enlace (32 bytes aleatorios) no se guarda: en la base queda su SHA-256. Abrirlo no lo consume; se
+gasta al crear la cuenta, con la fila bloqueada. Deja de servir si se anula, vence, se crea otro, el proyecto se
+cierra o quien invitó perdió el permiso. Las membresías se escriben solo con `accounts.servicios`.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import secrets
+from datetime import timedelta
+
+from core import audit
+from django.conf import settings
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+
+from accounts import acceso, roles, servicios
+from accounts.models import Invitacion, Membership, User
+
+PERMISO = "administracion.membresias"
+
+#: ADMIN se otorga solo por comando y el Mandante no se invita en esta versión.
+ROLES_OFRECIDOS = tuple(r for r in roles.ROLES if r not in (roles.ADMIN, roles.CLIENTE_OBSERVADOR))
+
+_USUARIO = re.compile(r"[A-Za-z0-9.-]+")
+
+MSJ_USUARIO = "Use solo letras, números, punto o guion."
+MSJ_PENDIENTE = "Ya hay una invitación pendiente para ese usuario."
+
+
+class EnlaceInvalido(Exception):
+    """El enlace no sirve. No se dice por qué: un solo texto para todos los casos."""
+
+
+def huella(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _exigir_rol(rol: str) -> None:
+    if rol not in ROLES_OFRECIDOS:
+        raise ValidationError("Ese rol no se puede ofrecer desde aquí.")
+
+
+def _exigir_abierto(project) -> None:
+    if project.estado != "ACTIVO":
+        raise ValidationError("El proyecto está cerrado.")
+
+
+def _sirve(inv: Invitacion) -> bool:
+    return (
+        inv.aceptada_en is None
+        and inv.anulada_en is None
+        and inv.vence > timezone.now()
+        and inv.project.estado == "ACTIVO"
+        and inv.creada_por.is_active
+        and roles.puede(acceso.rol_de(inv.creada_por, inv.project), PERMISO)
+    )
+
+
+def _auditar(accion, inv, actor, **despues) -> None:
+    audit.registrar(
+        accion, "Invitacion", inv.pk, actor=actor, proyecto=inv.project,
+        despues={"usuario": inv.usuario, "rol": inv.rol, **despues},
+    )  # fmt: skip
+
+
+def _anular(inv: Invitacion, actor) -> None:
+    inv.anulada_en = timezone.now()
+    inv.save(update_fields=["anulada_en"])
+    _auditar("INVITACION_ANULADA", inv, actor)
+
+
+@transaction.atomic
+def crear(project, actor, *, nombre: str, usuario: str, rol: str) -> tuple[Invitacion, str]:
+    """(invitación, código del enlace). El código solo existe en este valor de retorno."""
+    acceso.exigir(actor, project, PERMISO)
+    _exigir_rol(rol)
+    _exigir_abierto(project)
+    nombre = nombre.strip()
+    if not nombre:
+        raise ValidationError("Ingrese el nombre.")
+    if not _USUARIO.fullmatch(usuario):
+        raise ValidationError(MSJ_USUARIO)
+    servicios.validar_usuario_nuevo(usuario)
+    previas = Invitacion.objects.select_for_update().filter(
+        usuario__iexact=usuario, aceptada_en__isnull=True, anulada_en__isnull=True
+    )
+    for previa in previas:
+        if previa.project_id != project.pk and _sirve(previa):
+            raise ValidationError(MSJ_PENDIENTE)
+        _anular(previa, actor)
+    token = secrets.token_urlsafe(32)
+    try:
+        with transaction.atomic():
+            inv = Invitacion.objects.create(
+                project=project,
+                nombre=nombre,
+                usuario=usuario,
+                rol=rol,
+                huella=huella(token),
+                creada_por=actor,
+                vence=timezone.now() + timedelta(seconds=settings.INVITACION_SEGUNDOS),
+            )
+    except IntegrityError:  # otra pestaña creó la pendiente a la vez
+        raise ValidationError(MSJ_PENDIENTE) from None
+    _auditar("INVITACION_CREADA", inv, actor, vence=inv.vence.isoformat())
+    return inv, token
+
+
+def pendientes(project):
+    return Invitacion.objects.filter(
+        project=project, aceptada_en__isnull=True, anulada_en__isnull=True
+    ).order_by("usuario")
+
+
+@transaction.atomic
+def rehacer(inv: Invitacion, actor) -> tuple[Invitacion, str]:
+    """Otro enlace para la misma persona; el anterior deja de servir."""
+    return crear(inv.project, actor, nombre=inv.nombre, usuario=inv.usuario, rol=inv.rol)
+
+
+@transaction.atomic
+def anular(inv: Invitacion, actor) -> None:
+    acceso.exigir(actor, inv.project, PERMISO)
+    inv = Invitacion.objects.select_for_update().get(pk=inv.pk)
+    if inv.aceptada_en is None and inv.anulada_en is None:
+        _anular(inv, actor)
+
+
+def vigente(huella_: str | None) -> Invitacion | None:
+    if not huella_:
+        return None
+    inv = Invitacion.objects.select_related("project", "creada_por").filter(huella=huella_).first()
+    return inv if inv is not None and _sirve(inv) else None
+
+
+@transaction.atomic
+def aceptar(huella_: str | None, clave: str) -> User:
+    """Crea la cuenta INTERNO con la clave que eligió la persona y gasta la invitación."""
+    Invitacion.objects.select_for_update().filter(huella=huella_ or "").first()
+    inv = vigente(huella_)  # se lee DESPUÉS del bloqueo
+    if inv is None:
+        raise EnlaceInvalido
+    validate_password(clave, User(username=inv.usuario, first_name=inv.nombre))
+    try:
+        user = servicios.crear_con_clave(
+            inv.usuario, clave, nombre=inv.nombre, actor=inv.creada_por
+        )
+    except ValidationError:  # el usuario se ocupó después de invitar
+        raise EnlaceInvalido from None
+    servicios.asignar(user, inv.project, inv.rol, actor=inv.creada_por)
+    inv.aceptada_en, inv.cuenta = timezone.now(), user
+    inv.save(update_fields=["aceptada_en", "cuenta"])
+    _auditar("INVITACION_ACEPTADA", inv, user)
+    return user
+
+
+def agregar_existente(project, actor, *, usuario: str, rol: str) -> Membership:
+    """Suma al proyecto una cuenta INTERNO que ya existe, sin enlace."""
+    acceso.exigir(actor, project, PERMISO)
+    _exigir_rol(rol)
+    user = User.objects.filter(username=usuario).first()
+    if user is None:
+        raise ValidationError("No existe una cuenta con ese usuario.")
+    if user.tipo != User.INTERNO:
+        raise ValidationError("Solo se agregan cuentas internas.")
+    if Membership.objects.filter(user=user, project=project).exists():
+        raise ValidationError("Esa persona ya es parte del proyecto.")
+    return servicios.asignar(user, project, rol, actor=actor)[0]
