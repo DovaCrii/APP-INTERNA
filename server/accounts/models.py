@@ -4,7 +4,14 @@ from django.db import models
 
 
 class User(AbstractUser):
-    pass
+    INTERNO = "INTERNO"
+    EXTERNO = "EXTERNO"
+    TIPOS = [(INTERNO, INTERNO), (EXTERNO, EXTERNO)]
+
+    #: nulo = «sin clasificar»: no puede recibir roles nuevos (ADR 0043 D3)
+    tipo = models.CharField(max_length=10, choices=TIPOS, null=True, blank=True)
+    debe_cambiar_clave = models.BooleanField(default=False)
+    clave_temporal_vence = models.DateTimeField(null=True, blank=True)
 
 
 class Membership(models.Model):
@@ -21,7 +28,6 @@ class Membership(models.Model):
             "CLIENTE_OBSERVADOR",
         )
     ]
-    CLASIFICACIONES = [(c, c) for c in ("INTERNA", "CONFIDENCIAL_CLIENTE", "RESTRINGIDA")]
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="membresias"
@@ -30,7 +36,6 @@ class Membership(models.Model):
         "projects.Project", on_delete=models.CASCADE, related_name="membresias"
     )
     rol = models.CharField(max_length=20, choices=ROLES)
-    clasificacion_max = models.CharField(max_length=24, choices=CLASIFICACIONES, default="INTERNA")
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["user", "project"], name="membresia_unica")]
@@ -46,4 +51,17 @@ class IntentoLogin(models.Model):
     clave = models.CharField(max_length=150, unique=True)
     fallos = models.PositiveIntegerField(default=0)
     ultimo_fallo = models.DateTimeField(null=True, blank=True)
+    bloqueado_hasta = models.DateTimeField(null=True, blank=True)
+
+
+class SegundoFactor(models.Model):
+    """TOTP de una cuenta. Sin `activado_en` el secreto está pendiente de confirmar. Ver `accounts/totp.py`."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="segundo_factor"
+    )
+    secreto = models.CharField(max_length=64)
+    activado_en = models.DateTimeField(null=True, blank=True)
+    ultimo_paso = models.BigIntegerField(null=True, blank=True)
+    fallos = models.PositiveIntegerField(default=0)
     bloqueado_hasta = models.DateTimeField(null=True, blank=True)

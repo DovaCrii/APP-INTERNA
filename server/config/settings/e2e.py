@@ -21,5 +21,7 @@ if DATABASES["default"]["ENGINE"] != "django.db.backends.sqlite3":
 
 DEBUG = True
 E2E_LOGIN = True
+# `_e2e/login` entra sin contraseña ni código: los `fx-*` INTERNO no pueden quedar en la activación.
+SEGUNDO_FACTOR_OBLIGATORIO = False
 SIEMBRA_FX = True  # SQLite propio, comprobado arriba
 DATABASES["default"]["NAME"] = LOCAL_DIR / "e2e.sqlite3"

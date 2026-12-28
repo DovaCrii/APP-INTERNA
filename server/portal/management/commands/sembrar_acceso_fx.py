@@ -47,6 +47,10 @@ class Command(BaseCommand):
         }
         for nombre, membresias in CUENTAS:
             usuario, _ = User.objects.get_or_create(username=nombre)
+            solo_mandante = bool(membresias) and all(
+                r == "CLIENTE_OBSERVADOR" for _, r in membresias
+            )
+            usuario.tipo = User.EXTERNO if solo_mandante else User.INTERNO
             usuario.set_password(clave)
             usuario.save()
             for codigo, rol in membresias:

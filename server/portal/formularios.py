@@ -19,3 +19,24 @@ class FormularioIngreso(forms.Form):
             if tiene_caracter_no_permitido(valor):
                 self.add_error(campo, MSJ_NULO)  # la vista muestra el mensaje común de credenciales
         return datos
+
+
+class FormularioContrasena(forms.Form):
+    """Cambio de contraseña. Las reglas de la nueva las aplica la vista con `validate_password`."""
+
+    actual = forms.CharField(
+        strip=False, error_messages={"required": "Ingrese su contraseña actual."}
+    )
+    nueva = forms.CharField(
+        strip=False, error_messages={"required": "Ingrese la contraseña nueva."}
+    )
+    repetir = forms.CharField(
+        strip=False, error_messages={"required": "Repita la contraseña nueva."}
+    )
+
+    def clean(self):
+        datos = super().clean()
+        for campo, valor in list(datos.items()):
+            if tiene_caracter_no_permitido(valor):
+                self.add_error(campo, MSJ_NULO)
+        return datos

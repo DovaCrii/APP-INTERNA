@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from urllib.parse import urlsplit
 
-from accounts import bloqueo, roles
+from accounts import bloqueo, roles, totp
 from core import modulos
 from core.entradas import tiene_caracter_no_permitido
 from django.conf import settings
@@ -19,7 +19,7 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 from seguimiento import mandante
 from topografia import presentacion
 
-from portal import consultas
+from portal import consultas, cuenta
 from portal.acceso import con_sesion, vista_proyecto
 from portal.formularios import LARGO_USUARIO_MAX, FormularioIngreso
 
@@ -41,7 +41,7 @@ def destino_valido(request, destino: str) -> str | None:
         destino, allowed_hosts={request.get_host()}, require_https=request.is_secure()
     ):
         return None
-    propias = {reverse(f"portal:{n}") for n in ("portada", "ingresar", "salir")}
+    propias = {reverse(f"portal:{n}") for n in ("portada", "ingresar", "salir", "codigo")}
     return None if urlsplit(destino).path in propias else destino
 
 
@@ -53,6 +53,7 @@ def ingresar(request):
     destino = destino_valido(request, (request.POST if es_envio else request.GET).get("next", ""))
     if request.user.is_authenticated:
         return redirect(destino or "portal:inicio")
+    request.session.pop(cuenta.PENDIENTE, None)  # volver a Ingresar abandona el código pendiente
 
     contexto = {"destino": destino or "", "usuario": "", "errores": {}, "error": ""}
     estado = 200
@@ -77,6 +78,9 @@ def ingresar(request):
             clave = formulario.cleaned_data["password"]
             usuario = authenticate(request, username=nombre, password=clave)
             if usuario is not None:
+                if totp.factor_activo(usuario) is not None:  # aún sin sesión: falta el código
+                    cuenta.dejar_pendiente(request, usuario, destino)
+                    return redirect("portal:codigo")
                 login(request, usuario)
                 return redirect(destino or "portal:inicio")
             if bloqueo.esta_bloqueado(nombre):

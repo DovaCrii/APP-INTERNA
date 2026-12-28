@@ -6,6 +6,9 @@ from .base import *  # noqa: F403
 
 SECRET_KEY = "solo-para-pruebas"
 SIEMBRA_FX = True  # base de pruebas desechable (también con PostgreSQL en la CI)
+# Apagado para que las pruebas de otras pantallas entren con `force_login`; `test_segundo_factor.py` lo enciende y
+# comprueba que `base` lo trae encendido.
+SEGUNDO_FACTOR_OBLIGATORIO = False
 CLAVE_SEUDONIMO = "FIXTURE-clave-seudonimo-solo-para-pruebas"  # solo pruebas
 ALLOWED_HOSTS = [*ALLOWED_HOSTS, "testserver"]  # noqa: F405
 if os.environ.get("JEJ_DB_ENGINE", "").strip().lower() == "postgresql":

@@ -2621,3 +2621,31 @@ main.ingreso {
     background: Highlight;
   }
 }
+
+/* ---- cuenta (encargo 35): una columna, usable a 360 px; reusa `.campo`, `.boton` y el aviso de error ---- */
+.cuenta {
+  display: grid;
+  gap: var(--esp-5);
+  align-content: start;
+  max-width: 28rem;
+  margin-inline: auto;
+}
+main.cuenta {
+  padding: var(--esp-6);
+}
+.cuenta h1 {
+  font-size: var(--fs-16);
+}
+.cuenta form {
+  display: grid;
+  gap: var(--esp-5);
+}
+.cuenta__clave {
+  overflow-wrap: anywhere;
+}
+.cuenta__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
+  align-items: center;
+}

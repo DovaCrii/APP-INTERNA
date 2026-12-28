@@ -186,6 +186,7 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 |---|---|---|
 | Navegación | Nombre accesible de la barra lateral | Sidebar |
 | Cerrar sesión | Termina la sesión (menú de usuario) | Salir, Desconectar |
+| Cambiar contraseña | Pantalla de la propia contraseña (menú de usuario) | Cambiar clave, Password |
 | Entorno de prueba | Aviso de que la instalación usa datos sintéticos | Demo |
 | Proyectos | Bloque de Inicio con los proyectos de la persona | Mis proyectos |
 | Nombre | Columna: nombre del proyecto o del levantamiento | Título |

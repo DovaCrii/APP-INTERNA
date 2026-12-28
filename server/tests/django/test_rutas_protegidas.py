@@ -22,7 +22,8 @@ from topografia.models import Levantamiento
 #: Fuera de la matriz: API, admin, salud y el ingreso de prueba del E2E (con sus propias pruebas).
 EXCLUIDAS = ("admin/", "api/", "health/", "_e2e/")
 #: Se abren sin sesión (ADR 0040 §2).
-PUBLICAS = {"portal:portada", "portal:ingresar", "portal:salir"}
+#: `codigo` es parte del ingreso: sin una contraseña ya aceptada solo devuelve a Ingresar.
+PUBLICAS = {"portal:portada", "portal:ingresar", "portal:salir", "portal:codigo"}
 NO_MIEMBRO = "no_miembro"
 ANONIMO = "anonimo"
 
@@ -48,6 +49,8 @@ TABLA = {
     "seg:declarar": _por_rol(INTERNOS - {roles.ADMIN, roles.REVISOR}),
     "portal:inicio": {r: 200 for r in [*roles.ROLES, NO_MIEMBRO]},  # basta con tener sesión
     "portal:resumen": _por_rol(set(roles.ROLES)),  # cualquier miembro
+    "portal:contrasena": {r: 200 for r in [*roles.ROLES, NO_MIEMBRO]},  # la propia cuenta
+    "portal:segundo_factor": {r: 200 for r in [*roles.ROLES, NO_MIEMBRO]},
     # vista del Mandante (encargo 33): para los roles internos la ruta no existe (404, nunca 403)
     "seg:compartidas": {
         **{r: 404 for r in [*roles.ROLES, NO_MIEMBRO]},

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block titulo %}Cambiar contraseña · Levantamiento Digital{% endblock %}
+{% block contenido %}
+<section class="cuenta" aria-labelledby="h-clave">
+  <h1 id="h-clave">Cambiar contraseña</h1>
+  {% if obligada %}<p>Debe cambiar la contraseña temporal antes de continuar.</p>{% endif %}
+  {% if vencida %}
+    <div class="ingreso__error" role="alert">{% include "core/_error.html" with titulo="La clave temporal venció." detalle="Pida otra a su administrador." %}</div>
+  {% else %}
+    {% if errores %}<div class="ingreso__error" role="alert">{% include "core/_error.html" with titulo="No se guardó la contraseña." detalle="Revise los campos marcados." %}</div>{% endif %}
+    <form method="post" action="{% url 'portal:contrasena' %}" novalidate data-una-vez>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ destino }}">
+      <div class="campo">
+        <label for="actual">Contraseña actual</label>
+        <input id="actual" name="actual" type="password" autocomplete="current-password"{% if foco == "actual" %} autofocus{% endif %}{% if errores.actual %} aria-invalid="true" aria-describedby="actual-error"{% endif %}>
+        {% if errores.actual %}<p class="campo__error" id="actual-error">{{ errores.actual|join:" " }}</p>{% endif %}
+      </div>
+      <div class="campo">
+        <label for="nueva">Contraseña nueva</label>
+        <input id="nueva" name="nueva" type="password" autocomplete="new-password"{% if foco == "nueva" %} autofocus{% endif %}{% if errores.nueva %} aria-invalid="true" aria-describedby="nueva-ayuda nueva-error"{% else %} aria-describedby="nueva-ayuda"{% endif %}>
+        <p class="prosa" id="nueva-ayuda">Al menos 15 caracteres. Puede ser una frase.</p>
+        {% if errores.nueva %}<p class="campo__error" id="nueva-error">{{ errores.nueva|join:" " }}</p>{% endif %}
+      </div>
+      <div class="campo">
+        <label for="repetir">Repetir contraseña nueva</label>
+        <input id="repetir" name="repetir" type="password" autocomplete="new-password"{% if foco == "repetir" %} autofocus{% endif %}{% if errores.repetir %} aria-invalid="true" aria-describedby="repetir-error"{% endif %}>
+        {% if errores.repetir %}<p class="campo__error" id="repetir-error">{{ errores.repetir|join:" " }}</p>{% endif %}
+      </div>
+      <div class="cuenta__acciones">
+        <button type="submit" class="boton boton--primario">Guardar contraseña</button>
+        <button type="button" class="boton" data-mostrar="actual nueva repetir" aria-label="Mostrar contraseñas" hidden>Mostrar</button>
+      </div>
+    </form>
+  {% endif %}
+  {% if obligada %}
+    <form method="post" action="{% url 'portal:salir' %}">{% csrf_token %}<button type="submit" class="boton">Cerrar sesión</button></form>
+  {% endif %}
+</section>
+{% endblock %}

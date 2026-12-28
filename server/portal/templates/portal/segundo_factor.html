@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block titulo %}Segundo factor · Levantamiento Digital{% endblock %}
+{% block contenido %}
+<section class="cuenta" aria-labelledby="h-factor">
+  <h1 id="h-factor">{% if activo %}Segundo factor{% else %}Activar segundo factor{% endif %}</h1>
+  {% if activo %}
+    <p>El segundo factor ya está activo. La clave no se vuelve a mostrar.</p>
+    <p><a href="{% url 'portal:inicio' %}">Ir a Inicio</a></p>
+  {% else %}
+    <p>Agregue esta clave en su aplicación de autenticación y escriba el código de 6 dígitos que muestre.</p>
+    <p class="cuenta__clave mono">{{ clave }}</p>
+    <div class="cuenta__acciones">
+      <button type="button" class="boton" data-copia="{{ secreto }}" data-copia-nombre="clave" hidden>Copiar</button>
+      <a href="{{ uri }}">Abrir en la aplicación del teléfono</a>
+    </div>
+    {% if error %}<div class="ingreso__error" role="alert">{% include "core/_error.html" with titulo=error detalle="" %}</div>{% endif %}
+    <form method="post" action="{% url 'portal:segundo_factor' %}" novalidate data-una-vez>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ destino }}">
+      <div class="campo">
+        <label for="codigo">Código de 6 dígitos</label>
+        <input id="codigo" name="codigo" type="text" inputmode="numeric" autocomplete="one-time-code"{% if error %} autofocus aria-invalid="true"{% endif %}>
+      </div>
+      <div class="cuenta__acciones"><button type="submit" class="boton boton--primario">Activar</button></div>
+    </form>
+    <form method="post" action="{% url 'portal:salir' %}">{% csrf_token %}<button type="submit" class="boton">Cerrar sesión</button></form>
+  {% endif %}
+</section>
+{% endblock %}

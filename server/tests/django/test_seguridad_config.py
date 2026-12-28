@@ -85,7 +85,7 @@ def test_prod_sin_una_variable_obligatoria_falla_en_voz_alta(clave):
     "cambio",
     [
         {"JEJ_ALLOWED_HOSTS": "*"}, {"JEJ_DB_ENGINE": "sqlite"}, {"JEJ_HSTS_PRELOAD": "si"},
-        {"JEJ_DB_SSLMODE": "prefer"}, {"JEJ_ENTORNO": "DEMO"},
+        {"JEJ_DB_SSLMODE": "prefer"}, {"JEJ_ENTORNO": "DEMO"}, {"JEJ_ADMIN_DJANGO": "1"},
     ],
 )  # fmt: skip
 def test_prod_con_valores_inseguros_falla(cambio):

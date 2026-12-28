@@ -21,7 +21,7 @@ Tabla única de variables (las opcionales usan el valor de `base.py`, con su fue
 | `JEJ_DB_POOL_MIN`, `JEJ_DB_POOL_MAX` | sí | Tamaño del pool |
 | `JEJ_DB_PORT` | no | Puerto |
 | `JEJ_CLAVE_SEUDONIMO` | no, pero avisa | 32 caracteres o más; sin ella la vista del Mandante no existe |
-| `JEJ_ADMIN_DJANGO` | no | `1` publica `/admin/` |
+| `JEJ_ADMIN_DJANGO` | no | Prohibida: con `1` no inicia |
 | `JEJ_LOGIN_MAX_FALLOS`, `JEJ_LOGIN_BLOQUEO_SEGUNDOS`, `JEJ_SESION_SEGUNDOS` | no | Ingreso y sesión |
 | `JEJ_DATA_UPLOAD_MAX_MEMORY_SIZE`, `JEJ_REGISTRO_TAMANO_MAX_BYTES` | no | Topes de tamaño |
 | `JEJ_CRONOGRAMA_MAX_VINCULOS`, `JEJ_BANDEJA_PAGINA_MAX` | no | Topes de seguimiento |
@@ -86,6 +86,11 @@ if "*" in ALLOWED_HOSTS:
 CSRF_TRUSTED_ORIGINS = _lista("JEJ_CSRF_TRUSTED_ORIGINS")
 if os.environ.get("JEJ_DB_ENGINE", "").strip().lower() != "postgresql":
     raise ImproperlyConfigured("producción exige JEJ_DB_ENGINE=postgresql (ADR 0002)")
+
+# El superusuario solo opera por comandos (decisión U2): ni ingreso web ni `/admin/`.
+INGRESO_SUPERUSUARIO = False
+if ADMIN_DJANGO:  # noqa: F405
+    raise ImproperlyConfigured("producción no publica /admin/: quite JEJ_ADMIN_DJANGO")
 
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True

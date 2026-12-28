@@ -158,9 +158,28 @@
     });
   }
 
+  // cambio de contraseña: «Mostrar» descubre los tres campos a la vez. Sin JavaScript el formulario funciona igual.
+  function iniciarMostrar() {
+    var boton = document.querySelector("button[data-mostrar]");
+    if (!boton) return;
+    var campos = boton.getAttribute("data-mostrar").split(" ").map(function (id) {
+      return document.getElementById(id);
+    });
+    boton.hidden = false;
+    boton.addEventListener("click", function () {
+      var mostrar = campos[0].type === "password";
+      campos.forEach(function (c) {
+        c.type = mostrar ? "text" : "password";
+      });
+      boton.textContent = mostrar ? "Ocultar" : "Mostrar";
+      boton.setAttribute("aria-label", boton.textContent + " contraseñas");
+    });
+  }
+
   function iniciar() {
     iniciarBarra();
     iniciarIngreso();
+    iniciarMostrar();
     iniciarUnaVez();
     var bTema = document.getElementById("boton-tema");
     if (bTema) {
