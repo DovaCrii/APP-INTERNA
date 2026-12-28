@@ -1707,6 +1707,10 @@ tbody tr.sel > .col-id {
   margin: 0;
   padding: 0;
 }
+/* más separación entre ítems que dentro de cada uno: cada muestra queda junto a su texto */
+.seg-leyenda {
+  column-gap: var(--esp-6);
+}
 .seg-leyenda li {
   display: flex;
   align-items: center;
@@ -1760,6 +1764,7 @@ tbody tr.sel > .col-id {
   display: block;
   inline-size: 100%;
   min-inline-size: 28rem;
+  max-inline-size: 40rem;
 }
 .seg-curva text {
   font-family: var(--font-mono);

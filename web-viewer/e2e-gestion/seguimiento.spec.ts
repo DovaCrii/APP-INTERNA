@@ -527,3 +527,28 @@ test("E41b T3 incidencias a 360: los datos bajo el título comparten filas; a 12
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(page.locator(".seg-tabla .seg-angosta").first()).toBeHidden();
 });
+
+// --- E41b T4 (V-08, V-09): la curva no se estira y cada muestra de la leyenda queda junto a su texto ------------
+test("E41b T4 avance a 1440: rótulos de la curva entre 12 y 14 px y leyenda separada por ítem", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await abrir(page, "fx-coordinador", `${SEG}/avance/?ver=2026-12-18`);
+  const px = () =>
+    page.locator("svg.seg-curva:not(.seg-curva--angosta)").evaluate((svg: SVGSVGElement) => {
+      const escala = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+      return [...svg.querySelectorAll("text")].map((t) => parseFloat(getComputedStyle(t).fontSize) * escala);
+    });
+  const rotulos = await px();
+  expect(rotulos.length).toBeGreaterThan(0);
+  for (const r of rotulos) {
+    expect(r).toBeGreaterThanOrEqual(12);
+    expect(r).toBeLessThanOrEqual(14);
+  }
+  const sep = await page.locator(".seg-leyenda").first().evaluate((u) => {
+    const li = u.querySelector("li")!;
+    return [parseFloat(getComputedStyle(u).columnGap), parseFloat(getComputedStyle(li).columnGap)];
+  });
+  expect(sep[0]).toBeGreaterThan(sep[1]);
+  // control negativo: sin el ancho máximo los rótulos se agrandan
+  await page.addStyleTag({ content: ".seg-curva { max-inline-size: none !important; }" });
+  expect(Math.max(...(await px()))).toBeGreaterThan(14);
+});
