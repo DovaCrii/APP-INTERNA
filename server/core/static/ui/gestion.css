@@ -373,8 +373,21 @@ button:active {
   color: var(--on-primary);
   border-color: var(--primary);
 }
-.boton--primario:hover {
+/* hover: se subraya el texto; el fondo no cambia (encargo 41 T7) */
+.boton--primario:not(:disabled, [aria-disabled="true"]):hover {
   background: var(--primary);
+  text-decoration: underline;
+}
+/* pulsado: sin esto gana `button:active` y el texto --on-primary queda sobre --pulsado-bg */
+.boton--primario:not(:disabled, [aria-disabled="true"]):active {
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: inset 0 0 0 2px var(--on-primary);
+}
+.boton--primario:not(:disabled, [aria-disabled="true"]):focus-visible:active {
+  box-shadow:
+    inset 0 0 0 2px var(--on-primary),
+    0 0 0 4px var(--focus-halo);
 }
 .boton--compacto {
   min-block-size: var(--objetivo-min);

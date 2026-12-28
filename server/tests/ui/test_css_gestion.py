@@ -243,3 +243,67 @@ def test_gestion_no_usa_los_colores_de_datos_del_visor():
 
 def test_control_negativo_un_color_de_datos_en_gestion_se_detecta():
     assert _DATOS_VISOR.search(_css() + "\n.x { color: var(--cat-3); }")
+
+
+# --- estados del botón principal y limpieza (E41 T7, hallazgos A-16 y A-19) ------------------------------
+
+
+def _reglas_del_primario(css: str, pseudo: str) -> list[str]:
+    """Cuerpos de las reglas cuyo selector es el botón principal en ese estado."""
+    cuerpos = []
+    for selectores, cuerpo in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        cuerpos += [cuerpo for s in _lista_de_selectores(selectores) if _es_del_primario(s, pseudo)]
+    return cuerpos
+
+
+def _lista_de_selectores(selectores: str) -> list[str]:
+    """Separa por las comas de fuera de paréntesis (`:not(a, b)` es un solo selector)."""
+    return [s.strip() for s in re.split(r",(?![^()]*\))", selectores)]
+
+
+def _es_del_primario(selector: str, pseudo: str) -> bool:
+    return ".boton--primario" in selector and selector.endswith(pseudo)
+
+
+def _problemas_del_pulsado(css: str) -> list[str]:
+    reglas = _reglas_del_primario(css, ":active")
+    if not reglas:
+        return ["sin regla :active propia: gana la de `button:active`"]
+    malos = []
+    for cuerpo in reglas:
+        if "--pulsado-bg" in cuerpo:
+            malos.append("fondo --pulsado-bg bajo texto --on-primary")
+    junto = "".join(reglas)
+    for exigido in (
+        "background: var(--primary)",
+        "color: var(--on-primary)",
+        "inset 0 0 0 2px var(--on-primary)",
+    ):
+        if exigido not in junto:
+            malos.append(f"falta {exigido}")
+    return malos
+
+
+def test_el_primario_pulsado_conserva_el_contraste():
+    assert _problemas_del_pulsado(_css()) == []
+    assert all(":not(:disabled" in s for s in _selectores_del_primario(_css(), ":active"))
+
+
+def _selectores_del_primario(css: str, pseudo: str) -> list[str]:
+    return [
+        s
+        for selectores, _ in re.findall(r"([^{}]+)\{([^{}]*)\}", css)
+        for s in _lista_de_selectores(selectores)
+        if _es_del_primario(s, pseudo)
+    ]
+
+
+def test_control_negativo_el_fondo_de_pulsado_se_detecta():
+    malo = _css() + "\n.boton--primario:active { background: var(--pulsado-bg); }"
+    assert "fondo --pulsado-bg bajo texto --on-primary" in _problemas_del_pulsado(malo)
+
+
+def test_el_primario_con_hover_subraya_y_no_cambia_el_fondo():
+    reglas = "".join(_reglas_del_primario(_css(), ":hover"))
+    assert "text-decoration: underline" in reglas and "background: var(--primary)" in reglas
+    assert all(":not(:disabled" in s for s in _selectores_del_primario(_css(), ":hover"))
