@@ -1,17 +1,25 @@
 {% load gestion %}<div class="tabla-region" role="region" tabindex="0" aria-label="{{ etiqueta }}">
-  <table>
+  <table class="seg-tabla">
     <caption class="solo-lectores">{{ etiqueta }}</caption>
-    <thead><tr><th scope="col" class="col-id">Código</th><th scope="col">Nombre</th>{% if con_proyecto %}<th scope="col">Proyecto</th>{% endif %}<th scope="col">Tipo</th><th scope="col">Georreferencia</th><th scope="col">Control</th><th scope="col">Registro</th></tr></thead>
+    <thead><tr><th scope="col" class="col-id">Código</th><th scope="col">Nombre</th>{% if con_proyecto %}<th scope="col" class="col-ancha">Proyecto</th>{% endif %}<th scope="col" class="col-ancha">Tipo</th><th scope="col" class="col-ancha">Georreferencia</th><th scope="col" class="col-ancha">Control</th><th scope="col" class="col-ancha">Registro</th></tr></thead>
     <tbody>
     {% for f in filas %}
       <tr>
         <th scope="row" class="col-id mono">{{ f.codigo }}</th>
-        <td><a href="{% url 'topografia:levantamiento' f.lev.project.codigo f.lev.pk %}">{{ f.lev.nombre }}</a>{% if f.lev.es_fixture %} {% include "core/_estado_linea.html" with e=fixture %}{% endif %}</td>
-        {% if con_proyecto %}<td class="mono">{{ f.lev.project.codigo }}</td>{% endif %}
-        <td>{{ f.tipo }}</td>
-        <td>{% include "core/_estado_linea.html" with e=f.georref %}</td>
-        <td>{% include "core/_estado_linea.html" with e=f.control %}</td>
-        <td class="mono">{{ f.registro }}</td>
+        <td class="col-nombre"><a href="{% url 'topografia:levantamiento' f.lev.project.codigo f.lev.pk %}">{{ f.lev.nombre }}</a>{% if f.lev.es_fixture %} {% include "core/_estado_linea.html" with e=fixture %}{% endif %}
+          <span class="seg-angosta">
+            {% include "core/_estado_linea.html" with e=f.georref %}
+            {% include "core/_estado_linea.html" with e=f.control %}
+            <span>{{ f.tipo }}</span>
+            {% if con_proyecto %}<span class="mono">{{ f.lev.project.codigo }}</span>{% endif %}
+            <span class="mono">{% with p=f.registro.split %}<span class="sin-corte">{{ p.0 }}</span> {{ p.1 }}{% endwith %}</span>
+          </span>
+        </td>
+        {% if con_proyecto %}<td class="mono col-ancha">{{ f.lev.project.codigo }}</td>{% endif %}
+        <td class="col-ancha">{{ f.tipo }}</td>
+        <td class="col-ancha">{% include "core/_estado_linea.html" with e=f.georref %}</td>
+        <td class="col-ancha">{% include "core/_estado_linea.html" with e=f.control %}</td>
+        <td class="mono col-ancha">{% with p=f.registro.split %}<span class="sin-corte">{{ p.0 }}</span> {{ p.1 }}{% endwith %}</td>
       </tr>
     {% endfor %}
     </tbody>

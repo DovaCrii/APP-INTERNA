@@ -1894,7 +1894,8 @@ tbody tr.sel > .col-id {
   .seg-tabla .col-peso,
   .seg-tabla .col-programado,
   .seg-tabla .col-verificado,
-  .seg-tabla .col-tipo {
+  .seg-tabla .col-tipo,
+  .seg-tabla .col-ancha {
     display: none;
   }
   .seg-tabla th,
@@ -1910,6 +1911,27 @@ tbody tr.sel > .col-id {
     align-items: flex-start;
     gap: var(--esp-1);
     margin-block-start: var(--esp-2);
+  }
+  /* incidencias: los datos fluyen en filas con salto para acortar la lista */
+  .seg-tabla--incidencias .seg-angosta {
+    flex-direction: row;
+    flex-wrap: wrap;
+    column-gap: var(--esp-3);
+  }
+  .seg-angosta .estado--linea {
+    white-space: normal;
+  }
+  .col-nombre {
+    overflow-wrap: anywhere;
+  }
+}
+@media (min-width: 40.01rem) and (max-width: 59.99rem) {
+  .seg-tabla--incidencias th,
+  .seg-tabla--incidencias td {
+    padding-inline: var(--esp-2);
+  }
+  .seg-tabla--incidencias .col-titulo {
+    min-inline-size: 9rem;
   }
 }
 .seg-curva.seg-curva--angosta {

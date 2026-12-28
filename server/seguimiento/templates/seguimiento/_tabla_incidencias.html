@@ -1,5 +1,5 @@
 {% load gestion %}<div class="tabla-region" role="region" aria-label="{{ nombre_tabla }}" tabindex="0">
-  <table class="seg-tabla{% if inc %} seg-tabla--detalle{% endif %}">
+  <table class="seg-tabla seg-tabla--incidencias{% if inc %} seg-tabla--detalle{% endif %}">
     <thead>
       <tr><th scope="col" class="col-id">Código</th><th scope="col">Título</th><th scope="col" class="col-prio">Prioridad</th><th scope="col" class="col-estado">Estado</th><th scope="col" class="col-resp">Responsable</th><th scope="col" class="col-vence">Vence</th></tr>
     </thead>

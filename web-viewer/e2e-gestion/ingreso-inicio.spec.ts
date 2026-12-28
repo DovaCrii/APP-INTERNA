@@ -279,3 +279,35 @@ for (const esquema of ESQUEMAS) {
     await page.screenshot({ path: `${CARPETA}/1024x800-${esquema}-levantamiento.png` });
   });
 }
+
+// --- E41b T3 (V-02): a 360 la georreferencia y el control de cada levantamiento se ven sin desplazar ------------
+const REGION_LEV = "Levantamientos registrados recientemente";
+
+for (const ancho of [360, 1280]) {
+  test(`E41b T3 Inicio ${ancho}: georreferencia y control de cada levantamiento sin desplazar ni duplicar`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    await abrir(page, "fx-dos-proyectos", "/inicio/");
+    const region = page.getByRole("region", { name: REGION_LEV });
+    // control negativo: un nombre de 200 caracteres y el estado más largo no cortan texto
+    await region.evaluate((r) => {
+      r.querySelector("tbody td a")!.textContent = "Levantamiento FIXTURE de nombre largo ".repeat(6).slice(0, 200);
+      for (const t of r.querySelectorAll("tbody tr:first-child .estado--linea .texto")) t.textContent = "EPSG declarado, NO validada";
+    });
+    const medida = await region.evaluate((r) => ({ s: r.scrollWidth, c: r.clientWidth }));
+    const d = await desborde(page);
+    expect(d.scrollWidth).toBeLessThanOrEqual(d.innerWidth);
+    if (ancho === 360) {
+      expect(medida.s).toBeLessThanOrEqual(medida.c);
+      const fila = region.locator("tbody tr").first();
+      await expect(fila.locator(".seg-angosta .estado--linea")).toHaveCount(2);
+      for (const estado of await fila.locator(".seg-angosta .estado--linea .texto").all()) await expect(estado).toBeInViewport();
+    } else {
+      await expect(region.locator(".seg-angosta").first()).toBeHidden();
+      await expect(region.locator("thead th", { hasText: "Georreferencia" })).toBeVisible();
+    }
+    // la fecha de Registro no se parte
+    const alturas = await region.locator(".sin-corte").evaluateAll((els) => els.filter((e) => e.getClientRects().length).map((e) => e.getClientRects().length));
+    expect(alturas.length).toBeGreaterThan(0);
+    expect(alturas.every((n) => n === 1)).toBe(true);
+  });
+}

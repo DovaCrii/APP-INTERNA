@@ -221,7 +221,8 @@ for (const [nombre, usuario, ruta] of [
 ] as const) {
   test(`${nombre}: las tablas no cortan columnas a 360 ni a 1280`, async ({ page }) => {
     await abrir(page, usuario, ruta);
-    for (const ancho of [360, 1280]) {
+    // a 768 solo se exige la lista de incidencias (E41b T3, V-03)
+    for (const ancho of nombre === "lista" ? [360, 768, 1280] : [360, 1280]) {
       await page.setViewportSize({ width: ancho, height: 800 });
       if (ancho === 360 && nombre === "lista con detalle") {
         // a este ancho la lista no se muestra: se comprueba el detalle
@@ -513,4 +514,16 @@ test("crear: el error queda junto al campo, con el foco en él y sin violaciones
   await expect(page.locator("[autofocus], [aria-invalid]")).toHaveCount(1);
   await expect(page.getByLabel("Elemento")).toHaveValue("FX-L1-S01");
   expect(await violaciones(page)).toEqual([]);
+});
+
+// --- E41b T3 (V-03): en angosto los datos de la incidencia fluyen en filas ------------------------------------
+test("E41b T3 incidencias a 360: los datos bajo el título comparten filas; a 1280 no se duplican", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await abrir(page, "fx-coordinador", `${SEG}/incidencias/`);
+  const datos = page.locator(".seg-tabla tbody tr").first().locator(".seg-angosta > *");
+  const tops = await datos.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect(tops.length).toBe(4);
+  expect(new Set(tops).size).toBeLessThan(tops.length);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.locator(".seg-tabla .seg-angosta").first()).toBeHidden();
 });
