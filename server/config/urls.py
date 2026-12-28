@@ -12,6 +12,9 @@ def health(request):
     return JsonResponse({"ok": True})
 
 
+health.sin_no_store = True  # sonda sin datos: queda fuera de `no-store` (portal.acceso)
+
+
 handler404 = "portal.acceso.pagina_404"
 
 urlpatterns = [

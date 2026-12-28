@@ -113,6 +113,9 @@ def sin_cache_con_sesion(get_response):
     def middleware(request):
         respuesta = get_response(request)
         usuario = getattr(request, "user", None)
+        vista = getattr(request.resolver_match, "func", None)
+        if getattr(vista, "sin_no_store", False):
+            return respuesta
         if usuario is not None and usuario.is_authenticated:
             es_html = respuesta.get("Content-Type", "").startswith("text/html")
             if es_html or not respuesta.has_header("Cache-Control"):
