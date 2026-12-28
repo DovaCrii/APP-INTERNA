@@ -152,6 +152,15 @@ a:hover {
   font-weight: 400;
   overflow-wrap: anywhere;
 }
+/* un código dentro de un título crece con él */
+h1 .mono {
+  font-size: var(--fs-20);
+  font-weight: 500;
+}
+h2 .mono {
+  font-size: var(--fs-14);
+  font-weight: 500;
+}
 .sin-corte {
   white-space: nowrap;
   overflow-wrap: normal;
@@ -1042,6 +1051,11 @@ th.num,
 td.num {
   text-align: right;
 }
+/* el encabezado numérico usa la misma letra que los demás; las celdas siguen en mono */
+thead th.num {
+  font-family: var(--font-ui);
+  font-size: var(--fs-13);
+}
 tbody tr:nth-child(even) {
   background: var(--zebra);
 }
@@ -1238,6 +1252,10 @@ th .mono {
   color: var(--text);
   font-weight: 400;
   white-space: nowrap;
+}
+/* la línea base la pone el texto y no el ícono; el ícono sigue centrado */
+.estado--linea > .texto {
+  align-self: baseline;
 }
 .estado--linea.estado--error .ico {
   color: var(--error-fg);
