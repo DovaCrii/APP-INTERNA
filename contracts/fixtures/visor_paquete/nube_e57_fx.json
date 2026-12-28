@@ -1,0 +1,85 @@
+{
+  "schema": "jej.viewer-package/1",
+  "id": "FX-PAQ-E57-1",
+  "es_fixture": true,
+  "tipo": "NUBE",
+  "unidad": "m",
+  "origen_local_m": [
+    500000,
+    6300000,
+    500
+  ],
+  "caja_local_m": {
+    "min": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "max": [
+      400.0,
+      300.0,
+      30.0
+    ]
+  },
+  "origen": {
+    "nombre": "patio_fx.e57",
+    "formato": "E57",
+    "sha256": "af24cbaae9fcc185623f6371e85c89fb2eb9d3fc847cff70fd70cd45e80daf7b",
+    "tamano_bytes": 7761920,
+    "unidad_lineal": {
+      "nombre": "metre",
+      "factor_a_m": 1.0,
+      "fuente": "FIXTURE"
+    },
+    "trae_crs": false
+  },
+  "herramientas": [
+    {
+      "nombre": "FIXTURE-convertidor",
+      "version": "FIXTURE-0",
+      "sha256": "4c1ffc7f76d0acc2c39caec8992422255967294394cfb42d7ff10a8f3315572b"
+    }
+  ],
+  "parametros": [],
+  "entrada": "metadata.json",
+  "archivos": [
+    {
+      "ruta": "metadata.json",
+      "tamano_bytes": 1121,
+      "sha256": "0f4b9ca202875288b770532108604e809f3948927721a61779fd061ead91d265"
+    },
+    {
+      "ruta": "hierarchy.bin",
+      "tamano_bytes": 43912,
+      "sha256": "04d737b770e546e3d6d282bffee4782052970119eb35ca5059d3770ae429c56f"
+    },
+    {
+      "ruta": "octree.bin",
+      "tamano_bytes": 40000000,
+      "sha256": "3a94b154d7c86a295b47636e92497035f4be5f256bd60f93fc29e787f101405a"
+    }
+  ],
+  "nube": {
+    "formato": "POTREE2",
+    "codificacion": "DEFAULT",
+    "resolucion": {
+      "paso_guardado_m": 7.62939453125e-06,
+      "original": null,
+      "error_guardado_max_mm": 0.0038,
+      "fuente": "ADR 0048"
+    },
+    "atributos": [
+      "color",
+      "intensidad"
+    ],
+    "puntos_validos_adim": 400000,
+    "puntos_publicados_adim": 400000,
+    "puntos_invalidos_adim": 1000,
+    "escaneos_adim": 2,
+    "imagenes_no_mostradas_adim": 0
+  },
+  "que_no_demuestra": [
+    "No demuestra exactitud absoluta ni georreferencia.",
+    "No reemplaza al archivo original."
+  ]
+}
