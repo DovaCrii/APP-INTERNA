@@ -138,3 +138,20 @@ def test_solo_coordinador_o_direccion_emiten(sembrado):
     assert CorteAvance.objects.count() == antes
     html = _cliente("fx-revisor").get(_url("?ver=previa&fecha=2026-12-25")).content.decode()
     assert "disabled>Emitir corte de avance</button>" in html
+
+
+# --- E41 T5: el motivo demasiado largo en las pantallas de verificar y anular -----------------------------
+
+
+@pytest.mark.parametrize(
+    ("usuario", "accion"), [("fx-revisor", "VERIFICAR"), ("fx-coordinador", "ANULAR")]
+)
+def test_un_motivo_demasiado_largo_no_cambia_la_declaracion(sembrado, usuario, accion):
+    a = _decl()
+    antes = (AvanceElemento.objects.count(), a.verificado_por)
+    r = _cliente(usuario).post(
+        _url(f"?elemento={a.jej_id}"),
+        {"accion": accion, "declaracion": a.pk, "fecha": "2026-12-22", "motivo": "x" * 4001},
+    )
+    assert r.status_code == 422 and "El texto admite hasta 4.000 caracteres." in r.content.decode()
+    assert (AvanceElemento.objects.count(), _decl().verificado_por) == antes

@@ -344,3 +344,22 @@ def test_las_pantallas_rechazan_con_el_maximo_y_conservan_el_texto(
     )
     assert r.status_code == 422 and "El texto admite hasta 4.000 caracteres." in r.content.decode()
     assert PASADO in r.content.decode() and not AvanceElemento.objects.exists()
+
+
+def test_dejar_de_compartir_con_motivo_demasiado_largo_no_cambia_nada(
+    proyecto, linea, dv1, coordinador, autor, client
+):
+    inc = _incidencia(proyecto, coordinador, linea, autor)
+    client.force_login(coordinador)
+    url = f"/proyectos/{proyecto.codigo}/seguimiento/incidencias/{inc.numero}/"
+    r = client.post(url, {"accion": "COMPARTIR", "version": inc.version, "leido": "1"})
+    assert r.status_code == 302
+    inc.refresh_from_db()
+    version = inc.version
+
+    r = client.post(url, {"accion": "DEJAR_DE_COMPARTIR", "version": version, "texto": PASADO})
+    html = r.content.decode()
+    assert r.status_code == 422 and "El texto admite hasta 4.000 caracteres." in html
+    assert PASADO in html
+    inc.refresh_from_db()
+    assert inc.visibilidad == "COMPARTIDA_MANDANTE" and inc.version == version

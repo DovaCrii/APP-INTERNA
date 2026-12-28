@@ -330,6 +330,8 @@ def _cambiar_visibilidad(request, inc, rol: str, accion: str) -> str:
             servicios.compartir(inc, request.user, int(version), datos)
         else:
             servicios.transicionar(inc, request.user, accion, int(version), datos)
+    except servicios.TextoDemasiadoLargo as e:
+        raise Rechazo(422, str(e)) from None
     except servicios.ConflictoVersion:
         raise _conflicto(inc.pk) from None
     except servicios.TransicionNoPermitida as e:
