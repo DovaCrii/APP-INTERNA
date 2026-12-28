@@ -32,6 +32,36 @@ export function clasificar(estado: number): Falla {
   return estado >= 500 ? "conexion" : "lectura";
 }
 
+/** Bytes que debe traer el cuerpo (sin dato: paquete.json, que no declara tamaño); lanza si la respuesta no sirve. */
+function comprobarCabeceras(r: Response, rango: string | null, total: number | undefined): number | undefined {
+  if (!r.ok) throw new ErrorDatos(clasificar(r.status), `HTTP ${r.status}`);
+  if (!rango) {
+    if (r.status !== 200) throw new ErrorDatos("lectura", `respuesta no pedida (HTTP ${r.status})`);
+    return total;
+  }
+  if (r.status !== 206) throw new ErrorDatos("lectura", `rango ignorado (HTTP ${r.status})`);
+  const m = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(r.headers.get("Content-Range") ?? "");
+  if (!m || (total !== undefined && Number(m[3]) !== total)) throw new ErrorDatos("lectura", "tamaño total distinto");
+  if (`bytes=${m[1]}-${m[2]}` !== rango) throw new ErrorDatos("lectura", "rango distinto del pedido");
+  return Number(m[2]) - Number(m[1]) + 1;
+}
+
+/** El cuerpo, sin pasar de `limite`: apenas sobra un byte se cancela la descarga y se devuelve lo recibido. */
+async function leerHasta(r: Response, limite: number | undefined): Promise<ArrayBuffer> {
+  if (limite === undefined || !r.body) return r.arrayBuffer();
+  const lector = r.body.getReader();
+  const trozos: Uint8Array<ArrayBuffer>[] = [];
+  let n = 0;
+  while (n <= limite) {
+    const { done, value } = await lector.read();
+    if (done) break;
+    trozos.push(value as Uint8Array<ArrayBuffer>);
+    n += value.byteLength;
+  }
+  if (n > limite) await lector.cancel().catch(() => {});
+  return new Blob(trozos).arrayBuffer();
+}
+
 /**
  * Lectura vigilada: exige 206 con el total declarado cuando pide un rango, y el tamaño del manifiesto
  * cuando pide el archivo entero. Cualquier falla se avisa una vez por `alFallar`.
@@ -68,21 +98,21 @@ export class Fuente {
 
   private async leer(url: string, opciones: RequestInit): Promise<Response> {
     if (!url.startsWith(this.base)) throw new ErrorDatos("lectura", "dirección fuera del paquete");
-    const rango = (opciones.headers as Record<string, string> | undefined)?.Range;
+    // quien pide puede pasar un objeto, un `Headers` o pares, con cualquier mayúscula
+    const rango = new Headers(opciones.headers).get("Range");
     const senales = [this.detenida.signal, ...(opciones.signal ? [opciones.signal] : [])];
     const r = await fetch(url, { ...opciones, signal: AbortSignal.any(senales), credentials: "same-origin", redirect: "error" });
-    if (!r.ok) throw new ErrorDatos(clasificar(r.status), `HTTP ${r.status}`);
-    const esperado = this.tamanos.get(url);
-    const cuerpo = await r.arrayBuffer();
-    if (rango) {
-      if (r.status !== 206) throw new ErrorDatos("lectura", `rango ignorado (HTTP ${r.status})`);
-      const m = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(r.headers.get("Content-Range") ?? "");
-      if (!m || (esperado !== undefined && Number(m[3]) !== esperado)) throw new ErrorDatos("lectura", "tamaño total distinto");
-      if (`bytes=${m[1]}-${m[2]}` !== rango || cuerpo.byteLength !== Number(m[2]) - Number(m[1]) + 1)
-        throw new ErrorDatos("lectura", "rango distinto del pedido");
-    } else if (esperado !== undefined && cuerpo.byteLength !== esperado) {
-      throw new ErrorDatos("lectura", "tamaño distinto del declarado");
+    // estado y cabeceras se comprueban antes de tocar el cuerpo: lo que no sirve se cancela sin descargarlo
+    let largo: number | undefined;
+    try {
+      largo = comprobarCabeceras(r, rango, this.tamanos.get(url));
+    } catch (e) {
+      await r.body?.cancel().catch(() => {});
+      throw e;
     }
+    const cuerpo = await leerHasta(r, largo);
+    if (largo !== undefined && cuerpo.byteLength !== largo)
+      throw new ErrorDatos("lectura", rango ? "rango distinto del pedido" : "tamaño distinto del declarado");
     return new Response(cuerpo, { status: r.status, headers: r.headers });
   }
 
