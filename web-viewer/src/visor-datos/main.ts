@@ -3,7 +3,7 @@ import "../scene/escena"; // fija Z-up antes de crear cualquier objeto three.js
 import "../ui/fuentes";
 import "./visor-datos.css";
 import type { CadNav } from "../nav/cadnav";
-import type { BBox } from "../nav/vistas";
+import type { BBox, PresetVista } from "../nav/vistas";
 import { Escena } from "../scene/escena";
 import { el, reemplazar } from "../ui/dom";
 import { conUnidad, formatoEsCL } from "../ui/formato";
@@ -12,7 +12,7 @@ import { copiarAlPortapapeles } from "../ui/portapapeles";
 import { ARRASTRE_MAX_PX } from "./config";
 import { cajaInicial, CajaCorte } from "./corte";
 import { Elementos } from "./elementos";
-import { crearEstados } from "./estados";
+import { crearEstados, type Estado } from "./estados";
 import { ErrorDatos, Fuente, resolverBase } from "./fuente";
 import { Ifc } from "./ifc";
 import { leerManifiesto, type Manifiesto } from "./manifiesto";
@@ -20,7 +20,7 @@ import { Mediciones } from "./medida";
 import type { Modelo } from "./modelo";
 import { crearNav, ndcDe, teclaDeNavegacion, tocar } from "./navegar";
 import { abrirNube, centroMm, Nube } from "./nube";
-import { crearElementos, crearPestanas, pintarCorte, pintarInformacion, pintarMediciones, pintarVista, toleranciaMm } from "./panel";
+import { crearElementos, crearMediciones, crearPestanas, pintarCorte, pintarInformacion, pintarVista, toleranciaMm } from "./panel";
 import { instalarTactil } from "./tactil";
 
 const porId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -43,8 +43,10 @@ volver.href = destinoVolver ?? "#";
 if (!destinoVolver) volver.addEventListener("click", (e) => (e.preventDefault(), history.back()));
 porId("usuario").textContent = datos.usuario ?? "";
 
-let modelo: Modelo | null = null;
 let fallo = false;
+let visible = false; // ya se mostraron datos
+const detalle = el("p", { role: "status", class: "detalle" });
+porId("avisos").append(detalle);
 const estados = crearEstados(
   porId("estado"),
   {
@@ -56,25 +58,34 @@ const estados = crearEstados(
       location.assign(destino);
     },
   },
-  () => modelo instanceof Ifc,
 );
 
-function alFallar(e: ErrorDatos): void {
+/** Todo error bloquea la página, salvo la pérdida de conexión con datos ya visibles. */
+function mostrarError(e: Exclude<Estado, "abriendo">): void {
   fallo = true;
+  detalle.textContent = "";
+  const parcial = e === "conexion" && visible;
+  if (!parcial) {
+    raiz.classList.add("bloqueado");
+    canvas.classList.add("sin-datos"); // no se muestran datos parciales
+  }
+  estados.error(e, parcial);
+}
+
+function alFallar(e: ErrorDatos): void {
   console.error("Datos del paquete:", e.message);
-  estados.mostrar(e.falla);
-  if (e.falla !== "conexion") canvas.classList.add("sin-datos"); // no se muestran datos parciales
+  mostrarError(e.falla);
 }
 
 async function iniciar(): Promise<void> {
   const base = resolverBase(datos.base, location.search, location.href, import.meta.env.DEV);
-  if (!base) return estados.mostrar("no-disponible");
-  estados.mostrar("abriendo", datos.nombre ?? "el archivo");
+  if (!base) return mostrarError("no-disponible");
+  estados.abriendo(datos.nombre ?? "el archivo");
   let esc: Escena;
   try {
     esc = new Escena(canvas);
   } catch {
-    return estados.mostrar("sin-webgl");
+    return mostrarError("sin-webgl");
   }
   const fuente = new Fuente(base, alFallar);
   let m: Manifiesto;
@@ -91,7 +102,7 @@ async function iniciar(): Promise<void> {
   porId("tipo").textContent = `${m.tipo === "NUBE" ? "Nube" : "Modelo"} ${m.origen.formato}`;
   porId("fixture").hidden = !m.es_fixture;
   if (fallo) return;
-  estados.mostrar("abriendo", nombre);
+  estados.abriendo(nombre);
   try {
     if (m.tipo === "NUBE") await armar(esc, fuente, m, await abrirNube(esc, fuente, m), null);
     else {
@@ -104,12 +115,27 @@ async function iniciar(): Promise<void> {
 }
 
 async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, elementos: Elementos | null): Promise<void> {
-  modelo = mod;
   const c = centroMm(m);
   const caja: BBox = {
     min: m.caja_local_m.min.map((v, i) => v * 1000 - c[i]) as BBox["min"],
     max: m.caja_local_m.max.map((v, i) => v * 1000 - c[i]) as BBox["max"],
   };
+  // encuadre automático: mientras la persona no mueva la cámara, se rehace al cambiar el tamaño de la escena
+  let auto: { caja: BBox; pos: CadNav["pos"]; target: CadNav["target"] } | null = null;
+  const sigueIgual = () => auto !== null && nav.pos.distanceTo(auto.pos) < 1e-3 && nav.target.distanceTo(auto.target) < 1e-3;
+  const recordar = (b: BBox) => (auto = { caja: b, pos: nav.pos.clone(), target: nav.target.clone() });
+  const vista = {
+    encuadrar: (b: BBox) => {
+      nav.encuadrar(b);
+      recordar(b);
+    },
+    preset: (p: PresetVista) => {
+      const seguia = sigueIgual();
+      nav.preset(p);
+      if (seguia) recordar(auto!.caja);
+    },
+  };
+
   const nombres = [elementos ? "Elemento" : "Vista", "Medir", "Corte", "Información"];
   const panel = crearPestanas(porId("pestanas"), porId("secciones"), nombres);
   const lateral = porId("panel");
@@ -120,21 +146,18 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   };
 
   let midiendo = false;
-  let mensajeCopia = "";
   const mediciones: Mediciones = new Mediciones(esc, porId("rotulos"), () => pintarMedir());
   const avisosMedida = (): string[] => {
     if (mod instanceof Nube) return mod.cargando ? ["Puede haber más puntos por cargar."] : [];
     const tol = toleranciaMm(m);
     return tol === null ? [] : [`En superficies curvas la medición puede diferir hasta ${formatoEsCL(tol, tol % 1 ? 2 : 0)} mm (triangulación).`];
   };
+  let tablaMedir: ReturnType<typeof crearMediciones> | null = null;
   function pintarMedir(): void {
-    pintarMediciones(panel.secciones[1], mediciones, avisosMedida(), () => {
-      void copiarAlPortapapeles(mediciones.texto()).then((ok) => {
-        mensajeCopia = ok ? "Copiado." : "No se pudo copiar.";
-        pintarMedir();
-        mensajeCopia = "";
-      });
-    }, mensajeCopia); // fmt: skip
+    tablaMedir ??= crearMediciones(panel.secciones[1], mediciones, () => {
+      void copiarAlPortapapeles(mediciones.texto()).then((ok) => tablaMedir!.mensaje(ok ? "Copiado." : "No se pudo copiar."));
+    });
+    tablaMedir.pintar(avisosMedida());
   }
   const medir = (si: boolean) => {
     midiendo = si;
@@ -145,13 +168,34 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   };
 
   const corte = new CajaCorte(esc, mod, m);
-  pintarCorte(panel.secciones[2], cajaInicial(m), (x) => corte.aplicar(x), () => corte.apagar());
-  pintarInformacion(panel.secciones[3], m);
+  const marcarCorte = () => {
+    botones.cortar.toggleAttribute("data-activo", corte.activa);
+    if (corte.activa) botones.cortar.setAttribute("aria-label", "Cortar, corte activo");
+    else botones.cortar.removeAttribute("aria-label");
+  };
+  pintarCorte(
+    panel.secciones[2],
+    cajaInicial(m),
+    (x) => {
+      const motivo = corte.aplicar(x);
+      marcarCorte();
+      return motivo;
+    },
+    () => {
+      corte.apagar();
+      marcarCorte();
+    },
+);
+  const ultimoPunto = pintarInformacion(panel.secciones[3], m);
 
   const marco = porId("coordenadas");
   const elegirEn = (x: number, y: number) => {
     const t = tocar(esc, mod, x, y);
-    if (t) marco.textContent = `X ${conUnidad(t.local[0], "m")} · Y ${conUnidad(t.local[1], "m")} · Z ${conUnidad(t.local[2], "m")} (locales)`;
+    if (t) {
+      const texto = `X ${conUnidad(t.local[0], "m")} · Y ${conUnidad(t.local[1], "m")} · Z ${conUnidad(t.local[2], "m")}`;
+      marco.textContent = `${texto} (locales)`;
+      ultimoPunto(texto);
+    }
     if (midiendo) {
       if (t) mediciones.agregar(t);
     } else if (elementos) seleccionar(t?.elemento ?? null);
@@ -175,49 +219,76 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   let elegido: number | null = null;
   const enfocar = () => {
     const b = elegido === null || !(mod instanceof Ifc) ? null : mod.cajaDe(elegido);
-    if (b) nav.encuadrar(b);
+    if (b) vista.encuadrar(b);
   };
   const vistaElementos = elementos && crearElementos(panel.secciones[0], elementos, (n) => seleccionar(n), enfocar);
   function seleccionar(n: number | null): void {
     elegido = n;
+    botones.enfocar.disabled = n === null;
     if (mod instanceof Ifc) mod.destacar(n);
     void vistaElementos?.mostrar(n);
     if (n !== null) abrirPestana(0);
   }
 
-  const boton = (id: string, texto: string, ic: NombreIcono, accion: () => void, clase = "") => {
-    const b = el("button", { type: "button", id: `btn-${id}`, class: clase, onclick: accion }, icono(ic), el("span", {}, texto));
-    return b;
-  };
+  const boton = (id: string, texto: string, ic: NombreIcono, accion: () => void, clase = "") =>
+    el("button", { type: "button", id: `btn-${id}`, class: clase, onclick: accion }, icono(ic), el("span", {}, texto));
   const botones = {
-    encuadrar: boton("encuadrar", "Encuadrar", "zoom-ext", () => nav.encuadrar(caja)),
-    planta: boton("planta", "Planta", "planta", () => nav.preset("1"), "ancho"),
-    frontal: boton("frontal", "Frontal", "frontal", () => nav.preset("2"), "ancho"),
-    lateral: boton("lateral", "Lateral", "lateral", () => nav.preset("3"), "ancho"),
-    iso: boton("iso", "Isométrica", "iso", () => nav.preset("0"), "ancho"),
-    proyeccion: boton("proyeccion", "Perspectiva/Paralela", "perspectiva", () => nav.alternarProyeccion(), "ancho"),
+    encuadrar: boton("encuadrar", "Encuadrar", "zoom-ext", () => vista.encuadrar(caja)),
+    vistas: boton("vistas", "Vistas", "vistas", () => abrirVistas(!grupoVistas.classList.contains("abierto")), "angosto"),
+    planta: boton("planta", "Planta", "planta", () => elegirVista(() => vista.preset("1"))),
+    frontal: boton("frontal", "Frontal", "frontal", () => elegirVista(() => vista.preset("2"))),
+    lateral: boton("lateral", "Lateral", "lateral", () => elegirVista(() => vista.preset("3"))),
+    iso: boton("iso", "Isométrica", "iso", () => elegirVista(() => vista.preset("0"))),
+    paralela: boton("proyeccion", "Paralela", "paralela", () => elegirVista(() => nav.alternarProyeccion())),
     medir: boton("medir", "Medir", "medir", () => medir(!midiendo)),
     cortar: boton("cortar", "Cortar", "caja-seccion", () => abrirPestana(2)),
-    enfocar: boton("enfocar", "Enfocar", "enfocar", enfocar),
+    enfocar: boton("enfocar", "Enfocar", "enfocar", enfocar, "ancho"),
     panel: boton("panel", "Panel", "dock-der", () => {
       const cerrado = raiz.classList.toggle("sin-panel");
       botones.panel.setAttribute("aria-pressed", String(!cerrado));
     }),
   };
+  // las cinco vistas van en la barra; en pantallas angostas son un grupo que se abre sobre ella
+  const { encuadrar, vistas, planta, frontal, lateral: deLado, iso, paralela, ...resto } = botones;
+  const grupoVistas = el("div", { id: "vistas", role: "group", "aria-label": "Vistas" }, planta, frontal, deLado, iso, paralela);
+  vistas.setAttribute("aria-controls", "vistas");
+  function abrirVistas(si: boolean): void {
+    grupoVistas.classList.toggle("abierto", si);
+    vistas.setAttribute("aria-expanded", String(si));
+  }
+  function elegirVista(accion: () => void): void {
+    accion();
+    if (!grupoVistas.classList.contains("abierto")) return;
+    abrirVistas(false);
+    vistas.focus();
+  }
+  abrirVistas(false);
+  document.addEventListener("pointerdown", (e) => {
+    if (!grupoVistas.contains(e.target as Node) && !vistas.contains(e.target as Node)) abrirVistas(false);
+  }, true); // fmt: skip
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !grupoVistas.classList.contains("abierto")) return;
+    e.stopPropagation();
+    abrirVistas(false);
+    vistas.focus();
+  }, true); // fmt: skip
+
   botones.enfocar.hidden = !elementos;
+  botones.enfocar.disabled = true;
   botones.medir.setAttribute("aria-pressed", "false");
   botones.panel.setAttribute("aria-pressed", "true");
-  const detalle = el("p", { role: "status", class: "detalle" });
-  const fallas = m.ifc?.omitidos.filter((o) => o.codigo !== "HUECO" && o.codigo !== "ESPACIO").length ?? 0;
-  const enlaceFallas = fallas
-    ? el("button", { type: "button", class: "aviso", onclick: () => (abrirPestana(3), porId("no-mostrados").focus()) }, `${fallas} elementos no se pudieron mostrar`)
-    : null;
-  reemplazar(porId("herramientas"), ...Object.values(botones), detalle, enlaceFallas);
+  botones.paralela.setAttribute("aria-pressed", "false");
+  const fallas = m.ifc?.omitidos.filter((o) => o.codigo === "GEOMETRIA_FALLIDA").length ?? 0;
+  if (fallas) {
+    const texto = fallas === 1 ? "1 elemento no se pudo mostrar" : `${fallas} elementos no se pudieron mostrar`;
+    porId("avisos").append(el("button", { type: "button", class: "aviso", onclick: () => (abrirPestana(3), porId("no-mostrados").focus()) }, texto));
+  }
+  reemplazar(porId("herramientas"), encuadrar, vistas, grupoVistas, ...Object.values(resto));
 
   canvas.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
-    if (teclaDeNavegacion(nav, caja, e)) e.preventDefault();
+    if (teclaDeNavegacion(nav, vista, caja, e)) e.preventDefault();
     else if (k === "m") medir(!midiendo);
     else if (k === "f") enfocar();
     else if (e.key === "Escape") {
@@ -238,13 +309,19 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   }
   porId("georef-movil").addEventListener("click", () => abrirPestana(3));
 
-  esc.alRender = () => mediciones.ubicar();
+  esc.alRender = () => {
+    mediciones.ubicar();
+    botones.paralela.setAttribute("aria-pressed", String(nav.esOrtografica));
+  };
+  esc.alRedimensionar = () => (sigueIgual() ? vista.encuadrar(auto!.caja) : nav.aplicar());
   mod.alCambiar = () => {
     const cargando = mod.cargando;
-    if (!cargando && !fallo) estados.ocultar();
-    detalle.textContent = cargando ? "Cargando detalle…" : "";
+    if (!cargando && !fallo) {
+      estados.ocultar();
+      visible = true;
+    }
+    detalle.textContent = cargando && !fallo ? "Cargando detalle…" : "";
     raiz.dataset.cargando = String(cargando);
-    if (mediciones.lista.length === 0 && !mediciones.pendiente && !panel.secciones[1].hasChildNodes()) pintarMedir();
     if (!cargando) pintarMedir();
   };
   pintarMedir();
@@ -256,7 +333,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   }
   esc.redimensionar();
   nav.preset("0");
-  nav.encuadrar(caja);
+  vista.encuadrar(caja);
   // solo en pruebas: acceso de lectura para medir puntos conocidos y contar cuadros
   if (import.meta.env.MODE === "test") Object.assign(window, { __visorDatos: { esc, mod, nav, m, mediciones } });
 }

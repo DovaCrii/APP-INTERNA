@@ -74,19 +74,34 @@ export function pintarVista(sec: HTMLElement, v: VistaNube): void {
   reemplazar(sec, el("h2", {}, "Color de los puntos"), el("fieldset", {}, el("legend", { class: "oculto" }, "Color de los puntos"), ...radios), leyenda, el("h2", {}, "Tamaño de punto"), el("div", { class: "fila" }, ...tamanos));
 }
 
-export function pintarMediciones(sec: HTMLElement, m: Mediciones, avisos: string[], copiar: () => void, mensaje: string): void {
-  const filas = m.lista.map((x, i) => el("tr", {}, el("td", {}, `M${i + 1}`), ...[x.L3d_m, x.Lh_m, x.dE_m, x.dN_m, x.dZ_m].map((v) => el("td", {}, formatoEsCL(v)))));
-  const tabla = el("table", { class: "mediciones" }, el("thead", {}, el("tr", {}, ...["N.º", "Distancia", "Horiz.", "ΔX", "ΔY", "ΔZ"].map((t) => el("th", { scope: "col" }, t)))), el("tbody", {}, ...filas));
-  reemplazar(
-    sec,
-    el("h2", {}, "Mediciones (m)"),
-    m.pendiente ? el("p", { role: "status" }, "Elija el segundo punto.") : el("p", {}, m.lista.length ? "" : "Con «Medir» activo, elija dos puntos en la escena."),
-    m.lista.length ? el("div", { class: "tabla-ancha", tabindex: "0", "aria-label": "Tabla de mediciones" }, tabla) : null,
-    ...avisos.map((a) => el("p", { class: "aviso" }, a)),
-    el("p", {}, "Las mediciones no se guardan al salir."),
-    el("div", { class: "fila" }, el("button", { type: "button", onclick: copiar }, "Copiar"), el("button", { type: "button", onclick: () => m.borrar() }, "Borrar")),
-    el("p", { role: "status" }, mensaje),
-  );
+/** La pestaña se arma una vez: copiar no la rehace ni mueve el foco. */
+export function crearMediciones(sec: HTMLElement, m: Mediciones, copiar: () => void) {
+  const guia = el("p", { role: "status" });
+  const lista = el("ol", { class: "mediciones" });
+  const avisos = el("div", {});
+  const btnCopiar = el("button", { type: "button", onclick: copiar }, "Copiar");
+  const btnBorrar = el("button", { type: "button", onclick: () => m.borrar() }, "Borrar");
+  const mensaje = el("p", { role: "status" });
+  reemplazar(sec, el("h2", {}, "Mediciones (m)"), guia, lista, avisos, el("p", {}, "Las mediciones no se guardan al salir."), el("div", { class: "fila" }, btnCopiar, btnBorrar), mensaje);
+  const par = (a: string, x: number, b?: string, y?: number) =>
+    el("p", { class: "par" }, el("span", {}, `${a} ${formatoEsCL(x)}`), b ? el("span", {}, `${b} ${formatoEsCL(y!)}`) : null);
+  return {
+    pintar(textos: string[]): void {
+      guia.textContent = m.pendiente ? "Elija el segundo punto." : m.lista.length ? "" : "Con «Medir» activo, elija dos puntos en la escena.";
+      reemplazar(
+        lista,
+        ...m.lista.map((x, i) =>
+          el("li", {}, el("p", {}, el("strong", {}, `M${i + 1} · ${formatoEsCL(x.L3d_m)} m`)), par("Horizontal", x.Lh_m, "ΔZ", x.dZ_m), par("ΔX", x.dE_m, "ΔY", x.dN_m)),
+        ),
+      );
+      reemplazar(avisos, ...textos.map((a) => el("p", { class: "aviso" }, a)));
+      btnCopiar.disabled = btnBorrar.disabled = !m.lista.length;
+      if (!m.lista.length) mensaje.textContent = "";
+    },
+    mensaje(t: string): void {
+      mensaje.textContent = t;
+    },
+  };
 }
 
 export function pintarCorte(sec: HTMLElement, inicial: Caja, aplicar: (c: Caja) => string | null, apagar: () => void): void {
@@ -127,40 +142,52 @@ export function toleranciaMm(m: Manifiesto): number | null {
   return typeof v === "number" ? v * 1000 : null;
 }
 
-export function pintarInformacion(sec: HTMLElement, m: Manifiesto): void {
-  const filas: Array<[string, string]> = [["Original", m.origen.nombre], ["SHA-256", m.origen.sha256], ["Unidad", "m"]];
+/** Devuelve la función que anota el último punto elegido. */
+export function pintarInformacion(sec: HTMLElement, m: Manifiesto): (punto: string) => void {
+  const punto = el("span", {}, "sin dato");
+  const marco = tablaClaveValor([["Georreferencia", "pendiente de declarar"], ["Marco", "sin dato"], ["EPSG", "sin dato"], ["Datum vertical", "sin dato"], ["Unidad", "m"]], {}, true);
+  const ultimo = el("p", {}, "Último punto elegido (m locales): ", punto);
+  const filas: Array<[string, string]> = [["Original", m.origen.nombre], ["SHA-256", m.origen.sha256]];
   const extra: Node[] = [];
   if (m.nube) {
     filas.push(["Puntos", formatoEsCL(m.nube.puntos_publicados_adim, 0)], ["Precisión", PRECISION_NUBE(m)]);
   } else if (m.ifc) {
-    const cuenta = (c: string) => m.ifc!.omitidos.filter((o) => o.codigo === c).length;
-    const fallas = m.ifc.omitidos.filter((o) => o.codigo !== "HUECO" && o.codigo !== "ESPACIO");
-    filas.push(["Mostrados", formatoEsCL(m.ifc.elementos_publicados_adim, 0)], ["Con falla", formatoEsCL(fallas.length, 0)], ["Huecos", formatoEsCL(cuenta("HUECO"), 0)], ["Espacios", formatoEsCL(cuenta("ESPACIO"), 0)]);
+    const de = (c: string) => m.ifc!.omitidos.filter((o) => o.codigo === c);
+    const fallas = de("GEOMETRIA_FALLIDA");
+    const sinCaras = de("SIN_TRIANGULOS");
+    const n = (lista: unknown[]) => formatoEsCL(lista.length, 0);
+    filas.push(["Mostrados", formatoEsCL(m.ifc.elementos_publicados_adim, 0)], ["Con falla", n(fallas)], ["Sin caras (ejes, anotaciones)", n(sinCaras)], ["Huecos", n(de("HUECO"))], ["Espacios", n(de("ESPACIO"))]);
     const tol = toleranciaMm(m);
     if (tol !== null) extra.push(el("h2", {}, "Precisión de curvas"), el("p", {}, `Desviación pedida: hasta ${formatoEsCL(tol, tol % 1 ? 2 : 0)} mm.`));
-    if (fallas.length)
-      extra.push(el("h2", { id: "no-mostrados", tabindex: "-1" }, "Elementos no mostrados"), el("ul", {}, ...fallas.map((o) => el("li", { class: "mono" }, `${o.detalle ?? "sin dato"} · ${o.global_id}`))));
+    const listado = (titulo: string, id: string, omitidos: typeof fallas) =>
+      omitidos.length
+        ? [el("h2", { id, tabindex: "-1" }, titulo), el("ul", {}, ...omitidos.map((o) => el("li", { class: "mono" }, `${o.detalle ?? "sin dato"} · ${o.global_id}`)))]
+        : [];
+    extra.push(...listado("Elementos no mostrados", "no-mostrados", fallas), ...listado("Elementos sin caras", "sin-caras", sinCaras));
   }
   reemplazar(
     sec,
     el("h2", {}, "Información"),
+    marco,
+    ultimo,
     tablaClaveValor(filas, {}, true),
     m.origen.trae_crs ? el("p", { class: "aviso" }, "El archivo trae un sistema de coordenadas. No se usa hasta que una persona lo declare.") : null,
     ...extra,
     el("h2", {}, "Qué no demuestra"),
     el("ul", {}, ...m.que_no_demuestra.map((t) => el("li", {}, t))),
   );
+  return (t) => (punto.textContent = t);
 }
 
 export function crearElementos(sec: HTMLElement, elementos: Elementos, elegir: (numero: number) => void, enfocar: () => void) {
   const campo = el("input", { type: "search", "aria-label": "Buscar elemento", placeholder: "Nombre, clase o GlobalId" });
   const resultados = el("ul", { class: "resultados", "aria-label": "Resultados" });
   const cuenta = el("p", { role: "status", class: "oculto" });
-  const ficha = el("div", {}, el("p", {}, "Haga clic en un elemento o búsquelo."));
+  const ficha = el("div", {}, el("p", {}, "Elija un elemento en la escena o búsquelo."));
   const rotulo = (e: Elemento) => `${e.nombre ?? "sin dato"} · ${e.clase_ifc}`;
   campo.addEventListener("input", () => {
     const r = buscar(elementos.lista, campo.value);
-    cuenta.textContent = campo.value.trim() ? `${r.length} resultados` : "";
+    cuenta.textContent = campo.value.trim() ? (r.length === 1 ? "1 resultado" : `${r.length} resultados`) : "";
     reemplazar(resultados, ...r.map((e) => el("li", {}, el("button", { type: "button", onclick: () => elegir(e.numero) }, rotulo(e)))));
   });
   campo.addEventListener("keydown", (ev) => {
@@ -172,7 +199,7 @@ export function crearElementos(sec: HTMLElement, elementos: Elementos, elegir: (
     const t = ++turno;
     const e = numero === null ? undefined : elementos.porNumero(numero);
     if (!e) {
-      reemplazar(ficha, el("p", {}, numero === null ? "Haga clic en un elemento o búsquelo." : "Ese elemento no figura en la tabla."));
+      reemplazar(ficha, el("p", {}, numero === null ? "Elija un elemento en la escena o búsquelo." : "Ese elemento no figura en la tabla."));
       return;
     }
     const props = el("div", {}, el("p", { role: "status" }, "Cargando propiedades…"));
@@ -195,7 +222,7 @@ export function crearElementos(sec: HTMLElement, elementos: Elementos, elegir: (
 }
 
 function pintarConjuntos(conjuntos: Conjunto[]): Node[] {
-  if (!conjuntos.length) return [el("p", {}, "Sin propiedades.")];
+  if (!conjuntos.length) return [el("p", {}, "El archivo no trae propiedades para este elemento.")];
   const valor = (p: Conjunto["propiedades"][number]) => {
     if (p.valor === null || p.valor === "") return "sin dato";
     if (typeof p.valor === "boolean") return p.valor ? "Sí" : "No";

@@ -1,7 +1,7 @@
 // Cámara (CadNav del visor), rayo bajo el puntero y teclas con el foco en la escena.
 import * as THREE from "three";
 import { CadNav } from "../nav/cadnav";
-import type { BBox } from "../nav/vistas";
+import type { BBox, PresetVista } from "../nav/vistas";
 import type { Escena } from "../scene/escena";
 import { PUNTO_RUEDA_MS, TOLERANCIA_PICK_PX } from "./config";
 import type { Modelo, Toque } from "./modelo";
@@ -50,14 +50,19 @@ export function crearNav(esc: Escena, modelo: Modelo, caja: BBox): CadNav {
 }
 
 /** Devuelve true si la tecla era de navegación. */
-export function teclaDeNavegacion(nav: CadNav, caja: BBox, e: KeyboardEvent): boolean {
+export function teclaDeNavegacion(
+  nav: CadNav,
+  vista: { encuadrar: (b: BBox) => void; preset: (p: PresetVista) => void },
+  caja: BBox,
+  e: KeyboardEvent,
+): boolean {
   const paso = 30;
   const flechas: Record<string, [number, number]> = { ArrowLeft: [-paso, 0], ArrowRight: [paso, 0], ArrowUp: [0, -paso], ArrowDown: [0, paso] };
   const k = e.key.toLowerCase();
   if (flechas[e.key]) nav[e.shiftKey ? "panear" : "orbitar"](...flechas[e.key]);
   else if (e.key === "+" || e.key === "-") nav.zoom(e.key === "+" ? 0.8 : 1.25, new THREE.Vector2(0, 0));
-  else if (k === "z") nav.encuadrar(caja);
-  else if (k === "1" || k === "2" || k === "3" || k === "0") nav.preset(k);
+  else if (k === "z") vista.encuadrar(caja);
+  else if (k === "1" || k === "2" || k === "3" || k === "0") vista.preset(k);
   else if (k === "p") nav.alternarProyeccion();
   else return false;
   return true;

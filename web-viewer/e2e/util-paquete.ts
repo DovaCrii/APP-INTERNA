@@ -186,7 +186,7 @@ export async function servirPaquete(page: Page, tipo: "NUBE" | "IFC", opciones: 
   if (tipo === "NUBE")
     m.nube = { resolucion: { paso_guardado_m: PASO, error_guardado_max_mm: 0.0038 }, atributos: ["color", "intensidad"], puntos_publicados_adim: archivos["octree.bin"].length / 20, puntos_invalidos_adim: 0 };
   else
-    m.ifc = { elementos_con_geometria_adim: 4, elementos_publicados_adim: 2, bloque_adim: 1, omitidos: [{ global_id: "FIXTURE000000000000003", codigo: "GEOMETRIA_FALLIDA", detalle: "IfcSlab" }, { global_id: "FIXTURE000000000000004", codigo: "HUECO" }] };
+    m.ifc = { elementos_con_geometria_adim: 4, elementos_publicados_adim: 2, bloque_adim: 1, omitidos: [{ global_id: "FIXTURE000000000000003", codigo: "GEOMETRIA_FALLIDA", detalle: "IfcSlab" }, { global_id: "FIXTURE000000000000004", codigo: "HUECO" }, { global_id: "FIXTURE000000000000005", codigo: "SIN_TRIANGULOS", detalle: "IfcGrid" }] };
   opciones.manifiesto?.(m);
   archivos["paquete.json"] = Buffer.from(JSON.stringify(m));
 

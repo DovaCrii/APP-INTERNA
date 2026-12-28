@@ -11,7 +11,7 @@ button { cursor: pointer; }
 button[aria-pressed="true"], button[aria-selected="true"] { background: var(--sel-bg); border-color: var(--sel-borde); font-weight: 600; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.mono, .mediciones td, td.mono { font-family: var(--font-mono); font-size: var(--fs-mono); overflow-wrap: anywhere; }
+.mono, td.mono { font-family: var(--font-mono); font-size: var(--fs-mono); overflow-wrap: anywhere; }
 .aviso { color: var(--aviso-fg); font-weight: 600; }
 
 #visor { height: 100%; display: grid; grid-template: "cab cab" 2.75rem "her her" 2.5rem "esc pan" minmax(0, 1fr) "mar mar" var(--h-marco) / minmax(0, 1fr) 20rem; background: var(--surface); }
@@ -28,7 +28,21 @@ header #usuario { margin-left: auto; white-space: nowrap; }
 #herramientas { grid-area: her; display: flex; align-items: center; gap: var(--esp-2); padding: 0 var(--esp-4); border-bottom: 1px solid var(--border); background: var(--surface-2); min-width: 0; overflow-x: auto; }
 #herramientas button { display: inline-flex; align-items: center; gap: var(--esp-2); white-space: nowrap; }
 #herramientas svg { width: var(--icono-s); height: var(--icono-s); flex: none; }
-#herramientas .detalle { margin: 0 0 0 auto; white-space: nowrap; }
+#herramientas button[data-activo] { background: var(--sel-bg); border-color: var(--sel-borde); font-weight: 600; }
+#vistas { display: contents; }
+#herramientas .angosto { display: none; }
+button:disabled { opacity: 0.5; cursor: default; }
+
+#avisos { grid-area: esc; align-self: start; justify-self: start; z-index: 2; display: flex; flex-wrap: wrap; gap: var(--esp-3); margin: var(--esp-3); pointer-events: none; }
+#avisos > * { pointer-events: auto; margin: 0; background: var(--surface); }
+#avisos .detalle:not(:empty) { border: 1px solid var(--border-panel); border-radius: var(--radio-2); padding: 0 var(--esp-3); white-space: nowrap; }
+@media (min-width: 75rem) {
+  #avisos { grid-area: her; align-self: center; justify-self: end; margin: 0 var(--esp-4); }
+}
+
+/* error que bloquea: quedan la cabecera, el mensaje y la línea de marco */
+#visor.bloqueado, #visor.bloqueado.sin-panel { grid-template: "cab" 2.75rem "esc" minmax(0, 1fr) "mar" var(--h-marco) / minmax(0, 1fr); }
+.bloqueado #herramientas, .bloqueado #panel, .bloqueado #avisos { display: none; }
 
 main { grid-area: esc; position: relative; min-width: 0; min-height: 0; background: var(--lienzo); overflow: hidden; }
 #lienzo { width: 100%; height: 100%; display: block; touch-action: none; }
@@ -53,10 +67,13 @@ main { grid-area: esc; position: relative; min-width: 0; min-height: 0; backgrou
 .opcion input { min-height: 0; }
 .fila { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-3); }
 .fila input { width: 7rem; }
-.tabla-ancha { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 td, th { padding: var(--esp-2); border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
-.mediciones td, .mediciones th { text-align: right; white-space: nowrap; padding: var(--esp-2) var(--esp-1); font-size: var(--fs-12); }
+.mediciones { list-style: none; padding: 0; }
+#secciones ol.mediciones { padding: 0; }
+.mediciones li { border-bottom: 1px solid var(--border); padding: var(--esp-2) 0; }
+.mediciones p { margin: 0; }
+.mediciones .par { display: grid; grid-template-columns: 1fr 1fr; gap: var(--esp-3); font-family: var(--font-mono); font-size: var(--fs-mono); }
 input[type="search"] { width: 100%; }
 .resultados { list-style: none; padding: 0; max-height: 14rem; overflow: auto; }
 .resultados button { width: 100%; text-align: left; margin-top: var(--esp-1); }
@@ -66,13 +83,15 @@ footer { grid-area: mar; display: flex; align-items: center; gap: var(--esp-5); 
 #georef-movil { border: 0; background: transparent; min-height: 0; padding: 0; font-size: var(--fs-12); display: none; }
 
 @media (max-width: 40rem) {
+  #visor.bloqueado, #visor.bloqueado.sin-panel { grid-template: "cab" 3rem "esc" minmax(0, 1fr) "mar" 2.75rem / minmax(0, 1fr); }
   #visor, #visor.sin-panel { grid-template: "cab" 3rem "esc" minmax(0, 1fr) "pan" auto "mar" 2.75rem "her" 3.5rem / minmax(0, 1fr); }
-  #panel { max-height: 50vh; border-left: 0; border-top: 2px solid var(--border-panel); }
+  #panel { height: 45vh; border-left: 0; border-top: 2px solid var(--border-panel); }
   #herramientas { border-top: 1px solid var(--border); border-bottom: 0; padding: var(--esp-2); overflow: visible; position: relative; }
   #herramientas button { flex: 1; flex-direction: column; justify-content: center; min-height: 2.75rem; min-width: 0; padding: 0 var(--esp-1); font-size: var(--fs-12); }
   #herramientas .ancho { display: none; }
-  #herramientas .detalle, #herramientas .aviso { position: absolute; left: var(--esp-3); bottom: 100%; margin: 0; background: var(--surface); flex: none; }
-  #herramientas .detalle:empty { display: none; }
+  #herramientas .angosto { display: inline-flex; }
+  #vistas { display: none; position: absolute; left: var(--esp-2); right: var(--esp-2); bottom: 100%; z-index: 3; grid-template-columns: 1fr 1fr; gap: var(--esp-2); padding: var(--esp-3); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radio-3); }
+  #vistas.abierto { display: grid; }
   header { gap: var(--esp-3); padding: 0 var(--esp-3); }
   header #tipo, header #usuario { display: none; }
   footer .ancho, header .ancho { display: none; }

@@ -125,7 +125,12 @@ export class Ifc implements Modelo {
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", malla.geometry.getAttribute("position"));
       g.setIndex(caras);
-      const material = new THREE.MeshBasicMaterial({ color: colorToken("escena-resalte"), side: THREE.DoubleSide, clippingPlanes: this.planos.length ? this.planos : null });
+      // con luz y caras planas para que se distinga la forma; la emisión parcial evita que se oscurezca
+      const tono = new THREE.Color(colorToken("escena-resalte"));
+      const material = new THREE.MeshLambertMaterial({
+        color: tono.clone().multiplyScalar(0.5), emissive: tono, emissiveIntensity: 0.4, flatShading: true,
+        side: THREE.DoubleSide, clippingPlanes: this.planos.length ? this.planos : null,
+      }); // fmt: skip
       const resalte = new THREE.Mesh(g, material);
       resalte.userData.resalte = true;
       resalte.renderOrder = 1;

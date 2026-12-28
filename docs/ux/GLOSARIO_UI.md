@@ -336,7 +336,8 @@ Ingreso sin separador de miles; la copia técnica usa punto. D-NUM (aprobada el 
 |---|---|---|
 | Encuadrar | Muestra todo el archivo (tecla Z) | Zoom total |
 | Planta, Frontal, Lateral, Isométrica | Vistas fijas (teclas 1, 2, 3 y 0) | Superior, Axonométrica |
-| Perspectiva/Paralela | Cambia la proyección (tecla P) | Ortográfica |
+| Paralela | Proyección paralela activada o no (tecla P) | Ortográfica |
+| Vistas | Grupo de vistas fijas en pantallas angostas | — |
 | Medir | Distancia entre dos puntos reales (tecla M); no se guarda | Regla |
 | Cortar | Abre la caja de corte en X, Y, Z locales | Sección |
 | Enfocar | Encuadra el elemento elegido (tecla F, solo IFC) | — |
