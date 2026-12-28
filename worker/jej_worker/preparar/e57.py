@@ -153,7 +153,9 @@ def avisos(info: dict, publicados: dict) -> list[str]:
         hay = any(e["trae"][atributo] for e in info["escaneos"])
         if publicados[atributo] and n:
             textos.append(
-                f"{n} escaneos no traen {nombre} legible: sus puntos se muestran {relleno}."
+                f"1 escaneo no trae {nombre} legible: sus puntos se muestran {relleno}."
+                if n == 1
+                else f"{n} escaneos no traen {nombre} legible: sus puntos se muestran {relleno}."
             )
         elif hay and n:
             textos.append(

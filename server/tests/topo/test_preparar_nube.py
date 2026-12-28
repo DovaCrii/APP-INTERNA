@@ -269,6 +269,20 @@ def test_ruido_y_retenidos_se_publican_y_se_avisan(tmp_path, monkeypatch, format
     )
 
 
+@pytest.mark.parametrize(
+    "ruido,retenidos,texto",
+    [
+        (1, 1, "1 punto clasificado como ruido y 1 marcado como retenido"),
+        (2, 2, "2 puntos clasificados como ruido y 2 marcados como retenidos"),
+        (0, 1, "0 puntos clasificados como ruido y 1 marcado como retenido"),
+    ],
+)
+def test_concordancia_de_los_avisos_de_marcas(ruido, retenidos, texto):
+    assert nube._avisos_de_marcas(ruido, retenidos) == [
+        f"No separa el ruido: incluye {texto} en el original."
+    ]
+
+
 def test_sin_marcas_no_hay_aviso(tmp_path):
     m = _preparar(tmp_path, _nube(tmp_path))
     assert m["que_no_demuestra"] == list(nube.QUE_NO_DEMUESTRA)

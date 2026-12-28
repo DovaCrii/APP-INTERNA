@@ -125,6 +125,10 @@ def _sumar(total: int | None, bloque, dimension: str, condicion) -> int | None:
     return total + int(condicion(bloque[dimension]).sum())
 
 
+def _s(n: int) -> str:
+    return "" if n == 1 else "s"
+
+
 def _avisos_de_marcas(ruido: int | None, retenidos: int | None) -> list[str]:
     """Los puntos de ruido y retenidos se publican (no se borra nada), pero se avisa cuántos son."""
     avisos = []
@@ -134,9 +138,9 @@ def _avisos_de_marcas(ruido: int | None, retenidos: int | None) -> list[str]:
         avisos.append("No se pudo comprobar si hay puntos retenidos.")
     partes = []
     if ruido is not None and (ruido or retenidos):
-        partes.append(f"{ruido} puntos clasificados como ruido")
+        partes.append(f"{ruido} punto{_s(ruido)} clasificado{_s(ruido)} como ruido")
     if retenidos is not None and (ruido or retenidos):
-        partes.append(f"{retenidos} marcados como retenidos")
+        partes.append(f"{retenidos} marcado{_s(retenidos)} como retenido{_s(retenidos)}")
     if partes:
         avisos.append(f"No separa el ruido: incluye {' y '.join(partes)} en el original.")
     return avisos

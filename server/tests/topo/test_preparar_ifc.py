@@ -336,6 +336,17 @@ def test_color_ausente_o_no_finito_es_ilegible(difuso):
     assert ifc._color(_Material(difuso)) is None
 
 
+@pytest.mark.parametrize(
+    "n,texto",
+    [
+        (1, "1 elemento tiene partes sin color legible y se muestra en gris."),
+        (2, "2 elementos tienen partes sin color legible y se muestran en gris."),
+    ],
+)
+def test_concordancia_del_aviso_sin_color(n, texto):
+    assert ifc._aviso_sin_color([{"sin_color": True}] * n + [{"sin_color": False}]) == [texto]
+
+
 def test_material_sin_color_se_muestra_gris_y_se_avisa(tmp_path, monkeypatch):
     monkeypatch.setattr(ifc, "_color", lambda material: None)
     m = Modelo()

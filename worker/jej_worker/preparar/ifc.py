@@ -321,6 +321,8 @@ def _trae_crs(modelo) -> bool:
 
 def _aviso_sin_color(publicados: list[dict]) -> list[str]:
     n = sum(e["sin_color"] for e in publicados)
+    if n == 1:
+        return ["1 elemento tiene partes sin color legible y se muestra en gris."]
     return [f"{n} elementos tienen partes sin color legible y se muestran en gris."] if n else []
 
 

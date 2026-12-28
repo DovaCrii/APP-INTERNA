@@ -11,7 +11,7 @@ import pytest
 
 pytest.importorskip("pdal")
 pye57 = pytest.importorskip("pye57")
-from jej_worker.preparar import nube  # noqa: E402
+from jej_worker.preparar import e57, nube  # noqa: E402
 from pyquaternion import Quaternion  # noqa: E402
 
 from tests.topo.test_preparar_nube import UNIDAD_M, _preparar, _sin_salida, falso_convertidor  # noqa: E402
@@ -94,8 +94,24 @@ def test_estacion_sin_color_se_avisa(tmp_path):
     m = _preparar(tmp_path, _e57(tmp_path / "patio_fx.e57", color=(True, False)))
     assert m["nube"]["atributos"] == ["color", "intensidad"]
     assert m["que_no_demuestra"][-1] == (
-        "1 escaneos no traen color legible: sus puntos se muestran en negro."
+        "1 escaneo no trae color legible: sus puntos se muestran en negro."
     )
+
+
+@pytest.mark.parametrize(
+    "n,texto",
+    [
+        (1, "1 escaneo no trae color legible: sus puntos se muestran en negro."),
+        (2, "2 escaneos no traen color legible: sus puntos se muestran en negro."),
+    ],
+)
+def test_concordancia_del_aviso_de_escaneos(n, texto):
+    sin = {"limites": {"color": False, "intensidad": True}, "trae": {"color": False}}
+    con = {"limites": {"color": True, "intensidad": True}, "trae": {"color": True}}
+    for e in (sin, con):
+        e["trae"]["intensidad"] = True
+    info = {"escaneos": [sin] * n + [con]}
+    assert e57.avisos(info, {"color": True, "intensidad": True}) == [texto]
 
 
 def test_sin_color_ni_intensidad(tmp_path):
