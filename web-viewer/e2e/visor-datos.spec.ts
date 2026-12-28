@@ -401,3 +401,50 @@ test("T8f-4: el resalte distingue dos caras y mantiene un tono en cada una; Info
   await page.getByRole("tab", { name: "Información" }).click();
   await expect(page.locator("#sec-3")).toContainText("Último punto elegido (m locales): X 1,0");
 });
+
+/** Dirección en pantalla (derecha, abajo) de cada eje del indicador, en unidades de su largo. */
+const ejes = (page: Page) =>
+  page.locator("#ejes line").evaluateAll((l) => Object.fromEntries(l.map((e) => [e.getAttribute("data-eje"), [Number(e.getAttribute("x2")) / 18, Number(e.getAttribute("y2")) / 18]])));
+
+test("ejes: siguen la cámara, se leen por letra y no agregan dibujos", async ({ page }) => {
+  await abrir(page, "NUBE");
+  await listo(page);
+  await expect(page.locator("#ejes text")).toHaveText(["X", "Y", "Z"]);
+  const cerca = (v: number[], x: number, y: number) => {
+    expect(v[0]).toBeCloseTo(x, 1);
+    expect(v[1]).toBeCloseTo(y, 1);
+  };
+  await page.getByRole("button", { name: "Planta" }).click();
+  await expect.poll(async () => (await ejes(page)).X[0]).toBeCloseTo(1, 1);
+  let e = await ejes(page);
+  cerca(e.X, 1, 0); // X a la derecha
+  cerca(e.Y, 0, -1); // Y arriba
+  cerca(e.Z, 0, 0); // Z hacia la persona
+  await page.getByRole("button", { name: "Frontal" }).click();
+  await expect.poll(async () => (await ejes(page)).Z[1]).toBeCloseTo(-1, 1);
+  e = await ejes(page);
+  cerca(e.X, 1, 0);
+  cerca(e.Y, 0, 0);
+  await page.locator("#lienzo").focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(async () => Math.abs((await ejes(page)).Y[0])).toBeGreaterThan(0.1);
+  await expect.poll(() => enReposo(page)).toBe(0);
+  expect(await page.locator("#ejes button, #ejes a").count()).toBe(0);
+});
+
+for (const [ancho, alto] of [[1280, 800], [360, 720], [640, 400]] as const) {
+  test(`ejes: visibles sin cruzar avisos ni línea de marco a ${ancho} × ${alto}`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await abrir(page, "IFC"); // trae el aviso de elementos no mostrados
+    await listo(page);
+    for (let vuelta = 0; vuelta < 2; vuelta++) {
+      const indicador = (await page.locator("#ejes").boundingBox())!;
+      const escena = (await page.locator("main").boundingBox())!;
+      expect(indicador.y).toBeGreaterThanOrEqual(escena.y);
+      expect(cruza(indicador, (await page.locator("footer").boundingBox())!)).toBe(false);
+      expect(cruza(indicador, (await page.locator("#avisos button").boundingBox())!)).toBe(false);
+      await page.locator("#btn-panel").click(); // la otra posición del panel
+      await expect.poll(() => enReposo(page)).toBe(0);
+    }
+  });
+}

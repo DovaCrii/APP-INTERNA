@@ -11,6 +11,7 @@ import { icono, type NombreIcono } from "../ui/iconos";
 import { copiarAlPortapapeles } from "../ui/portapapeles";
 import { ARRASTRE_MAX_PX } from "./config";
 import { cajaInicial, CajaCorte } from "./corte";
+import { crearEjes } from "./ejes";
 import { Elementos } from "./elementos";
 import { crearEstados, type Estado } from "./estados";
 import { ErrorDatos, Fuente, resolverBase } from "./fuente";
@@ -309,8 +310,10 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   }
   porId("georef-movil").addEventListener("click", () => abrirPestana(3));
 
+  const ejes = crearEjes(porId("ejes"));
   esc.alRender = () => {
     mediciones.ubicar();
+    ejes(esc.camara);
     botones.paralela.setAttribute("aria-pressed", String(nav.esOrtografica));
   };
   esc.alRedimensionar = () => (sigueIgual() ? vista.encuadrar(auto!.caja) : nav.aplicar());

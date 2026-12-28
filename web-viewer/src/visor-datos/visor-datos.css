@@ -42,7 +42,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 /* error que bloquea: quedan la cabecera, el mensaje y la línea de marco */
 #visor.bloqueado, #visor.bloqueado.sin-panel { grid-template: "cab" 2.75rem "esc" minmax(0, 1fr) "mar" var(--h-marco) / minmax(0, 1fr); }
-.bloqueado #herramientas, .bloqueado #panel, .bloqueado #avisos { display: none; }
+.bloqueado #herramientas, .bloqueado #panel, .bloqueado #avisos, .bloqueado #ejes { display: none; }
 
 main { grid-area: esc; position: relative; min-width: 0; min-height: 0; background: var(--lienzo); overflow: hidden; }
 #lienzo { width: 100%; height: 100%; display: block; touch-action: none; }
@@ -50,6 +50,11 @@ main { grid-area: esc; position: relative; min-width: 0; min-height: 0; backgrou
 #lienzo.sin-datos { visibility: hidden; }
 #rotulos { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .rotulo { position: absolute; top: 0; left: 0; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radio-1); padding: 0 var(--esp-2); font-size: var(--fs-12); white-space: nowrap; }
+#ejes { position: absolute; right: var(--esp-3); bottom: var(--esp-3); width: 4rem; height: 4rem; pointer-events: none; }
+#ejes svg { display: block; width: 100%; height: 100%; font: 600 11px var(--font-mono); }
+#ejes circle { fill: var(--surface); stroke: var(--border-panel); }
+#ejes line { stroke: var(--text); stroke-width: 1.5; }
+#ejes text { fill: var(--text); }
 #estado { position: absolute; inset: 0; display: grid; place-items: center; background: var(--lienzo); padding: var(--esp-5); }
 #estado > div { background: var(--surface); border: 1px solid var(--border-panel); border-radius: var(--radio-3); padding: var(--esp-6); max-width: 20rem; }
 #estado button { margin-right: var(--esp-3); }
