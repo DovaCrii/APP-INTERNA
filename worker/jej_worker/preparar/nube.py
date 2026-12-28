@@ -1,0 +1,379 @@
+"""LAS/LAZ -> paquete `viewer-package-1` en formato Potree 2 (ADR 0048, «Guardado de la nube»).
+
+Necesita PDAL y numpy (entorno `geo`, importados de forma diferida) y `PotreeConverter.exe` 2.1.5,
+que no está en el repositorio: su ruta y su versión se entregan siempre, sin valor por defecto.
+
+Reglas: paso de guardado fijo 2^-17 m con desplazamiento entero; extensión máxima 8.192 m por lado
+(se rechaza, nunca se cambia el paso ni se borran puntos); paso original mayor que 2^-17 m; escala
+publicada exacta; comparación por conteo y suma de huellas por punto, por bloques; y el paquete solo
+lleva los tres archivos Potree. La unidad del original se declara: no se supone ni se infiere. El CRS
+del archivo solo se anota como presente o ausente.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import shutil
+import struct
+import subprocess
+import tempfile
+from collections.abc import Callable
+from pathlib import Path
+
+from jej_kernel import contratos
+from jej_topo import cabecera
+
+PASO_M = 2.0**-17
+EXTENSION_MAX_M = 8192.0  # el convertidor usa max(paso, lado / 2^30): sobre esto cambia el paso
+ERROR_MAX_MM = 0.01
+ARCHIVOS_POTREE = ("metadata.json", "hierarchy.bin", "octree.bin")
+MANIFIESTO = "paquete.json"
+PUNTOS_POR_BLOQUE = 1_000_000  # solo acota la memoria; no afecta el resultado
+QUE_NO_DEMUESTRA = (
+    "No demuestra exactitud absoluta del levantamiento ni georreferencia.",
+    "No reemplaza al archivo original.",
+)
+
+
+class EntradaInvalida(ValueError):
+    """El origen o lo declarado sobre él no permite preparar el paquete."""
+
+
+class ErrorConversion(RuntimeError):
+    """El resultado del convertidor no coincide con el origen: no se publica nada."""
+
+
+Convertir = Callable[[Path, Path, list[str]], None]
+
+
+def _potreeconverter(exe: Path) -> Convertir:
+    def correr(laz: Path, salida: Path, atributos: list[str]) -> None:
+        r = subprocess.run(
+            [str(exe), str(laz), "-o", str(salida), "--attributes", *atributos],
+            capture_output=True,
+            check=False,
+        )
+        if r.returncode != 0:
+            raise ErrorConversion(f"PotreeConverter terminó con código {r.returncode}")
+
+    return correr
+
+
+def _bloques(ruta: Path):
+    import pdal
+
+    p = pdal.Pipeline(json.dumps([{"type": "readers.las", "filename": str(ruta)}]))
+    yield from p.iterator(chunk_size=PUNTOS_POR_BLOQUE)
+
+
+def _xyz(a, factor: float):
+    import numpy as np
+
+    return np.stack([a["X"], a["Y"], a["Z"]], axis=1) * factor
+
+
+def _huella(grilla, intensidad, rgb) -> int:
+    """Suma (módulo 2^64) de una huella de 64 bits por punto: no depende del orden."""
+    import numpy as np
+
+    h = np.zeros(len(grilla), dtype=np.uint64)
+    for columna in (*grilla.T, intensidad, *rgb.T):
+        h += columna.astype(np.uint64) + np.uint64(0x9E3779B97F4A7C15)
+        h ^= h >> np.uint64(30)
+        h *= np.uint64(0xBF58476D1CE4E5B9)
+        h ^= h >> np.uint64(27)
+        h *= np.uint64(0x94D049BB133111EB)
+        h ^= h >> np.uint64(31)
+    return int(h.sum(dtype=np.uint64))
+
+
+def _medir(origen: Path, factor: float) -> dict:
+    import numpy as np
+
+    minimo, maximo = np.full(3, np.inf), np.full(3, -np.inf)
+    n, color, intensidad = 0, False, False
+    for a in _bloques(origen):
+        if not len(a):
+            continue
+        xyz = _xyz(a, factor)
+        minimo, maximo = np.minimum(minimo, xyz.min(axis=0)), np.maximum(maximo, xyz.max(axis=0))
+        n += len(a)
+        intensidad = intensidad or bool(a["Intensity"].any())
+        if "Red" in a.dtype.names:
+            color = color or bool(a["Red"].any() or a["Green"].any() or a["Blue"].any())
+    return {"n": n, "min": minimo, "max": maximo, "color": color, "intensidad": intensidad}
+
+
+def _a_grilla(origen: Path, destino: Path, factor: float, desplazamiento, color: bool) -> None:
+    import pdal
+
+    etapas: list[dict] = [{"type": "readers.las", "filename": str(origen)}]
+    if factor != 1.0:
+        etapas.append(
+            {"type": "filters.assign", "value": [f"{e} = {e} * {factor!r}" for e in "XYZ"]}
+        )
+    escritor = {
+        "type": "writers.las",
+        "filename": str(destino),
+        "compression": "laszip",
+        "minor_version": 4,
+        "dataformat_id": 7 if color else 6,
+    }
+    for eje, d in zip("xyz", desplazamiento, strict=True):
+        escritor[f"scale_{eje}"] = PASO_M
+        escritor[f"offset_{eje}"] = float(d)
+    pdal.Pipeline(json.dumps([*etapas, escritor])).execute_streaming(PUNTOS_POR_BLOQUE)
+
+
+def _comparar_con_original(origen, grilla_laz, factor, entero, desp_orig, escala_orig, color):
+    """Recorre original e intermedio a la par: error de guardado, enteros originales y huella."""
+    import numpy as np
+
+    error, huella, n = 0.0, 0, 0
+    desp_m, paso_m = desp_orig * factor, escala_orig * factor
+    minimo, maximo = np.full(3, np.iinfo(np.int64).max), np.full(3, np.iinfo(np.int64).min)
+    for a, b in zip(_bloques(origen), _bloques(grilla_laz), strict=True):
+        if len(a) != len(b):
+            raise ErrorConversion("el LAZ intermedio no tiene los mismos puntos que el original")
+        if not len(a):
+            continue
+        grilla = np.rint((_xyz(b, 1.0) - entero) / PASO_M).astype(np.int64)
+        mundo = entero + grilla * PASO_M
+        error = max(error, float(np.linalg.norm(mundo - _xyz(a, factor), axis=1).max()) * 1000)
+        enteros = np.rint((_xyz(a, 1.0) - desp_orig) / escala_orig).astype(np.int64)
+        if not np.array_equal(np.rint((mundo - desp_m) / paso_m).astype(np.int64), enteros):
+            raise ErrorConversion("los enteros originales no se recuperan desde la grilla")
+        rgb = (
+            np.stack([b["Red"], b["Green"], b["Blue"]], axis=1)
+            if color
+            else np.zeros((len(b), 3), np.uint16)
+        )
+        huella = (huella + _huella(grilla, b["Intensity"], rgb)) % 2**64
+        minimo, maximo = (
+            np.minimum(minimo, grilla.min(axis=0)),
+            np.maximum(maximo, grilla.max(axis=0)),
+        )
+        n += len(a)
+    return {"n": n, "huella": huella, "error_mm": error, "min": minimo, "max": maximo}
+
+
+def _nodos(jerarquia: bytes, inicio: int, largo: int):
+    """(desde, tamaño) de cada nodo con datos de `hierarchy.bin` (Potree 2)."""
+    posiciones = range(inicio, inicio + largo - 21, 22)
+    for i, pos in enumerate(posiciones):
+        tipo, _, _, desde, tam = struct.unpack_from("<BBIqq", jerarquia, pos)
+        if tipo == 2 and i != 0:  # referencia a otro tramo de la jerarquía
+            yield from _nodos(jerarquia, desde, tam)
+        elif tam:
+            yield desde, tam
+
+
+def _leer_octree(carpeta: Path, entero, color: bool) -> dict:
+    """Conteo y huella del octree, nodo por nodo. Exige escala exacta y datos sin comprimir."""
+    import numpy as np
+
+    faltan = [f for f in ARCHIVOS_POTREE if not (carpeta / f).is_file()]
+    if faltan:
+        raise ErrorConversion(f"el convertidor no produjo: {', '.join(faltan)}")
+    meta = json.loads((carpeta / "metadata.json").read_text(encoding="utf-8"))
+    if meta.get("scale") != [PASO_M] * 3:
+        raise ErrorConversion(
+            f"escala publicada {meta.get('scale')}: se exige 2^-17 en los tres ejes"
+        )
+    if meta.get("encoding") != "DEFAULT":
+        raise ErrorConversion(f"codificación {meta.get('encoding')} no admitida")
+    desde_atributo, paso = {}, 0
+    for a in meta["attributes"]:
+        desde_atributo[a["name"]] = paso
+        paso += a["size"]
+    if color and "rgb" not in desde_atributo:
+        raise ErrorConversion("el octree perdió el color")
+    n, huella = 0, 0
+    jerarquia = (carpeta / "hierarchy.bin").read_bytes()
+    with open(carpeta / "octree.bin", "rb") as f:
+        for desde, tam in _nodos(jerarquia, 0, meta["hierarchy"]["firstChunkSize"]):
+            f.seek(desde)
+            datos = f.read(tam)
+            if len(datos) != tam or tam % paso:
+                raise ErrorConversion("octree.bin truncado o incoherente con la jerarquía")
+            bloque = np.frombuffer(datos, np.uint8).reshape(-1, paso)
+
+            def campo(nombre, tipo, cuantos, bloque=bloque):
+                if nombre not in desde_atributo:
+                    return np.zeros((len(bloque), cuantos), np.uint16)
+                i = desde_atributo[nombre]
+                ancho = np.dtype(tipo).itemsize * cuantos
+                return (
+                    np.ascontiguousarray(bloque[:, i : i + ancho]).view(tipo).reshape(-1, cuantos)
+                )
+
+            mundo = campo("position", "<i4", 3) * PASO_M + np.array(meta["offset"])
+            grilla = np.rint((mundo - entero) / PASO_M).astype(np.int64)
+            rgb = campo("rgb", "<u2", 3) if color else np.zeros((len(bloque), 3), np.uint16)
+            huella = (huella + _huella(grilla, campo("intensity", "<u2", 1)[:, 0], rgb)) % 2**64
+            n += len(bloque)
+    return {"n": n, "huella": huella}
+
+
+def preparar(
+    origen: Path | str,
+    destino: Path | str,
+    *,
+    id_paquete: str,
+    es_fixture: bool,
+    unidad_lineal: dict,
+    convertidor: Path | str,
+    version_convertidor: str,
+    convertir: Convertir | None = None,
+) -> dict:
+    """Crea la carpeta `destino` (no debe existir) con el paquete completo, o nada. Devuelve el manifiesto.
+
+    `unidad_lineal` = {nombre, factor_a_m, fuente}: unidad de las coordenadas del archivo original.
+    """
+    import numpy as np
+    import pdal
+
+    origen, destino, convertidor = Path(origen), Path(destino), Path(convertidor)
+    if destino.exists():
+        raise EntradaInvalida(f"el destino ya existe: {destino}")
+    factor = unidad_lineal.get("factor_a_m")
+    if not isinstance(factor, int | float) or isinstance(factor, bool):
+        raise EntradaInvalida("unidad_lineal: falta factor_a_m")
+    if not (math.isfinite(factor) and factor > 0):
+        raise EntradaInvalida("unidad_lineal: factor_a_m debe ser mayor que cero")
+    if not all(str(unidad_lineal.get(k) or "").strip() for k in ("nombre", "fuente")):
+        raise EntradaInvalida("unidad_lineal: faltan nombre o fuente")
+    factor = float(factor)
+    if not version_convertidor.strip():
+        raise EntradaInvalida("falta la versión del convertidor")
+    if not convertidor.is_file():
+        raise EntradaInvalida(f"no existe el convertidor: {convertidor}")
+
+    try:
+        h = cabecera.leer_cabecera(origen)
+    except cabecera.ErrorCabecera as e:
+        raise EntradaInvalida(str(e)) from e
+    if h["formato"] not in ("LAS", "LAZ"):
+        raise EntradaInvalida(f"formato no admitido: {h['formato']} (solo LAS o LAZ)")
+    escala_orig, desp_orig = np.array(h["escala"]), np.array(h["desplazamiento"])
+    if not (escala_orig * factor > PASO_M).all():
+        raise EntradaInvalida(
+            f"paso original {(escala_orig * factor).tolist()} m: debe ser mayor que 2^-17 m"
+        )
+
+    m = _medir(origen, factor)
+    if not m["n"]:
+        raise EntradaInvalida("la nube no tiene puntos")
+    entero = np.floor(m["min"])
+    extension = (
+        np.rint((m["max"] - entero) / PASO_M) - np.rint((m["min"] - entero) / PASO_M)
+    ) * PASO_M
+    # el convertidor mide el cubo desde el mínimo en la grilla, que es el desplazamiento de salida
+    if (extension > EXTENSION_MAX_M).any():
+        medidas = " x ".join(f"{v:.3f}" for v in extension)
+        raise EntradaInvalida(
+            f"la nube mide {medidas} m y el máximo por lado es {EXTENSION_MAX_M:.0f} m. "
+            "Puede deberse a un punto aislado: revísela y divídala antes; no se borran puntos."
+        )
+
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=destino.parent) as tmp:
+        trabajo = Path(tmp)
+        grilla_laz = trabajo / "grilla.laz"
+        _a_grilla(origen, grilla_laz, factor, entero, m["color"])
+        c = _comparar_con_original(
+            origen, grilla_laz, factor, entero, desp_orig, escala_orig, m["color"]
+        )
+        if c["n"] != m["n"]:
+            raise ErrorConversion("cambió el número de puntos al pasar a la grilla")
+        if c["error_mm"] > ERROR_MAX_MM:
+            raise ErrorConversion(f"error de guardado {c['error_mm']:.5f} mm sobre {ERROR_MAX_MM}")
+
+        atributos = [a for a, hay in (("rgb", m["color"]), ("intensity", m["intensidad"])) if hay]
+        octree = trabajo / "octree"
+        (convertir or _potreeconverter(convertidor))(grilla_laz, octree, atributos or ["position"])
+        o = _leer_octree(octree, entero, m["color"])
+        if o["n"] != c["n"]:
+            raise ErrorConversion(f"puntos publicados {o['n']} distintos de los válidos {c['n']}")
+        if o["huella"] != c["huella"]:
+            raise ErrorConversion(
+                "las coordenadas o atributos publicados no coinciden con el origen"
+            )
+
+        paquete = trabajo / "paquete"
+        paquete.mkdir()
+        archivos = []
+        for nombre in ARCHIVOS_POTREE:
+            final = paquete / nombre
+            shutil.move(octree / nombre, final)
+            archivos.append(
+                {
+                    "ruta": nombre,
+                    "tamano_bytes": final.stat().st_size,
+                    "sha256": cabecera.sha256_archivo(final),
+                }
+            )
+        manifiesto = {
+            "schema": "jej.viewer-package/1",
+            "id": id_paquete,
+            "es_fixture": es_fixture,
+            "tipo": "NUBE",
+            "unidad": "m",
+            "origen_local_m": [int(v) for v in entero],
+            "caja_local_m": {
+                "min": (c["min"] * PASO_M).tolist(),
+                "max": (c["max"] * PASO_M).tolist(),
+            },
+            "origen": {
+                "nombre": origen.name,
+                "formato": h["formato"],
+                "sha256": h["sha256"],
+                "tamano_bytes": h["tamano_bytes"],
+                "unidad_lineal": {
+                    "nombre": unidad_lineal["nombre"],
+                    "factor_a_m": factor,
+                    "fuente": unidad_lineal["fuente"],
+                },
+                "trae_crs": bool(h["crs_declarado"]["epsg"] or h["crs_declarado"]["wkt"]),
+            },
+            "herramientas": [
+                {
+                    "nombre": "PotreeConverter",
+                    "version": version_convertidor,
+                    "sha256": cabecera.sha256_archivo(convertidor),
+                },
+                {"nombre": "PDAL", "version": pdal.info.version},
+            ],
+            "parametros": [],
+            "entrada": "metadata.json",
+            "archivos": archivos,
+            "nube": {
+                "formato": "POTREE2",
+                "codificacion": "DEFAULT",
+                "resolucion": {
+                    "paso_guardado_m": PASO_M,
+                    "original": {
+                        "paso_m": (escala_orig * factor).tolist(),
+                        "desplazamiento_m": (desp_orig * factor).tolist(),
+                    },
+                    "error_guardado_max_mm": c["error_mm"],
+                    "fuente": "ADR 0048",
+                },
+                "atributos": [
+                    n for n, hay in (("color", m["color"]), ("intensidad", m["intensidad"])) if hay
+                ],
+                "puntos_validos_adim": c["n"],
+                "puntos_publicados_adim": o["n"],
+                "puntos_invalidos_adim": 0,
+                "escaneos_adim": None,
+                "imagenes_no_mostradas_adim": 0,
+            },
+            "que_no_demuestra": list(QUE_NO_DEMUESTRA),
+        }
+        contratos.validar("viewer-package-1", manifiesto)
+        (paquete / MANIFIESTO).write_text(
+            json.dumps(manifiesto, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        paquete.rename(destino)
+    return manifiesto
