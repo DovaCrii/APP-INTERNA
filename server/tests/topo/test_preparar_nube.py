@@ -7,6 +7,7 @@ solo nodo; la prueba con el real solo corre si `JEJ_POTREECONVERTER` apunta a `P
 import json
 import os
 import struct
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -304,3 +305,72 @@ def test_un_solo_valor_en_el_ultimo_bloque_conserva_el_atributo(
         w[f"scale_{e}"], w[f"offset_{e}"] = 0.001, 0.0
     pdal.Pipeline(json.dumps([w]), arrays=[a]).execute()
     assert _preparar(tmp_path, ruta)["nube"]["atributos"] == [atributo]
+
+
+def _renombrar_con_fallos(monkeypatch, errores):
+    """`Path.rename` lanza los errores dados, en orden, y después funciona."""
+    original, pendientes, llamadas, esperas = Path.rename, list(errores), [], []
+
+    def rename(self, destino):
+        llamadas.append(self)
+        if pendientes:
+            raise pendientes.pop(0)
+        return original(self, destino)
+
+    monkeypatch.setattr(Path, "rename", rename)
+    monkeypatch.setattr(nube.time, "sleep", esperas.append)
+    return llamadas, esperas
+
+
+def _bloqueo(codigo, clase=PermissionError):
+    e = clase("bloqueo FIXTURE")
+    e.winerror = codigo
+    return e
+
+
+def _carpeta(tmp_path):
+    paquete = tmp_path / "paquete"
+    paquete.mkdir()
+    (paquete / "a.bin").write_bytes(b"x")
+    return paquete, tmp_path / "destino"
+
+
+def test_publicar_reintenta_dos_bloqueos_y_termina(tmp_path, monkeypatch, caplog):
+    paquete, destino = _carpeta(tmp_path)
+    llamadas, esperas = _renombrar_con_fallos(monkeypatch, [_bloqueo(5), _bloqueo(32)])
+    nube.publicar(paquete, destino)
+    assert (destino / "a.bin").read_bytes() == b"x" and not paquete.exists()
+    assert len(llamadas) == 3 and esperas == [0.2, 0.4]
+    assert [r.getMessage().split(" (")[0] for r in caplog.records] == [
+        "reintento de publicación 1",
+        "reintento de publicación 2",
+    ]
+
+
+def test_publicar_bloqueo_permanente_no_deja_destino(tmp_path, monkeypatch):
+    paquete, destino = _carpeta(tmp_path)
+    llamadas, esperas = _renombrar_con_fallos(monkeypatch, [_bloqueo(5) for _ in range(9)])
+    with pytest.raises(PermissionError):
+        nube.publicar(paquete, destino)
+    assert len(llamadas) == 5 and esperas == [0.2, 0.4, 0.8, 1.6]
+    assert not destino.exists() and (paquete / "a.bin").exists()
+
+
+@pytest.mark.parametrize(
+    "error", [_bloqueo(19), _bloqueo(None), _bloqueo(5, FileExistsError), OSError("FIXTURE")]
+)
+def test_publicar_otro_error_no_reintenta(tmp_path, monkeypatch, error):
+    paquete, destino = _carpeta(tmp_path)
+    llamadas, esperas = _renombrar_con_fallos(monkeypatch, [error])
+    with pytest.raises(type(error)):
+        nube.publicar(paquete, destino)
+    assert len(llamadas) == 1 and esperas == [] and not destino.exists()
+
+
+def test_publicar_no_pisa_un_destino_que_aparece_entre_intentos(tmp_path, monkeypatch):
+    paquete, destino = _carpeta(tmp_path)
+    llamadas, _ = _renombrar_con_fallos(monkeypatch, [_bloqueo(5)])
+    monkeypatch.setattr(nube.time, "sleep", lambda _: destino.mkdir())
+    with pytest.raises(nube.EntradaInvalida, match="ya existe"):
+        nube.publicar(paquete, destino)
+    assert len(llamadas) == 1 and list(destino.iterdir()) == []

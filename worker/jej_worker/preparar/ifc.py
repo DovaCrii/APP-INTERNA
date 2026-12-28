@@ -17,7 +17,7 @@ from pathlib import Path
 from jej_kernel import contratos
 from jej_topo import cabecera
 
-from jej_worker.preparar.nube import MANIFIESTO, EntradaInvalida
+from jej_worker.preparar.nube import MANIFIESTO, EntradaInvalida, publicar
 
 LADO_MAX_TESELA_M = 256.0  # con float32 relativo al origen de la tesela (ADR 0004)
 ENTRADA = "tileset.json"
@@ -28,6 +28,9 @@ QUE_NO_DEMUESTRA = (
     "No reemplaza al archivo original.",
 )
 _ESQUEMA_ELEMENTOS = "jej.viewer-ifc-elements/1"
+# Gris (RGBA, en lineal) de las partes sin color legible: es presentación, no un dato del modelo
+GRIS_SIN_COLOR = (0.318547, 0.318547, 0.318547, 1.0)
+SIN_NOMBRE = "(sin nombre en el IFC)"
 
 
 def _codigo_por_clase(elemento) -> str | None:
@@ -40,22 +43,32 @@ def _codigo_por_clase(elemento) -> str | None:
 
 
 def _lineal_a_srgb(c: float) -> float:
-    """glTF espera el color base en lineal; el IFC lo declara en sRGB."""
+    """glTF espera el color base en lineal.
+
+    Leer el color del IFC como sRGB es una convención de visualización: el IFC no lo declara.
+    """
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 
 
-def _color(material) -> tuple[float, float, float, float]:
-    d = material.diffuse
+def _color(material) -> tuple[float, float, float, float] | None:
+    """RGBA del material, o None si el color falta o no es finito."""
+    try:
+        d = material.diffuse
+        rgb = (d.r(), d.g(), d.b())
+    except (AttributeError, RuntimeError, TypeError):
+        return None
+    if not all(math.isfinite(v) for v in rgb):
+        return None
     t = material.transparency
     alfa = 1.0 - t if isinstance(t, float) and math.isfinite(t) else 1.0
     return (
-        *(round(_lineal_a_srgb(v), 6) for v in (d.r(), d.g(), d.b())),
+        *(round(_lineal_a_srgb(v), 6) for v in rgb),
         round(min(max(alfa, 0.0), 1.0), 6),
     )
 
 
 def _triangular(ajustes, elemento):
-    """(vértices float64 en metros y coordenadas del modelo, {color: índices de vértice por cara})."""
+    """(vértices float64 en m del modelo, {color: índices de vértice por cara}, hay partes en gris)."""
     import ifcopenshell.geom
     import numpy as np
 
@@ -67,10 +80,13 @@ def _triangular(ajustes, elemento):
     materiales = [_color(m) for m in g.materials]
     ids = list(g.material_ids)
     grupos: dict[tuple, list] = {}
+    sin_color = False
     for cara, i in zip(caras, ids, strict=True):
-        color = materiales[i] if 0 <= i < len(materiales) else (0.318547, 0.318547, 0.318547, 1.0)
+        color = materiales[i] if 0 <= i < len(materiales) else None
+        if color is None:
+            color, sin_color = GRIS_SIN_COLOR, True
         grupos.setdefault(color, []).append(cara)
-    return vertices, {c: np.array(v) for c, v in grupos.items()}
+    return vertices, {c: np.array(v) for c, v in grupos.items()}, sin_color
 
 
 def _agrupar(elementos: list[dict]) -> list[list[dict]]:
@@ -179,7 +195,7 @@ def _glb(elementos: list[dict], origen) -> tuple[bytes, float]:
         "bufferViews": vistas,
         "buffers": [{"byteLength": len(binario)}],
     }
-    texto = json.dumps(documento, separators=(",", ":")).encode()
+    texto = json.dumps(documento, separators=(",", ":"), allow_nan=False).encode()
     texto += b" " * (-len(texto) % 4)
     binario.extend(b"\0" * (-len(binario) % 4))
     total = 12 + 8 + len(texto) + 8 + len(binario)
@@ -217,26 +233,53 @@ def _valor(v):
     return json.dumps(v, ensure_ascii=False, default=str)
 
 
+def _definiciones(elemento) -> list[tuple]:
+    """Conjuntos del elemento y de su tipo, como lista de (nombre, propiedades).
+
+    `get_psets` agrupa por nombre: los conjuntos sin nombre se mezclarían y perderían propiedades,
+    así que esos se leen uno por uno desde las relaciones.
+    """
+    import ifcopenshell.util.element as util
+
+    pares = [(n, p) for n, p in util.get_psets(elemento, verbose=True).items() if n]
+    tipo = util.get_type(elemento)
+    definiciones = list(getattr(tipo, "HasPropertySets", None) or []) if tipo != elemento else []
+    definiciones += [
+        r.RelatingPropertyDefinition
+        for r in getattr(elemento, "IsDefinedBy", None) or []
+        if r.is_a("IfcRelDefinesByProperties")
+    ]
+    if elemento.is_a("IfcTypeObject"):
+        definiciones = list(elemento.HasPropertySets or [])
+    for d in sorted(definiciones, key=lambda d: d.id()):
+        if not d.Name:
+            pares.append((None, util.get_property_definition(d, verbose=True) or {}))
+    return pares
+
+
 def _conjuntos(modelo, elemento) -> list[dict]:
     """Conjuntos de propiedades y cantidades; la unidad es la que declara el IFC, o null."""
-    import ifcopenshell.util.element
     import ifcopenshell.util.unit
 
     salida = []
-    for nombre, propiedades in sorted(
-        ifcopenshell.util.element.get_psets(elemento, verbose=True).items()
-    ):
+    for nombre, propiedades in sorted(_definiciones(elemento), key=lambda par: par[0] or ""):
         filas = []
-        for clave, dato in sorted(propiedades.items()):
-            if clave == "id" or not clave:
+        for clave, dato in sorted(propiedades.items(), key=lambda par: par[0] or ""):
+            if clave == "id":
                 continue
             unidad = None
             prop = modelo.by_id(dato["id"]) if dato.get("id") else None
             declarada = prop and ifcopenshell.util.unit.get_property_unit(prop, modelo)
             if declarada:
                 unidad = ifcopenshell.util.unit.get_unit_symbol(declarada) or None
-            filas.append({"nombre": clave, "valor": _valor(dato.get("value")), "unidad": unidad})
-        salida.append({"nombre": nombre or "Sin nombre", "propiedades": filas})
+            filas.append(
+                {
+                    "nombre": clave or SIN_NOMBRE,
+                    "valor": _valor(dato.get("value")),
+                    "unidad": unidad,
+                }
+            )
+        salida.append({"nombre": nombre or SIN_NOMBRE, "propiedades": filas})
     return salida
 
 
@@ -262,6 +305,11 @@ def _trae_crs(modelo) -> bool:
         except RuntimeError:  # la clase no existe en IFC2X3
             continue
     return False
+
+
+def _aviso_sin_color(publicados: list[dict]) -> list[str]:
+    n = sum(e["sin_color"] for e in publicados)
+    return [f"{n} elementos tienen partes sin color legible y se muestran en gris."] if n else []
 
 
 def _escribir(ruta: Path, contenido: bytes | dict) -> None:
@@ -330,9 +378,11 @@ def preparar(
             omitir(elemento, codigo)
             continue
         try:
-            vertices, grupos = _triangular(ajustes, elemento)
+            vertices, grupos, sin_color = _triangular(ajustes, elemento)
         except Exception:  # IfcOpenShell lanza tipos variados; se informa y se sigue
-            omitir(elemento, "GEOMETRIA_FALLIDA")
+            # ejes y anotaciones son líneas: que no den caras no es una falla de geometría
+            lineas = elemento.is_a("IfcGrid") or elemento.is_a("IfcAnnotation")
+            omitir(elemento, "SIN_TRIANGULOS" if lineas else "GEOMETRIA_FALLIDA")
             continue
         if not grupos or not np.isfinite(vertices).all():
             omitir(elemento, "SIN_TRIANGULOS" if not grupos else "GEOMETRIA_FALLIDA")
@@ -343,6 +393,7 @@ def preparar(
                 "elemento": elemento,
                 "vertices": vertices,
                 "grupos": grupos,
+                "sin_color": sin_color,
                 "min": vertices.min(axis=0),
                 "max": vertices.max(axis=0),
             }
@@ -473,9 +524,9 @@ def preparar(
                 "bloque_adim": elementos_por_bloque,
                 "distancia_max_al_origen_m": lejos,
             },
-            "que_no_demuestra": list(QUE_NO_DEMUESTRA),
+            "que_no_demuestra": [*QUE_NO_DEMUESTRA, *_aviso_sin_color(publicados)],
         }
         contratos.validar("viewer-package-1", manifiesto)
         _escribir(paquete / MANIFIESTO, manifiesto)
-        paquete.rename(destino)
+        publicar(paquete, destino)
     return manifiesto

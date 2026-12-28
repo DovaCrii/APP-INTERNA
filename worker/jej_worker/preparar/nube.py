@@ -13,16 +13,20 @@ del archivo solo se anota como presente o ausente.
 from __future__ import annotations
 
 import json
+import logging
 import math
 import shutil
 import struct
 import subprocess
 import tempfile
+import time
 from collections.abc import Callable
 from pathlib import Path
 
 from jej_kernel import contratos
 from jej_topo import cabecera
+
+log = logging.getLogger(__name__)
 
 PASO_M = 2.0**-17
 EXTENSION_MAX_M = 8192.0  # el convertidor usa max(paso, lado / 2^30): sobre esto cambia el paso
@@ -30,6 +34,8 @@ ERROR_MAX_MM = 0.01
 ARCHIVOS_POTREE = ("metadata.json", "hierarchy.bin", "octree.bin")
 MANIFIESTO = "paquete.json"
 CLASES_RUIDO = (7, 18)  # ruido bajo y ruido alto (tabla de clases de la especificación LAS)
+ESPERAS_PUBLICAR_S = (0.2, 0.4, 0.8, 1.6)  # 5 intentos en total
+WINERROR_TRANSITORIO = (5, 32)  # acceso denegado y archivo en uso
 PUNTOS_POR_BLOQUE = 1_000_000  # solo acota la memoria; no afecta el resultado
 QUE_NO_DEMUESTRA = (
     "No demuestra exactitud absoluta del levantamiento ni georreferencia.",
@@ -43,6 +49,27 @@ class EntradaInvalida(ValueError):
 
 class ErrorConversion(RuntimeError):
     """El resultado del convertidor no coincide con el origen: no se publica nada."""
+
+
+def publicar(paquete: Path, destino: Path) -> None:
+    """Renombra la carpeta terminada a su destino; reintenta si Windows la tiene tomada un momento.
+
+    Solo renombra: nunca copia ni borra, así el destino queda completo o no existe.
+    """
+    for intento, espera in enumerate((*ESPERAS_PUBLICAR_S, None), start=1):
+        if destino.exists():
+            raise EntradaInvalida(f"el destino ya existe: {destino}")
+        try:
+            paquete.rename(destino)
+            return
+        except PermissionError as e:
+            codigo = getattr(e, "winerror", None)
+            if codigo not in WINERROR_TRANSITORIO or espera is None:
+                raise
+            log.warning(
+                "reintento de publicación %d (winerror %s), espera %.1f s", intento, codigo, espera
+            )
+            time.sleep(espera)
 
 
 Convertir = Callable[[Path, Path, list[str]], None]
@@ -412,5 +439,5 @@ def preparar(
         (paquete / MANIFIESTO).write_text(
             json.dumps(manifiesto, ensure_ascii=False, indent=2), encoding="utf-8"
         )
-        paquete.rename(destino)
+        publicar(paquete, destino)
     return manifiesto

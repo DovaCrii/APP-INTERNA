@@ -319,3 +319,76 @@ def test_sin_unidad_de_longitud_se_rechaza(tmp_path):
     m.columna()
     with pytest.raises(nube.EntradaInvalida, match="unidad"):
         _preparar(tmp_path, m)
+
+
+class _Color:
+    def __init__(self, *rgb):
+        self.r, self.g, self.b = (lambda v=v: v for v in rgb)
+
+
+class _Material:
+    def __init__(self, diffuse):
+        self.diffuse, self.transparency = diffuse, float("nan")
+
+
+@pytest.mark.parametrize("difuso", [None, _Color(float("nan"), 0.5, 0.5)])
+def test_color_ausente_o_no_finito_es_ilegible(difuso):
+    assert ifc._color(_Material(difuso)) is None
+
+
+def test_material_sin_color_se_muestra_gris_y_se_avisa(tmp_path, monkeypatch):
+    monkeypatch.setattr(ifc, "_color", lambda material: None)
+    m = Modelo()
+    m.columna()
+    m.columna((5, 0, 0))
+    r = _preparar(tmp_path, m)
+    assert r["ifc"]["omitidos"] == []
+    assert r["que_no_demuestra"][-1] == (
+        "2 elementos tienen partes sin color legible y se muestran en gris."
+    )
+    for _, _, _, material in _primitivas(tmp_path, r):
+        assert material["pbrMetallicRoughness"]["baseColorFactor"] == list(ifc.GRIS_SIN_COLOR)
+
+
+def test_grilla_sin_caras_se_informa_como_sin_triangulos(tmp_path):
+    m = Modelo()
+    m.columna()
+
+    def linea(a, b):
+        return m.e("IfcPolyline", Points=[m.punto(a), m.punto(b)])
+
+    u = m.e("IfcGridAxis", AxisTag="A", AxisCurve=linea((0, 0), (10, 0)), SameSense=True)
+    v = m.e("IfcGridAxis", AxisTag="1", AxisCurve=linea((0, 0), (0, 10)), SameSense=True)
+    curvas = m.e("IfcGeometricCurveSet", Elements=[u.AxisCurve, v.AxisCurve])
+    rejilla = m.producto("IfcGrid", (0, 0, 0), [curvas], tipo="GeometricCurveSet")
+    rejilla.UAxes, rejilla.VAxes = [u], [v]
+    r = _preparar(tmp_path, m)
+    assert [(o["global_id"], o["codigo"]) for o in r["ifc"]["omitidos"]] == [
+        (rejilla.GlobalId, "SIN_TRIANGULOS")
+    ]
+
+
+def test_conjuntos_sin_nombre_no_se_mezclan(tmp_path):
+    m = Modelo()
+    col = m.columna()
+    for nombre, propiedad in (("Pset_FIXTURE", "A"), (None, "B"), (None, "B")):
+        valor = m.e("IfcLabel", wrappedValue=f"{nombre}-{propiedad}")
+        conjunto = m.e(
+            "IfcPropertySet",
+            GlobalId=ifcopenshell.guid.new(),
+            Name=nombre,
+            HasProperties=[m.e("IfcPropertySingleValue", Name=propiedad, NominalValue=valor)],
+        )
+        m.e(
+            "IfcRelDefinesByProperties",
+            GlobalId=ifcopenshell.guid.new(),
+            RelatedObjects=[col],
+            RelatingPropertyDefinition=conjunto,
+        )
+    _preparar(tmp_path, m)
+    conjuntos = _json(tmp_path, "propiedades/0.json")["elementos"][0]["conjuntos"]
+    assert [(c["nombre"], [p["nombre"] for p in c["propiedades"]]) for c in conjuntos] == [
+        ("(sin nombre en el IFC)", ["B"]),
+        ("(sin nombre en el IFC)", ["B"]),
+        ("Pset_FIXTURE", ["A"]),
+    ]
