@@ -38,11 +38,23 @@ Lectura del E57 con pye57 (400 000 puntos válidos): 0,1 a 0,2 s, 77 MB.
 | Error float32 por nodo, hasta 256 m por eje | 0,0065 mm | 0,0054 mm o menos |
 | Error float32, nodos mayores (raíz de 400 m) | 0,013 mm | 0,013 mm |
 
-**PotreeConverter 2.1.5 trunca en vez de redondear.** Con 0,001 m no se cumple «punto conocido ≤ 0,01 mm». Ver la decisión P1 del ADR 0048.
+**PotreeConverter 2.1.5 trunca en vez de redondear.** Con 0,001 m no se cumple «punto conocido ≤ 0,01 mm». Decisión P1 (ADR 0048): paso fijo de 2^-17 m, extensión máxima 8 192 m por lado, y criterios separados de guardado y de dibujo (≤ 0,01 mm cada uno).
 
 Con 2^-17, `igual_a_la_fuente_al_milimetro` sale falso en el E57 porque su fuente no está en milímetros: el redondeo a milímetro para emparejar no calza. La comparación válida ahí es la de conjunto contra el LAZ.
 
 Controles de la comparación: quitar un punto y correr el origen 2 mm se detectan.
+
+## Casos C2: desplazamiento no entero y extensión máxima (`casos.py`)
+
+Flujo: LAZ original (su paso y desplazamiento) → grilla 2^-17 m con desplazamiento entero → convertidor → enteros originales recuperados al redondear. 200 000 puntos por caso.
+
+| Caso | `metadata.scale` | Enteros X, Y, Z originales |
+|---|---|---|
+| Desplazamiento -500 000,37 / -6 300 000,37 / -100,37, paso 0,0001 m | 2^-17 en los tres ejes | todos iguales |
+| Extensión 8 191 m, paso 0,001 m | 2^-17 en los tres ejes | todos iguales |
+| Extensión 8 193 m, paso 0,001 m | **X = 7,630325853824615e-06** (no es 2^-17) | todos iguales en esta muestra |
+
+A 8 193 m el control que detecta el problema es `metadata.scale`, no la comparación de enteros: con un paso apenas mayor el truncamiento aún no alcanza a medio paso original. Por eso T3 debe rechazar antes de convertir y exigir el paso exacto después.
 
 ## Peso
 

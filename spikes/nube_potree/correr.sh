@@ -25,3 +25,9 @@ echo "== todos los atributos y BROTLI (2M)"
 python -I medir.py "$CONVERTIDOR" files/nube_2000000.laz -o files/potree/todos
 python -I medir.py "$CONVERTIDOR" files/nube_2000000.laz -o files/potree/brotli --encoding BROTLI --attributes rgb intensity
 du -b files/potree/todos/octree.bin files/potree/brotli/octree.bin
+echo "== casos C2: desfasado y extensión máxima"
+geo casos.py crear files/casos
+for caso in desfasado ext8191 ext8193; do
+  "$CONVERTIDOR" "files/casos/$caso.laz" -o "files/potree/$caso" --attributes intensity >/dev/null
+  geo casos.py verificar "files/potree/$caso" "files/casos/$caso.npz"
+done

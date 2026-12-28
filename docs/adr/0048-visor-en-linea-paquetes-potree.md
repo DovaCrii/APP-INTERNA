@@ -14,15 +14,34 @@ El primer hito pide que usuarios internos abran en línea nubes LAS, LAZ y E57 y
 3. **Conversión en un PC de la oficina** (D2), con PotreeConverter 2.1.5. La publicación es un comando, todo o nada.
 4. **Entrega por rangos.** El cliente exige HTTP 206 en `octree.bin`; un 200 es error. El lector de la biblioteca solo mira `res.ok`.
 5. **E57** se lee escaneo por escaneo con pye57, aplicando la pose de cada uno, y se excluyen los puntos inválidos. Coordenadas esféricas: se rechazan.
-6. **Resolución de guardado** obligatoria, con fuente o FIXTURE, sin valor por defecto. Ver la decisión pendiente P1.
+6. **Paso de guardado fijo en el hito 1: 2^-17 m** (7,62939453125e-06). Es un parámetro del formato, no un valor de ingeniería. Ver «Guardado de la nube».
 7. **Alcance** (D5): solo usuarios internos. Cada petición de datos revisa sesión, membresía y rol.
-8. **Coordenadas:** unidad del paquete en metros, un origen float64 por paquete, restas por nodo en float64 antes de float32. Georreferencia `PENDIENTE_DECLARAR`. `geo-core` y `reglas.py` no cambian.
+8. **Coordenadas:** unidad del paquete en metros, un origen por paquete en metros enteros, restas por nodo en float64 antes de float32. El paquete no lleva estado de georreferencia: es inmutable y el estado lo entrega el servidor. `geo-core` y `reglas.py` no cambian.
 
-## Decisión pendiente (la toma quien planifica, antes de T3)
-**P1. PotreeConverter 2.1.5 trunca las coordenadas en vez de redondearlas** (medido en el spike `spikes/nube_potree`). Con resolución 0,001 m, las coordenadas quedan hasta un paso (1 mm) más abajo y el criterio «punto conocido ≤ 0,01 mm» no se cumple. Opciones medidas o a la vista:
-- A. Escribir el LAZ intermedio con paso binario de 2^-17 m (7,6 µm): conjunto idéntico al del LAZ intermedio, punto conocido a 0,0022 mm, mismos bytes por punto en Potree; alcance máximo teórico ±16 km por eje desde el desplazamiento (int32). El paso del original se recupera al redondear.
-- B. Mantener el paso del original y declarar el sesgo de hasta un paso por eje; hay que cambiar el criterio de aceptación.
-- C. Parchar y compilar el convertidor: nueva cadena de compilación que mantener.
+## Guardado de la nube (decisión P1, 2026-12-28: opción A)
+PotreeConverter 2.1.5 trunca las coordenadas en vez de redondearlas. Con 0,001 m quedaban hasta 1 mm más abajo (medido en `spikes/nube_potree`). Con una potencia de dos y un desplazamiento en la misma grilla la aritmética es exacta.
+
+1. Antes de convertir se redondea al más cercano a la grilla de 2^-17 m, con desplazamiento entero.
+2. **Extensión máxima: 8.192 m por lado.** El convertidor usa `max(paso, lado / 2^30)`: por encima agranda el paso y vuelve el truncamiento. La nube que lo exceda se rechaza mostrando su extensión. Nunca se cambia el paso ni se borran puntos automáticamente.
+3. Se rechaza un paso original de 2^-17 m o menor.
+4. Después de convertir, los tres valores de `metadata.scale` deben ser exactamente 2^-17.
+5. LAZ y octree se comparan con conteo y suma de huellas por punto, sin cargar la nube completa en memoria.
+6. El paquete de una nube tiene exactamente `metadata.json`, `hierarchy.bin` y `octree.bin`; no incluye `log.txt`.
+7. El manifiesto declara `paso_guardado_m`, el paso y desplazamiento originales (`null` en E57) y el error de guardado **medido**. En LAS y LAZ los enteros originales se recuperan al redondear.
+
+**Criterios de precisión, separados:** guardado ≤ 0,01 mm y dibujo ≤ 0,01 mm (float32 en nodos de hasta 256 m por eje, como el ADR 0004). En nodos mayores el dibujo solo se informa. Peor caso sumado estimado: 0,0132 mm.
+
+Descartadas: B (mantener el paso original, sesgo de hasta 1 mm por eje) y C (parchar y compilar el convertidor).
+
+## Teselas IFC
+- **Formato:** 3D Tiles 1.1 con GLB (`3DTILES_1_1_GLB`), entrada `tileset.json`, un nivel y `refine: ADD`. Se prohíben `region`, coordenadas geocéntricas, tilesets anidados y direcciones externas.
+- **Coordenadas:** GLB Y-up en **metros**, con el origen de cada tesela en float64 dentro de `transform`. El GLB del modelo de línea sigue en **milímetros** (ADR 0004): son productos distintos y no se intercambian.
+- **Agrupación:** hasta 256 m por eje. Un elemento no se divide; si mide más, va en su propia tesela y se informa `ifc.distancia_max_al_origen_m`.
+- **Selección:** `_FEATURE_ID_0` por vértice (número del elemento en FLOAT, exacto hasta 16.777.216).
+- **Apariencia:** color del IFC, sin texturas, Draco, meshopt ni KTX2 en esta versión.
+- **Tablas** (contrato `viewer-ifc-elements-1`): `elementos.json` (número, GlobalId, clase, nombre) y `propiedades/<bloque>.json`, descargado al elegir.
+- **Omitidos:** `GEOMETRIA_FALLIDA`, `SIN_TRIANGULOS`, `HUECO` o `ESPACIO`, con detalle opcional.
+- **Pendiente para T4:** tolerancia de triangulación de curvas; requiere valor con fuente o decisión del usuario.
 
 ## Consecuencias
 - Un formato y un contrato nuevos; 3 archivos por nube.
