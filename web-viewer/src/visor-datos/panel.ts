@@ -143,11 +143,11 @@ export function toleranciaMm(m: Manifiesto): number | null {
 }
 
 /** Devuelve la función que anota el último punto elegido. */
-export function pintarInformacion(sec: HTMLElement, m: Manifiesto): (punto: string) => void {
+export function pintarInformacion(sec: HTMLElement, m: Manifiesto, version?: string): (punto: string) => void {
   const punto = el("span", {}, "sin dato");
   const marco = tablaClaveValor([["Georreferencia", "pendiente de declarar"], ["Marco", "sin dato"], ["EPSG", "sin dato"], ["Datum vertical", "sin dato"], ["Unidad", "m"]], {}, true);
   const ultimo = el("p", {}, "Último punto elegido (m locales): ", punto);
-  const filas: Array<[string, string]> = [["Original", m.origen.nombre], ["SHA-256", m.origen.sha256]];
+  const filas: Array<[string, string]> = [["Versión", version ?? "sin dato"], ["Original", m.origen.nombre], ["SHA-256", m.origen.sha256]];
   const extra: Node[] = [];
   if (m.nube) {
     filas.push(["Puntos", formatoEsCL(m.nube.puntos_publicados_adim, 0)], ["Precisión", PRECISION_NUBE(m)]);
@@ -180,7 +180,8 @@ export function pintarInformacion(sec: HTMLElement, m: Manifiesto): (punto: stri
 }
 
 export function crearElementos(sec: HTMLElement, elementos: Elementos, elegir: (numero: number) => void, enfocar: () => void) {
-  const campo = el("input", { type: "search", "aria-label": "Buscar elemento", placeholder: "Nombre, clase o GlobalId" });
+  const campo = el("input", { type: "search", id: "buscar-elemento", placeholder: "Nombre, clase o GlobalId" });
+  const rotuloCampo = el("label", { for: "buscar-elemento", class: "rotulo-campo" }, "Buscar elemento");
   const resultados = el("ul", { class: "resultados", "aria-label": "Resultados" });
   const cuenta = el("p", { role: "status", class: "oculto" });
   const ficha = el("div", {}, el("p", {}, "Elija un elemento en la escena o búsquelo."));
@@ -193,7 +194,7 @@ export function crearElementos(sec: HTMLElement, elementos: Elementos, elegir: (
   campo.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter") resultados.querySelector("button")?.click();
   });
-  reemplazar(sec, campo, cuenta, resultados, ficha);
+  reemplazar(sec, rotuloCampo, campo, cuenta, resultados, ficha);
   let turno = 0;
   const mostrar = async (numero: number | null): Promise<void> => {
     const t = ++turno;

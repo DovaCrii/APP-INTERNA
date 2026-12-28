@@ -13,6 +13,8 @@ export interface Toque {
 export interface Modelo {
   alCambiar: () => void;
   readonly cargando: boolean;
+  /** Ya hay algo dibujado, aunque falte detalle. */
+  readonly hayDatos: boolean;
   actualizar(): void;
   cortar(planos: THREE.Plane[]): void;
   elegir(rayo: THREE.Ray, radioMm: (distancia: number) => number): Toque | null;

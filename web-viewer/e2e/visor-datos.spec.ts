@@ -448,3 +448,65 @@ for (const [ancho, alto] of [[1280, 800], [360, 720], [640, 400]] as const) {
     }
   });
 }
+
+test("C2: con un nodo retenido la nube se ve, se navega y al cortarse la conexión sigue visible", async ({ page }) => {
+  let pedidos = 0;
+  let cortar!: () => void;
+  const corte = new Promise<void>((ok) => (cortar = ok));
+  await abrir(page, "NUBE", {
+    responder: async (r, route) => {
+      if (r !== "octree.bin" || ++pedidos === 1) return false;
+      await corte;
+      await route.fulfill({ status: 500, body: "x" });
+      return true;
+    },
+  });
+  await expect(page.locator(".detalle")).toHaveText("Cargando detalle…");
+  await expect(page.locator("#estado")).toBeHidden();
+  const camara = () => page.evaluate(() => (window as any).__visorDatos.nav.pos.toArray() as number[]);
+  const antes = await camara();
+  await page.locator("#lienzo").focus();
+  await page.keyboard.press("ArrowLeft");
+  expect(await camara()).not.toEqual(antes);
+  cortar();
+  await expect(page.getByRole("alert")).toContainText("Se perdió la conexión.");
+  await expect(page.locator("#lienzo")).toBeVisible();
+  await expect(page.locator(".detalle")).toHaveText("");
+});
+
+test("C2: antes del primer nodo solo se lee «Abriendo»", async ({ page }) => {
+  await abrir(page, "NUBE", { responder: async (r) => (r === "octree.bin" && (await new Promise(() => {})), false) });
+  await expect(page.locator("#estado")).toContainText("Abriendo");
+  await expect(page.locator(".detalle")).toHaveText("");
+});
+
+test("C3: el título es el mismo antes y después de cargar y no dice «Visor J.E.J.»", async ({ page }) => {
+  await abrir(page, "NUBE");
+  await listo(page);
+  await expect(page).toHaveTitle(/· Levantamiento Digital$/);
+  expect(await page.content()).not.toContain("Visor J.E.J.");
+  await page.getByRole("tab", { name: "Información" }).click();
+  await expect(page.locator("#secciones")).toContainText("Versión");
+});
+
+test("C5: campo y resultados del buscador comparten borde izquierdo", async ({ page }) => {
+  await abrir(page, "IFC");
+  await listo(page);
+  const campo = page.getByRole("searchbox", { name: "Buscar elemento" });
+  await campo.fill("C-01");
+  const izquierda = async (l: ReturnType<typeof page.locator>) => Math.round((await l.boundingBox())!.x);
+  expect(await izquierda(page.locator(".resultados button").first())).toBe(await izquierda(campo));
+  await expect(page.locator("label[for=buscar-elemento]")).toBeVisible();
+});
+
+for (const [ancho, alto, filas] of [[360, 720, 3], [640, 400, 2]] as const) {
+  test(`C5: «Vistas» a ${ancho} px`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await abrir(page, "NUBE");
+    await listo(page);
+    await page.getByRole("button", { name: "Vistas", exact: true }).click();
+    const cajas = await page.locator("#vistas button").evaluateAll((b) => b.map((x) => x.getBoundingClientRect()).map((r) => [Math.round(r.x), Math.round(r.y)]));
+    expect(new Set(cajas.map((c) => c[1])).size).toBeLessThanOrEqual(filas);
+    if (ancho === 360) expect(new Set(cajas.map((c) => c[0])).size).toBe(2);
+  });
+}

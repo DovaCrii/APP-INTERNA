@@ -119,6 +119,10 @@ export class Nube implements Modelo {
     return !this.tiles.root || s.downloading + s.parsing + s.queued > 0;
   }
 
+  get hayDatos(): boolean {
+    return this.puntosCargados > 0;
+  }
+
   private nodos(): THREE.Points[] {
     const r: THREE.Points[] = [];
     this.tiles.group.traverseVisible((o) => o instanceof THREE.Points && r.push(o));

@@ -64,6 +64,10 @@ export class Ifc implements Modelo {
     return !this.tiles.root || s.downloading + s.parsing + s.queued > 0;
   }
 
+  get hayDatos(): boolean {
+    return this.mallas().length > 0;
+  }
+
   private mallas(): THREE.Mesh[] {
     const r: THREE.Mesh[] = [];
     this.tiles.group.traverseVisible((o) => o instanceof THREE.Mesh && !o.userData.resalte && r.push(o));

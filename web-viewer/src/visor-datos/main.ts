@@ -100,7 +100,7 @@ async function iniciar(): Promise<void> {
   }
   fuente.declarar(m.archivos);
   const nombre = datos.nombre ?? m.origen.nombre;
-  document.title = `${nombre} · Visor J.E.J.`;
+  document.title = `${nombre} · Levantamiento Digital`;
   porId("nombre").textContent = nombre;
   porId("tipo").textContent = `${m.tipo === "NUBE" ? "Nube" : "Modelo"} ${m.origen.formato}`;
   porId("fixture").hidden = !m.es_fixture;
@@ -189,7 +189,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
       marcarCorte();
     },
 );
-  const ultimoPunto = pintarInformacion(panel.secciones[3], m);
+  const ultimoPunto = pintarInformacion(panel.secciones[3], m, datos.version);
 
   const marco = porId("coordenadas");
   const elegirEn = (x: number, y: number) => {
@@ -321,11 +321,12 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   esc.alRedimensionar = () => (sigueIgual() ? vista.encuadrar(auto!.caja) : nav.aplicar());
   mod.alCambiar = () => {
     const cargando = mod.cargando;
-    if (!cargando && !fallo) {
+    // con algo ya dibujado se puede navegar; «Cargando detalle…» aparece solo desde ahí
+    if ((mod.hayDatos || !cargando) && !fallo) {
       estados.ocultar();
       visible = true;
     }
-    detalle.textContent = cargando && !fallo ? "Cargando detalle…" : "";
+    detalle.textContent = cargando && visible && !fallo ? "Cargando detalle…" : "";
     raiz.dataset.cargando = String(cargando);
     if (!cargando) pintarMedir();
   };
