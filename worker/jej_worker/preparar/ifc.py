@@ -234,27 +234,39 @@ def _valor(v):
 
 
 def _definiciones(elemento) -> list[tuple]:
-    """Conjuntos del elemento y de su tipo, como lista de (nombre, propiedades).
+    """Conjuntos del tipo y del elemento como (nombre, propiedades), ordenados por nombre e id().
 
-    `get_psets` agrupa por nombre: los conjuntos sin nombre se mezclarían y perderían propiedades,
-    así que esos se leen uno por uno desde las relaciones.
+    Se leen desde las relaciones: `get_psets` agrupa por nombre y pierde propiedades cuando hay dos
+    conjuntos con el mismo nombre en un nivel. Uno del tipo y uno del elemento con igual nombre se
+    unen propiedad a propiedad y gana el elemento; en cualquier otro caso quedan separados.
     """
     import ifcopenshell.util.element as util
 
-    pares = [(n, p) for n, p in util.get_psets(elemento, verbose=True).items() if n]
     tipo = util.get_type(elemento)
-    definiciones = list(getattr(tipo, "HasPropertySets", None) or []) if tipo != elemento else []
-    definiciones += [
+    del_tipo = list(getattr(tipo, "HasPropertySets", None) or []) if tipo != elemento else []
+    del_elemento = [
         r.RelatingPropertyDefinition
         for r in getattr(elemento, "IsDefinedBy", None) or []
         if r.is_a("IfcRelDefinesByProperties")
     ]
-    if elemento.is_a("IfcTypeObject"):
-        definiciones = list(elemento.HasPropertySets or [])
-    for d in sorted(definiciones, key=lambda d: d.id()):
-        if not d.Name:
-            pares.append((None, util.get_property_definition(d, verbose=True) or {}))
-    return pares
+    nombres: dict[str, tuple[list, list]] = {}
+    sueltos = []
+    for nivel, definiciones in enumerate((del_tipo, del_elemento)):
+        for d in {d.id(): d for d in definiciones}.values():
+            if d.Name:
+                nombres.setdefault(d.Name, ([], []))[nivel].append(d)
+            else:
+                sueltos.append(("", d.id(), None, util.get_property_definition(d, verbose=True)))
+
+    def leer(d) -> dict:
+        return util.get_property_definition(d, verbose=True) or {}
+
+    for nombre, (t, o) in nombres.items():
+        if len(t) == 1 and len(o) == 1:
+            sueltos.append((nombre, o[0].id(), nombre, {**leer(t[0]), **leer(o[0])}))
+        else:
+            sueltos.extend((nombre, d.id(), nombre, leer(d)) for d in (*t, *o))
+    return [(nombre, p or {}) for _, _, nombre, p in sorted(sueltos, key=lambda x: x[:2])]
 
 
 def _conjuntos(modelo, elemento) -> list[dict]:
@@ -262,7 +274,7 @@ def _conjuntos(modelo, elemento) -> list[dict]:
     import ifcopenshell.util.unit
 
     salida = []
-    for nombre, propiedades in sorted(_definiciones(elemento), key=lambda par: par[0] or ""):
+    for nombre, propiedades in _definiciones(elemento):
         filas = []
         for clave, dato in sorted(propiedades.items(), key=lambda par: par[0] or ""):
             if clave == "id":
@@ -358,6 +370,8 @@ def preparar(
 
     ajustes = ifcopenshell.geom.settings()
     ajustes.set("use-world-coords", True)
+    # sin colores inventados por clase: lo que no trae estilo sale gris y se avisa
+    ajustes.set("apply-default-materials", False)
     ajustes.set("mesher-linear-deflection", tolerancia_lineal_m)
     ajustes.set("mesher-angular-deflection", tolerancia_angular_rad)
 

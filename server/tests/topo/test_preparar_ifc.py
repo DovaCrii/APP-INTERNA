@@ -392,3 +392,144 @@ def test_conjuntos_sin_nombre_no_se_mezclan(tmp_path):
         ("(sin nombre en el IFC)", ["B"]),
         ("Pset_FIXTURE", ["A"]),
     ]
+
+
+def _sin_estilo_y_con_estilo(tmp_path):
+    m = Modelo()
+    sin = [
+        m.producto(c, (5 * i, 0, 0), [m.cilindro(1.0, 1.0)])
+        for i, c in enumerate(("IfcColumn", "IfcWall", "IfcBeam"))
+    ]
+    estilo = m.cilindro(1.0, 1.0, color=(1.0, 0.5, 0.0, 0.0))
+    con = m.producto("IfcColumn", (20, 0, 0), [estilo])
+    r = _preparar(tmp_path, m)
+    numeros = {e["global_id"]: e["numero"] for e in _json(tmp_path, "elementos.json")["elementos"]}
+    colores = {
+        float(n): tuple(material["pbrMetallicRoughness"]["baseColorFactor"])
+        for ids, _, _, material in _primitivas(tmp_path, r)
+        for n in ids
+    }
+    return r, [colores[numeros[e.GlobalId]] for e in sin], colores[numeros[con.GlobalId]]
+
+
+def test_sin_estilo_sale_gris_y_se_avisa(tmp_path):
+    r, sin, con = _sin_estilo_y_con_estilo(tmp_path)
+    assert sin == [pytest.approx(ifc.GRIS_SIN_COLOR)] * 3
+    assert con == pytest.approx((1.0, 0.214041, 0.0, 1.0), abs=1e-5)
+    assert r["que_no_demuestra"][-1] == (
+        "3 elementos tienen partes sin color legible y se muestran en gris."
+    )
+
+
+def test_control_con_materiales_por_defecto_no_hay_gris(tmp_path, monkeypatch):
+    import ifcopenshell.geom
+
+    clase = type(ifcopenshell.geom.settings())
+    original = clase.set
+
+    def activada(self, nombre, valor):
+        original(self, nombre, True if nombre == "apply-default-materials" else valor)
+
+    monkeypatch.setattr(clase, "set", activada)
+    r, sin, _ = _sin_estilo_y_con_estilo(tmp_path)
+    assert all(c != pytest.approx(ifc.GRIS_SIN_COLOR) for c in sin)
+    assert r["que_no_demuestra"] == list(ifc.QUE_NO_DEMUESTRA)
+
+
+def _conjunto(m, objetos, nombre, **valores):
+    propiedades = [
+        m.e("IfcPropertySingleValue", Name=k, NominalValue=m.e("IfcLabel", wrappedValue=v))
+        for k, v in valores.items()
+    ]
+    conjunto = m.e(
+        "IfcPropertySet",
+        GlobalId=ifcopenshell.guid.new(),
+        Name=nombre,
+        HasProperties=propiedades,
+    )
+    if objetos:
+        m.e(
+            "IfcRelDefinesByProperties",
+            GlobalId=ifcopenshell.guid.new(),
+            RelatedObjects=objetos,
+            RelatingPropertyDefinition=conjunto,
+        )
+    return conjunto
+
+
+def _tipar(m, elemento, *conjuntos):
+    tipo = m.e(
+        "IfcColumnType",
+        GlobalId=ifcopenshell.guid.new(),
+        PredefinedType="COLUMN",
+        HasPropertySets=list(conjuntos),
+    )
+    m.e(
+        "IfcRelDefinesByType",
+        GlobalId=ifcopenshell.guid.new(),
+        RelatedObjects=[elemento],
+        RelatingType=tipo,
+    )
+
+
+def _valores(elemento):
+    return [
+        (nombre, {k: d["value"] for k, d in props.items() if k != "id"})
+        for nombre, props in ifc._definiciones(elemento)
+    ]
+
+
+def test_dos_conjuntos_de_igual_nombre_en_el_mismo_nivel_aparecen_ambos():
+    m = Modelo()
+    col = m.columna()
+    _conjunto(m, [col], "Pset_FIXTURE", A="1")
+    _conjunto(m, [col], "Pset_FIXTURE", A="2")
+    assert _valores(col) == [("Pset_FIXTURE", {"A": "1"}), ("Pset_FIXTURE", {"A": "2"})]
+
+
+def test_tipo_y_elemento_de_igual_nombre_se_unen_y_gana_el_elemento():
+    m = Modelo()
+    col = m.columna()
+    _tipar(m, col, _conjunto(m, [], "Pset_FIXTURE", A="tipo", SoloTipo="t"))
+    _conjunto(m, [col], "Pset_FIXTURE", A="elemento")
+    assert _valores(col) == [("Pset_FIXTURE", {"A": "elemento", "SoloTipo": "t"})]
+
+
+def test_repetido_en_un_nivel_deja_todos_separados():
+    m = Modelo()
+    col = m.columna()
+    _tipar(m, col, _conjunto(m, [], "Pset_FIXTURE", A="tipo"))
+    _conjunto(m, [col], "Pset_FIXTURE", A="e1")
+    _conjunto(m, [col], "Pset_FIXTURE", A="e2")
+    assert sorted(p["A"] for _, p in _valores(col)) == ["e1", "e2", "tipo"]
+
+
+def test_sin_nombres_repetidos_es_identico_a_get_psets():
+    import ifcopenshell.util.element
+
+    m = Modelo()
+    col = m.columna()
+    _tipar(
+        m,
+        col,
+        _conjunto(m, [], "Pset_Comun", A="tipo", B="tipo"),
+        _conjunto(m, [], "Pset_Tipo", C="c"),
+    )
+    _conjunto(m, [col], "Pset_Comun", A="elemento")
+    _conjunto(m, [col], "Pset_Elemento", D="d")
+    cantidad = m.e("IfcQuantityLength", Name="Largo", LengthValue=2.0)
+    qto = m.e(
+        "IfcElementQuantity",
+        GlobalId=ifcopenshell.guid.new(),
+        Name="Qto_FIXTURE",
+        Quantities=[cantidad],
+    )
+    m.e(
+        "IfcRelDefinesByProperties",
+        GlobalId=ifcopenshell.guid.new(),
+        RelatedObjects=[col],
+        RelatingPropertyDefinition=qto,
+    )
+    propios = ifc._definiciones(col)
+    assert len(propios) == 4
+    assert dict(propios) == ifcopenshell.util.element.get_psets(col, verbose=True)
