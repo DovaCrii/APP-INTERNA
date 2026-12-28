@@ -146,6 +146,7 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 | Certezas del levantamiento | Título (oculto a la vista) del cajetín | Resumen de certezas |
 | Etapa | Columna del resumen: paso del flujo del levantamiento | Fase |
 | Siguiente paso | Columna del resumen: enlace a la sección que corresponde | Acción sugerida |
+| Si la tabla no cabe, deslícela hacia el lado. | Aviso sobre las tablas de Topografía en pantallas angostas | Haga scroll |
 | Subida | Etapa: registro del archivo | Carga del archivo |
 | Cabecera leída | Etapa: indica si hay cabecera registrada; su contenido no se muestra antes de declarar | Cabecera detectada |
 | Subido por | Persona que registró el levantamiento | Cargado por |

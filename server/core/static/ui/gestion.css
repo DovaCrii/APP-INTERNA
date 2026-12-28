@@ -1089,6 +1089,7 @@ th .mono {
   outline-offset: -2px;
 }
 .aviso-tabla {
+  display: none;
   font-size: var(--fs-12);
   color: var(--text-muted);
 }
@@ -1984,6 +1985,9 @@ tbody tr.sel > .col-id {
   }
   .col-nombre {
     overflow-wrap: anywhere;
+  }
+  .aviso-tabla {
+    display: block;
   }
 }
 @media (min-width: 40.01rem) and (max-width: 59.99rem) {

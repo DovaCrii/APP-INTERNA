@@ -270,3 +270,17 @@ test("el destino sin puntos muestra el estado vacío y no hay solicitudes a domi
   await entrar(page, `${ORIGEN}?pestana=resumen`);
   expect(externas).toEqual([]);
 });
+
+// --- E41c C2 (V-04): hasta 40rem cada tabla de Topografía avisa que se desplaza; en pantallas mayores no --------
+const AVISO_TABLA = "Si la tabla no cabe, deslícela hacia el lado.";
+
+for (const pestana of PESTANAS) {
+  test(`E41c C2 ${pestana}: el aviso de la tabla se ve a 360 y no a 768`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await entrar(page, `${ORIGEN}?pestana=${pestana}`);
+    await expect(page.getByText(AVISO_TABLA)).toHaveCount(await page.locator(".tabla-region").count());
+    await expect(page.getByText(AVISO_TABLA).first()).toBeVisible();
+    await page.setViewportSize({ width: 768, height: 900 });
+    await expect(page.getByText(AVISO_TABLA).first()).toBeHidden();
+  });
+}

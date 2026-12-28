@@ -17,6 +17,7 @@
   {% if not der.filas %}
     {% include "core/_vacio.html" with titulo="Sin derivados" motivo="Ningún derivado coincide con este estado." %}
   {% else %}
+  <p class="aviso-tabla">Si la tabla no cabe, deslícela hacia el lado.</p>
   <div class="tabla-region" role="region" tabindex="0" aria-label="Tabla de derivados">
     <table>
       <caption class="solo-lectores">Derivados del levantamiento</caption>
