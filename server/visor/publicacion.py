@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import shutil
+import stat
 import uuid
 from pathlib import Path
 
@@ -26,6 +27,7 @@ from visor.servicios import ErrorVisor, exigir_publicador
 #: Nombre reservado del manifiesto: no se lista en `archivos`.
 MANIFIESTO = "paquete.json"
 _BLOQUE = 1024 * 1024
+SIN_ACCESO = "No se pudo acceder a la carpeta de paquetes. No se marcó nada."
 
 
 def raiz() -> Path:
@@ -278,21 +280,47 @@ def retirar(archivo: ArchivoVisor, version: int, usuario, motivo: str) -> Paquet
     return paquete
 
 
-def problemas_de(paquete: PaqueteVisor) -> list[str]:
-    carpeta = carpeta_de(paquete)
+def _existe_como(ruta: Path, clase) -> bool:
+    """¿`ruta` existe y es de esa clase? Solo «no existe» da False: otro error de lectura se propaga."""
     try:
-        if not carpeta.is_dir() or _es_enlace(carpeta):
-            return ["falta la carpeta"]
-        manifiesto = carpeta / MANIFIESTO
-        if not manifiesto.is_file() or _sha_y_tamano(manifiesto)[0] != paquete.manifiesto_sha256:
-            return [f"falta {MANIFIESTO} o no coincide su SHA-256"]
+        return clase(ruta.stat().st_mode)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+
+
+def problemas_de(paquete: PaqueteVisor) -> list[str]:
+    """Lo que está mal en la copia. Lanza `OSError` si no se pudo leer: eso no dice que esté mal."""
+    carpeta = carpeta_de(paquete)
+    if _es_enlace(carpeta) or not _existe_como(carpeta, stat.S_ISDIR):
+        return ["falta la carpeta"]
+    manifiesto = carpeta / MANIFIESTO
+    if (
+        not _existe_como(manifiesto, stat.S_ISREG)
+        or _sha_y_tamano(manifiesto)[0] != paquete.manifiesto_sha256
+    ):
+        return [f"falta {MANIFIESTO} o no coincide su SHA-256"]
+    try:
         return _diferencias(paquete.manifiesto, carpeta)
-    except (OSError, ErrorVisor) as e:
-        return [f"no se pudo leer: {e}"]
+    except ErrorVisor as e:  # un enlace o una entrada que no es archivo ni carpeta
+        return [str(e)]
+
+
+def _carpetas_en_raiz() -> list[str]:
+    """Nombres dentro de PAQUETES_DIR. Si hay paquetes registrados y no se ven, no se puede juzgar nada."""
+    try:
+        nombres = sorted(e.name for e in raiz().iterdir())
+    except FileNotFoundError:
+        nombres = []
+    except OSError as e:
+        raise ErrorVisor(SIN_ACCESO) from e
+    if not nombres and PaqueteVisor.objects.exists():
+        raise ErrorVisor(SIN_ACCESO)
+    return nombres
 
 
 def verificar(project=None) -> tuple[list[str], int]:
     """(problemas, paquetes revisados). Marca DAÑADO; no borra ni devuelve nada a PUBLICADO."""
+    nombres = _carpetas_en_raiz()
     paquetes = PaqueteVisor.objects.exclude(estado=PaqueteVisor.RETIRADO).select_related(
         "archivo__project"
     )
@@ -302,10 +330,16 @@ def verificar(project=None) -> tuple[list[str], int]:
     for p in paquetes.order_by("pk"):
         revisados += 1
         quien = f"archivo {p.archivo_id} versión {p.version} ({p.uuid})"
-        malos = problemas_de(p)
+        try:
+            malos = problemas_de(p)
+        except OSError as e:  # falla que puede ser pasajera: se informa y no se cambia el estado
+            problemas.append(f"{quien}: no se pudo leer: {e}")
+            continue
         if p.estado == PaqueteVisor.DANADO:
             detalle = "; ".join(malos) if malos else "la copia ya coincide; sigue marcado"
-            problemas.append(f"{quien}: DAÑADO: {detalle}")
+            problemas.append(
+                f"{quien}: DAÑADO: {detalle}. Retire esta versión o publique una nueva."
+            )
         elif malos:
             with transaction.atomic():
                 p.estado = PaqueteVisor.DANADO
@@ -316,9 +350,6 @@ def verificar(project=None) -> tuple[list[str], int]:
                     despues={"estado": p.estado, "problemas": malos[:20]},
                 )  # fmt: skip
             problemas.append(f"{quien}: DAÑADO: " + "; ".join(malos))
-    if raiz().is_dir():
-        conocidas = {str(u) for u in PaqueteVisor.objects.values_list("uuid", flat=True)}
-        for entrada in sorted(raiz().iterdir()):
-            if entrada.name not in conocidas:
-                problemas.append(f"sin registro (no se borra): {entrada.name}")
+    conocidas = {str(u) for u in PaqueteVisor.objects.values_list("uuid", flat=True)}
+    problemas += [f"sin registro (no se borra): {n}" for n in nombres if n not in conocidas]
     return problemas, revisados

@@ -307,6 +307,54 @@ def test_verificar_marca_danado_y_no_lo_revierte(dano, proyecto, raiz, tmp_path)
     assert AuditEvent.objects.filter(accion="PAQUETE_DANADO").count() == 1
 
 
+def _verificar_sin_tocar(mensaje: str) -> None:
+    antes = AuditEvent.objects.count()
+    salida = StringIO()
+    with pytest.raises(CommandError) as e:
+        call_command("visor", "verificar", stdout=salida)
+    assert mensaje in salida.getvalue() + str(e.value)
+    assert PaqueteVisor.objects.get().estado == "PUBLICADO"
+    assert AuditEvent.objects.count() == antes
+
+
+@pytest.mark.parametrize("caso", ["ausente", "vacia"])
+def test_sin_la_carpeta_de_paquetes_no_se_marca_nada(caso, proyecto, raiz, tmp_path, settings):
+    _carpeta()
+    _publicar(_armar(tmp_path / "origen"))
+    otra = tmp_path / "otra"
+    if caso == "vacia":
+        otra.mkdir()
+    settings.PAQUETES_DIR = otra
+    _verificar_sin_tocar("No se pudo acceder a la carpeta de paquetes. No se marcó nada.")
+
+
+@pytest.mark.parametrize("donde", ["_sha_y_tamano", "_listar", "_existe_como"])
+def test_un_error_de_lectura_no_marca_danado(donde, proyecto, raiz, tmp_path, monkeypatch):
+    _carpeta()
+    _publicar(_armar(tmp_path / "origen"))
+
+    def falla(*a, **k):
+        raise PermissionError("FIXTURE: disco no disponible")
+
+    monkeypatch.setattr(publicacion, donde, falla)
+    _verificar_sin_tocar("no se pudo leer")
+
+
+def test_el_danado_dice_que_hacer(proyecto, raiz, tmp_path):
+    _carpeta()
+    _publicar(_armar(tmp_path / "origen"))
+    (publicacion.carpeta_de(PaqueteVisor.objects.get()) / "octree.bin").write_bytes(b"x")
+    for _ in range(2):
+        salida = StringIO()
+        with pytest.raises(CommandError):
+            call_command("visor", "verificar", stdout=salida)
+    assert "Retire esta versión o publique una nueva." in salida.getvalue()
+
+
+def test_sin_paquetes_una_carpeta_ausente_no_es_problema(proyecto, raiz):
+    assert _orden("verificar") == "Paquetes revisados: 0; problemas: 0\n"
+
+
 def test_verificar_lista_carpetas_sin_registro_sin_borrarlas(proyecto, raiz):
     (raiz / ".parcial-fx").mkdir(parents=True)
     salida = StringIO()
