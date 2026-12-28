@@ -21,6 +21,9 @@
 ## Encargo 34 (robustez y verdad documental): implementado en rama local, sin push ni PR (2026-12-24)
 Siembras con `SIEMBRA_FX`, entradas hostiles, carreras, ajustes de producción y este documento. Las pruebas `pg` nuevas no se ejecutaron. Detalle y medidas locales: `docs/INFORME_ENCARGO34.md`. Fuera de alcance y pendientes de decisión del usuario: cuentas y membresías, `clasificacion_max`, operación (respaldo y despliegue) y la corrección de `CLAUDE.md` sobre el siguiente ADR libre (0047).
 
+## Encargo 41 (auditoría, E41 y E41b): implementado en rama local, sin push ni PR (2026-12-28)
+Registro de seguridad, `no-store`, páginas 400 y 500, textos acotados, consultas, CI, `DESIGN.md` y correcciones visuales V-01 a V-19 salvo V-04 y las migas de V-19. Pendientes de consulta: A-11, V-04, migas con enlaces y términos repetidos del glosario. Pruebas `pg`, `e2e-visor` y CI no ejecutadas. Detalle y medidas: `docs/INFORME_ENCARGO41.md`.
+
 ## Encargos 23, 24, 27, 28 y 30 a 33: fusionados en `main`
 | Encargo | PR | Informe | Pendiente declarado al cerrar |
 |---|---|---|---|
