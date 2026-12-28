@@ -23,7 +23,12 @@ from seguimiento.models import (
     TareaCronograma,
     VinculoTareaElemento,
 )
-from seguimiento.servicios import ErrorDeSeguimiento, hoy_santiago
+from seguimiento.servicios import (
+    ErrorDeSeguimiento,
+    TextoDemasiadoLargo,
+    exigir_largo,
+    hoy_santiago,
+)
 
 
 class CronogramaRechazado(ErrorDeSeguimiento):
@@ -152,6 +157,7 @@ def ultimo_corte(line) -> CorteAvance | None:
 def _exigir_motivo_si_es_tardio(line, fecha: date, motivo: str) -> str:
     """Si la fecha del hecho es <= la del último corte emitido, el motivo es obligatorio (ADR 0031)."""
     motivo = (motivo or "").strip()
+    exigir_largo(motivo)
     k = ultimo_corte(line)
     if k is not None and fecha <= k.fecha_corte and not motivo:
         raise DatoInvalido(
@@ -301,6 +307,7 @@ def anular_avance(avance_el: AvanceElemento, usuario, motivo: str) -> AnulacionA
     _bloquear_linea(avance_el.line)
     if not (motivo or "").strip():
         raise DatoInvalido("Para anular una declaración indica el motivo.")
+    exigir_largo(motivo.strip())
     try:
         with transaction.atomic():
             an = AnulacionAvance.objects.create(
@@ -472,7 +479,8 @@ def auditar_corte(corte: CorteAvance) -> bool:
 
 
 __all__ = [
-    "CorteNoEmitible", "CronogramaRechazado", "DatoInvalido", "Duplicado", "SinCambio", "declarar_avance",
+    "CorteNoEmitible", "CronogramaRechazado", "DatoInvalido", "Duplicado", "SinCambio",
+    "TextoDemasiadoLargo", "declarar_avance",
     "declarar_tramos", "estados_declarados",
     "emitir_corte", "importar_cronograma", "verificar_avance", "vista_previa", "anular_avance",
     "auditar_corte", "ultimo_corte",

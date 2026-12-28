@@ -74,6 +74,19 @@ class DatoInvalido(ErrorDeSeguimiento):
     pass
 
 
+class TextoDemasiadoLargo(DatoInvalido):
+    pass
+
+
+def exigir_largo(texto: str, mensaje: str = presentacion.MSJ_TEXTO_LARGO) -> None:
+    """Tope de los textos libres nuevos; nunca se trunca. `\r\n` cuenta como un carácter, como en el formulario.
+
+    Solo mira lo que se envía ahora: un registro antiguo más largo se sigue leyendo y cambiando de estado.
+    """
+    if len((texto or "").replace("\r\n", "\n")) > presentacion.LARGO_COMENTARIO:
+        raise TextoDemasiadoLargo(mensaje)
+
+
 def _ahora_iso() -> str:
     return timezone.now().astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -204,6 +217,7 @@ def crear_incidencia(
         raise DatoInvalido(MSJ_PUNTO_NO_ABSOLUTO)
     if not (_finito(punto) and _finito(camara)):
         raise DatoInvalido("punto y cámara solo admiten números finitos")
+    exigir_largo(descripcion)
     dv, clase = _ancla(line, jej_id)
     ct = _tomar_contador(project)
     ContadorIncidencia.objects.filter(pk=ct.pk).update(ultimo=F("ultimo") + 1)
@@ -261,6 +275,8 @@ def transicionar(
         raise DatoInvalido("Confirma que leíste qué verá el mandante antes de compartir.")
     if accion == "DEJAR_DE_COMPARTIR" and not str(datos.get("motivo", "")).strip():
         raise TransicionNoPermitida("Indica por qué dejas de compartir.", "TEXTO")
+    for campo in ("resolucion", "motivo"):
+        exigir_largo(str(datos.get(campo) or "").strip())
     if accion == "REASIGNAR" and datos.get("responsable") is not None:
         # Recién ahora (permiso y estado ya aprobados) se resuelve a la persona.
         datos["responsable"] = id_persona(
@@ -366,6 +382,7 @@ def comentar(
         raise SinPermiso("no puedes comentar esta incidencia")
     if not texto.strip():
         raise DatoInvalido("el comentario no puede estar vacío")
+    exigir_largo(texto.strip(), presentacion.MSJ_COMENTARIO_LARGO)
     if p == "MA":
         visibilidad = "COMPARTIDO"
     elif visible_mandante and not compartida:

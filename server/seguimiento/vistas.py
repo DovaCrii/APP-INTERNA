@@ -354,6 +354,8 @@ def _actuar(request, inc, rol: str) -> str:
             servicios.comentar(inc, request.user, texto, visible)
         except SinPermiso:
             raise Rechazo(403, presentacion.MSJ_SIN_PERMISO) from None
+        except servicios.TextoDemasiadoLargo as e:
+            raise Rechazo(422, str(e)) from None
         except servicios.DatoInvalido:
             raise Rechazo(422, presentacion.MSJ_COMENTARIO_NO_COMPARTIDA) from None
         return f"{inc.codigo}: comentario agregado."
@@ -969,6 +971,8 @@ def _verificar(request, project, rol: str) -> str:
     )
     try:
         crono.verificar_avance(a, request.user, fecha, motivo=motivo)
+    except crono.TextoDemasiadoLargo as e:
+        raise Rechazo(422, str(e)) from None
     except crono.Duplicado:
         raise Rechazo(409, "Esa declaración ya fue verificada o anulada.") from None
     except crono.DatoInvalido:
@@ -1014,6 +1018,8 @@ def _anular(request, project, rol: str) -> str:
     _exigir(motivo, "Escriba el motivo.")
     try:
         crono.anular_avance(a, request.user, motivo)
+    except crono.TextoDemasiadoLargo as e:
+        raise Rechazo(422, str(e)) from None
     except crono.Duplicado:
         raise Rechazo(409, "Esa declaración ya fue anulada.") from None
     return f"{a.jej_id}: declaración del {a.fecha_declaracion:%d-%m-%Y} anulada."
@@ -1306,6 +1312,8 @@ def _declarar(request, project, linea) -> dict:
             e.tramos, datos["completado"], datos["fecha"].strftime("%d-%m-%Y")
         )
         raise Rechazo(409, mensaje, "tramo") from None
+    except crono.TextoDemasiadoLargo as e:
+        raise Rechazo(422, str(e), "motivo") from None
     except crono.DatoInvalido:
         # algo cambió entre la validación y el registro (corte o versión nuevos): se repite la validación
         _validar_declaracion(request.POST, linea, _vigente_de(linea))
