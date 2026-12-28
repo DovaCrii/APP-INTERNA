@@ -57,7 +57,7 @@ CATALOGO = (
         None,
         solo_mandante=True,
     ),
-    Modulo("visor", SECCIONES, 5, "Visor 3D", "visor:visor", "visor.ver"),
+    Modulo("visor", SECCIONES, 5, "Archivos 3D", "visor:visor", "visor.ver"),
     Modulo("personas", SECCIONES, 6, "Personas", None, "administracion.membresias"),
 )
 

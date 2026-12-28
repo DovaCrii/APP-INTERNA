@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import re
 import shutil
 from pathlib import Path
@@ -181,3 +182,32 @@ def test_control_negativo_detecta_una_url_inyectada():
 def test_el_destino_generado_no_se_versiona():
     gitignore = (RAIZ / ".gitignore").read_text(encoding="utf-8")
     assert "server/static_gen/" in gitignore
+
+
+# --- visor de datos compilado (encargo 42) --------------------------------------------------------------
+
+
+def test_copiar_visor_solo_lo_que_usa_la_pagina(tmp_path):
+    dist, destino = tmp_path / "dist", tmp_path / "static" / "visor"
+    (dist / "assets").mkdir(parents=True)
+    for nombre in ["v.js", "v.css", "f.js", "f.woff2", "index.js"]:
+        (dist / "assets" / nombre).write_text(nombre)
+    manifiesto = {
+        "index.html": {"file": "assets/index.js", "imports": ["_f.js"]},
+        "_f.js": {"file": "assets/f.js", "assets": ["assets/f.woff2"]},
+        "visor.html": {"file": "assets/v.js", "css": ["assets/v.css"], "imports": ["_f.js"]},
+    }
+    (dist / sync.MANIFIESTO_VITE).write_text(json.dumps(manifiesto))
+    (destino / "assets").mkdir(parents=True)
+    (destino / "assets" / "viejo.js").write_text("compilación anterior")
+    assert sync.copiar_visor(destino, dist) == 4
+    copiados = sorted(p.name for p in destino.rglob("*") if p.is_file())
+    assert copiados == sorted(["v.js", "v.css", "f.js", "f.woff2", sync.MANIFIESTO_VITE])
+
+
+def test_copiar_visor_sin_compilar_no_deja_visor(tmp_path):
+    destino = tmp_path / "visor"
+    destino.mkdir()
+    (destino / "viejo.js").write_text("x")
+    assert sync.copiar_visor(destino, tmp_path / "dist") is None
+    assert not destino.exists()

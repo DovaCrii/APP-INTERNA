@@ -49,6 +49,7 @@ def _armar(carpeta: Path, tipo: str = "NUBE", cambiar=None, **contenidos) -> Pat
     for ruta, bytes_ in datos.items():
         (carpeta / ruta).parent.mkdir(parents=True, exist_ok=True)
         (carpeta / ruta).write_bytes(bytes_)
+    carpeta.mkdir(parents=True, exist_ok=True)
     (carpeta / "paquete.json").write_text(json.dumps(m), encoding="utf-8")
     return carpeta
 

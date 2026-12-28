@@ -9,6 +9,7 @@ import { el, reemplazar } from "../ui/dom";
 import { conUnidad, formatoEsCL } from "../ui/formato";
 import { icono, type NombreIcono } from "../ui/iconos";
 import { copiarAlPortapapeles } from "../ui/portapapeles";
+import { montarArmazon } from "./armazon";
 import { ARRASTRE_MAX_PX } from "./config";
 import { cajaInicial, CajaCorte } from "./corte";
 import { crearEjes } from "./ejes";
@@ -26,6 +27,7 @@ import { instalarTactil } from "./tactil";
 
 const porId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const raiz = porId("visor");
+montarArmazon(raiz);
 const datos = raiz.dataset;
 const canvas = porId<HTMLCanvasElement>("lienzo");
 

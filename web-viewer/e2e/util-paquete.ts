@@ -167,7 +167,8 @@ function glbRelativo(): Buffer {
   return b;
 }
 
-export async function servirPaquete(page: Page, tipo: "NUBE" | "IFC", opciones: Opciones = {}): Promise<void> {
+/** Manifiesto y archivos de un paquete FIXTURE, sin servirlos. */
+export function armarPaquete(tipo: "NUBE" | "IFC"): { m: Record<string, any>; archivos: Record<string, Buffer> } {
   const archivos = tipo === "NUBE" ? nube() : modeloIfc();
   const m: Record<string, any> = {
     schema: "jej.viewer-package/1",
@@ -187,6 +188,11 @@ export async function servirPaquete(page: Page, tipo: "NUBE" | "IFC", opciones: 
     m.nube = { resolucion: { paso_guardado_m: PASO, error_guardado_max_mm: 0.0038 }, atributos: ["color", "intensidad"], puntos_publicados_adim: archivos["octree.bin"].length / 20, puntos_invalidos_adim: 0 };
   else
     m.ifc = { elementos_con_geometria_adim: 4, elementos_publicados_adim: 2, bloque_adim: 1, omitidos: [{ global_id: "FIXTURE000000000000003", codigo: "GEOMETRIA_FALLIDA", detalle: "IfcSlab" }, { global_id: "FIXTURE000000000000004", codigo: "HUECO" }, { global_id: "FIXTURE000000000000005", codigo: "SIN_TRIANGULOS", detalle: "IfcGrid" }] };
+  return { m, archivos };
+}
+
+export async function servirPaquete(page: Page, tipo: "NUBE" | "IFC", opciones: Opciones = {}): Promise<void> {
+  const { m, archivos } = armarPaquete(tipo);
   opciones.manifiesto?.(m);
   archivos["paquete.json"] = Buffer.from(JSON.stringify(m));
 

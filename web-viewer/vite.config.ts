@@ -58,5 +58,7 @@ function datosLocales(): Plugin {
 export default defineConfig({
   plugins: [datosLocales(), paquetesLocales()],
   server: { host: "127.0.0.1", port: 5173, fs: { allow: [resolve(AQUI, "..")] } },
-  build: { outDir: "dist", sourcemap: false, rollupOptions: { input: { index: resolve(AQUI, "index.html"), visor: resolve(AQUI, "visor.html") } } },
+  // rutas relativas: Django sirve el visor compilado bajo /static/visor/ (ver scripts/sync_estaticos.py)
+  base: "./",
+  build: { outDir: "dist", sourcemap: false, manifest: "manifiesto-vite.json", rollupOptions: { input: { index: resolve(AQUI, "index.html"), visor: resolve(AQUI, "visor.html") } } },
 });

@@ -62,11 +62,12 @@ def test_orden_de_secciones():
 
 
 def test_ruta_inexistente_no_genera_enlace_ni_error():
-    """Con la URLconf real existen Inicio, Resumen y Seguimiento (interno)."""
+    """Con la URLconf real existen Inicio, Resumen, Seguimiento (interno) y Archivos 3D (interno)."""
     for rol in roles.ROLES:
         visibles = modulos.modulos_visibles(rol, "FX-P1")
         esperado = ["inicio", "resumen"]
-        esperado.append("compartidas" if rol == "CLIENTE_OBSERVADOR" else "seguimiento")
+        mandante = rol == "CLIENTE_OBSERVADOR"
+        esperado += ["compartidas"] if mandante else ["seguimiento", "visor"]
         assert [m["clave"] for m in visibles] == esperado
     assert [m["clave"] for m in modulos.modulos_visibles(None, "FX-P1")] == ["inicio"]
     for rol in [*roles.ROLES, None]:

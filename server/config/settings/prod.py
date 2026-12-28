@@ -71,6 +71,8 @@ def _entero_positivo(clave: str) -> int:
 
 SECRET_KEY = _exigir("JEJ_SECRET_KEY")
 STATIC_ROOT = _exigir("JEJ_STATIC_ROOT")
+# Archivos 3D: el proxy entrega los datos desde su ubicación `internal` hacia PAQUETES_DIR (encargo 36).
+PAQUETES_ACCEL = os.environ.get("JEJ_PAQUETES_ACCEL", "/_paquetes/")
 ALMACEN_DIR = Path(_exigir("JEJ_ALMACEN_DIR"))
 if CLAVE_SEUDONIMO is None:  # noqa: F405
     warnings.warn(
