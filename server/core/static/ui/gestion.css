@@ -2662,9 +2662,41 @@ main.ingreso {
 .archivos__tabla tr:target > * {
   box-shadow: inset 0 2px 0 var(--border-strong), inset 0 -2px 0 var(--border-strong);
 }
-@media (max-width: 40rem) {
+.archivos__fixture {
+  display: inline-block;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radio-2);
+  padding: 0 var(--esp-2);
+  font-size: var(--fs-12);
+  font-weight: 400;
+}
+/* carpetas arriba: con la barra lateral no quedan columnas para la tabla y «Abrir» */
+@media (max-width: 64rem) {
   .archivos {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 40rem) {
+  .archivos__carpetas ul {
+    max-block-size: 11rem;
+    overflow-y: auto;
+  }
+  .archivos__carpetas a,
+  .archivos__tabla .boton {
+    display: flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+  }
+  .archivos__tabla .boton {
+    display: inline-flex;
+  }
+  /* la marca de «volver a la fila» rodea el bloque completo, no cada dato */
+  .archivos__tabla tr:target {
+    outline: 2px solid var(--border-strong);
+    outline-offset: -2px;
+  }
+  .archivos__tabla tr:target > * {
+    box-shadow: none;
   }
   /* la tabla pasa a lista: cada archivo es un bloque con sus datos rotulados */
   .archivos__tabla thead {
@@ -2687,9 +2719,27 @@ main.ingreso {
   .archivos__tabla th,
   .archivos__tabla td {
     border: 0;
+    block-size: auto; /* en bloque, la altura de fila de la tabla sería fija y los datos se encimarían */
   }
   .archivos__tabla td[data-rotulo]::before {
     content: attr(data-rotulo) ": ";
     color: var(--text-muted);
+    font-family: var(--font-ui);
+    font-size: var(--fs-13);
+  }
+}
+@media (pointer: coarse) {
+  .archivos__carpetas a,
+  .archivos__tabla .boton,
+  .secciones-resumen a {
+    min-block-size: 2.75rem;
+  }
+  .archivos__carpetas a {
+    display: flex;
+    align-items: center;
+  }
+  .archivos__tabla .boton {
+    display: inline-flex;
+    align-items: center;
   }
 }
