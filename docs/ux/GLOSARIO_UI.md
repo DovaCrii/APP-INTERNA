@@ -282,6 +282,19 @@ El Mandante ve estas palabras y los textos de novedades de `server/seguimiento/p
 | Visible para el Mandante | Comentario que el Mandante puede leer | Público, Externo |
 | Interno | Comentario que solo ve el equipo J.E.J. | Privado |
 
+### Personas e invitaciones (encargo 35-ext)
+
+| Término | Uso | No usar |
+|---|---|---|
+| Personas | Sección del proyecto con quienes tienen acceso | Usuarios, Miembros |
+| Invitar persona | Crea un enlace para una cuenta interna nueva | Dar de alta, Registrar |
+| Agregar con cuenta | Suma al proyecto una cuenta interna que ya existe | Importar usuario |
+| Invitaciones pendientes | Enlaces creados y aún no usados ni anulados | Solicitudes |
+| Crear otro enlace | Reemplaza el enlace anterior | Reenviar |
+| Anular | Deja sin efecto una invitación | Borrar |
+| Quitar acceso | La persona deja de ver el proyecto; su cuenta se conserva | Eliminar usuario |
+| Falta segundo factor | Cuenta interna que aún no lo activa | Incompleta |
+
 ## Topografía · cadenas del servidor
 
 Fuente: `server/topografia/textos.py`. Texto exacto; las plantillas llevan `{marcador}`. Lo comprueba `server/tests/django/test_glosario_topografia.py` en ambos sentidos.

@@ -71,3 +71,6 @@ Reemplaza en §5 el punto «Mandante».
 
 ## Enmienda 2026-12-28 (usuario; encargo 35): rutas de la propia cuenta
 Se agregan a §2 `/cuenta/contrasena/`, `/cuenta/segundo-factor/` y `/ingresar/codigo/`. Mientras falte cambiar la clave temporal o activar el segundo factor obligatorio, la sesión solo abre esa pantalla y Salir: el HTML redirige (302; con `HX-Request`, 401 y `HX-Redirect`) y la API responde 403.
+
+## Enmienda 2026-12-28 (usuario; encargo 35-ext): Personas e invitación
+Se agregan la sección `/proyectos/<codigo>/personas/` (solo ADMIN; Mandante y no miembro, 404) y la ruta pública `/invitacion/`. El código del enlace llega como `?t=` y de inmediato se redirige a `/invitacion/` sin él. Un enlace que no sirve responde 404 con un único texto.

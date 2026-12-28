@@ -38,3 +38,11 @@ Decisiones U2 a U5 de la ficha E35/E36, aprobadas el 2026-12-24.
 3. **Contraseña.** Mínimo 15 caracteres. La temporal vence a las 72 h y obliga a cambiarla.
 4. **`clasificacion_max`.** Eliminado (migración `accounts.0005`): ningún código lo leía.
 5. **Sin clasificar.** Una cuenta con `tipo` nulo no recibe roles nuevos y no está obligada al segundo factor; las membresías que ya tenía se mantienen hasta clasificarla.
+
+## Enmienda 2026-12-28 (usuario; encargo 35-ext): invitaciones y «Personas»
+El usuario aprobó la maqueta de «Personas» y que solo se invite personal interno con enlace de un solo uso.
+1. **Quién invita:** el ADMIN del proyecto (`administracion.membresias`). La matriz no cambia.
+2. **Roles ofrecidos:** todos salvo ADMIN y Mandante. ADMIN se sigue otorgando solo por comando.
+3. **Cuentas:** además del comando, la invitación crea cuentas, siempre INTERNO y sin clave temporal (la persona elige la suya).
+4. **Enlace:** 32 bytes aleatorios; en la base solo su SHA-256. Vence a las 72 h, se muestra una vez y abrirlo no lo consume. Deja de servir si se anula, vence, se crea otro, el proyecto se cierra o quien invitó perdió el permiso.
+5. **Riesgo aceptado:** quien intercepte el enlace puede usarlo primero; el invitado verá que ya no sirve y «Personas» muestra la cuenta creada para quitarla.
