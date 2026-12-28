@@ -640,6 +640,14 @@ def _revisar_glosario(html: str, sembrado) -> list[str]:
     if not listas or filas != _filas_esperadas(sembrado):
         problemas.append(f"filas de la barra: {filas}")
     sin_filas = _FILAS_BARRA.sub("", html)
+    # el código del proyecto enlazado solo se acepta dentro de las migas y solo si es el exacto
+    codigo = re.escape(sembrado["origen"].project.codigo)
+    sin_filas = re.sub(
+        r'<nav class="migas".*?</nav>',
+        lambda m: re.sub(rf"<a\b[^>]*>{codigo}</a>", "", m[0]),
+        sin_filas,
+        flags=re.S,
+    )
     etiquetas = set()
     for tag in (
         "h1",
@@ -702,6 +710,25 @@ def test_control_negativo_el_glosario_de_la_barra(client, sembrado, marca, inyec
     assert html.count(marca) == 1
     salida = _revisar_glosario(html.replace(marca, marca + inyeccion), sembrado)
     assert any(p.startswith(problema) for p in salida), salida
+
+
+@pytest.mark.parametrize(
+    ("marca", "inyeccion"),
+    [
+        ('<nav class="migas" aria-label="Migas de pan">', '<a href="#">FX-OTRO</a>'),
+        ('<main id="contenido"', None),  # el mismo código fuera de las migas también se detecta
+    ],
+)
+def test_control_negativo_el_codigo_solo_se_acepta_en_las_migas(client, sembrado, marca, inyeccion):
+    html = _pagina_glosario(client, sembrado)
+    assert html.count(marca) == 1
+    if inyeccion:
+        html = html.replace(marca, marca + inyeccion)
+    else:
+        codigo = sembrado["origen"].project.codigo
+        html = html.replace(marca, f'<a href="#">{codigo}</a>{marca}')
+    salida = _revisar_glosario(html, sembrado)
+    assert any(p.startswith("fuera del glosario") for p in salida), salida
 
 
 def test_sin_title_ni_urls_remotas_ni_cdn(client, sembrado):

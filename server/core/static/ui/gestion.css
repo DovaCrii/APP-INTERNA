@@ -311,6 +311,15 @@ main {
   color: var(--on-header);
   font-weight: 500;
 }
+/* en angosto, con cuatro niveles o más, «Inicio» se omite: ya está en el menú */
+@media (max-width: 40rem) {
+  .migas li:first-child:nth-last-child(n + 4) {
+    display: none;
+  }
+  .migas li:first-child:nth-last-child(n + 4) + li::before {
+    content: none;
+  }
+}
 
 .encabezado {
   display: flex;

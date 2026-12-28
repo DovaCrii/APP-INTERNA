@@ -100,7 +100,11 @@ test("1280×800: la cabecera mide 44 px, lleva las migas y su foco contrasta ≥
   await entrar(page, ORIGEN);
   expect((await page.locator("header.cabecera").boundingBox())!.height).toBe(44);
   await expect(page.locator("header.cabecera .migas")).toBeVisible();
-  await page.keyboard.press("Tab");
+  // E41c C3: las migas enlazan Inicio y el proyecto antes del menú de usuario
+  for (const esperado of ["Ir al contenido", "Inicio", "FX-P1"]) {
+    await page.keyboard.press("Tab");
+    expect((await paradaActual(page)).etiqueta).toBe(esperado);
+  }
   await page.keyboard.press("Tab");
   const p = await paradaActual(page);
   expect(p.etiqueta).toContain("Usuario:");
@@ -135,7 +139,10 @@ for (const { ancho, alto } of MATRIZ) {
     }
     expect(paradas[0]).toBe("Ir al contenido");
     if (ancho < 960) expect(paradas[1]).toBe("Menú"); // bajo 60rem la cabecera abre la barra (encargo 28, S3)
-    expect(paradas[ancho < 960 ? 2 : 1]).toContain("Usuario: fx-topografo");
+    // E41c C3: tras «Menú» (bajo 960 px) van «Inicio» (sobre 640 px), el código y «Usuario»
+    const antes = ["Ir al contenido", ...(ancho < 960 ? ["Menú"] : []), ...(ancho > 640 ? ["Inicio"] : []), "FX-P1"];
+    expect(paradas.slice(0, antes.length)).toEqual(antes);
+    expect(paradas[antes.length]).toContain("Usuario: fx-topografo");
     for (const esperado of ["Abrir en el visor", "Copiar SHA-256", "Resumen", "Derivados", "Todos", "Filtrar"]) {
       expect(paradas.some((x) => x.startsWith(esperado)), `falta la parada «${esperado}» en ${paradas.join(" | ")}`).toBe(true);
     }
@@ -282,5 +289,25 @@ for (const pestana of PESTANAS) {
     await expect(page.getByText(AVISO_TABLA).first()).toBeVisible();
     await page.setViewportSize({ width: 768, height: 900 });
     await expect(page.getByText(AVISO_TABLA).first()).toBeHidden();
+  });
+}
+
+// --- E41b T7 (V-19): migas con enlaces; en angosto «Inicio» se oculta y la cabecera no crece --------------------
+for (const [ancho, conInicio] of [
+  [360, false],
+  [768, true],
+  [1280, true],
+] as const) {
+  test(`E41b T7 ${ancho}: migas del levantamiento`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    await entrar(page, `${ORIGEN}?pestana=georreferencia`);
+    const migas = page.getByRole("navigation", { name: "Migas de pan" });
+    await expect(migas.getByRole("link", { name: "FX-P1" })).toBeVisible();
+    if (conInicio) await expect(migas.getByRole("link", { name: "Inicio" })).toBeVisible();
+    else {
+      await expect(migas.getByText("Inicio")).toBeHidden();
+      expect(await migas.locator("li").nth(1).evaluate((li) => getComputedStyle(li, "::before").content)).toBe("none");
+      expect((await page.locator("header.cabecera").boundingBox())!.height).toBeLessThanOrEqual(72);
+    }
   });
 }
