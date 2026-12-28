@@ -40,6 +40,9 @@ for (const { ancho, alto } of MATRIZ) {
         expect(r.passes.length, "axe no evaluó nada").toBeGreaterThan(10);
         const graves = r.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
         expect(graves.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+        // E41 T8: `landmark-unique` es moderada, así que no entra en «graves» y se exige aparte
+        const repetidas = r.violations.filter((v) => v.id === "landmark-unique");
+        expect(repetidas.map((v) => v.nodes.map((n) => n.target.join(" ")).join(" | ")), "regiones con nombre repetido").toEqual([]);
 
         const a = await auditar(page, { pesos: PESOS_GESTION });
         expect(a.nodos).toBeGreaterThan(15);

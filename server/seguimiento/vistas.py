@@ -541,9 +541,20 @@ def incidencia(request, project, rol, numero: int):
     return render(request, "seguimiento/incidencia.html", contexto, status=estado)
 
 
-def _exigir(condicion, mensaje: str) -> None:
+def _exigir(condicion, mensaje: str, campo: str = "") -> None:
     if not condicion:
-        raise Rechazo(422, mensaje)
+        raise Rechazo(422, mensaje, campo)
+
+
+def _campo_del_error(e: servicios.DatoInvalido) -> str:
+    """Campo del formulario de crear al que corresponde un error del servicio; vacío si es general."""
+    if isinstance(e, servicios.TextoDemasiadoLargo):
+        return "descripcion"
+    if str(e) == servicios.MSJ_RESPONSABLE:
+        return "responsable"
+    if str(e).startswith("el elemento "):
+        return "jej_id"
+    return "linea" if str(e).startswith("la línea ") else ""
 
 
 def _crear(request, project) -> Incidencia:
@@ -552,15 +563,18 @@ def _crear(request, project) -> Incidencia:
     _sin_nulos(p)
     titulo = p.get("titulo", "").strip()
     linea = Line.objects.filter(project=project, codigo=p.get("linea", "")).first()
-    _exigir(linea, "Elija la línea.")
+    _exigir(linea, "Elija la línea.", "linea")
     jej_id = p.get("jej_id", "").strip()
-    _exigir(jej_id, "Indique el elemento.")
-    _exigir(p.get("tipo") in presentacion.TIPOS, "Elija el tipo.")
-    _exigir(titulo, "Escriba el título.")
-    _exigir(len(titulo) <= 200, "El título admite hasta 200 caracteres.")
-    _exigir(p.get("prioridad") in presentacion.PRIORIDADES, "Elija la prioridad.")
-    _exigir(p.get("responsable"), "Elija el responsable.")
-    vence = _fecha(p.get("vence", ""))
+    _exigir(jej_id, "Indique el elemento.", "jej_id")
+    _exigir(p.get("tipo") in presentacion.TIPOS, "Elija el tipo.", "tipo")
+    _exigir(titulo, "Escriba el título.", "titulo")
+    _exigir(len(titulo) <= 200, "El título admite hasta 200 caracteres.", "titulo")
+    _exigir(p.get("prioridad") in presentacion.PRIORIDADES, "Elija la prioridad.", "prioridad")
+    _exigir(p.get("responsable"), "Elija el responsable.", "responsable")
+    try:
+        vence = _fecha(p.get("vence", ""))
+    except Rechazo as r:
+        raise Rechazo(r.estado, r.mensaje, "vence") from None
     try:
         return servicios.crear_incidencia(
             project, request.user, linea, jej_id, p["tipo"], titulo, p["prioridad"],
@@ -573,7 +587,9 @@ def _crear(request, project) -> Incidencia:
         raise Rechazo(422, "No se pudo crear la incidencia con esos datos.") from None
     except servicios.DatoInvalido as e:
         mensaje = str(e)
-        raise Rechazo(422, mensaje[:1].upper() + mensaje[1:].rstrip(".") + ".") from None
+        raise Rechazo(
+            422, mensaje[:1].upper() + mensaje[1:].rstrip(".") + ".", _campo_del_error(e)
+        ) from None
 
 
 def _elementos(project) -> list[str]:
@@ -590,12 +606,12 @@ def _elementos(project) -> list[str]:
 def crear(request, project, rol):
     if not _opera(rol):
         return pagina_403(request)
-    error, estado = "", 200
+    error, estado, campo = "", 200, ""
     if request.method == "POST":
         try:
             inc = _crear(request, project)
         except Rechazo as r:
-            error, estado = r.mensaje, r.estado
+            error, estado, campo = r.mensaje, r.estado, r.campo
         else:
             messages.success(request, f"{inc.codigo}: creada.")
             return redirect("seg:incidencia", codigo=project.codigo, numero=inc.numero)
@@ -613,6 +629,7 @@ def crear(request, project, rol):
             "responsables": responsables(project),
             "v": _limpio(request.POST),
             "error": error,
+            "campo": campo,
         }
     )
     return render(request, "seguimiento/crear.html", contexto, status=estado)

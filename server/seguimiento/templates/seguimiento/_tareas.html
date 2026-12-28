@@ -2,7 +2,7 @@
   <header><h2 id="h-tareas">Tareas</h2><span class="conteo">Barra: fechas del cronograma. Líneas: fechas comparadas</span></header>
   <div class="tabla-region" role="region" aria-label="Tabla de tareas" tabindex="0">
     <table class="seg-tabla">
-      <thead><tr><th class="col-wbs">WBS</th><th>Tarea</th><th class="col-programa">Programa</th><th class="num col-peso">Peso</th><th class="num col-programado">Programado</th><th class="num">Real</th><th class="num col-verificado">Verificado</th><th class="num">Desviación</th></tr></thead>
+      <thead><tr><th scope="col" class="col-wbs">WBS</th><th scope="col">Tarea</th><th scope="col" class="col-programa">Programa</th><th scope="col" class="num col-peso">Peso</th><th scope="col" class="num col-programado">Programado</th><th scope="col" class="num">Real</th><th scope="col" class="num col-verificado">Verificado</th><th scope="col" class="num">Desviación</th></tr></thead>
       <tbody>
         {% for t in tareas %}
         <tr>

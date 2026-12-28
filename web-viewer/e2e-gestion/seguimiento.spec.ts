@@ -503,3 +503,14 @@ test("panel del tramo: anular deshabilitado para el Modelador", async ({ page })
   await expect(page.getByRole("button", { name: "Anular declaración" })).toBeDisabled();
   await capturarEstado(page, "panel-anular-deshabilitado", CARPETA_E32);
 });
+
+test("crear: el error queda junto al campo, con el foco en él y sin violaciones de axe (E41 T8)", async ({ page }) => {
+  await abrir(page, "fx-coordinador", `${SEG}/incidencias/nueva/`);
+  await page.getByLabel("Elemento").fill("FX-L1-S01");
+  await page.getByRole("button", { name: "Crear incidencia" }).click();
+  await expect(page.getByLabel("Tipo")).toBeFocused();
+  await expect(page.getByLabel("Tipo")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("[autofocus], [aria-invalid]")).toHaveCount(1);
+  await expect(page.getByLabel("Elemento")).toHaveValue("FX-L1-S01");
+  expect(await violaciones(page)).toEqual([]);
+});
