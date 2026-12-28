@@ -1,20 +1,25 @@
 {% extends "portal/base_publica.html" %}
 {% block titulo %}Código · Levantamiento Digital{% endblock %}
 {% block contenido %}
-<main id="contenido" class="cuenta">
-  <h1>Segundo factor</h1>
-  <p>Escriba el código de 6 dígitos de su aplicación de autenticación.</p>
-  {% if error %}<div class="ingreso__error" role="alert">{% include "core/_error.html" with titulo=error detalle="" %}</div>{% endif %}
-  <form method="post" action="{% url 'portal:codigo' %}" novalidate data-una-vez>
-    {% csrf_token %}
-    <div class="campo">
-      <label for="codigo">Código de 6 dígitos</label>
-      <input id="codigo" name="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" autofocus{% if error %} aria-invalid="true"{% endif %}>
+<main id="contenido" class="publica">
+  <div class="ingreso__caja">
+    {% include "portal/_marca.html" %}
+    <div class="cuenta">
+      <h1>Segundo factor</h1>
+      <p>Escriba el código de 6 dígitos de su aplicación de autenticación.</p>
+      {% if error %}<div class="ingreso__error" role="alert">{% include "core/_error.html" with titulo=error detalle="" %}</div>{% endif %}
+      <form method="post" action="{% url 'portal:codigo' %}" novalidate data-una-vez>
+        {% csrf_token %}
+        <div class="campo">
+          <label for="codigo">Código de 6 dígitos</label>
+          <input id="codigo" class="cuenta__codigo mono" name="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" autofocus{% if error %} aria-invalid="true"{% endif %}>
+        </div>
+        <div class="cuenta__acciones">
+          <button type="submit" class="boton boton--primario">Ingresar</button>
+          <a href="{% url 'portal:ingresar' %}">Volver</a>
+        </div>
+      </form>
     </div>
-    <div class="cuenta__acciones">
-      <button type="submit" class="boton boton--primario">Ingresar</button>
-      <a href="{% url 'portal:ingresar' %}">Volver</a>
-    </div>
-  </form>
+  </div>
 </main>
 {% endblock %}

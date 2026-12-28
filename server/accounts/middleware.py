@@ -50,10 +50,12 @@ class RestriccionDeCuenta:
             return _negar(request, view_func, es_api, SIN_VERIFICAR, "portal:ingresar", 401)
         if user.debe_cambiar_clave:
             if nombre == "portal:contrasena":
+                request.cuenta_limitada = True  # la cabecera no ofrece lo que solo devolvería aquí
                 return None
             return _negar(request, view_func, es_api, FALTA_CLAVE, "portal:contrasena", 403)
         if factor is None and _exige_factor(user):
             if nombre == "portal:segundo_factor":
+                request.cuenta_limitada = True
                 return None
             return _negar(request, view_func, es_api, FALTA_FACTOR, "portal:segundo_factor", 403)
         return None

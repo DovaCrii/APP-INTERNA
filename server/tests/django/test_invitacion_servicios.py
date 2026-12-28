@@ -8,11 +8,11 @@ import threading
 from datetime import timedelta
 
 import pytest
-from accounts import acceso, invitaciones
+from accounts import acceso, invitaciones, servicios
 from accounts.models import Invitacion, Membership, User
 from core.models import AuditEvent
 from django.core.exceptions import ValidationError
-from django.db import connection, connections
+from django.db import IntegrityError, connection, connections
 from django.utils import timezone
 from projects.models import Project
 
@@ -172,24 +172,26 @@ def test_dos_aceptaciones_simultaneas_crean_una_cuenta():
 @pytest.mark.django_db(transaction=True)
 def test_control_negativo_sin_el_bloqueo_ambas_ven_la_invitacion_viva(monkeypatch):
     barrera = threading.Barrier(2)
-    real = invitaciones.vigente
+    real = servicios.validar_usuario_nuevo
 
-    def mirar_a_la_vez(huella_):
-        inv = real(huella_)
-        barrera.wait(timeout=30)
-        return inv
+    def comprobar_a_la_vez(username):
+        real(username)
+        barrera.wait(timeout=30)  # ambas ya vieron el nombre libre: nadie recibe «ya existe»
 
-    monkeypatch.setattr(invitaciones, "_bloquear", lambda huella_: None)
-    monkeypatch.setattr(invitaciones, "vigente", mirar_a_la_vez)
-    resultados = _aceptar_en_paralelo()
+    def preparar():
+        monkeypatch.setattr(invitaciones, "_bloquear", lambda huella_: None)
+        monkeypatch.setattr(servicios, "validar_usuario_nuevo", comprobar_a_la_vez)
+
+    resultados = _aceptar_en_paralelo(preparar)
     # sin el bloqueo la segunda no recibe «el enlace no sirve»: llega a escribir y choca en la base
-    assert not any(isinstance(r, invitaciones.EnlaceInvalido) for r in resultados), resultados
+    assert sum(isinstance(r, IntegrityError) for r in resultados) == 1, resultados
 
 
-def _aceptar_en_paralelo() -> list:
+def _aceptar_en_paralelo(preparar=lambda: None) -> list:
     proyecto = Project.objects.create(codigo="FX-PG", nombre="FIXTURE")
     jefe = cuenta("fx-jefe", proyecto=proyecto, rol="ADMIN")
     _, token = _crear(proyecto, jefe)
+    preparar()  # después de invitar: invitar también comprueba el usuario
     resultados = [None, None]
 
     def hilo(i):

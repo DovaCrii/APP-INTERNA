@@ -26,6 +26,8 @@ MSJ_VENCIDO = "El ingreso venció. Vuelva a ingresar."
 MSJ_CODIGO = "Código incorrecto."
 MSJ_CODIGOS = "Demasiados códigos incorrectos. Espere {n} {unidad}."
 MSJ_ACTUAL = "La contraseña actual no es correcta."
+MSJ_CAMBIADA = "Contraseña cambiada. Se cerraron sus otras sesiones."
+MSJ_FACTOR = "Segundo factor activo"
 MSJ_ACTUALES = "Demasiados intentos con la contraseña actual. Espere {n} {unidad}."
 
 
@@ -92,17 +94,17 @@ def codigo(request):
 
 
 def _errores_de_actual(request, user, clave: str) -> tuple[list[str], int]:
-    """([] si es correcta, estado HTTP). Cuenta los fallos como el ingreso: una sesión robada no prueba sin tope."""
-    nombre = user.get_username()
-    if bloqueo.reservar_intento(nombre):
+    """([] si es correcta, estado HTTP). Contador propio: una sesión robada no prueba sin tope y bloquear el ingreso
+    de alguien no le impide cambiar la contraseña (ni al revés)."""
+    if bloqueo.reservar_cambio(user.pk):
         if user.check_password(clave):
-            bloqueo.registrar_exito(nombre)
+            bloqueo.borrar_cambio(user.pk)
             return [], 200
-        if not bloqueo.registrar_fallo(nombre):
+        if not bloqueo.fallo_de_cambio(user.pk):
             seguridad.registrar(seguridad.INGRESO_FALLIDO, request, estado=200)
             return [MSJ_ACTUAL], 200
     seguridad.registrar(seguridad.INGRESO_BLOQUEADO, request, estado=429)
-    n = max(1, bloqueo.minutos_restantes(nombre))
+    n = max(1, bloqueo.minutos_de_cambio(user.pk))
     return [MSJ_ACTUALES.format(n=n, unidad="minuto" if n == 1 else "minutos")], 429
 
 
@@ -145,12 +147,16 @@ def contrasena(request):
         else:
             errores = {c: list(e) for c, e in formulario.errors.items()}
         if not errores:
+            voluntario = not user.debe_cambiar_clave
             user.set_password(formulario.cleaned_data["nueva"])
             user.debe_cambiar_clave, user.clave_temporal_vence = False, None
             user.save(update_fields=["password", "debe_cambiar_clave", "clave_temporal_vence"])
             servicios.borrar_factor_pendiente(user)
             update_session_auth_hash(request, user)  # esta sigue; las demás sesiones se cierran
             audit.registrar("CLAVE_CAMBIADA", "User", user.pk, actor=user)
+            if voluntario and not destino:
+                messages.success(request, MSJ_CAMBIADA)
+                return redirect("portal:contrasena")
             return redirect(destino or "portal:inicio")
     contexto = {
         "obligada": user.debe_cambiar_clave,
@@ -178,23 +184,32 @@ def segundo_factor(request):
     user = request.user
     es_envio = request.method == "POST"
     destino = _destino(request, (request.POST if es_envio else request.GET).get("next", ""))
+    # voluntario: la sesión no está limitada a esta pantalla (barra lateral y «Cancelar»)
+    obligado = getattr(request, "cuenta_limitada", False)
+    contexto = {} if obligado else {"barra": _barra()}
     if totp.factor_activo(user) is not None:
-        return render(request, "portal/segundo_factor.html", {"activo": True})
+        contexto["activo"] = True
+        return render(request, "portal/segundo_factor.html", contexto)
     factor = totp.preparar(user)
-    error = ""
+    error, estado = "", 200
     if es_envio:
         resultado = totp.comprobar(user, request.POST.get("codigo", ""), activar=True)
         if resultado == totp.OK:
             request.session.cycle_key()
             totp.marcar_sesion(request, user)
-            return redirect(destino or "portal:inicio")
+            if obligado:
+                return redirect(destino or "portal:inicio")
+            messages.success(request, MSJ_FACTOR)
+            return redirect("portal:segundo_factor")
+        estado = 429 if resultado == totp.BLOQUEADO else 200
         error = _mensaje_fallo(user, resultado)
-    contexto = {
-        "activo": False,
-        "secreto": factor.secreto,
-        "clave": totp.en_grupos(factor.secreto),
-        "uri": totp.uri(factor.secreto, user.get_username()),
-        "error": error,
-        "destino": destino or "",
-    }
-    return render(request, "portal/segundo_factor.html", contexto)
+    contexto.update(
+        activo=False,
+        obligado=obligado,
+        secreto=factor.secreto,
+        clave=totp.en_grupos(factor.secreto),
+        uri=totp.uri(factor.secreto, user.get_username()),
+        error=error,
+        destino=destino or "",
+    )
+    return render(request, "portal/segundo_factor.html", contexto, status=estado)

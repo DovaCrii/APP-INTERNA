@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% block titulo %}Invitar persona · {{ project.codigo }} · Levantamiento Digital{% endblock %}
 {% block contenido %}
-<section class="cuenta pagina" aria-labelledby="h-invitar">
+<section class="cuenta cuenta--barra pagina" aria-labelledby="h-invitar">
   <h1 id="h-invitar">Invitar persona</h1>
+  <div class="cuenta__caja">
   {% if error %}<div class="ingreso__error" role="alert">{% include "core/_error.html" with titulo=error detalle="" %}</div>{% endif %}
   <form method="post" action="{% url 'portal:personas_invitar' project.codigo %}" novalidate data-una-vez>
     {% csrf_token %}
@@ -21,5 +22,6 @@
       <a class="boton" href="{% url 'portal:personas' project.codigo %}">Cancelar</a>
     </div>
   </form>
+  </div>
 </section>
 {% endblock %}

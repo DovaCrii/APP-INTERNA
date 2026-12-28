@@ -1,4 +1,5 @@
 <div class="campo">
   <label for="rol">Rol en este proyecto</label>
-  <select id="rol" name="rol">{% for valor, etiqueta in roles %}<option value="{{ valor }}"{% if valor == elegido %} selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select>
+  <select id="rol" name="rol"{% if ayuda %} aria-describedby="rol-ayuda"{% endif %}>{% for valor, etiqueta in roles %}<option value="{{ valor }}"{% if valor == elegido %} selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select>
+  {% if ayuda %}<p class="prosa" id="rol-ayuda">{{ ayuda }}</p>{% endif %}
 </div>

@@ -187,6 +187,7 @@ Nombres que ve la persona en las pantallas de gestión (Django; ADR 0035). Los t
 | Navegación | Nombre accesible de la barra lateral | Sidebar |
 | Cerrar sesión | Termina la sesión (menú de usuario) | Salir, Desconectar |
 | Cambiar contraseña | Pantalla de la propia contraseña (menú de usuario) | Cambiar clave, Password |
+| Segundo factor | Código de 6 dígitos de la aplicación de autenticación (menú de usuario) | 2FA, Token |
 | Entorno de prueba | Aviso de que la instalación usa datos sintéticos | Demo |
 | Proyectos | Bloque de Inicio con los proyectos de la persona | Mis proyectos |
 | Nombre | Columna: nombre del proyecto o del levantamiento | Título |
@@ -294,6 +295,14 @@ El Mandante ve estas palabras y los textos de novedades de `server/seguimiento/p
 | Anular | Deja sin efecto una invitación | Borrar |
 | Quitar acceso | La persona deja de ver el proyecto; su cuenta se conserva | Eliminar usuario |
 | Falta segundo factor | Cuenta interna que aún no lo activa | Incompleta |
+| Activa / Desactivada | Estado de la cuenta en «Personas» (sin la palabra del nivel) | Inactiva |
+| Cambiar rol · Guardar rol · Rol actual | Cambio de rol de una persona; vale desde la próxima página | Editar permisos |
+| El rol no cambió. | Se guardó el mismo rol; no se registra | |
+| ¿No tiene cuenta? | Enlace de «Agregar con cuenta» a «Invitar persona» | |
+| Segundo factor activo | Confirmación tras activarlo por voluntad propia | |
+| Contraseña cambiada. Se cerraron sus otras sesiones. | Confirmación del cambio voluntario | |
+| La contraseña temporal venció. | La temporal pasó su plazo | Clave vencida |
+| Copiado · No se pudo copiar. Selecciónelo y cópielo. | Respuesta visible de «Copiar» | |
 
 ## Topografía · cadenas del servidor
 

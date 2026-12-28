@@ -174,12 +174,24 @@ def cambiar_rol(request, project, rol, mid: int):
         nuevo = formulario.cleaned_data.get("rol") if formulario.is_valid() else None
         if nuevo not in invitaciones.ROLES_OFRECIDOS:
             error, estado = "Ese rol no se puede ofrecer desde aquí.", 422
+        elif nuevo == m.rol:
+            messages.info(request, "El rol no cambió.")
+            return _volver(project)
         else:
             servicios.asignar(m.user, project, nuevo, actor=request.user)
             messages.success(request, f"Rol de {m.user.username} actualizado.")
             return _volver(project)
-    contexto = _contexto(project, rol, m=m, error=error)
+    actual = modulos.ETIQUETA_ROL.get(m.rol, m.rol)
+    contexto = _contexto(project, rol, m=m, error=error, actual=actual)
     return render(request, "portal/personas/rol.html", contexto, status=estado)
+
+
+def _aviso_incidencias(n: int) -> str:
+    if not n:
+        return ""
+    if n == 1:
+        return "Tiene 1 incidencia abierta a su nombre. No se reasigna sola."
+    return f"Tiene {n} incidencias abiertas a su nombre. No se reasignan solas."
 
 
 @_con_permiso
@@ -191,7 +203,7 @@ def quitar(request, project, rol, mid: int):
         messages.success(request, f"{m.user.username} ya no tiene acceso al proyecto.")
         return _volver(project)
     abiertas = servicios.incidencias_abiertas(m.user, project)
-    contexto = _contexto(project, rol, m=m, abiertas=abiertas)
+    contexto = _contexto(project, rol, m=m, aviso=_aviso_incidencias(abiertas))
     return render(request, "portal/personas/quitar.html", contexto)
 
 

@@ -21,7 +21,7 @@ from projects.models import Project
 
 from accounts import roles
 from accounts.acceso import SinPermiso
-from accounts.bloqueo import clave_de
+from accounts.bloqueo import borrar_cambio, clave_de
 from accounts.models import IntentoLogin, Invitacion, Membership, SegundoFactor, User
 
 
@@ -136,6 +136,7 @@ def restablecer(user, *, quitar_segundo_factor=False, actor=None, usuario_so=Non
     if quitar_segundo_factor:
         SegundoFactor.objects.filter(user=user).delete()
     borrar_factor_pendiente(user)
+    borrar_cambio(user.pk)
     _auditar(
         "CUENTA_RESTABLECIDA", "User", user.pk, actor, usuario_so,
         despues={"usuario": user.username, "segundo_factor_quitado": quitar_segundo_factor},
@@ -215,6 +216,7 @@ def desbloquear(username: str, *, actor=None, usuario_so=None) -> None:
     IntentoLogin.objects.filter(clave=clave_de(username)).delete()
     user = User.objects.filter(username=username).first()
     if user is not None:
+        borrar_cambio(user.pk)
         SegundoFactor.objects.filter(user=user).update(fallos=0, bloqueado_hasta=None)
     _auditar(
         "CUENTA_DESBLOQUEADA", "User", user.pk if user else "-", actor, usuario_so,

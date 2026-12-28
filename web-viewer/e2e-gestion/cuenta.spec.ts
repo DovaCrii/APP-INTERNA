@@ -50,7 +50,8 @@ for (const ancho of [1280, 360]) {
     await page.getByLabel("Código de 6 dígitos").focus();
     await page.keyboard.type(totp(secreto));
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/\/inicio\/$/);
+    // voluntaria (el servidor de prueba no la obliga): vuelve a la misma pantalla
+    await expect(page.getByRole("status").filter({ hasText: "Segundo factor activo" })).toBeVisible();
 
     await page.locator(".menu-usuario summary").click();
     await page.getByRole("button", { name: "Cerrar sesión" }).click();

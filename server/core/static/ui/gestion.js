@@ -176,6 +176,21 @@
     });
   }
 
+  // deja el texto marcado para copiarlo a mano
+  function seleccionar(el) {
+    if (!el) return;
+    if (el.select) {
+      el.focus();
+      el.select();
+      return;
+    }
+    var rango = document.createRange();
+    rango.selectNodeContents(el);
+    var seleccion = window.getSelection();
+    seleccion.removeAllRanges();
+    seleccion.addRange(rango);
+  }
+
   function iniciar() {
     iniciarBarra();
     iniciarIngreso();
@@ -212,8 +227,14 @@
         b.hidden = false;
         b.addEventListener("click", function () {
           var texto = b.getAttribute("data-copia") || "";
+          // aviso visible junto al botón, si la pantalla lo declara (cuentas e invitaciones)
+          var visible = b.parentNode.querySelector("[data-copia-aviso]");
           var avisar = function (m) {
             if (estado) estado.textContent = m;
+            if (!visible) return;
+            var bien = m.indexOf("Copiado") === 0;
+            visible.textContent = bien ? "Copiado" : "No se pudo copiar. Selecciónelo y cópielo.";
+            if (!bien) seleccionar(document.getElementById(b.getAttribute("data-copia-de") || ""));
           };
           if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(texto).then(

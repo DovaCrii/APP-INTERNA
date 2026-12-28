@@ -116,6 +116,19 @@ def _qa_vigente(cs):
 
 
 @transaction.atomic
+def crear_linea(project, codigo: str, dueno: str, *, usuario_so: str) -> Line:
+    """Alta de línea desde el servidor, auditada."""
+    linea = Line(project=project, codigo=codigo, dueno=dueno)
+    linea.full_clean()
+    linea.save()
+    audit.registrar(
+        "LINEA_CREADA", "Line", linea.pk, origen="SISTEMA", proyecto=project,
+        despues={"codigo": codigo, "dueno": dueno, "usuario_so": usuario_so},
+    )  # fmt: skip
+    return linea
+
+
+@transaction.atomic
 def crear_changeset(line, autor, tipo, operaciones, base_version=None, refs=None):
     kc.validar_operaciones(operaciones)
     es_import = any(o["op"] == "REEMPLAZAR_MODELO" for o in operaciones)

@@ -1,29 +1,42 @@
 {% extends "base.html" %}
 {% block titulo %}Segundo factor · Levantamiento Digital{% endblock %}
 {% block contenido %}
-<section class="cuenta" aria-labelledby="h-factor">
+<section class="cuenta{% if not obligado %} cuenta--barra{% endif %} pagina" aria-labelledby="h-factor">
   <h1 id="h-factor">{% if activo %}Segundo factor{% else %}Activar segundo factor{% endif %}</h1>
+  {% for m in messages %}<p role="status">{{ m }}</p>{% endfor %}
+  <div class="cuenta__caja">
   {% if activo %}
     <p>El segundo factor ya está activo. La clave no se vuelve a mostrar.</p>
-    <p><a href="{% url 'portal:inicio' %}">Ir a Inicio</a></p>
+    <div class="cuenta__acciones"><a class="boton" href="{% url 'portal:inicio' %}">Ir a Inicio</a></div>
   {% else %}
-    <p>Agregue esta clave en su aplicación de autenticación y escriba el código de 6 dígitos que muestre.</p>
-    <p class="cuenta__clave mono">{{ clave }}</p>
-    <div class="cuenta__acciones">
-      <button type="button" class="boton" data-copia="{{ secreto }}" data-copia-nombre="clave" hidden>Copiar</button>
-      <a href="{{ uri }}">Abrir en la aplicación del teléfono</a>
-    </div>
+    <ol class="cuenta__pasos">
+      <li>Abra su aplicación de autenticación y agregue una cuenta.</li>
+      <li>
+        <p>Escriba esta clave:</p>
+        <p class="cuenta__clave mono" id="clave">{{ clave }}</p>
+        <div class="cuenta__acciones">
+          <button type="button" class="boton" data-copia="{{ secreto }}" data-copia-nombre="clave" data-copia-de="clave" hidden>Copiar</button>
+          <span data-copia-aviso></span>
+          <a class="cuenta__movil" href="{{ uri }}">Abrir en la aplicación del teléfono</a>
+        </div>
+      </li>
+      <li>Escriba el código de 6 dígitos.</li>
+    </ol>
     {% if error %}<div class="ingreso__error" role="alert">{% include "core/_error.html" with titulo=error detalle="" %}</div>{% endif %}
     <form method="post" action="{% url 'portal:segundo_factor' %}" novalidate data-una-vez>
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ destino }}">
       <div class="campo">
         <label for="codigo">Código de 6 dígitos</label>
-        <input id="codigo" name="codigo" type="text" inputmode="numeric" autocomplete="one-time-code"{% if error %} autofocus aria-invalid="true"{% endif %}>
+        <input id="codigo" class="cuenta__codigo mono" name="codigo" type="text" inputmode="numeric" autocomplete="one-time-code"{% if error %} autofocus aria-invalid="true"{% endif %}>
       </div>
-      <div class="cuenta__acciones"><button type="submit" class="boton boton--primario">Activar</button></div>
+      <div class="cuenta__acciones">
+        <button type="submit" class="boton boton--primario">Activar</button>
+        {% if not obligado %}<a class="boton" href="{% url 'portal:inicio' %}">Cancelar</a>{% endif %}
+      </div>
     </form>
-    <form method="post" action="{% url 'portal:salir' %}">{% csrf_token %}<button type="submit" class="boton">Cerrar sesión</button></form>
   {% endif %}
+  </div>
+  {% if obligado %}<form class="cuenta__salir" method="post" action="{% url 'portal:salir' %}">{% csrf_token %}<button type="submit" class="boton">Cerrar sesión</button></form>{% endif %}
 </section>
 {% endblock %}

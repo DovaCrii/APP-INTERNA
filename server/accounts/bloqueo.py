@@ -40,6 +40,15 @@ def clave_de(username: str | None) -> str:
     return (username or "").strip().casefold()[:150]
 
 
+#: prefijo en mayúsculas: `clave_de` pasa todo a minúsculas, así ningún usuario tecleado lo produce
+PREFIJO_CAMBIO = "CAMBIO:"
+
+
+def clave_de_cambio(user_id: int) -> str:
+    """Contador de la contraseña actual en «Cambiar contraseña», aparte del de ingreso."""
+    return f"{PREFIJO_CAMBIO}{user_id}"
+
+
 def esta_bloqueado(username: str | None) -> bool:
     k = clave_de(username)
     if not k:
@@ -50,7 +59,14 @@ def esta_bloqueado(username: str | None) -> bool:
 
 def minutos_restantes(username: str | None) -> int:
     """Minutos (hacia arriba) que faltan para que termine el bloqueo; 0 si no está bloqueado."""
-    k = clave_de(username)
+    return _minutos(clave_de(username))
+
+
+def minutos_de_cambio(user_id: int) -> int:
+    return _minutos(clave_de_cambio(user_id))
+
+
+def _minutos(k: str) -> int:
     hasta = IntentoLogin.objects.filter(clave=k).values_list("bloqueado_hasta", flat=True).first()
     falta = (hasta - _ahora()).total_seconds() if hasta else 0
     return math.ceil(falta / 60) if falta > 0 else 0
@@ -63,8 +79,9 @@ def _bloquear(fila: IntentoLogin, ahora) -> None:
     )
     # el nombre tecleado llega a 150 y `objeto_id` admite menos: si no cabe, se referencia la fila
     cabe = len(fila.clave) <= AuditEvent._meta.get_field("objeto_id").max_length
+    de_cambio = fila.clave.startswith(PREFIJO_CAMBIO)
     audit.registrar(
-        "LOGIN_BLOQUEADO",
+        "CLAVE_ACTUAL_BLOQUEADA" if de_cambio else "LOGIN_BLOQUEADO",
         "User",
         fila.clave if cabe else f"IntentoLogin:{fila.pk}",
         origen="SISTEMA",
@@ -86,7 +103,6 @@ def _fila_bloqueada(clave: str) -> IntentoLogin | None:
     return None
 
 
-@transaction.atomic
 def reservar_intento(username: str | None) -> bool:
     """Cuenta el intento ANTES de verificar la contraseña. Devuelve True si se puede verificar.
 
@@ -94,7 +110,15 @@ def reservar_intento(username: str | None) -> bool:
     primeros `LOGIN_MAX_FALLOS` llegan a verificar la contraseña; el resto se rechaza sin verificarla.
     (Contar después de verificar permitía que una ráfaga en paralelo probara muchas claves.)
     """
-    k = clave_de(username)
+    return _reservar(clave_de(username))
+
+
+def reservar_cambio(user_id: int) -> bool:
+    return _reservar(clave_de_cambio(user_id))
+
+
+@transaction.atomic
+def _reservar(k: str) -> bool:
     if not k:
         return True  # sin nombre no hay nada que contar; el backend lo rechaza igual
     ahora = _ahora()
@@ -116,10 +140,17 @@ def reservar_intento(username: str | None) -> bool:
     return True
 
 
-@transaction.atomic
 def registrar_fallo(username: str | None) -> bool:
     """Tras una contraseña mala: si ya se agotaron los intentos, bloquea. True si bloquea ahora."""
-    k = clave_de(username)
+    return _fallo(clave_de(username))
+
+
+def fallo_de_cambio(user_id: int) -> bool:
+    return _fallo(clave_de_cambio(user_id))
+
+
+@transaction.atomic
+def _fallo(k: str) -> bool:
     fila = IntentoLogin.objects.select_for_update().filter(clave=k).first() if k else None
     if fila is None or fila.bloqueado_hasta is not None:
         return False
@@ -131,3 +162,7 @@ def registrar_fallo(username: str | None) -> bool:
 
 def registrar_exito(username: str | None) -> None:
     IntentoLogin.objects.filter(clave=clave_de(username)).delete()
+
+
+def borrar_cambio(user_id: int) -> None:
+    IntentoLogin.objects.filter(clave=clave_de_cambio(user_id)).delete()

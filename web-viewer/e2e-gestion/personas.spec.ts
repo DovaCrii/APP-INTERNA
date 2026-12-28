@@ -48,7 +48,7 @@ for (const ancho of [1280, 360]) {
     const secreto = ((await invitado.locator(".cuenta__clave").textContent()) ?? "").replaceAll(" ", "").trim();
     await invitado.getByLabel("Código de 6 dígitos").fill(totp(secreto));
     await invitado.keyboard.press("Enter");
-    await expect(invitado).toHaveURL(/\/inicio\/$/);
+    await expect(invitado.getByText("Segundo factor activo")).toBeVisible();
     await invitado.goto("/proyectos/FX-P1/");
     await expect(invitado.getByText("Su rol: Topógrafo").first()).toBeAttached();
 

@@ -100,7 +100,10 @@ def test_clave_temporal_vencida_no_se_puede_cambiar(client, pendiente):
     pendiente.clave_temporal_vence = timezone.now() - timedelta(seconds=1)
     pendiente.save()
     _ingresar(client)
-    assert "La clave temporal venció." in client.get(reverse("portal:contrasena")).content.decode()
+    assert (
+        "La contraseña temporal venció."
+        in client.get(reverse("portal:contrasena")).content.decode()
+    )
     _cambiar(client)
     assert User.objects.get(pk=pendiente.pk).check_password(CLAVE)
     assert client.get(reverse("portal:inicio")).status_code == 302

@@ -6,7 +6,7 @@ servicio. La QA de una importación la corre el worker: hasta entonces no se pue
 
 from __future__ import annotations
 
-from accounts.management.commands.cuenta import cuenta_existente
+from accounts.management.commands.cuenta import cuenta_existente, usuario_so
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
@@ -92,9 +92,7 @@ class Command(BaseCommand):
             raise CommandError("El proyecto está cerrado.")
         if Line.objects.filter(project=project, codigo=o["linea"]).exists():
             raise CommandError(f"Ya existe la línea «{o['linea']}».")
-        linea = Line(project=project, codigo=o["linea"], dueno=o["dueno"])
-        linea.full_clean()
-        linea.save()
+        linea = services.crear_linea(project, o["linea"], o["dueno"], usuario_so=usuario_so())
         self.stdout.write(f"Línea creada: {linea} ({linea.dueno}).")
 
     def _importar(self, o):

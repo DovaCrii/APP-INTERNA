@@ -141,6 +141,11 @@ def test_el_autor_con_rol_de_revisor_no_aprueba_lo_suyo(mundo):
         _cmd("linea", "aprobar", cid, "--revisor", "fx-autor")
 
 
+def test_linea_crear_queda_auditada(mundo):
+    ev = AuditEvent.objects.get(accion="LINEA_CREADA")
+    assert ev.origen == "SISTEMA" and ev.despues["usuario_so"] and ev.despues["codigo"] == "FX-L1"
+
+
 def test_linea_rechaza_sin_cambiar_nada(mundo, tmp_path):
     with pytest.raises(CommandError, match="Ya existe"):
         _cmd("linea", "crear", "FX-CMD", "FX-L1", "--dueno", "PLATAFORMA")

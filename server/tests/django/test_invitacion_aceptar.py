@@ -13,7 +13,7 @@ from django.urls import reverse
 from tests.django.cuentas_ayudas import codigo_vigente, cuenta
 
 CLAVE = "frase elegida por la persona 58"  # FIXTURE
-INVALIDO = "Este enlace no sirve. Pida uno nuevo a quien lo invitó."
+INVALIDO = "Pida uno nuevo a quien lo invitó."
 
 
 @pytest.fixture(autouse=True)
@@ -84,6 +84,10 @@ def test_usado_o_inventado_dan_el_mismo_texto_y_404(enlace):
     for r in (_crear(b), _abrir(Client(), enlace), _abrir(Client(), "inventado")):
         assert r.status_code == 404 and INVALIDO in r.content.decode()
         assert "no-store" in r["Cache-Control"]
+    cuerpos = {_abrir(Client(), t).content for t in (enlace, "inventado", "otro-inventado")} | {
+        Client().get(reverse("portal:invitacion")).content
+    }
+    assert len(cuerpos) == 1  # el cuerpo no distingue los casos
     assert Client().get(reverse("portal:invitacion")).status_code == 404
     assert User.objects.filter(username="fx-nueva").count() == 1
 
