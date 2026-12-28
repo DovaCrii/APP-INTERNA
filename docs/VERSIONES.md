@@ -48,6 +48,8 @@ Instalado con `pixi install -e geo` en ~1 min (sin fallos). Sondeo con `pixi run
 | `filters.smrf` | presente | [H] `pdal --drivers` (también `filters.csf`, `filters.pmf`) |
 | `writers.gdal` | presente | [H] `pdal --drivers` |
 | `readers.e57` | presente | [H] solo se informa: listado en `pdal --drivers`; NO se probó con un E57 y su licencia/uso queda NV |
+| pye57 | 0.6.0 (fija) | PyPI, MIT (metadatos del wheel); incluye libE57Format (BSL-1.0) y Xerces-C (Apache-2.0). Lee el E57 en `jej_worker.preparar.e57` (E42) |
+| pyquaternion | 0.9.9 (fija) | PyPI, MIT (metadatos y `LICENSE.txt` del wheel); dependencia de pye57 |
 | `COG` (GDAL) | presente, escritura | [H] `gdalinfo --formats` → `COG -raster- (w+v)`; también `GTiff` |
 
 Límites: que el driver esté listado no demuestra que el job produzca resultados correctos; cada job (T5 en adelante) tendrá su propia prueba. El entorno `geo` no entra en `pixi run test-py` ni en la CI por defecto.

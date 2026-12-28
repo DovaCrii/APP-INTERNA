@@ -1,4 +1,4 @@
-"""LAS/LAZ -> paquete `viewer-package-1` en formato Potree 2 (ADR 0048, «Guardado de la nube»).
+"""LAS/LAZ/E57 -> paquete `viewer-package-1` en formato Potree 2 (ADR 0048, «Guardado de la nube»).
 
 Necesita PDAL y numpy (entorno `geo`, importados de forma diferida) y `PotreeConverter.exe` 2.1.5,
 que no está en el repositorio: su ruta y su versión se entregan siempre, sin valor por defecto.
@@ -12,6 +12,7 @@ del archivo solo se anota como presente o ausente.
 
 from __future__ import annotations
 
+import importlib.metadata
 import json
 import logging
 import math
@@ -25,6 +26,8 @@ from pathlib import Path
 
 from jej_kernel import contratos
 from jej_topo import cabecera
+
+from jej_worker.preparar import e57
 
 log = logging.getLogger(__name__)
 
@@ -222,6 +225,120 @@ def _comparar_con_original(origen, grilla_laz, factor, entero, desp_orig, escala
     return {"n": n, "huella": huella, "error_mm": error, "min": minimo, "max": maximo}
 
 
+def _fuente_las(origen: Path, factor: float) -> dict:
+    """Medidas y datos de manifiesto de un LAS/LAZ, y cómo llevarlo a la grilla."""
+    import numpy as np
+
+    try:
+        h = cabecera.leer_cabecera(origen)
+    except cabecera.ErrorCabecera as e:
+        raise EntradaInvalida(str(e)) from e
+    if h["formato"] not in ("LAS", "LAZ"):
+        raise EntradaInvalida(f"formato no admitido: {h['formato']} (solo LAS, LAZ o E57)")
+    escala_orig, desp_orig = np.array(h["escala"]), np.array(h["desplazamiento"])
+    if not (escala_orig * factor > PASO_M).all():
+        raise EntradaInvalida(
+            f"paso original {(escala_orig * factor).tolist()} m: debe ser mayor que 2^-17 m"
+        )
+    m = _medir(origen, factor)
+
+    def a_grilla(trabajo: Path, entero) -> tuple[Path, dict]:
+        grilla_laz = trabajo / "grilla.laz"
+        _a_grilla(origen, grilla_laz, factor, entero, m["color"])
+        c = _comparar_con_original(
+            origen, grilla_laz, factor, entero, desp_orig, escala_orig, m["color"]
+        )
+        return grilla_laz, c
+
+    return {
+        "medidas": m,
+        "a_grilla": a_grilla,
+        "formato": h["formato"],
+        "sha256": h["sha256"],
+        "tamano_bytes": h["tamano_bytes"],
+        "trae_crs": bool(h["crs_declarado"]["epsg"] or h["crs_declarado"]["wkt"]),
+        "original": {
+            "paso_m": (escala_orig * factor).tolist(),
+            "desplazamiento_m": (desp_orig * factor).tolist(),
+        },
+        "herramientas": [],
+        "invalidos": 0,
+        "escaneos": None,
+        "imagenes": 0,
+        "avisos": lambda: _avisos_de_marcas(m["ruido"], m["retenidos"]),
+    }
+
+
+def _fuente_e57(origen: Path, factor: float) -> dict:
+    """Como `_fuente_las`, recorriendo los escaneos del E57 con su pose aplicada."""
+    import numpy as np
+
+    info = e57.abrir(origen)
+    total = len(info["escaneos"])
+    minimo, maximo = np.full(3, np.inf), np.full(3, -np.inf)
+    n, hay = 0, [{"color": False, "intensidad": False} for _ in range(total)]
+    for i, a in e57.bloques(origen, info, factor, PUNTOS_POR_BLOQUE):
+        if not len(a):
+            continue
+        xyz = _xyz(a, 1.0)  # ya vienen en metros
+        minimo, maximo = np.minimum(minimo, xyz.min(axis=0)), np.maximum(maximo, xyz.max(axis=0))
+        n += len(a)
+        hay[i]["color"] |= bool(a["Red"].any() or a["Green"].any() or a["Blue"].any())
+        hay[i]["intensidad"] |= bool(a["Intensity"].any())
+    publicados = {
+        k: any(v[k] and e["limites"][k] for v, e in zip(hay, info["escaneos"], strict=True))
+        for k in ("color", "intensidad")
+    }
+    m = {"n": n, "min": minimo, "max": maximo, **publicados}
+
+    def a_grilla(trabajo: Path, entero) -> tuple[Path, dict]:
+        partes, error, huella, escritos = [], 0.0, 0, 0
+        bajo = np.full(3, np.iinfo(np.int64).max)
+        alto = np.full(3, np.iinfo(np.int64).min)
+        for _, a in e57.bloques(origen, info, factor, PUNTOS_POR_BLOQUE):
+            if not len(a):
+                continue
+            xyz = _xyz(a, 1.0)
+            grilla = np.rint((xyz - entero) / PASO_M).astype(np.int64)
+            error = max(
+                error, float(np.linalg.norm(entero + grilla * PASO_M - xyz, axis=1).max()) * 1000
+            )
+            rgb = (
+                np.stack([a["Red"], a["Green"], a["Blue"]], axis=1)
+                if m["color"]
+                else np.zeros((len(a), 3), np.uint16)
+            )
+            huella = (huella + _huella(grilla, a["Intensity"], rgb)) % 2**64
+            bajo, alto = np.minimum(bajo, grilla.min(axis=0)), np.maximum(alto, grilla.max(axis=0))
+            escritos += len(a)
+            partes.append(trabajo / f"parte_{len(partes)}.laz")
+            e57.escribir_parte(partes[-1], grilla, entero, a, PASO_M, m["color"])
+        grilla_laz = trabajo / "grilla.laz"
+        e57.unir(partes, grilla_laz, entero, PASO_M, m["color"], PUNTOS_POR_BLOQUE)
+        return grilla_laz, {
+            "n": escritos,
+            "huella": huella,
+            "error_mm": error,
+            "min": bajo,
+            "max": alto,
+        }
+
+    return {
+        "medidas": m,
+        "a_grilla": a_grilla,
+        "formato": "E57",
+        "sha256": cabecera.sha256_archivo(origen),
+        "tamano_bytes": origen.stat().st_size,
+        "trae_crs": info["trae_crs"],
+        "original": None,
+        "herramientas": [{"nombre": "pye57", "version": importlib.metadata.version("pye57")}],
+        "invalidos": sum(e["registrados"] for e in info["escaneos"]) - n,
+        "escaneos": total,
+        "imagenes": info["imagenes"],
+        "avisos": lambda: e57.avisos(info, publicados),
+    }
+
+
 def _nodos(jerarquia: bytes, inicio: int, largo: int):
     """(desde, tamaño) de cada nodo con datos de `hierarchy.bin` (Potree 2)."""
     posiciones = range(inicio, inicio + largo - 21, 22)
@@ -315,18 +432,10 @@ def preparar(
         raise EntradaInvalida(f"no existe el convertidor: {convertidor}")
 
     try:
-        h = cabecera.leer_cabecera(origen)
-    except cabecera.ErrorCabecera as e:
+        fuente = (_fuente_e57 if e57.es_e57(origen) else _fuente_las)(origen, factor)
+    except e57.EntradaE57 as e:
         raise EntradaInvalida(str(e)) from e
-    if h["formato"] not in ("LAS", "LAZ"):
-        raise EntradaInvalida(f"formato no admitido: {h['formato']} (solo LAS o LAZ)")
-    escala_orig, desp_orig = np.array(h["escala"]), np.array(h["desplazamiento"])
-    if not (escala_orig * factor > PASO_M).all():
-        raise EntradaInvalida(
-            f"paso original {(escala_orig * factor).tolist()} m: debe ser mayor que 2^-17 m"
-        )
-
-    m = _medir(origen, factor)
+    m = fuente["medidas"]
     if not m["n"]:
         raise EntradaInvalida("la nube no tiene puntos")
     entero = np.floor(m["min"])
@@ -344,11 +453,7 @@ def preparar(
     destino.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destino.parent) as tmp:
         trabajo = Path(tmp)
-        grilla_laz = trabajo / "grilla.laz"
-        _a_grilla(origen, grilla_laz, factor, entero, m["color"])
-        c = _comparar_con_original(
-            origen, grilla_laz, factor, entero, desp_orig, escala_orig, m["color"]
-        )
+        grilla_laz, c = fuente["a_grilla"](trabajo, entero)
         if c["n"] != m["n"]:
             raise ErrorConversion("cambió el número de puntos al pasar a la grilla")
         if c["error_mm"] > ERROR_MAX_MM:
@@ -391,15 +496,15 @@ def preparar(
             },
             "origen": {
                 "nombre": origen.name,
-                "formato": h["formato"],
-                "sha256": h["sha256"],
-                "tamano_bytes": h["tamano_bytes"],
+                "formato": fuente["formato"],
+                "sha256": fuente["sha256"],
+                "tamano_bytes": fuente["tamano_bytes"],
                 "unidad_lineal": {
                     "nombre": unidad_lineal["nombre"],
                     "factor_a_m": factor,
                     "fuente": unidad_lineal["fuente"],
                 },
-                "trae_crs": bool(h["crs_declarado"]["epsg"] or h["crs_declarado"]["wkt"]),
+                "trae_crs": fuente["trae_crs"],
             },
             "herramientas": [
                 {
@@ -408,6 +513,7 @@ def preparar(
                     "sha256": cabecera.sha256_archivo(convertidor),
                 },
                 {"nombre": "PDAL", "version": pdal.info.version},
+                *fuente["herramientas"],
             ],
             "parametros": [],
             "entrada": "metadata.json",
@@ -417,10 +523,7 @@ def preparar(
                 "codificacion": "DEFAULT",
                 "resolucion": {
                     "paso_guardado_m": PASO_M,
-                    "original": {
-                        "paso_m": (escala_orig * factor).tolist(),
-                        "desplazamiento_m": (desp_orig * factor).tolist(),
-                    },
+                    "original": fuente["original"],
                     "error_guardado_max_mm": c["error_mm"],
                     "fuente": "ADR 0048",
                 },
@@ -429,11 +532,11 @@ def preparar(
                 ],
                 "puntos_validos_adim": c["n"],
                 "puntos_publicados_adim": o["n"],
-                "puntos_invalidos_adim": 0,
-                "escaneos_adim": None,
-                "imagenes_no_mostradas_adim": 0,
+                "puntos_invalidos_adim": fuente["invalidos"],
+                "escaneos_adim": fuente["escaneos"],
+                "imagenes_no_mostradas_adim": fuente["imagenes"],
             },
-            "que_no_demuestra": [*QUE_NO_DEMUESTRA, *_avisos_de_marcas(m["ruido"], m["retenidos"])],
+            "que_no_demuestra": [*QUE_NO_DEMUESTRA, *fuente["avisos"]()],
         }
         contratos.validar("viewer-package-1", manifiesto)
         (paquete / MANIFIESTO).write_text(
