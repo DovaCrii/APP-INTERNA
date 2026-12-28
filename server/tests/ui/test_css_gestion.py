@@ -307,3 +307,17 @@ def test_el_primario_con_hover_subraya_y_no_cambia_el_fondo():
     reglas = "".join(_reglas_del_primario(_css(), ":hover"))
     assert "text-decoration: underline" in reglas and "background: var(--primary)" in reglas
     assert all(":not(:disabled" in s for s in _selectores_del_primario(_css(), ":hover"))
+
+
+def test_border_se_reasigna_con_el_divisor_de_gestion():
+    bloque = _css().split(":root:root:root {", 1)[1].split("}", 1)[0]
+    assert "--border: var(--gestion-divisor);" in bloque
+
+
+def test_sin_reglas_repetidas_ni_sin_efecto():
+    css = _css()
+    assert len(re.findall(r"^\.ultimo > \.seccion \{", css, re.M)) == 1
+    assert ".ultimo__marco .linea-marco {" not in css
+    cabecera = re.search(r"^thead th \{([^{}]*)\}", css, re.M).group(1)
+    assert "min-block-size" not in cabecera
+

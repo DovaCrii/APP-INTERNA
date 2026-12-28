@@ -58,6 +58,7 @@
   --surface-3: var(--gestion-surface-3);
   --hover-bg: var(--gestion-hover-bg);
   --divisor: var(--gestion-divisor);
+  --border: var(--gestion-divisor);
   --border-panel: var(--gestion-border-panel);
   --text-muted: var(--gestion-text-muted);
 }
@@ -1032,7 +1033,6 @@ thead th {
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
-  min-block-size: var(--h-cabecera-tabla);
   background: var(--surface-3);
   font-weight: 600;
   white-space: nowrap;
@@ -1260,12 +1260,10 @@ th .mono {
   gap: var(--esp-5);
   align-items: start;
 }
+/* panel, como `.pan` de la maqueta D2; sin sombra: `--elev-panel` está reservada a cuatro paneles (E28) */
 .ultimo > .seccion {
   margin: 0;
   min-inline-size: 0;
-}
-/* panel, como `.pan` de la maqueta D2; sin sombra: `--elev-panel` está reservada a cuatro paneles (E28) */
-.ultimo > .seccion {
   background: var(--surface);
   border: 1px solid var(--border-strong);
 }
@@ -1437,9 +1435,6 @@ th .mono {
   padding: var(--esp-3) var(--esp-4);
   border-block-start: 1px solid var(--divisor);
   font-size: var(--fs-12);
-}
-.ultimo__marco .linea-marco {
-  flex-wrap: wrap;
 }
 .d015 {
   --d: 0.15s;
