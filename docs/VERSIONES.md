@@ -19,6 +19,7 @@
 | fluids | 1.3.1 | conda-forge (MIT; H1: solo oráculo de prueba de fricción y Colebrook, nunca solver de producción; ADR 0025) |
 | three | 0.187.0 | npm (visor) |
 | three-mesh-bvh | 0.10.0 | npm (visor; `indirect: true`) |
+| 3d-tiles-renderer | 0.5.5 (fija) | npm (visor de datos, E42; Apache-2.0 según `package-lock.json`; arrastra pbf, pmtiles, @mapbox/vector-tile y sus dependencias) |
 | vite | 8.4.2 | npm (visor) |
 | @playwright/test | 1.65.2 | npm (E2E con el Chrome instalado, `channel: "chrome"`) |
 | @types/three | 0.187.0 | npm |
