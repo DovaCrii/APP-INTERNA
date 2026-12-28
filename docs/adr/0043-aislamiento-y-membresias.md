@@ -30,3 +30,11 @@
 ## Qué NO se afirma
 - Aislamiento completo entre proyectos más allá de lo que cubra la matriz de pruebas.
 - Que `clasificacion_max` esté aplicada.
+
+## Enmienda 2026-12-28 (usuario; encargo 35): superusuario y segundo factor
+Decisiones U2 a U5 de la ficha E35/E36, aprobadas el 2026-12-24.
+1. **Superusuario.** En producción no ingresa ni conserva sesión por la web y `/admin/` no se publica: opera solo por comandos. Por eso D2 (otorgar ADMIN) se ejerce en producción con `manage.py membresia`.
+2. **Segundo factor (TOTP, RFC 6238).** Obligatorio para las cuentas INTERNO; opcional para el resto. Lo exigen la pantalla y la API de ingreso. El secreto se guarda sin cifrar en la base (limitación declarada). Perder el teléfono se resuelve con `cuenta restablecer --quitar-segundo-factor`.
+3. **Contraseña.** Mínimo 15 caracteres. La temporal vence a las 72 h y obliga a cambiarla.
+4. **`clasificacion_max`.** Eliminado (migración `accounts.0005`): ningún código lo leía.
+5. **Sin clasificar.** Una cuenta con `tipo` nulo no recibe roles nuevos y no está obligada al segundo factor; las membresías que ya tenía se mantienen hasta clasificarla.
