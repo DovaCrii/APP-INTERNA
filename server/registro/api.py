@@ -165,18 +165,19 @@ def crear_entregable(request, codigo: str, datos: EntregableIn):
     return Status(201, _entregable_out(e, None))  # recién creado: sin revisiones
 
 
-def _entregable(user, codigo: str, ecodigo: str) -> Entregable:
+def _entregable(user, codigo: str, ecodigo: str, accion: str) -> Entregable:
+    """Membresía, permiso y búsqueda, en ese orden: sin permiso no se sabe si el entregable existe."""
     p = acceso.proyecto_de_miembro(user, codigo)
+    acceso.exigir(user, p, accion)
     e = Entregable.objects.filter(project=p, codigo=ecodigo).first()
     if e is None:
-        raise acceso.SinPermiso("entregable desconocido")
+        raise acceso.NoMiembro(ecodigo)
     return e
 
 
 @api.get("/proyectos/{codigo}/entregables/{ecodigo}/revisiones")
 def listar_revisiones(request, codigo: str, ecodigo: str):
-    e = _entregable(request.user, codigo, ecodigo)
-    acceso.exigir(request.user, e.project, "registro.ver")
+    e = _entregable(request.user, codigo, ecodigo, "registro.ver")
     return [_revision_out(r) for r in e.revisiones.select_related("fuente")]
 
 
@@ -188,15 +189,14 @@ def subir_revision(
     correlativo: Form[str],
     archivo: File[UploadedFile],
 ):
-    e = _entregable(request.user, codigo, ecodigo)
+    e = _entregable(request.user, codigo, ecodigo, "registro.subir_revision")
     r = servicios.subir_revision(e, request.user, correlativo, archivo)
     return Status(201, _revision_out(r))
 
 
 @api.get("/proyectos/{codigo}/entregables/{ecodigo}/revisiones/{correlativo}/archivo")
 def descargar(request, codigo: str, ecodigo: str, correlativo: str):
-    e = _entregable(request.user, codigo, ecodigo)
-    acceso.exigir(request.user, e.project, "registro.descargar")
+    e = _entregable(request.user, codigo, ecodigo, "registro.descargar")
     r = (
         Revision.objects.select_related("fuente")
         .filter(entregable=e, correlativo=correlativo)
