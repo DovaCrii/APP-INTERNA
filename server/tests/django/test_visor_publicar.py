@@ -25,6 +25,15 @@ def _glb(doc: dict | None = None) -> bytes:
     return cabecera + len(texto).to_bytes(4, "little") + b"JSON" + texto
 
 
+def _con_bloque(glb: bytes, tipo: bytes, datos: bytes, ajustar_largo: bool = True) -> bytes:
+    """Agrega un bloque al final; por defecto corrige el largo total de la cabecera."""
+    datos += b" " * (-len(datos) % 4)
+    junto = glb + len(datos).to_bytes(4, "little") + tipo + datos
+    if not ajustar_largo:
+        return junto
+    return junto[:8] + len(junto).to_bytes(4, "little") + junto[12:]
+
+
 def _base(nombre: str) -> dict:
     return contratos.cargar_json(contratos.DIR_FIXTURES / "visor_paquete" / f"{nombre}.json")
 
@@ -178,7 +187,35 @@ MALOS = {
         {"teselas/0__glb": _glb({"buffers": [{"uri": "../a.bin"}]})},
         "externos",
     ),  # fmt: skip
+    "glb_segundo_json": (
+        "IFC",
+        None,
+        {
+            "teselas/0__glb": _con_bloque(
+                _glb(), b"JSON", b'{"images": [{"uri": "https://otro.example/a.png"}]}'
+            )
+        },
+        "más de un bloque JSON",
+    ),  # fmt: skip
+    "glb_con_sobrante": (
+        "IFC",
+        None,
+        {"teselas/0__glb": _con_bloque(_glb(), b"JSON", b"{}", ajustar_largo=False)},
+        "GLB válido",
+    ),  # fmt: skip
+    "glb_bloque_cortado": (
+        "IFC",
+        None,
+        {"teselas/0__glb": _con_bloque(_glb(), b"BIN\x00", b"1234")[:-2]},
+        "GLB válido",
+    ),  # fmt: skip
 }
+
+
+def test_glb_con_bloque_binario_se_admite(proyecto, raiz, tmp_path):
+    _carpeta()
+    glb = _con_bloque(_glb(), b"BIN\x00", b"FIXTURE!")
+    _publicar(_armar(tmp_path / "origen", "IFC", **{"teselas/0__glb": glb}))
 
 
 def test_glb_con_datos_incrustados_se_admite(proyecto, raiz, tmp_path):

@@ -14,7 +14,7 @@ Ficha versionada: `docs/ux/FICHA_E42_VISOR.md`. Decisiones técnicas: ADR 0048 (
 | T5 a T7 | App `visor`: carpetas, archivos, versiones, comandos `visor`, pantalla «Archivos 3D» y entrega de datos con permiso |
 | Lectura | Se valida estado y `Content-Range` antes de leer el cuerpo y se limitan los bytes |
 | C1 a C6 | Correcciones de la revisión de diseño de Opus |
-| Seguridad | Denegaciones registradas, producción exige las dos variables de paquetes, retiro concurrente, GLB sin `uri` externa, extensiones limitadas y control negativo de la barra |
+| Seguridad | Denegaciones registradas, producción exige las dos variables de paquetes, retiro concurrente, GLB con un solo bloque JSON y sin `uri` externa, extensiones limitadas y control negativo de la barra |
 
 ## Aprobación humana de `contracts/`
 

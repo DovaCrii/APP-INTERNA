@@ -130,21 +130,50 @@ def _contenidos(tesela) -> list[str]:
     return uris
 
 
+def _bloques_json_glb(ruta: Path) -> bytes:
+    """El único bloque JSON de un GLB, tras recorrer todos sus bloques.
+
+    El lector del navegador se queda con el último JSON que encuentre: con más de uno no se puede saber
+    cuál se usaría, así que se rechaza.
+    """
+    malo = ErrorVisor(f"{ruta.name} no es un GLB válido.")
+    total = ruta.stat().st_size
+    with ruta.open("rb") as f:
+        cabecera = f.read(12)
+        if len(cabecera) < 12 or cabecera[:4] != b"glTF":
+            raise malo
+        if int.from_bytes(cabecera[8:12], "little") != total:
+            raise malo
+        textos: list[bytes] = []
+        posicion = 12
+        while posicion < total:
+            bloque = f.read(8)
+            if len(bloque) < 8:
+                raise malo
+            largo, tipo = int.from_bytes(bloque[:4], "little"), bloque[4:]
+            posicion += 8 + largo
+            if posicion > total or (not textos and tipo != b"JSON"):
+                raise malo
+            if tipo != b"JSON":
+                f.seek(posicion)
+                continue
+            if textos:
+                raise ErrorVisor(f"{ruta.name} tiene más de un bloque JSON.")
+            textos.append(f.read(largo))
+    if not textos:
+        raise malo
+    return textos[0]
+
+
 def _comprobar_glb(ruta: Path) -> None:
     """Un GLB no puede pedir nada fuera de sí mismo: sus `uri` de imágenes y búferes solo `data:`."""
-    with ruta.open("rb") as f:
-        cabecera = f.read(20)
-        if len(cabecera) < 20 or cabecera[:4] != b"glTF" or cabecera[16:20] != b"JSON":
-            raise ErrorVisor(f"{ruta.name} no es un GLB válido.")
-        largo = int.from_bytes(cabecera[12:16], "little")
-        if largo > ruta.stat().st_size - 20:
-            raise ErrorVisor(f"{ruta.name} no es un GLB válido.")
-        try:
-            doc = json.loads(f.read(largo).decode("utf-8"))
-            partes = [*doc.get("images", []), *doc.get("buffers", [])]
-            uris = [p["uri"] for p in partes if "uri" in p]
-        except (ValueError, TypeError, AttributeError) as e:
-            raise ErrorVisor(f"{ruta.name} no es un GLB válido.") from e
+    texto = _bloques_json_glb(ruta)
+    try:
+        doc = json.loads(texto.decode("utf-8"))
+        partes = [*doc.get("images", []), *doc.get("buffers", [])]
+        uris = [p["uri"] for p in partes if "uri" in p]
+    except (ValueError, TypeError, AttributeError) as e:
+        raise ErrorVisor(f"{ruta.name} no es un GLB válido.") from e
     if any(not str(u).startswith("data:") for u in uris):
         raise ErrorVisor(f"{ruta.name} pide datos externos.")
 
