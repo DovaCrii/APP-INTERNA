@@ -15,6 +15,7 @@ from core import audit, seguridad
 from core.entradas import rechazar_nulos
 from django.contrib.auth import authenticate, login, logout
 from django.core.exceptions import ValidationError
+from django.db.models import OuterRef, Subquery
 from django.http import FileResponse, JsonResponse
 from django.middleware.csrf import CsrfViewMiddleware, get_token
 from ninja import File, Form, NinjaAPI, Schema, Status, UploadedFile
@@ -130,13 +131,8 @@ class EntregableIn(Schema):
     titulo: str
 
 
-def _entregable_out(e: Entregable) -> dict:
-    v = e.revision_vigente
-    return {
-        "codigo": e.codigo,
-        "titulo": e.titulo,
-        "revision_vigente": v.correlativo if v else None,
-    }
+def _entregable_out(e: Entregable, vigente: str | None) -> dict:
+    return {"codigo": e.codigo, "titulo": e.titulo, "revision_vigente": vigente}
 
 
 def _revision_out(r: Revision) -> dict:
@@ -154,14 +150,19 @@ def _revision_out(r: Revision) -> dict:
 def listar_entregables(request, codigo: str):
     p = acceso.proyecto_de_miembro(request.user, codigo)
     acceso.exigir(request.user, p, "registro.ver")
-    return [_entregable_out(e) for e in Entregable.objects.filter(project=p)]
+    # correlativo vigente por subconsulta, con el orden de `Entregable.revision_vigente`
+    ultima = Revision.objects.filter(entregable=OuterRef("pk")).order_by("-id")
+    filas = Entregable.objects.filter(project=p).annotate(
+        vigente=Subquery(ultima.values("correlativo")[:1])
+    )
+    return [_entregable_out(e, e.vigente) for e in filas]
 
 
 @api.post("/proyectos/{codigo}/entregables", response={201: dict})
 def crear_entregable(request, codigo: str, datos: EntregableIn):
     p = acceso.proyecto_de_miembro(request.user, codigo)
     e = servicios.crear_entregable(p, request.user, datos.codigo, datos.titulo)
-    return Status(201, _entregable_out(e))
+    return Status(201, _entregable_out(e, None))  # recién creado: sin revisiones
 
 
 def _entregable(user, codigo: str, ecodigo: str) -> Entregable:

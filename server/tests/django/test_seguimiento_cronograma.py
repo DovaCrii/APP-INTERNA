@@ -8,6 +8,8 @@ import pytest
 from accounts.acceso import SinPermiso
 from accounts.models import Membership, User
 from core.models import AuditEvent
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from jej_kernel import avance, contratos
 from projects.models import ProjectParameters
 from seguimiento import cronograma as cr
@@ -369,3 +371,28 @@ def test_largo_excedido_da_422_por_la_api(proyecto, gente, client):
     )
     assert r.status_code == 422 and r.json()["errores"][0].startswith("fila 3:")
     assert not Cronograma.objects.exists()
+
+
+# --- destinatarios del corte sin una consulta por miembro (E41 T6, hallazgos A-08 y A-10) --------
+
+
+def test_emitir_no_consulta_por_miembro(proyecto, linea, dv1, gente, cron, con_c3):
+    def consultas_de_perfil(ctx):
+        return sum("accounts_membership" in q["sql"] for q in ctx.captured_queries)
+
+    with CaptureQueriesContext(connection) as pocos:
+        cr.emitir_corte(proyecto, gente["co"], linea, cron, D("2026-12-18"), HOY)
+    for i in range(10):
+        _u(f"fx-extra{i}", proyecto, "REVISOR" if i % 2 else "ADMIN")
+    with CaptureQueriesContext(connection) as muchos:
+        cr.emitir_corte(proyecto, gente["co"], linea, cron, D("2026-12-25"), HOY)
+    assert consultas_de_perfil(muchos) == consultas_de_perfil(pocos)
+    # mismos destinatarios: CO, PR y RV; nunca quien emite, el Mandante ni el administrador
+    corte = CorteAvance.objects.get(fecha_corte=D("2026-12-25"))
+    avisados = set(
+        Notificacion.objects.filter(corte=corte).values_list("destinatario__username", flat=True)
+    )
+    assert avisados == {
+        gente["rv"].username, gente["pr"].username, gente["pr_b"].username,
+        *(f"fx-extra{i}" for i in range(10) if i % 2),
+    }  # fmt: skip

@@ -15,8 +15,11 @@ from accounts import bloqueo
 from accounts.models import IntentoLogin, Membership, User
 from core.models import AuditEvent, AuditoriaInmutable, SourceFile
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.test import Client, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import clear_url_caches
+from registro import servicios as registro
 from registro.models import Entregable, Revision
 
 PDF = b"%PDF-1.4\n% FIXTURE sintetico, sin datos reales\n1 0 obj<<>>endobj\n%%EOF\n"
@@ -406,3 +409,33 @@ def test_listados(proyecto, entregable, proyectista):
         {"codigo": "FX-ENT-1", "titulo": "Entregable fixture", "revision_vigente": "P01"}
     ]
     assert c.get(URL_REV).json()[0]["sha256"] == hashlib.sha256(PDF).hexdigest()
+
+
+# --- consultas del listado (E41 T6, hallazgo A-07) ------------------------------------------------
+
+
+def _entregables_con_revisiones(proyecto, usuario, desde, hasta):
+    for i in range(desde, hasta):
+        e = registro.crear_entregable(proyecto, usuario, f"FX-N{i:02d}", "FIXTURE")
+        if i % 2:  # la mitad sin revisión
+            for c in ("P02", "P01"):  # la vigente es la última emitida, no la de mayor correlativo
+                datos = SimpleUploadedFile("a.pdf", PDF + f"{i}{c}".encode(), "application/pdf")
+                registro.subir_revision(e, usuario, c, datos)
+
+
+def test_el_listado_no_consulta_por_entregable(proyecto, coord):
+    c = _cliente(coord)
+    _entregables_con_revisiones(proyecto, coord, 0, 1)
+    with CaptureQueriesContext(connection) as con_uno:
+        assert len(c.get(BASE + "/entregables").json()) == 1
+    _entregables_con_revisiones(proyecto, coord, 1, 20)
+    with CaptureQueriesContext(connection) as con_veinte:
+        filas = c.get(BASE + "/entregables").json()
+    assert len(filas) == 20 and len(con_veinte) == len(con_uno)
+    esperado = {e.codigo: e.revision_vigente for e in Entregable.objects.filter(project=proyecto)}
+    assert {f["codigo"]: f["revision_vigente"] for f in filas} == {
+        k: (v.correlativo if v else None) for k, v in esperado.items()
+    }
+    assert [f["codigo"] for f in filas] == [
+        e.codigo for e in Entregable.objects.filter(project=proyecto)
+    ]

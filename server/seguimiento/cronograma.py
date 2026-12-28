@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from accounts import acceso
+from accounts import acceso, roles
 from core import audit
 from design.models import DesignVersion, Line
 from django.conf import settings
@@ -23,7 +23,7 @@ from seguimiento.models import (
     TareaCronograma,
     VinculoTareaElemento,
 )
-from seguimiento.servicios import ErrorDeSeguimiento, hoy_santiago, perfil
+from seguimiento.servicios import ErrorDeSeguimiento, hoy_santiago
 
 
 class CronogramaRechazado(ErrorDeSeguimiento):
@@ -424,9 +424,6 @@ def emitir_corte(
             f"Ya existe un corte emitido posterior ({_dmy(k.fecha_corte)}) para {line.codigo}; "
             "los cortes se emiten en orden de fecha."
         )
-    Line.objects.select_for_update().get(
-        pk=line.pk
-    )  # serializa emisiones de la misma línea (orden y auditoría)
     ahora = timezone.now()  # = conocido_a del cálculo = emitido_en del corte (auditable)
     dv, res, _ = _calcular(project, line, cronograma, fecha_corte, ahora)
     try:
@@ -444,7 +441,7 @@ def emitir_corte(
     from accounts.models import Membership
 
     for m in Membership.objects.filter(project=project).select_related("user"):
-        if m.user_id != usuario.pk and perfil(m.user, project) in ("CO", "PR", "RV"):
+        if m.user_id != usuario.pk and roles.perfil_kernel(m.rol) in ("CO", "PR", "RV"):
             Notificacion.objects.create(
                 destinatario=m.user, project=project, tipo="CORTE_EMITIDO", corte=corte,
                 texto=f"Corte de avance emitido: {fecha_corte.isoformat()}",
