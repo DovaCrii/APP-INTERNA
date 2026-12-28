@@ -159,6 +159,34 @@ def test_rechazos_al_agregar(proyecto, jefe, usuario, rol):
 )
 @pytest.mark.django_db(transaction=True)
 def test_dos_aceptaciones_simultaneas_crean_una_cuenta():
+    resultados = _aceptar_en_paralelo()
+    assert sum(isinstance(r, User) for r in resultados) == 1, resultados
+    assert sum(isinstance(r, invitaciones.EnlaceInvalido) for r in resultados) == 1, resultados
+    assert User.objects.filter(username="fx-nueva").count() == 1
+
+
+@pytest.mark.pg
+@pytest.mark.skipif(
+    connection.vendor != "postgresql", reason="requiere PostgreSQL (JEJ_DB_ENGINE=postgresql)"
+)
+@pytest.mark.django_db(transaction=True)
+def test_control_negativo_sin_el_bloqueo_ambas_ven_la_invitacion_viva(monkeypatch):
+    barrera = threading.Barrier(2)
+    real = invitaciones.vigente
+
+    def mirar_a_la_vez(huella_):
+        inv = real(huella_)
+        barrera.wait(timeout=30)
+        return inv
+
+    monkeypatch.setattr(invitaciones, "_bloquear", lambda huella_: None)
+    monkeypatch.setattr(invitaciones, "vigente", mirar_a_la_vez)
+    resultados = _aceptar_en_paralelo()
+    # sin el bloqueo la segunda no recibe «el enlace no sirve»: llega a escribir y choca en la base
+    assert not any(isinstance(r, invitaciones.EnlaceInvalido) for r in resultados), resultados
+
+
+def _aceptar_en_paralelo() -> list:
     proyecto = Project.objects.create(codigo="FX-PG", nombre="FIXTURE")
     jefe = cuenta("fx-jefe", proyecto=proyecto, rol="ADMIN")
     _, token = _crear(proyecto, jefe)
@@ -178,6 +206,4 @@ def test_dos_aceptaciones_simultaneas_crean_una_cuenta():
     for t in ts:
         t.join(timeout=60)
         assert not t.is_alive()
-    assert sum(isinstance(r, User) for r in resultados) == 1, resultados
-    assert sum(isinstance(r, invitaciones.EnlaceInvalido) for r in resultados) == 1, resultados
-    assert User.objects.filter(username="fx-nueva").count() == 1
+    return resultados

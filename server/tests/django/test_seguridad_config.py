@@ -198,3 +198,19 @@ def test_asgi_exige_declarar_los_ajustes():
     env["DJANGO_SETTINGS_MODULE"] = "config.settings.test"
     r = subprocess.run(args, cwd=SERVER, env=env, capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
+
+
+def _ingreso_superusuario(tmp_path, extra: str = "") -> str:
+    env = _ajustes_sin_psycopg(tmp_path, extra)
+    codigo = "from django.conf import settings; print(settings.INGRESO_SUPERUSUARIO)"
+    r = _manage(env, "shell", "-c", codigo)
+    assert r.returncode == 0, r.stdout + r.stderr
+    return r.stdout.strip().splitlines()[-1]
+
+
+def test_prod_no_deja_entrar_al_superusuario_por_la_web(tmp_path):
+    assert _ingreso_superusuario(tmp_path) == "False"
+
+
+def test_control_negativo_la_lectura_distingue_un_ajuste_abierto(tmp_path):
+    assert _ingreso_superusuario(tmp_path, "INGRESO_SUPERUSUARIO = True\n") == "True"

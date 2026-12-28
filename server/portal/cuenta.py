@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from accounts import totp
+from accounts import bloqueo, servicios, totp
 from accounts.models import User
 from core import audit, seguridad
 from django.conf import settings
@@ -25,6 +25,8 @@ PENDIENTE = "jej_ingreso_pendiente"
 MSJ_VENCIDO = "El ingreso venció. Vuelva a ingresar."
 MSJ_CODIGO = "Código incorrecto."
 MSJ_CODIGOS = "Demasiados códigos incorrectos. Espere {n} {unidad}."
+MSJ_ACTUAL = "La contraseña actual no es correcta."
+MSJ_ACTUALES = "Demasiados intentos con la contraseña actual. Espere {n} {unidad}."
 
 
 def dejar_pendiente(request, usuario, destino: str | None) -> None:
@@ -89,10 +91,23 @@ def codigo(request):
     return render(request, "portal/codigo.html", {"error": error}, status=estado)
 
 
+def _errores_de_actual(request, user, clave: str) -> tuple[list[str], int]:
+    """([] si es correcta, estado HTTP). Cuenta los fallos como el ingreso: una sesión robada no prueba sin tope."""
+    nombre = user.get_username()
+    if bloqueo.reservar_intento(nombre):
+        if user.check_password(clave):
+            bloqueo.registrar_exito(nombre)
+            return [], 200
+        if not bloqueo.registrar_fallo(nombre):
+            seguridad.registrar(seguridad.INGRESO_FALLIDO, request, estado=200)
+            return [MSJ_ACTUAL], 200
+    seguridad.registrar(seguridad.INGRESO_BLOQUEADO, request, estado=429)
+    n = max(1, bloqueo.minutos_restantes(nombre))
+    return [MSJ_ACTUALES.format(n=n, unidad="minuto" if n == 1 else "minutos")], 429
+
+
 def _errores_de_cambio(user, datos) -> dict:
     errores: dict[str, list[str]] = {}
-    if not user.check_password(datos["actual"]):
-        errores["actual"] = ["La contraseña actual no es correcta."]
     if datos["nueva"] != datos["repetir"]:
         errores["repetir"] = ["Las contraseñas no coinciden."]
     if datos["nueva"] == datos["actual"]:
@@ -117,16 +132,23 @@ def contrasena(request):
     vence = user.clave_temporal_vence
     vencida = user.debe_cambiar_clave and vence is not None and vence <= timezone.now()
     errores: dict[str, list[str]] = {}
+    estado = 200
     if es_envio and not vencida:
         formulario = FormularioContrasena(request.POST)
         if formulario.is_valid():
-            errores = _errores_de_cambio(user, formulario.cleaned_data)
+            datos = formulario.cleaned_data
+            actual, estado = _errores_de_actual(request, user, datos["actual"])
+            # bloqueado: no se evalúa nada más
+            errores = {} if estado == 429 else _errores_de_cambio(user, datos)
+            if actual:
+                errores["actual"] = actual
         else:
             errores = {c: list(e) for c, e in formulario.errors.items()}
         if not errores:
             user.set_password(formulario.cleaned_data["nueva"])
             user.debe_cambiar_clave, user.clave_temporal_vence = False, None
             user.save(update_fields=["password", "debe_cambiar_clave", "clave_temporal_vence"])
+            servicios.borrar_factor_pendiente(user)
             update_session_auth_hash(request, user)  # esta sigue; las demás sesiones se cierran
             audit.registrar("CLAVE_CAMBIADA", "User", user.pk, actor=user)
             return redirect(destino or "portal:inicio")
@@ -139,7 +161,7 @@ def contrasena(request):
     }
     if not user.debe_cambiar_clave:
         contexto["barra"] = _barra()
-    return render(request, "portal/contrasena.html", contexto)
+    return render(request, "portal/contrasena.html", contexto, status=estado)
 
 
 def _barra() -> dict:
@@ -163,6 +185,7 @@ def segundo_factor(request):
     if es_envio:
         resultado = totp.comprobar(user, request.POST.get("codigo", ""), activar=True)
         if resultado == totp.OK:
+            request.session.cycle_key()
             totp.marcar_sesion(request, user)
             return redirect(destino or "portal:inicio")
         error = _mensaje_fallo(user, resultado)

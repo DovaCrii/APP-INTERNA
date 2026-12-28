@@ -1,4 +1,4 @@
-"""`manage.py cuenta crear|listar|desactivar|reactivar|restablecer|desbloquear` (encargo 35).
+"""`manage.py cuenta crear|listar|clasificar|desactivar|reactivar|restablecer|desbloquear` (encargo 35).
 
 La clave temporal se genera aquí (no se pasa por argumentos) y se muestra una sola vez, solo si la entrada y la
 salida son un terminal: así no queda en registros ni en archivos.
@@ -46,6 +46,9 @@ class Command(BaseCommand):
         crear.add_argument("--nombre", default="")
         crear.add_argument("--apellido", default="")
         sub.add_parser("listar")
+        clasificar = sub.add_parser("clasificar")
+        clasificar.add_argument("usuario")
+        clasificar.add_argument("--tipo", required=True, choices=[User.INTERNO, User.EXTERNO])
         for nombre in ("desactivar", "reactivar", "desbloquear"):
             sub.add_parser(nombre).add_argument("usuario")
         restablecer = sub.add_parser("restablecer")
@@ -101,6 +104,10 @@ class Command(BaseCommand):
                     )
                 )
             )
+
+    def _clasificar(self, o, so):
+        servicios.clasificar(cuenta_existente(o["usuario"]), o["tipo"], usuario_so=so)
+        self.stdout.write(f"Cuenta clasificada como {o['tipo']}.")
 
     def _desactivar(self, o, so):
         servicios.desactivar(cuenta_existente(o["usuario"]), usuario_so=so)

@@ -20,6 +20,8 @@ from accounts.models import User
 #: rutas de API que sirven para salir o volver a ingresar
 _API_ABIERTAS = ("/api/auth/csrf", "/api/auth/login", "/api/auth/logout")
 
+_VISTAS_ABIERTAS = ("portal:salir", "portal:invitacion")
+
 FALTA_CLAVE = "Debe cambiar su contraseña antes de continuar."
 FALTA_FACTOR = "Debe activar el segundo factor antes de continuar."
 SIN_VERIFICAR = "Vuelva a ingresar."
@@ -38,7 +40,8 @@ class RestriccionDeCuenta:
             return None
         nombre = request.resolver_match.view_name
         es_api = request.path_info.startswith("/api/")
-        if nombre == "portal:salir" or request.path_info in _API_ABIERTAS:
+        # `invitacion`: su código viaja en la query y no debe copiarse a `next`
+        if nombre in _VISTAS_ABIERTAS or request.path_info in _API_ABIERTAS:
             return None
 
         factor = totp.factor_activo(user)

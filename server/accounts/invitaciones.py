@@ -30,7 +30,9 @@ ROLES_OFRECIDOS = tuple(r for r in roles.ROLES if r not in (roles.ADMIN, roles.C
 _USUARIO = re.compile(r"[A-Za-z0-9.-]+")
 
 MSJ_USUARIO = "Use solo letras, números, punto o guion."
-MSJ_PENDIENTE = "Ya hay una invitación pendiente para ese usuario."
+#: un solo texto para «ya existe» y «lo está usando una invitación»: no permite enumerar
+MSJ_NO_DISPONIBLE = "Ese usuario no está disponible. Use otro."
+MSJ_NO_AGREGABLE = "No se puede agregar ese usuario."
 
 
 class EnlaceInvalido(Exception):
@@ -78,6 +80,7 @@ def _anular(inv: Invitacion, actor) -> None:
 @transaction.atomic
 def crear(project, actor, *, nombre: str, usuario: str, rol: str) -> tuple[Invitacion, str]:
     """(invitación, código del enlace). El código solo existe en este valor de retorno."""
+    servicios._bloquear_proyectos([project.pk])  # el permiso se mira con la fila tomada
     acceso.exigir(actor, project, PERMISO)
     _exigir_rol(rol)
     _exigir_abierto(project)
@@ -86,13 +89,16 @@ def crear(project, actor, *, nombre: str, usuario: str, rol: str) -> tuple[Invit
         raise ValidationError("Ingrese el nombre.")
     if not _USUARIO.fullmatch(usuario):
         raise ValidationError(MSJ_USUARIO)
-    servicios.validar_usuario_nuevo(usuario)
+    try:
+        servicios.validar_usuario_nuevo(usuario)
+    except ValidationError:
+        raise ValidationError(MSJ_NO_DISPONIBLE) from None
     previas = Invitacion.objects.select_for_update().filter(
         usuario__iexact=usuario, aceptada_en__isnull=True, anulada_en__isnull=True
     )
     for previa in previas:
         if previa.project_id != project.pk and _sirve(previa):
-            raise ValidationError(MSJ_PENDIENTE)
+            raise ValidationError(MSJ_NO_DISPONIBLE)
         _anular(previa, actor)
     token = secrets.token_urlsafe(32)
     try:
@@ -107,7 +113,7 @@ def crear(project, actor, *, nombre: str, usuario: str, rol: str) -> tuple[Invit
                 vence=timezone.now() + timedelta(seconds=settings.INVITACION_SEGUNDOS),
             )
     except IntegrityError:  # otra pestaña creó la pendiente a la vez
-        raise ValidationError(MSJ_PENDIENTE) from None
+        raise ValidationError(MSJ_NO_DISPONIBLE) from None
     _auditar("INVITACION_CREADA", inv, actor, vence=inv.vence.isoformat())
     return inv, token
 
@@ -139,10 +145,17 @@ def vigente(huella_: str | None) -> Invitacion | None:
     return inv if inv is not None and _sirve(inv) else None
 
 
+def _bloquear(huella_: str) -> None:
+    """Proyecto y luego invitación: mismo orden que `servicios.anular_invitaciones`."""
+    pendiente = Invitacion.objects.filter(huella=huella_)
+    servicios._bloquear_proyectos(list(pendiente.values_list("project_id", flat=True)))
+    pendiente.select_for_update().first()
+
+
 @transaction.atomic
 def aceptar(huella_: str | None, clave: str) -> User:
     """Crea la cuenta INTERNO con la clave que eligió la persona y gasta la invitación."""
-    Invitacion.objects.select_for_update().filter(huella=huella_ or "").first()
+    _bloquear(huella_ or "")
     inv = vigente(huella_)  # se lee DESPUÉS del bloqueo
     if inv is None:
         raise EnlaceInvalido
@@ -164,11 +177,9 @@ def agregar_existente(project, actor, *, usuario: str, rol: str) -> Membership:
     """Suma al proyecto una cuenta INTERNO que ya existe, sin enlace."""
     acceso.exigir(actor, project, PERMISO)
     _exigir_rol(rol)
-    user = User.objects.filter(username=usuario).first()
+    user = User.objects.filter(username=usuario, tipo=User.INTERNO).first()
     if user is None:
-        raise ValidationError("No existe una cuenta con ese usuario.")
-    if user.tipo != User.INTERNO:
-        raise ValidationError("Solo se agregan cuentas internas.")
+        raise ValidationError(MSJ_NO_AGREGABLE)
     if Membership.objects.filter(user=user, project=project).exists():
         raise ValidationError("Esa persona ya es parte del proyecto.")
     return servicios.asignar(user, project, rol, actor=actor)[0]

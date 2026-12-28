@@ -30,6 +30,9 @@ CUENTAS = (
     ("fx-dos-proyectos", (("FX-P1", "TOPOGRAFO"), ("FX-P2", "REVISOR"))),
 )
 
+#: una por ancho del recorrido de cambio de clave y código (encargo 35, T9): parten con clave temporal
+TEMPORALES = ("fx-temporal-1280", "fx-temporal-360")
+
 
 class Command(BaseCommand):
     help = "Siembra cuentas FIXTURE con clave para el E2E del ingreso (exige E2E_LOGIN)."
@@ -57,4 +60,9 @@ class Command(BaseCommand):
                 Membership.objects.get_or_create(
                     user=usuario, project=proyectos[codigo], defaults={"rol": rol}
                 )
+        for nombre in TEMPORALES:
+            usuario, _ = User.objects.get_or_create(username=nombre)
+            usuario.tipo, usuario.debe_cambiar_clave = User.INTERNO, True
+            usuario.set_password(clave)
+            usuario.save()
         self.stdout.write(f"sembrar_acceso_fx: {len(CUENTAS)} cuentas FIXTURE.")
