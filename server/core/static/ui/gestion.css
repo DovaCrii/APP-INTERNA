@@ -2071,6 +2071,11 @@ form.seg-accion > input[type="hidden"] + * {
   margin: 0;
   padding: var(--esp-4);
 }
+/* objetivo de puntero de 24 px (WCAG 2.2, 2.5.8): hay más de un enlace en la lista */
+.secciones-resumen a {
+  display: inline-block;
+  min-block-size: 1.5rem;
+}
 
 /* ---- ingreso (encargo 31, B1 de D2): escena decorativa a la izquierda y columna de 528 px; sin cabecera ni barra ---- */
 main.ingreso {
