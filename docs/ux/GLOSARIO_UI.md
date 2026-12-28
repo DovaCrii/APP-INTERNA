@@ -341,3 +341,9 @@ Ingreso sin separador de miles; la copia técnica usa punto. D-NUM (aprobada el 
 | Elemento | Pestaña de buscador y propiedades (IFC) | Objeto |
 | Información | Original, SHA-256, precisión y «Qué no demuestra» | Acerca de |
 | Coordenadas locales (m) | X, Y, Z del paquete, sin georreferencia; nunca E/N | — |
+| Carpetas | Árbol donde se ordenan los archivos de «Archivos 3D» | — |
+| Nube | Tipo de archivo: nube de puntos (p. ej. «Nube LAZ») | — |
+| Modelo | Tipo de archivo: modelo IFC («Modelo IFC») | — |
+| Abrir | Abre el archivo en el visor | — |
+| Versión | Número de la publicación que se está viendo | Revisión |
+| Tamaño del original | Peso del archivo de origen, en kB, MB o GB decimales | — |

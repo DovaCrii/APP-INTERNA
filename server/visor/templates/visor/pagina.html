@@ -12,7 +12,7 @@
   {% endif %}
 </head>
 <body>
-  {% if recursos %}<div id="visor" data-base="{{ base }}" data-volver="{{ volver }}" data-carpeta="{{ carpeta }}" data-nombre="{{ nombre }}" data-usuario="{{ usuario }}" data-ingreso="{{ ingreso }}"></div>
+  {% if recursos %}<div id="visor" data-base="{{ base }}" data-volver="{{ volver }}" data-carpeta="{{ carpeta }}" data-nombre="{{ nombre }}" data-version="{{ version }}" data-usuario="{{ usuario }}" data-ingreso="{{ ingreso }}"></div>
   {% else %}<main><p>El visor no está instalado.</p><p><a href="{{ volver }}">Volver a {{ carpeta }}</a></p></main>
   {% endif %}
 </body>

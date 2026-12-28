@@ -21,6 +21,8 @@ from visor.models import ArchivoVisor, Carpeta, PaqueteVisor
 
 #: Lo genera Vite; ver `scripts/sync_estaticos.py`.
 MANIFIESTO_VITE = "manifiesto-vite.json"
+#: El mismo rótulo que muestra la cabecera del visor.
+_TIPOS = {"NUBE": "Nube", "IFC": "Modelo"}
 
 
 def _tamano(n: int) -> str:
@@ -104,7 +106,7 @@ def lista(request, project, rol):
         {
             "id": a.pk,
             "nombre": a.nombre,
-            "tipo": a.vigente.manifiesto["origen"]["formato"],
+            "tipo": f"{_TIPOS[a.tipo]} {a.vigente.manifiesto['origen']['formato']}",
             "tamano": _tamano(a.vigente.manifiesto["origen"]["tamano_bytes"]),
             "version": a.vigente.version,
             "publicado": formato.fecha_hora_cl(a.vigente.fecha),
@@ -161,6 +163,7 @@ def abrir(request, project, rol, archivo: int):
     recursos = _recursos()
     contexto = {
         "nombre": a.nombre,
+        "version": paquete.version,
         "carpeta": a.carpeta.nombre,
         "usuario": request.user.get_username(),
         "base": base.removesuffix(publicacion.MANIFIESTO),

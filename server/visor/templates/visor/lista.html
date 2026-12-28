@@ -35,14 +35,14 @@
       <div class="tabla-region" role="region" tabindex="0" aria-labelledby="h-carpeta">
         <table class="archivos__tabla">
           <thead><tr>
-            <th scope="col">Nombre</th><th scope="col">Tipo</th><th scope="col" class="num">Tamaño</th><th scope="col">Georreferencia</th><th scope="col" class="num">Versión</th><th scope="col">Publicado</th><th scope="col"><span class="solo-lectores">Acción</span></th>
+            <th scope="col">Nombre</th><th scope="col">Tipo</th><th scope="col" class="num">Tamaño del original</th><th scope="col">Georreferencia</th><th scope="col" class="num">Versión</th><th scope="col">Publicado</th><th scope="col"><span class="solo-lectores">Acción</span></th>
           </tr></thead>
           <tbody>
           {% for f in filas %}
             <tr id="archivo-{{ f.id }}">
-              <th scope="row">{{ f.nombre }}{% if f.fixture %} <span class="muted">FIXTURE</span>{% endif %}</th>
+              <th scope="row">{{ f.nombre }}{% if f.fixture %} <span class="archivos__fixture">FIXTURE</span>{% endif %}</th>
               <td data-rotulo="Tipo">{{ f.tipo }}</td>
-              <td class="num" data-rotulo="Tamaño">{{ f.tamano }}</td>
+              <td class="num" data-rotulo="Tamaño del original">{{ f.tamano }}</td>
               <td data-rotulo="Georreferencia">Sin declarar</td>
               <td class="num" data-rotulo="Versión">{{ f.version }}</td>
               <td data-rotulo="Publicado">{{ f.publicado }}</td>

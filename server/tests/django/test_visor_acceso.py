@@ -278,6 +278,7 @@ def test_pagina_entrega_los_datos_del_visor(mundo, settings):
         "volver": f"/proyectos/FX-ACC/visor/?carpeta={mundo['carpeta'].pk}#archivo-{archivo}",
         "carpeta": "Patio",
         "nombre": "Patio norte",
+        "version": "2",
         "usuario": "fx-topo",
         "ingreso": reverse("portal:ingresar"),
     }

@@ -31,14 +31,20 @@ def clave_nombre(nombre: str) -> str:
 
 
 def validar_nombre(nombre: str) -> None:
+    if nombre in (".", "..") or any(unicodedata.category(c).startswith("C") for c in nombre):
+        raise ValidationError({"nombre": "Ese nombre no se puede usar."})
     if (
         not nombre
         or nombre != nombre.strip()
-        or nombre in (".", "..")
         or len(nombre) > NOMBRE_MAX
-        or any(c in "/\\" or unicodedata.category(c).startswith("C") for c in nombre)
+        or any(c in "/\\" for c in nombre)
     ):
-        raise ValidationError({"nombre": f"Nombre no válido: {nombre!r}"})
+        raise ValidationError(
+            {
+                "nombre": f"Use entre 1 y {NOMBRE_MAX} caracteres, sin barras ni espacios al inicio "
+                "o al final."
+            }
+        )
 
 
 def _exigir_iguales(objeto, campos: tuple[str, ...]) -> None:
