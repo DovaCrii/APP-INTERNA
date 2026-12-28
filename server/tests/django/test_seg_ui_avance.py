@@ -356,3 +356,15 @@ def test_por_verificar_dice_hasta_que_fecha(sembrado, monkeypatch):
     monkeypatch.setattr(servicios, "hoy_santiago", lambda: dt.date(2026, 12, 31))
     html = _cliente("fx-revisor").get(_url(consulta="?ver=2026-12-18")).content.decode()
     assert "Declarado hasta hoy, 31-12-2026" in _pendientes(html)
+
+
+# --- E41b T6 (V-18): sin líneas no se pide elegir un tramo --------------------------------------------------
+
+
+def test_sin_lineas_no_se_muestra_la_historia_del_elemento(sembrado):
+    p, u = _proyecto_vacio()
+    html = _cliente(u).get(_url(p.codigo)).content.decode()
+    assert "Historia del elemento" not in html
+    # control negativo: con línea y sin tramo elegido se mantiene la ayuda lateral
+    html = _cliente().get(_url()).content.decode()
+    assert "Historia del elemento" in html and "Elija un tramo" in html

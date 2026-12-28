@@ -106,7 +106,7 @@
     </section>
     {% endif %}
   </div>
-  <div class="seg-lateral{% if not historia %} seg-lateral--vacio{% endif %}">{% include "seguimiento/_historia.html" %}</div>
+  {% if linea_sel %}<div class="seg-lateral{% if not historia %} seg-lateral--vacio{% endif %}">{% include "seguimiento/_historia.html" %}</div>{% endif %}
 </div>
 {% if res %}
 <div class="seg-abajo">

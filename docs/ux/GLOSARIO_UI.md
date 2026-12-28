@@ -257,6 +257,7 @@ Los textos de estado, tipo, prioridad e historial salen de `server/seguimiento/p
 | Resuelta, por verificar | Resuelta y sin verificación de otra persona | Terminada |
 | Cerrada (verificada) | Verificada y cerrada | Finalizada |
 | Descartada | Cerrada sin resolución, con motivo | Anulada |
+| Aún no hay actividad en este proyecto. | Actividad sin registros ni filtros | Sin registros para estos filtros |
 
 ### Declarar avance (encargo 32)
 

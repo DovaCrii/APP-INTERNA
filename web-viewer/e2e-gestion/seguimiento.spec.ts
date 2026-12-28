@@ -552,3 +552,40 @@ test("E41b T4 avance a 1440: rótulos de la curva entre 12 y 14 px y leyenda sep
   await page.addStyleTag({ content: ".seg-curva { max-inline-size: none !important; }" });
   expect(Math.max(...(await px()))).toBeGreaterThan(14);
 });
+
+// --- E41b T6 (V-15 a V-17): columnas de la bandeja alineadas, filtros y motivos de botones ----------------------
+test("E41b T6 bandeja a 1440: las columnas de todas las tablas empiezan en la misma posición", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await abrir(page, "fx-coordinador", `${SEG}/bandeja/`);
+  const inicios = () => page.locator(".seg-tabla").evaluateAll((t) => t.map((tabla) => [...tabla.querySelectorAll("thead th")].map((th) => th.getBoundingClientRect().left)));
+  const desajuste = async () => {
+    const filas = await inicios();
+    expect(filas.length).toBeGreaterThan(1);
+    return Math.max(...filas.flatMap((f) => f.map((x, i) => Math.abs(x - filas[0][i]))));
+  };
+  expect(await desajuste()).toBeLessThanOrEqual(1);
+  expect(await tablasCortadas(page)).toEqual([]);
+  // control negativo: con anchos automáticos dejan de coincidir
+  await page.addStyleTag({ content: ".seg-tabla--fija { table-layout: auto !important; } .seg-tabla--fija th { inline-size: auto !important; }" });
+  expect(await desajuste()).toBeGreaterThan(1);
+});
+
+test("E41b T6: «Quitar filtros» centrado con los campos y el motivo de un botón deshabilitado queda entero", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await abrir(page, "fx-coordinador", `${SEG}/incidencias/?q=zzzz-sin-coincidencias`);
+  const centro = async (s: string) => {
+    const c = (await page.locator(s).first().boundingBox())!;
+    return c.y + c.height / 2;
+  };
+  expect(Math.abs((await centro(".filtros > a")) - (await centro(".filtros button")))).toBeLessThanOrEqual(1);
+  await abrir(page, "fx-revisor", `${SEG}/avance/?ver=previa&fecha=2026-12-22&base=2026-12-18&elemento=FX-L1-S05`);
+  const parrafos = await page.locator("p:has(> button:disabled)").evaluateAll((ps) =>
+    ps.map((p) => {
+      const b = p.querySelector("button")!.getBoundingClientRect();
+      const m = p.querySelector("span")!.getBoundingClientRect();
+      return m.left >= b.right || m.top >= b.bottom;
+    }),
+  );
+  expect(parrafos.length).toBeGreaterThan(0);
+  expect(parrafos.every(Boolean)).toBe(true);
+});

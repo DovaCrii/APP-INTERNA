@@ -1109,6 +1109,21 @@ th .mono {
 .filtros select {
   min-inline-size: var(--w-celda);
 }
+.filtros > a {
+  display: inline-flex;
+  align-items: center;
+  block-size: var(--control-h);
+}
+select {
+  padding-inline: var(--esp-3);
+}
+/* botón deshabilitado con motivo: el motivo queda completo al lado o completo debajo */
+p:has(> button:disabled) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-3);
+}
 .conteo {
   font-size: var(--fs-13);
   color: var(--text-muted);
@@ -1637,6 +1652,7 @@ tbody tr.sel > .col-id {
   margin-block-start: var(--esp-4);
   padding: var(--esp-2) var(--esp-3);
   background: var(--surface-2);
+  margin-block-end: var(--esp-3);
 }
 .seg-evento {
   display: grid;
@@ -1898,6 +1914,28 @@ tbody tr.sel > .col-id {
   max-block-size: 24rem;
   overflow-y: auto;
 }
+/* bandeja: las columnas coinciden entre tramos; el título ocupa el resto */
+@media (min-width: 73rem) {
+  .seg-tabla--fija {
+    table-layout: fixed;
+    inline-size: 100%;
+  }
+  .seg-tabla--fija th.col-id {
+    inline-size: 7.5rem;
+  }
+  .seg-tabla--fija th.col-prio {
+    inline-size: 5.5rem;
+  }
+  .seg-tabla--fija th.col-estado {
+    inline-size: 12rem;
+  }
+  .seg-tabla--fija th.col-resp {
+    inline-size: 9.5rem;
+  }
+  .seg-tabla--fija th.col-vence {
+    inline-size: 12rem;
+  }
+}
 @media (min-width: 73rem) {
   .seg-tabla--detalle .col-prio,
   .seg-tabla--detalle .col-resp {
@@ -2030,19 +2068,24 @@ form.seg-accion > * + * {
 .seg-franja {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--esp-3);
+  inline-size: fit-content;
+  max-inline-size: 100%;
   list-style: none;
-  margin: 0 0 var(--esp-5);
+  margin: var(--esp-3) 0 var(--esp-5);
   padding: 0;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
 }
 .seg-franja li {
   display: flex;
   align-items: center;
   gap: var(--esp-3);
   padding: var(--esp-2) var(--esp-3);
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
+  border-inline-end: 1px solid var(--divisor);
   font-size: var(--fs-13);
+}
+.seg-franja li:last-child {
+  border-inline-end: 0;
 }
 .seg-alta {
   font-weight: 600;
@@ -2153,6 +2196,7 @@ form.seg-accion > input[type="hidden"] + * {
 
 /* ---- resumen del proyecto (encargo 31, T7) ---- */
 .modo-lectura {
+  inline-size: fit-content;
   font-size: var(--fs-13);
   font-weight: 600;
   padding: var(--esp-3) var(--esp-4);
