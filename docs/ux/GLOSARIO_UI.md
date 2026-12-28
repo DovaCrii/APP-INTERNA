@@ -329,3 +329,19 @@ Fuente: `server/topografia/textos.py`. Texto exacto; las plantillas llevan `{mar
 | Fuente | Cita que respalda un valor, o el rótulo FIXTURE | CLAUDE.md §3 | — |
 
 Ingreso sin separador de miles; la copia técnica usa punto. D-NUM (aprobada el 2026-12-14): E/N/EL se leen sin separador de miles; las demás magnitudes mantienen miles.
+
+## Visor de datos (encargo 42)
+
+| Término | Qué es | No usar |
+|---|---|---|
+| Encuadrar | Muestra todo el archivo (tecla Z) | Zoom total |
+| Planta, Frontal, Lateral, Isométrica | Vistas fijas (teclas 1, 2, 3 y 0) | Superior, Axonométrica |
+| Perspectiva/Paralela | Cambia la proyección (tecla P) | Ortográfica |
+| Medir | Distancia entre dos puntos reales (tecla M); no se guarda | Regla |
+| Cortar | Abre la caja de corte en X, Y, Z locales | Sección |
+| Enfocar | Encuadra el elemento elegido (tecla F, solo IFC) | — |
+| Panel | Abre o cierra el panel lateral o la hoja inferior | Dock |
+| Vista | Pestaña de color y tamaño de punto (nube) | Apariencia |
+| Elemento | Pestaña de buscador y propiedades (IFC) | Objeto |
+| Información | Original, SHA-256, precisión y «Qué no demuestra» | Acerca de |
+| Coordenadas locales (m) | X, Y, Z del paquete, sin georreferencia; nunca E/N | — |

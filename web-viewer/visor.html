@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es-CL">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Visor J.E.J.</title>
+    <link rel="icon" type="image/svg+xml" href="/marca/LD_icono_claro.svg" />
+  </head>
+  <body>
+    <!-- El servidor completa: data-base, data-volver, data-carpeta, data-nombre, data-usuario, data-ingreso. -->
+    <div id="visor">
+      <header>
+        <a id="volver" href="#">‹ Volver</a>
+        <h1 id="nombre">Archivo</h1>
+        <span id="tipo"></span>
+        <span id="fixture" hidden>FIXTURE</span>
+        <span id="usuario"></span>
+      </header>
+      <nav id="herramientas" aria-label="Herramientas"></nav>
+      <main>
+        <canvas id="lienzo" tabindex="0" aria-label="Escena 3D. Flechas giran, Mayús con flechas desplaza, más y menos acercan, Z encuadra, M mide, Escape cancela."></canvas>
+        <div id="rotulos"></div>
+        <div id="estado" hidden></div>
+      </main>
+      <aside id="panel" aria-label="Panel" hidden>
+        <div id="pestanas" role="tablist" aria-label="Secciones del panel"></div>
+        <div id="secciones" tabindex="0" role="group" aria-label="Contenido del panel"></div>
+      </aside>
+      <footer>
+        <span id="georef" class="aviso">Georreferencia: pendiente de declarar</span>
+        <button type="button" id="georef-movil" class="aviso">Georreferencia: pendiente</button>
+        <span class="ancho">Marco: sin dato</span>
+        <span class="ancho">EPSG: sin dato</span>
+        <span class="ancho">Datum vertical: sin dato</span>
+        <span class="ancho" id="unidad">Unidad: m</span>
+        <span class="ancho mono" id="coordenadas">X, Y, Z locales: sin punto elegido</span>
+      </footer>
+    </div>
+    <script type="module" src="/src/visor-datos/main.ts"></script>
+  </body>
+</html>
