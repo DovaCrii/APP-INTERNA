@@ -270,3 +270,17 @@ for (const [elegido, sistema] of [["oscuro", "light"], ["claro", "dark"], [null,
     await page.screenshot({ path: `capturas/e42b/visor-tema-${elegido ?? "auto"}.png` });
   });
 }
+
+for (const ancho of [1280, 360] as const) {
+  test(`E42b Inicio a ${ancho}: Archivos 3D publicados recientemente, con «Abrir»`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    await entrar(page, "fx-topografo", "/inicio/");
+    const seccion = page.locator("section").filter({ has: page.getByRole("heading", { name: "Archivos 3D publicados recientemente" }) });
+    await expect(seccion.getByRole("link", { name: `Abrir ${NOMBRE}`, exact: true })).toHaveCount(1);
+    await expect(page.getByText("procese el MDT")).toHaveCount(0);
+    await seccion.scrollIntoViewIfNeeded();
+    await revisar(page, `inicio-${ancho}`);
+    await seccion.getByRole("link", { name: `Abrir ${NOMBRE}`, exact: true }).click();
+    await expect(page.locator("#nombre")).toHaveText(NOMBRE);
+  });
+}

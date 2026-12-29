@@ -18,7 +18,7 @@
     <div class="titulo"><h1>Archivos 3D</h1></div>
   </div>
   {% if vacio %}
-    {% include "core/_vacio.html" with titulo="Todavía no hay archivos publicados." motivo="" %}
+    {% include "core/_vacio.html" with titulo="Todavía no hay archivos publicados." motivo="Los publica Topografía, Coordinación o Dirección." %}
   {% else %}
   <div class="archivos">
     <nav class="archivos__carpetas" aria-label="Carpetas">
@@ -35,7 +35,7 @@
       <div class="tabla-region" role="region" tabindex="0" aria-labelledby="h-carpeta">
         <table class="archivos__tabla">
           <thead><tr>
-            <th scope="col">Nombre</th><th scope="col">Tipo</th><th scope="col" class="num">Tamaño del original</th><th scope="col">Georreferencia</th><th scope="col" class="num">Versión</th><th scope="col">Publicado</th><th scope="col"><span class="solo-lectores">Acción</span></th>
+            <th scope="col">Nombre</th><th scope="col">Tipo</th><th scope="col" class="num">Tamaño del original</th><th scope="col">Georreferencia</th><th scope="col" class="num">Versión</th><th scope="col">Publicado</th><th scope="col">Publicado por</th><th scope="col"><span class="solo-lectores">Acción</span></th>
           </tr></thead>
           <tbody>
           {% for f in filas %}
@@ -46,6 +46,7 @@
               <td data-rotulo="Georreferencia">Sin declarar</td>
               <td class="num" data-rotulo="Versión">{{ f.version }}</td>
               <td data-rotulo="Publicado">{{ f.publicado }}</td>
+              <td data-rotulo="Publicado por">{{ f.autor }}</td>
               <td>{% if f.danado %}{% estado "error" texto="No disponible: falló la verificación." %}{% else %}<a class="boton boton--compacto" href="{{ f.url }}">Abrir<span class="solo-lectores"> {{ f.nombre }}</span></a>{% endif %}</td>
             </tr>
           {% endfor %}

@@ -203,6 +203,16 @@ def _lista(mundo, consulta="", usuario=None):
     return _cliente(usuario or mundo["topo"]).get(url)
 
 
+def test_la_lista_dice_quien_publico_y_el_vacio_quien_publica(mundo):
+    html = _lista(mundo).content.decode()
+    assert ">Publicado por<" in html and 'data-rotulo="Publicado por">fx-topo<' in html
+    motivo = "Los publica Topografía, Coordinación o Dirección."
+    assert motivo not in html  # control negativo: con archivos no hay mensaje de vacío
+    publicacion.retirar(mundo["paquete"].archivo, 1, mundo["topo"], "FIXTURE: retiro")
+    assert motivo in _lista(mundo).content.decode()
+    assert motivo in _inicio(mundo["topo"])
+
+
 def test_lista_por_carpeta(mundo):
     r = _lista(mundo)  # sin pedir carpeta: la primera con archivos
     html = r.content.decode()

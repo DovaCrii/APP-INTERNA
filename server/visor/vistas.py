@@ -52,7 +52,11 @@ def _arbol(carpetas: list[Carpeta]) -> list[Carpeta]:
 
 def _vigentes(project) -> list[ArchivoVisor]:
     """Archivos con alguna versión sin retirar, con `vigente`: la mayor de ellas."""
-    sin_retirar = PaqueteVisor.objects.exclude(estado=PaqueteVisor.RETIRADO).order_by("-version")
+    sin_retirar = (
+        PaqueteVisor.objects.exclude(estado=PaqueteVisor.RETIRADO)
+        .select_related("autor")
+        .order_by("-version")
+    )
     archivos = ArchivoVisor.objects.filter(project=project).prefetch_related(
         Prefetch("paquetes", queryset=sin_retirar, to_attr="activos")
     )
@@ -109,6 +113,7 @@ def lista(request, project, rol):
             "tamano": _tamano(a.vigente.manifiesto["origen"]["tamano_bytes"]),
             "version": a.vigente.version,
             "publicado": formato.fecha_hora_cl(a.vigente.fecha),
+            "autor": a.vigente.autor.get_username(),
             "fixture": a.vigente.manifiesto["es_fixture"],
             "danado": a.vigente.estado == PaqueteVisor.DANADO,
             "url": reverse("visor:abrir", args=[project.codigo, a.pk]),
