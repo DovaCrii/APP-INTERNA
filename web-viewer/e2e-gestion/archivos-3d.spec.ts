@@ -249,6 +249,10 @@ for (const ancho of [1280, 360] as const) {
     const axe = await new AxeBuilder({ page }).analyze();
     expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
     await page.screenshot({ path: `capturas/e42b/visor-menu-${ancho}.png` });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState === "finished"));
+    await page.screenshot({ path: `capturas/e42b/visor-menu-${ancho}-oscuro.png` });
+    await page.emulateMedia({ colorScheme: "light" });
     await menu.getByRole("button", { name: "Tema: automático" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-tema", "claro");
     await menu.getByRole("button", { name: "Cerrar sesión" }).click();
@@ -285,6 +289,15 @@ for (const ancho of [1280, 360] as const) {
     await expect(page.getByText("procese el MDT")).toHaveCount(0);
     await seccion.scrollIntoViewIfNeeded();
     await revisar(page, `inicio-${ancho}`);
+    const abrir = seccion.getByRole("link", { name: `Abrir ${NOMBRE}`, exact: true });
+    const alto = (await abrir.boundingBox())!.height;
+    if (ancho === 360) expect(alto).toBeGreaterThanOrEqual(44);
+    else {
+      // control: con mouse y ancho, la regla no cambia el alto compacto
+      expect(alto).toBeLessThan(44);
+      await seccion.locator("table").evaluate((t) => t.classList.remove("archivos-recientes"));
+      expect((await abrir.boundingBox())!.height).toBe(alto);
+    }
     await seccion.getByRole("link", { name: `Abrir ${NOMBRE}`, exact: true }).click();
     await expect(page.locator("#nombre")).toHaveText(NOMBRE);
   });

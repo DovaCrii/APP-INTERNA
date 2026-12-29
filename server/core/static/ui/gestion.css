@@ -2791,6 +2791,13 @@ main.publica .ingreso__caja {
   }
 }
 
+/* Inicio: «Abrir» de los archivos publicados, 44 px con tacto y en pantalla angosta */
+@media (max-width: 40rem), (pointer: coarse) {
+  .archivos-recientes .boton {
+    min-block-size: 2.75rem;
+  }
+}
+
 /* ---- Archivos 3D (encargo 42): carpetas a la izquierda (240 px) y arriba en pantallas angostas ---- */
 .archivos {
   display: grid;
