@@ -554,3 +554,31 @@ for (const conMedidas of [true, false]) {
     await page.screenshot({ path: "capturas/e42b/sesion-copiar-medidas.png" });
   });
 }
+
+// A0: en paralela se dibuja también lo que queda detrás del plano de la cámara; se debe elegir lo que se ve arriba.
+// [tipo, x, y local (m), cota de la cámara, distancia al objetivo (m), cota de la cara de arriba]
+for (const [tipo, x, y, cota, distancia, arriba] of [
+  ["NUBE", 8.25, 4.25, 1.5, 30, 2],
+  ["IFC", 1, 1, 2, 2, 4],
+] as const) {
+  test(`A0 ${tipo}: en paralela y acercada se elige el plano de arriba`, async ({ page }) => {
+    await abrir(page, tipo);
+    await listo(page);
+    // cámara cenital entre los dos planos superpuestos: el de arriba queda detrás y aun así se dibuja
+    await page.evaluate(([x, y, z, d]) => {
+      const v = (window as any).__visorDatos;
+      const c = v.m.caja_local_m;
+      const w = (p: number, i: number) => p * 1000 - ((c.min[i] + c.max[i]) / 2) * 1000;
+      v.nav.aplicarVista([w(x, 0), w(y, 1), w(z, 2)], [w(x, 0), w(y, 1), w(z - d, 2)], true);
+    }, [x, y, cota, distancia]);
+    await listo(page);
+    await expect.poll(() => enReposo(page)).toBe(0);
+    const caja = (await page.locator("#lienzo").boundingBox())!;
+    await page.mouse.click(caja.x + caja.width / 2, caja.y + caja.height / 2);
+    const texto = (await page.locator("#coordenadas").textContent())!;
+    const z = Number(/Z (-?[\d.,]+) m/.exec(texto)?.[1].replace(",", ".") ?? NaN);
+    expect(z, texto).toBeGreaterThan(arriba - 0.01);
+    expect(z, texto).toBeLessThan(arriba + 0.01);
+    await page.screenshot({ path: `capturas/e42b/a0-${tipo}.png` });
+  });
+}
