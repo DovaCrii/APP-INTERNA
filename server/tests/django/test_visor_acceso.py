@@ -8,6 +8,7 @@ import re
 
 import pytest
 from accounts.models import Membership, User
+from core import formato
 from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
@@ -291,11 +292,17 @@ def test_pagina_entrega_los_datos_del_visor(mundo, settings):
         "version": "2",
         "usuario": "fx-topo",
         "ingreso": reverse("portal:ingresar"),
+        "ruta": "FX-ACC / 02 Nubes / Patio",
+        "publicado": formato.fecha_hora_cl(ultimo.fecha)[:10],
+        "ultima": "true",
+        "logo": "/static/ui/marca/LD_icono_oscuro.svg",
     }
     for recurso in ["/static/visor/assets/a.js", "/static/visor/assets/a.css", "f.css"]:
         assert recurso in html
+    # un enlace con ?version=1 sigue abriendo la 1, que ya no es la última
     anterior = _cliente(mundo["topo"]).get(url + "?version=1").content.decode()
     assert f"datos/{mundo['paquete'].uuid}/" in anterior
+    assert 'data-version="1"' in anterior and 'data-ultima="false"' in anterior
     assert _cliente(mundo["topo"]).get(url + "?version=3").status_code == 404
 
 
