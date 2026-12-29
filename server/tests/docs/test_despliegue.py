@@ -86,6 +86,24 @@ def test_solo_la_unidad_de_respaldo_escribe_en_respaldos(nombre):
     assert "ProtectSystem=strict" in texto
 
 
+@pytest.mark.parametrize(
+    ("nombre", "tapadas"),
+    [
+        ("web", {"respaldos"}),
+        ("worker", {"respaldos"}),
+        ("nginx", {"respaldos", "almacen"}),
+        ("respaldo", set()),
+    ],
+)
+def test_cada_servicio_tiene_tapado_lo_que_no_necesita(nombre, tapadas):
+    texto = _sin_comentarios(_leer(f"systemd/plataforma-{nombre}.service"))
+    halladas = {r for x in re.findall(r"^InaccessiblePaths=(.*)$", texto, re.M) for r in x.split()}
+    # control: la unidad de respaldo no tapa nada y sigue pudiendo escribir en `respaldos`
+    assert halladas == {f"/srv/plataforma/{x}" for x in tapadas}
+    if nombre == "respaldo":
+        assert "ReadWritePaths=/srv/plataforma/respaldos" in texto
+
+
 def test_paquetes_internos_sin_compresion_y_con_el_etag_de_django():
     bloque = _bloque("location /_paquetes/")
     for directiva in (

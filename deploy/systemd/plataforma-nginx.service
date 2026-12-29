@@ -17,6 +17,8 @@ ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 ProtectSystem=strict
 ProtectHome=true
+# los servicios comparten usuario: lo que no necesitan queda tapado
+InaccessiblePaths=/srv/plataforma/respaldos /srv/plataforma/almacen
 NoNewPrivileges=true
 PrivateTmp=true
 # Límites: POR DEFINIR tras medir la capacidad y el consumo en el servidor (guía, paso 7). Sin ellos no se publica.

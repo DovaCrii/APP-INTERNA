@@ -14,6 +14,8 @@ ProtectSystem=strict
 ProtectHome=true
 # Solo lo que se escribe en marcha; los respaldos los escribe su propia unidad.
 ReadWritePaths=/srv/plataforma/almacen /srv/plataforma/paquetes
+# los servicios comparten usuario: lo que no necesitan queda tapado
+InaccessiblePaths=/srv/plataforma/respaldos
 NoNewPrivileges=true
 PrivateTmp=true
 UMask=0027

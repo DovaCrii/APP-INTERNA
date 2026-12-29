@@ -28,9 +28,6 @@ Internet → Tailscale :8443 → nginx propio 127.0.0.1:8010 → uvicorn 127.0.0
 - [ ] `pg_createcluster`, `pg_dump` y `pg_restore` ya presentes en el sistema (no se instalan desde aquí).
 
 **Para publicar en internet (pasos 9 en adelante), además:**
-- [ ] Cookies `__Host-` y mensajes en sesión (T2). Hoy los nombres `sessionid` y `csrftoken` pueden **chocar** con
-  los de otra aplicación que comparta el nombre de host, aunque use otro puerto.
-- [ ] Rutas de Documentos cerradas en `prod` hasta el encargo 37 (T2b).
 - [ ] Comando `salud`, avisos y purga (T3 y T6), y la prueba de despliegue en CI Linux (T8).
 
 Mientras falte algo de la segunda lista, llegue solo hasta el paso 8.
@@ -206,6 +203,9 @@ for u in web worker nginx; do
   sudo nsenter -t "$pid" -m setpriv --reuid=plataforma --regid=plataforma --clear-groups ls '@RESPALDOS_AJENOS@'
 done
 systemctl show -p InaccessiblePaths plataforma-respaldo     # tarea puntual: se revisa la propiedad
+# nuestros respaldos (llevan las claves del segundo factor) tampoco se leen desde la web: «Permission denied»
+sudo nsenter -t "$(systemctl show -p MainPID --value plataforma-web)" -m \
+  setpriv --reuid=plataforma --regid=plataforma --clear-groups ls /srv/plataforma/respaldos
 sudo -u plataforma ls '@RESPALDOS_AJENOS@'                  # fuera de las unidades (plataforma-manage)
 ```
 
