@@ -111,7 +111,13 @@ def test_testserver_solo_en_test_y_no_en_base():
 def test_cabeceras_anti_marco(client):
     r = client.get("/api/v1/notificaciones")  # 401 también lleva las cabeceras
     assert r.headers["X-Frame-Options"] == "DENY"
-    assert "frame-ancestors 'none'" in r.headers["Content-Security-Policy"]
+    csp = r.headers["Content-Security-Policy"]
+    for directiva in (
+        "default-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'",
+        "frame-ancestors 'none'",
+    ):  # fmt: skip
+        assert directiva in csp
+    assert "unsafe" not in csp and "*" not in csp
 
 
 def test_validadores_de_contrasena_estandar():

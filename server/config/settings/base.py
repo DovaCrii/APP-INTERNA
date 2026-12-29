@@ -50,7 +50,14 @@ MIDDLEWARE = [
 ]
 # Anti-clickjacking: la API y el admin no se incrustan en marcos (cabecera X-Frame-Options y CSP).
 X_FRAME_OPTIONS = "DENY"
-SECURE_CSP = {"frame-ancestors": [CSP.NONE]}
+# CSP (ficha E36, «Endurecimiento»): todo del mismo origen; sin scripts ni estilos en línea.
+SECURE_CSP = {
+    "default-src": [CSP.SELF],
+    "object-src": [CSP.NONE],
+    "base-uri": [CSP.NONE],
+    "form-action": [CSP.SELF],
+    "frame-ancestors": [CSP.NONE],
+}
 # Contraseñas: validadores estándar de Django (longitud mínima 8 por defecto de Django, comunes, numéricas, similitud).
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
