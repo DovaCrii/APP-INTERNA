@@ -18,7 +18,6 @@ Internet → Tailscale :8443 → nginx propio 127.0.0.1:8010 → uvicorn 127.0.0
   `/opt/plataforma/.pixi/envs/servidor/`.
 
 **Para publicar en internet (pasos 9 en adelante), además:**
-- [ ] Encargo 35 integrado: segundo factor, cambio de clave y comando `cuenta`.
 - [ ] Cookies `__Host-` y mensajes en sesión (T2). Hoy `sessionid` y `csrftoken` **chocan** con los de otra
   aplicación Django del mismo nombre de host, aunque use otro puerto.
 - [ ] Rutas de Documentos cerradas en `prod` hasta el encargo 37 (T2b).
@@ -100,6 +99,45 @@ sudo $M collectstatic --noinput
 
 Las siembras `sembrar_*_fx` son solo de desarrollo: no las ejecute aquí.
 
+**Instalación nueva: primeras cuentas.** En producción el superusuario no entra por la web y `/admin/` no se publica:
+todo parte por comandos, desde un terminal interactivo (el comando lo exige para mostrar la clave temporal).
+
+```bash
+sudo $M proyecto crear <CODIGO> --nombre "<nombre>"
+sudo $M cuenta crear <usuario> --tipo INTERNO           # muestra UNA vez la clave temporal (vence en 72 h)
+sudo $M membresia asignar <usuario> <CODIGO> ADMIN
+```
+
+Al ingresar, la persona cambia la clave (15 caracteres o más) y, si es `INTERNO`, activa el segundo factor con su
+teléfono; el servidor necesita la hora correcta (`timedatectl`, paso 1). Quien tiene ADMIN en un proyecto puede
+después invitar, agregar y quitar personas desde «Personas»; el rol ADMIN se otorga y quita solo por comando.
+El Mandante es una cuenta `EXTERNO` creada por comando.
+
+### Migraciones de cuentas (`accounts` 0003 a 0006) sobre una base con datos
+
+Solo si la base ya existía con una versión anterior. **Respalde y compruebe la copia antes de traer el código
+nuevo**; sin eso no migre:
+
+```bash
+sudo systemctl start plataforma-respaldo && sudo journalctl -u plataforma-respaldo -n 5
+sudo $M restaurar /srv/plataforma/respaldos/<respaldo> --solo-comprobar
+sudo systemctl stop plataforma-web plataforma-worker plataforma-respaldo.timer
+# aquí: traer la versión aprobada y repetir el paso 3
+sudo $M migrate
+sudo $M cuenta listar                                   # «sin clasificar»: cuentas anteriores
+sudo $M cuenta clasificar <usuario> --tipo INTERNO      # o EXTERNO; una vez por cuenta
+sudo systemctl start plataforma-web plataforma-worker plataforma-respaldo.timer
+```
+
+| Migración | Cambio |
+|---|---|
+| 0003 | agrega a la cuenta `tipo`, cambio de clave obligado y vencimiento de la clave temporal |
+| 0004 | tabla del segundo factor |
+| 0005 | **elimina** `Membership.clasificacion_max`: su contenido se pierde; revertir solo recrea la columna |
+| 0006 | tabla de invitaciones |
+
+Clasifique **todas** las cuentas antes de publicar: a una cuenta sin clasificar no se le exige segundo factor.
+
 ## 7. nginx propio y servicios
 
 No toque el nginx del sistema.
@@ -155,7 +193,8 @@ Lista de apertura:
 4. Con la otra aplicación abierta en el mismo navegador, ambas sesiones funcionan.
 5. Los intentos fallidos repetidos bloquean, y el registro muestra la IP real del visitante.
 6. Hay un respaldo del día fuera de la máquina y la restauración se ensayó.
-7. No hay cuentas `fx-*`, sin clasificar ni con clave temporal vencida.
+7. No hay cuentas `fx-*`, sin clasificar ni con clave temporal vencida (`plataforma-manage cuenta listar`), y todas
+   las `INTERNO` muestran «2.º factor».
 8. La reversa se probó: 8443 deja de responder y 443 sigue igual.
 
 `JEJ_ENTORNO=PRUEBA` hasta que se autoricen datos reales, con base nueva.
@@ -167,6 +206,9 @@ Diario, 14 copias en `/srv/plataforma/respaldos` (base y documentos, con SHA-256
 - `/etc/plataforma.env`;
 - la copia cifrada **fuera de la máquina**, que está pendiente de definir (herramienta y destino). Sin ella, un
   daño del disco pierde los respaldos.
+
+La base respaldada incluye las huellas de las contraseñas y **las claves del segundo factor**: trate cada respaldo
+como un secreto y cifre toda copia que salga del servidor.
 
 Todavía no hay aviso si el respaldo falla: revise `systemctl --failed` y la fecha del último.
 
@@ -196,7 +238,8 @@ y la carpeta `almacen`; créelas vacías; restaure; copie los paquetes desde la 
 
 ## 12. Actualizar y revertir
 
-1. `sudo systemctl start plataforma-respaldo` y confirme que terminó bien.
+1. `sudo systemctl start plataforma-respaldo` y confirme que terminó bien. Si la versión nueva trae migraciones de
+   cuentas, siga además «Migraciones de cuentas» del paso 6.
 2. Anote el commit actual, traiga la versión aprobada y repita los pasos 3 y 6.
 3. `sudo systemctl restart plataforma-web plataforma-worker plataforma-nginx` y repita el paso 8.
 
@@ -217,8 +260,6 @@ los tokens. Si sospecha que alguien entró sin permiso, cierre la publicación (
 
 ## 14. Restablecer el acceso de una persona
 
-**Aplica al integrar el encargo 35** (hoy el comando `cuenta` no está en esta versión).
-
 1. **Verifique la identidad antes de tocar nada**: en persona, o por videollamada o teléfono a un número que ya
    tenía registrado. No basta un correo o mensaje que pida el cambio, ni datos que la persona le dicte desde él.
    Si la pide un externo, confirme además con quien la invitó. Anote quién pidió, cómo verificó y la fecha.
@@ -231,13 +272,17 @@ los tokens. Si sospecha que alguien entró sin permiso, cierre la publicación (
 | Perdió el segundo factor (teléfono) | `sudo $M cuenta restablecer <usuario> --quitar-segundo-factor` |
 | Sospecha de cuenta tomada | `sudo $M cuenta desactivar <usuario>`; investigue antes de `reactivar` |
 
-3. `restablecer` muestra **una sola vez** una clave temporal que vence (72 h), cierra sus sesiones y anula las
+3. `restablecer` muestra **una sola vez** una clave temporal que vence en 72 h, cierra sus sesiones y anula las
    invitaciones que esa cuenta creó. Entréguela por un canal distinto del que usó para pedirla; no la guarde en
    chats, correos ni archivos.
-4. La persona ingresa, cambia la clave y, si es interna, vuelve a activar el segundo factor. Confirme con ella.
+4. La persona ingresa, cambia la clave y, si se le quitó el segundo factor y es `INTERNO`, lo vuelve a activar.
+   Confirme con ella.
 
-`JEJ_SOPORTE_CONTACTO` en `/etc/plataforma.env` guarda a quién acudir. La aplicación todavía no lo muestra
-(queda para el encargo 35).
+Una invitación vencida o perdida no se restablece: quien administra el proyecto crea otro enlace en «Personas»
+(el anterior deja de servir).
+
+**Contacto de soporte.** `JEJ_SOPORTE_CONTACTO` en `/etc/plataforma.env` es solo una anotación para quien opera: la
+aplicación **no la lee ni la muestra**. Entregue ese contacto a cada persona al crear su cuenta.
 
 Si quien pierde el acceso es usted, el mismo procedimiento sirve desde el servidor: proteja su acceso SSH y
 Tailscale, porque quien lo tenga puede restablecer cualquier cuenta.

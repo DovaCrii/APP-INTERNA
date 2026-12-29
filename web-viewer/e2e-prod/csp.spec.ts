@@ -1,13 +1,14 @@
 // CSP y flujo del visor bajo ajustes de producción (encargo 36, T9 del E42): 0 violaciones, 1280 y 360 px, axe.
-// Datos FIXTURE. No prueba nginx: el intermediario es `scripts/prod_local.py`. Las pantallas del encargo 35 (cuentas)
-// no existen en esta rama: se cubren al integrarlo (la última prueba fallará hasta entonces si no se agregan).
+// Datos FIXTURE. No prueba nginx: el intermediario es `scripts/prod_local.py`. Con ajustes de producción las cuentas
+// internas deben activar el segundo factor: las pruebas lo hacen de verdad.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { totp } from "../e2e-gestion/cuentas";
 import { armarPaquete } from "../e2e/util-paquete";
 
 const RAIZ = resolve(import.meta.dirname, "../..");
@@ -84,12 +85,61 @@ async function revisar(page: Page, captura: string): Promise<void> {
   await page.screenshot({ path: `capturas/prod/${captura}.png` });
 }
 
-async function ingresar(page: Page, next: string, usuario = "fx-dos-proyectos"): Promise<void> {
-  await page.goto(`/ingresar/?next=${encodeURIComponent(next)}`);
+/** Frase FIXTURE para las contraseñas que se crean durante la prueba. */
+const FRASE = "frase nueva del recorrido de prod";
+const secretos = new Map<string, string>();
+const ultimoPaso = new Map<string, number>();
+const sesiones = new Map<string, Awaited<ReturnType<ReturnType<Page["context"]>["cookies"]>>>();
+/** Códigos de invitación usados, para buscarlos después en el registro de la aplicación. */
+const tokens: string[] = [];
+
+/** Código TOTP de la cuenta, en un paso posterior al último usado (cada código sirve una vez). */
+async function codigo(page: Page, usuario: string): Promise<string> {
+  const actual = () => Math.floor(Date.now() / 30_000);
+  const paso = Math.max(actual(), (ultimoPaso.get(usuario) ?? 0) + 1);
+  while (paso > actual() + 1) await page.waitForTimeout(1_000);
+  ultimoPaso.set(usuario, paso);
+  return totp(secretos.get(usuario)!, paso - actual());
+}
+
+/** En la pantalla de activación: lee la clave, escribe el código y confirma. */
+async function activarFactor(page: Page, usuario: string): Promise<void> {
+  await expect(page).toHaveURL(/\/cuenta\/segundo-factor\//);
+  secretos.set(usuario, ((await page.locator(".cuenta__clave").textContent()) ?? "").replaceAll(" ", "").trim());
+  await page.getByLabel("Código de 6 dígitos").fill(await codigo(page, usuario));
+  await page.getByRole("button", { name: "Activar" }).click();
+  await expect(page).not.toHaveURL(/\/cuenta\/segundo-factor\/\?/);
+}
+
+async function enviarIngreso(page: Page, usuario: string, clave: string, next?: string): Promise<void> {
+  await page.goto(next ? `/ingresar/?next=${encodeURIComponent(next)}` : "/ingresar/");
   await page.locator("#us").fill(usuario);
-  await page.locator("#cl").fill(process.env.JEJ_FX_CLAVE!);
+  await page.locator("#cl").fill(clave);
   await page.getByRole("button", { name: "Ingresar" }).click();
-  await expect(page).not.toHaveURL(/\/ingresar\//);
+  await expect(page).not.toHaveURL(/\/ingresar\/($|\?)/);
+}
+
+/** Deja la página en `next` con sesión: reutiliza la de la cuenta o ingresa como una persona. */
+async function ingresar(page: Page, next: string, usuario = "fx-dos-proyectos"): Promise<void> {
+  const previas = sesiones.get(usuario);
+  if (previas) {
+    await page.context().addCookies(previas);
+    await page.goto(next);
+    return;
+  }
+  await enviarIngreso(page, usuario, process.env.JEJ_FX_CLAVE!, next);
+  if (/\/ingresar\/codigo\//.test(page.url())) {
+    await page.getByLabel("Código de 6 dígitos").fill(await codigo(page, usuario));
+    await page.getByRole("button", { name: "Ingresar" }).click();
+  } else if (/\/cuenta\/segundo-factor\//.test(page.url())) await activarFactor(page, usuario);
+  await expect(page).not.toHaveURL(/\/ingresar\/|\/cuenta\/segundo-factor\//);
+  sesiones.set(usuario, await page.context().cookies());
+}
+
+async function cerrarSesion(page: Page): Promise<void> {
+  await page.locator(".menu-usuario summary").click();
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expect(page.getByText("Sesión cerrada.")).toBeVisible();
 }
 
 /** Abre una pantalla y exige que responda 200 con CSP. */
@@ -286,9 +336,8 @@ test("ingreso fallido, 403, 404, 500 y cerrar sesión", async ({ page }) => {
   await ver(page, "/proyectos/NO-EXISTE/", 404);
   await ver(page, "/_fx/500/", 500);
   await ver(page, "/inicio/");
-  await page.locator(".menu-usuario summary").click();
-  await page.getByRole("button", { name: "Cerrar sesión" }).click();
-  await expect(page.getByText("Sesión cerrada.")).toBeVisible();
+  await cerrarSesion(page);
+  sesiones.delete("fx-dos-proyectos");
   expect(fallas).toEqual([]);
 });
 
@@ -309,6 +358,107 @@ test("tema, densidad y menú: plegado y a 360 px", async ({ page }) => {
   await expect(page.locator("#menu-dialogo")).toHaveAttribute("open", "");
   await revisar(page, "menu-360");
   expect(fallas).toEqual([]);
+});
+
+test("cuenta: clave temporal, cambio, segundo factor e ingreso con código", async ({ page }) => {
+  const fallas = await vigilar(page);
+  const usuario = "fx-temporal-1280";
+  await enviarIngreso(page, usuario, process.env.JEJ_FX_CLAVE!);
+  await expect(page).toHaveURL(/\/cuenta\/contrasena\//);
+  await page.getByRole("button", { name: "Mostrar" }).click();
+  await page.getByLabel("Contraseña actual").fill("no es la clave");
+  await page.getByLabel("Contraseña nueva", { exact: true }).fill(FRASE);
+  await page.getByLabel("Repita la contraseña nueva").fill(FRASE);
+  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await page.getByLabel("Contraseña actual").fill(process.env.JEJ_FX_CLAVE!);
+  await page.getByLabel("Contraseña nueva", { exact: true }).fill(FRASE);
+  await page.getByLabel("Repita la contraseña nueva").fill(FRASE);
+  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await activarFactor(page, usuario);
+  await ver(page, "/cuenta/segundo-factor/");
+  await expect(page.getByRole("status").filter({ hasText: "Segundo factor activo" })).toBeVisible();
+  await ver(page, "/cuenta/contrasena/");
+  await cerrarSesion(page);
+
+  await enviarIngreso(page, usuario, FRASE);
+  await expect(page).toHaveURL(/\/ingresar\/codigo\/$/);
+  await page.getByLabel("Código de 6 dígitos").fill("00000x");
+  await page.getByRole("button", { name: "Ingresar" }).click();
+  await expect(page.getByRole("alert")).toContainText("Código incorrecto");
+  await page.getByLabel("Código de 6 dígitos").fill(await codigo(page, usuario));
+  await page.getByRole("button", { name: "Ingresar" }).click();
+  await expect(page).toHaveURL(/\/inicio\/$/);
+  expect(fallas).toEqual([]);
+});
+
+test("Personas e invitación: invitar, aceptar, cambiar rol, quitar, agregar y anular", async ({ page, context, browser, baseURL }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const fallas = await vigilar(page);
+  const personas = "/proyectos/FX-P1/personas/";
+  await ingresar(page, personas, "fx-administrador");
+  await ver(page, personas);
+
+  const invitar = async (usuario: string) => {
+    await ver(page, `${personas}invitar/`);
+    await page.getByLabel("Nombre").fill("Persona CSP FIXTURE");
+    await page.getByLabel("Usuario").fill(usuario);
+    await page.getByLabel("Rol en este proyecto").selectOption("TOPOGRAFO");
+    await page.getByRole("button", { name: "Crear enlace" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Enlace creado");
+    const enlace = await page.getByLabel("Enlace de invitación").inputValue();
+    tokens.push(new URL(enlace).searchParams.get("t")!);
+    return enlace;
+  };
+  const enlace = new URL(await invitar("fx-invitada"));
+  await page.getByRole("button", { name: "Copiar enlace" }).click();
+
+  // quien acepta usa otro navegador, sin sesión
+  const otro = await browser.newContext({ baseURL });
+  const invitado = await otro.newPage();
+  const fallasInvitado = await vigilar(invitado);
+  await ver(invitado, "/invitacion/?t=CODIGO-FIXTURE-QUE-NO-SIRVE", 404);
+  tokens.push("CODIGO-FIXTURE-QUE-NO-SIRVE");
+  await ver(invitado, enlace.pathname + enlace.search);
+  await expect(invitado).toHaveURL(/\/invitacion\/$/);
+  await invitado.getByLabel("Contraseña", { exact: true }).fill(FRASE);
+  await invitado.getByLabel("Repita la contraseña").fill(FRASE);
+  await invitado.getByRole("button", { name: "Crear cuenta" }).click();
+  await activarFactor(invitado, "fx-invitada");
+  await ver(invitado, "/proyectos/FX-P1/");
+  expect(fallasInvitado).toEqual([]);
+  await otro.close();
+
+  await ver(page, personas);
+  await page.getByRole("link", { name: "Cambiar rol de fx-invitada" }).click();
+  await page.getByLabel("Rol en este proyecto").selectOption("REVISOR");
+  await page.getByRole("button", { name: "Guardar rol" }).click();
+  await expect(page.getByRole("status").first()).toContainText("actualizado");
+  await page.getByRole("link", { name: "Quitar acceso a fx-invitada" }).click();
+  await page.getByRole("button", { name: "Quitar acceso" }).click();
+  await expect(page.getByRole("status").first()).toContainText("ya no tiene acceso");
+
+  await ver(page, `${personas}agregar/`);
+  await page.getByLabel("Usuario").fill("fx-invitada");
+  await page.getByRole("button", { name: "Agregar" }).click();
+  await expect(page.getByRole("status").first()).toContainText("Se agregó");
+
+  await invitar("fx-pendiente");
+  await ver(page, personas);
+  await page.getByRole("button", { name: "Crear otro enlace para fx-pendiente" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Enlace creado");
+  tokens.push(new URL(await page.getByLabel("Enlace de invitación").inputValue()).searchParams.get("t")!);
+  await ver(page, personas);
+  await page.getByRole("button", { name: "Anular la invitación de fx-pendiente" }).click();
+  await expect(page.getByRole("status").first()).toContainText("anulada");
+  expect(fallas).toEqual([]);
+});
+
+test("el registro de la aplicación no guarda códigos de invitación", () => {
+  const registro = readFileSync(process.env.JEJ_REGISTRO_PRUEBA!, "utf-8");
+  expect(registro).toContain("portal:ingresar"); // control: el archivo sí recoge lo que la aplicación registra
+  expect(tokens.length).toBe(4);
+  expect(tokens.filter((t) => registro.includes(t))).toEqual([]);
 });
 
 // Última: en modo serial `visitadas` junta lo recorrido por las pruebas anteriores.

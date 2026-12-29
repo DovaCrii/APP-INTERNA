@@ -111,10 +111,12 @@ def main() -> int:
         r = subprocess.run([sys.executable, "manage.py", *comando], cwd=SERVER, env=entorno)
         if r.returncode:
             return r.returncode
+    # la salida de la aplicación queda en un archivo: la prueba comprueba que no lleve códigos de invitación
+    registro = Path(os.environ["JEJ_REGISTRO_PRUEBA"]).open("wb")
     app = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "config.asgi:application", "--host", "127.0.0.1",
          "--port", str(PUERTO_APP), "--no-access-log"],
-        cwd=SERVER, env=env,
+        cwd=SERVER, env=env, stdout=registro, stderr=subprocess.STDOUT,
     )  # fmt: skip
     try:
         ThreadingHTTPServer(("127.0.0.1", PUERTO), Intermediario).serve_forever()

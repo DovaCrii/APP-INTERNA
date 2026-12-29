@@ -63,6 +63,14 @@ def test_registros_sin_consulta():
     assert re.findall(r"^\s*error_log\s+\S+\s+(\w+);", NGINX, re.M) == ["crit"]
 
 
+def test_la_ruta_registrada_no_lleva_el_codigo_de_invitacion():
+    patron = re.search(r'map \$request_uri \$ruta_sin_consulta \{\s*"~([^"]+)"\s+\$antes;', NGINX)[
+        1
+    ]
+    hallado = re.match(patron.replace("(?<", "(?P<"), "/invitacion/?t=MARCA-DE-PRUEBA&x=1")
+    assert hallado["antes"] == "/invitacion/"
+
+
 def test_la_cabecera_de_proto_se_sobrescribe():
     assert "proxy_set_header X-Forwarded-Proto https;" in NGINX
     assert "$http_x_forwarded_proto" not in NGINX

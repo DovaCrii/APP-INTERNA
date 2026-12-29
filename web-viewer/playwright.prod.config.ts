@@ -25,6 +25,7 @@ Object.assign(process.env, {
   JEJ_ALMACEN_DIR: join(trabajo, "almacen"),
   JEJ_PAQUETES_DIR: join(trabajo, "paquetes"),
   JEJ_PAQUETES_ACCEL: "/_paquetes/",
+  JEJ_REGISTRO_PRUEBA: join(trabajo, "aplicacion.log"),
   // los exige `db.py`; `prod_local_ajustes` cambia la base a la SQLite FIXTURE
   JEJ_DB_ENGINE: "postgresql",
   JEJ_DB_NAME: "fx",
