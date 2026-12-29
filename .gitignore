@@ -31,3 +31,6 @@ server/static_gen/
 # Credenciales de descarga GNSS: nunca versionar
 INetDownload*.xml
 *.netrc
+
+# Variables reales de un despliegue: nunca versionar (el ejemplo es *.env.ejemplo)
+*.env
