@@ -170,7 +170,8 @@ async function usarVisor(page: Page, tipo: string): Promise<void> {
     await page.getByRole("button", { name: /^Medir/ }).first().click(); // ya estaba activo: se apaga y se enciende
     await page.getByRole("button", { name: /^Medir/ }).first().click();
     await medirDistancia(page);
-    await page.getByRole("button", { name: "Copiar" }).click();
+    // «Copiar» de las medidas; la cabecera tiene además «Copiar enlace»
+    await page.getByRole("button", { name: "Copiar", exact: true }).click();
     await expect(page.getByText("Copiado.")).toBeVisible();
     await page.getByRole("tab", { name: "Vista" }).click();
     await page.getByLabel("Altura").check();
