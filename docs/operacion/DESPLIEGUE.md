@@ -164,7 +164,8 @@ sudo systemctl start plataforma-web plataforma-worker plataforma-respaldo.timer
 | 0005 | **elimina** `Membership.clasificacion_max`: su contenido se pierde; revertir solo recrea la columna |
 | 0006 | tabla de invitaciones |
 
-Clasifique **todas** las cuentas antes de publicar: a una cuenta sin clasificar no se le exige segundo factor.
+Clasifique **todas** las cuentas antes de publicar. Mientras tanto, una cuenta sin clasificar debe activar el segundo
+factor (ADR 0049) y no recibe roles nuevos.
 
 ## 7. nginx propio y servicios
 
