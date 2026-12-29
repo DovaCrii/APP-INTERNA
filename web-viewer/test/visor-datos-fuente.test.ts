@@ -170,6 +170,26 @@ describe("reintento ante fallas de conexión", () => {
     REINTENTO_MS.slice(1).forEach((ms, i) => expect(ms).toBeGreaterThan(REINTENTO_MS[i]));
   });
 
+  // sesión limitada (encargo 35): el 401 puede llegar mientras hay reintentos en curso
+  it("un 401 corta el reintento y ningún aviso de conexión lo tapa", async () => {
+    const g = guion(503, 401, 200);
+    await expect(g.fuente.pedir("paquete.json")).rejects.toThrow("HTTP 401");
+    expect(g.pedir).toHaveBeenCalledTimes(2);
+    expect(g.fallas).toEqual(["conexion", "sesion"]);
+    expect(g.recuperada()).toBe(0);
+  });
+
+  it("un 401 de otro pedido corta al que esperaba reintentar, sin volver a pedir", async () => {
+    const g = guion(503, 401, 200);
+    const fuente = new Fuente(BASE, (e) => g.fallas.push(e.falla), () => {}, [60_000]);
+    const espera = expect(fuente.pedir("paquete.json")).rejects.toThrow("HTTP 503");
+    await vi.waitFor(() => expect(g.fallas).toEqual(["conexion"]));
+    await expect(fuente.pedir("elementos.json")).rejects.toThrow("HTTP 401");
+    await espera;
+    expect(g.pedir).toHaveBeenCalledTimes(2);
+    expect(g.fallas).toEqual(["conexion", "sesion"]);
+  });
+
   it("cancelar el pedido corta la espera y no vuelve a pedir", async () => {
     const g = guion(500, 200);
     const corte = new AbortController();

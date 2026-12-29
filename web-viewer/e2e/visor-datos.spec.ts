@@ -555,6 +555,27 @@ for (const conMedidas of [true, false]) {
   });
 }
 
+// sesión limitada (encargo 35): el servidor responde 401 sin redirigir, aun a mitad de un reintento
+for (const ancho of [1280, 360] as const) {
+  test(`E42b avisos de reintento a ${ancho}: conexión perdida y luego 401, que queda a la vista`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    await abrir(page, "NUBE");
+    await listo(page);
+    await medir(page);
+    let intentos = 0;
+    await page.route("**/paquetes/fx/elementos.json", (route) => route.fulfill({ status: ++intentos < 3 ? 503 : 401, body: "x" }));
+    await page.evaluate(() => void (window as any).__visorDatos.fuente.pedir("elementos.json").catch(() => {}));
+    await expect(page.getByRole("alert")).toContainText("Se perdió la conexión.");
+    await page.screenshot({ path: `capturas/e42b/aviso-conexion-${ancho}.png` });
+    await expect(page.getByRole("alert")).toContainText("Su sesión venció.", { timeout: 15_000 });
+    await page.screenshot({ path: `capturas/e42b/aviso-sesion-${ancho}.png` });
+    await page.waitForTimeout(5_000); // más que la espera siguiente: no se vuelve a pedir ni cambia el aviso
+    expect(intentos).toBe(3);
+    await expect(page.getByRole("alert")).toContainText("Su sesión venció.");
+    await expect(page.getByRole("button", { name: "Ingresar" })).toBeVisible();
+  });
+}
+
 // A0: en paralela se dibuja también lo que queda detrás del plano de la cámara; se debe elegir lo que se ve arriba.
 // [tipo, x, y local (m), cota de la cámara, distancia al objetivo (m), cota de la cara de arriba]
 for (const [tipo, x, y, cota, distancia, arriba] of [

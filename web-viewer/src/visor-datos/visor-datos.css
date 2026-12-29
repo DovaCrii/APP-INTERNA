@@ -31,6 +31,7 @@ header .menu-usuario { margin-left: auto; white-space: nowrap; }
 header .menu-usuario > summary { color: var(--on-header-muted); }
 header summary:focus-visible { outline-color: var(--on-header); }
 .menu-usuario__panel { position: absolute; right: 0; top: calc(100% + var(--esp-2)); z-index: 3; display: grid; gap: var(--esp-2); padding: var(--esp-3); white-space: nowrap; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radio-2); }
+.menu-usuario__panel a { display: flex; align-items: center; min-height: var(--objetivo-min); color: var(--primary); }
 .entorno-menu { display: none; margin: 0; font-size: var(--fs-12); color: var(--text-muted); }
 
 #herramientas { grid-area: her; display: flex; align-items: center; gap: var(--esp-2); padding: 0 var(--esp-4); border-bottom: 1px solid var(--border); background: var(--surface-2); min-width: 0; overflow-x: auto; }
@@ -115,6 +116,7 @@ footer { grid-area: mar; display: flex; align-items: center; gap: var(--esp-5); 
   #mas .menu-usuario__panel { position: static; border: 0; padding: var(--esp-1); }
   #mas .menu-usuario > summary { min-height: 2.75rem; }
   #mas button { min-width: 12rem; }
+  #mas .menu-usuario__panel a { min-height: 2.75rem; }
   .entorno-menu { display: block; }
   header { gap: var(--esp-3); padding: 0 var(--esp-3); }
   header #tipo, header #usuario { display: none; }

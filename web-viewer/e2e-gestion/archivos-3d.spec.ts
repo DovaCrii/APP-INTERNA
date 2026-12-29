@@ -241,6 +241,11 @@ for (const ancho of [1280, 360] as const) {
       await menu.locator("summary").click();
     }
     await expect(menu.locator("summary")).toHaveText("Usuario: fx-topografo");
+    for (const nombre of ["Cambiar contraseña", "Segundo factor"]) {
+      const enlace = menu.getByRole("link", { name: nombre });
+      await expect(enlace).toBeVisible();
+      expect((await enlace.boundingBox())!.height).toBeGreaterThanOrEqual(ancho === 360 ? 44 : 24);
+    }
     const axe = await new AxeBuilder({ page }).analyze();
     expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
     await page.screenshot({ path: `capturas/e42b/visor-menu-${ancho}.png` });
