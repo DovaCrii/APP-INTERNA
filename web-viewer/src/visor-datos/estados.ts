@@ -36,8 +36,7 @@ export function crearEstados(capa: HTMLElement, salidas: Salidas) {
   return {
     medidas(si: boolean): void {
       hayMedidas = si;
-      const b = capa.querySelector<HTMLButtonElement>(".copiar-medidas");
-      if (b) b.hidden = !si;
+      for (const x of capa.querySelectorAll<HTMLElement>(".copiar-medidas, .antes-copiar")) x.hidden = !si;
     },
     abriendo(nombre: string): void {
       capa.hidden = false;
@@ -53,7 +52,8 @@ export function crearEstados(capa: HTMLElement, salidas: Salidas) {
       const t = TEXTOS[e];
       const botones: Array<[string, Accion]> = e === "conexion" && !parcial ? [...t.botones, ["Volver", "volver"]] : t.botones;
       const recarga = botones.some(([, a]) => a !== "volver");
-      reemplazar(capa, el("div", { role: "alert" }, el("p", {}, t.texto), ...botones.map(boton), ...(recarga ? copiarMedidas() : [])));
+      const antes = el("p", { class: "antes-copiar", hidden: !hayMedidas }, "Al continuar se borran las medidas. Cópielas antes.");
+      reemplazar(capa, el("div", { role: "alert" }, el("p", {}, t.texto), ...(recarga ? [antes] : []), ...botones.map(boton), ...(recarga ? copiarMedidas() : [])));
       if (!parcial) capa.querySelector("button")?.focus();
     },
     ocultar(): void {

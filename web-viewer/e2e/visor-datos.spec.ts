@@ -556,25 +556,56 @@ for (const conMedidas of [true, false]) {
 }
 
 // sesión limitada (encargo 35): el servidor responde 401 sin redirigir, aun a mitad de un reintento
-for (const ancho of [1280, 360] as const) {
-  test(`E42b avisos de reintento a ${ancho}: conexión perdida y luego 401, que queda a la vista`, async ({ page }) => {
-    await abrir(page, "NUBE");
-    await listo(page);
-    await medir(page); // con la barra ancha; la medida se conserva al angostar
-    await page.setViewportSize({ width: ancho, height: 800 });
-    let intentos = 0;
-    await page.route("**/paquetes/fx/elementos.json", (route) => route.fulfill({ status: ++intentos < 3 ? 503 : 401, body: "x" }));
-    await page.evaluate(() => void (window as any).__visorDatos.fuente.pedir("elementos.json").catch(() => {}));
-    await expect(page.getByRole("alert")).toContainText("Se perdió la conexión.");
-    await page.screenshot({ path: `capturas/e42b/aviso-conexion-${ancho}.png` });
-    await expect(page.getByRole("alert")).toContainText("Su sesión venció.", { timeout: 15_000 });
-    await page.screenshot({ path: `capturas/e42b/aviso-sesion-${ancho}.png` });
-    await page.waitForTimeout(5_000); // más que la espera siguiente: no se vuelve a pedir ni cambia el aviso
-    expect(intentos).toBe(3);
-    await expect(page.getByRole("alert")).toContainText("Su sesión venció.");
-    await expect(page.getByRole("button", { name: "Ingresar" })).toBeVisible();
-  });
+const BORRAN = "Al continuar se borran las medidas. Cópielas antes.";
+/** Carga la nube, mide si se pide (con la barra ancha; la medida se conserva al angostar) y deja fallando `elementos.json`: 503, 503 y 401. */
+async function cortarYVencer(page: Page, ancho: number, conMedidas: boolean): Promise<() => number> {
+  await abrir(page, "NUBE");
+  await listo(page);
+  if (conMedidas) await medir(page);
+  await page.setViewportSize({ width: ancho, height: 800 });
+  let intentos = 0;
+  await page.route("**/paquetes/fx/elementos.json", (route) => route.fulfill({ status: ++intentos < 3 ? 503 : 401, body: "x" }));
+  await page.evaluate(() => void (window as any).__visorDatos.fuente.pedir("elementos.json").catch(() => {}));
+  return () => intentos;
 }
+
+for (const ancho of [1280, 360] as const) {
+  for (const conMedidas of [true, false]) {
+    test(`E42b avisos a ${ancho} ${conMedidas ? "con medidas" : "sin medidas (control negativo)"}: conexión perdida y luego 401, que queda a la vista`, async ({ page }) => {
+      const intentos = await cortarYVencer(page, ancho, conMedidas);
+      const aviso = page.getByRole("alert");
+      const borran = aviso.getByText(BORRAN);
+      await expect(aviso).toContainText("Se perdió la conexión.");
+      await expect(borran).toBeVisible({ visible: conMedidas });
+      if (conMedidas) await page.screenshot({ path: `capturas/e42b/aviso-conexion-${ancho}.png` });
+      await expect(aviso).toContainText("Su sesión venció.", { timeout: 15_000 });
+      await expect(borran).toBeVisible({ visible: conMedidas });
+      if (conMedidas) await page.screenshot({ path: `capturas/e42b/aviso-sesion-${ancho}.png` });
+      await page.waitForTimeout(5_000); // más que la espera siguiente: no se vuelve a pedir ni cambia el aviso
+      expect(intentos()).toBe(3);
+      await expect(aviso).toContainText("Su sesión venció.");
+      await expect(page.getByRole("button", { name: "Ingresar" })).toBeVisible();
+    });
+  }
+}
+
+test.describe("E42b avisos con tacto", () => {
+  test.use({ hasTouch: true, isMobile: true });
+  test("a 360 los botones miden 44 px o más y no hay desborde (tema oscuro en la captura)", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await cortarYVencer(page, 360, true);
+    expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+    const revisar = async (nombres: string[]) => {
+      for (const name of nombres) expect((await page.getByRole("alert").getByRole("button", { name }).boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    };
+    await expect(page.getByRole("alert")).toContainText("Se perdió la conexión.");
+    await revisar(["Reintentar", "Copiar medidas"]);
+    await expect(page.getByRole("alert")).toContainText("Su sesión venció.", { timeout: 15_000 });
+    await revisar(["Ingresar", "Copiar medidas"]);
+    await page.screenshot({ path: "capturas/e42b/aviso-sesion-360-oscuro.png" });
+  });
+});
 
 // A0: en paralela se dibuja también lo que queda detrás del plano de la cámara; se debe elegir lo que se ve arriba.
 // [tipo, x, y local (m), cota de la cámara, distancia al objetivo (m), cota de la cara de arriba]
