@@ -558,10 +558,10 @@ for (const conMedidas of [true, false]) {
 // sesión limitada (encargo 35): el servidor responde 401 sin redirigir, aun a mitad de un reintento
 for (const ancho of [1280, 360] as const) {
   test(`E42b avisos de reintento a ${ancho}: conexión perdida y luego 401, que queda a la vista`, async ({ page }) => {
-    await page.setViewportSize({ width: ancho, height: 800 });
     await abrir(page, "NUBE");
     await listo(page);
-    await medir(page);
+    await medir(page); // con la barra ancha; la medida se conserva al angostar
+    await page.setViewportSize({ width: ancho, height: 800 });
     let intentos = 0;
     await page.route("**/paquetes/fx/elementos.json", (route) => route.fulfill({ status: ++intentos < 3 ? 503 : 401, body: "x" }));
     await page.evaluate(() => void (window as any).__visorDatos.fuente.pedir("elementos.json").catch(() => {}));
