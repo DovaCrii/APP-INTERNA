@@ -8,6 +8,7 @@ import re
 
 import pytest
 from accounts.models import Membership, User
+from core.models import AuditEvent
 from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
@@ -158,6 +159,53 @@ def test_304_despues_de_autorizar(mundo):
     assert r.status_code == 304 and r["ETag"] == etag and not r.content
     Membership.objects.filter(user=mundo["topo"]).delete()
     assert c.get(_datos(mundo), HTTP_IF_NONE_MATCH=etag).status_code == 404
+
+
+def _aperturas():
+    return list(AuditEvent.objects.filter(accion="ARCHIVO_3D_ABIERTO").order_by("pk"))
+
+
+def test_abrir_queda_en_la_auditoria_y_las_teselas_no(mundo, settings):
+    _instalar_visor(settings.VISOR_DIR)
+    publicacion.publicar(
+        mundo["project"], mundo["topo"], mundo["origen"], mundo["carpeta"], "Patio norte",
+        nueva_version=True,
+    )  # fmt: skip
+    archivo = mundo["paquete"].archivo_id
+    url = reverse("visor:abrir", args=["FX-ACC", archivo])
+    c = _cliente(mundo["topo"])
+    assert c.get(url).status_code == 200
+    assert c.get(url + "?version=1").status_code == 200
+    for ruta in ["paquete.json", "octree.bin"]:  # datos del visor: no son aperturas
+        assert c.get(_datos(mundo, ruta)).status_code == 200
+    assert c.get(_datos(mundo), HTTP_RANGE="bytes=0-6").status_code == 206
+    eventos = _aperturas()
+    assert [e.despues for e in eventos] == [{"version": 2}, {"version": 1}]
+    for e in eventos:
+        assert (e.actor, e.proyecto) == (mundo["topo"], mundo["project"])
+        assert (e.objeto_tipo, e.objeto_id, e.origen) == ("ArchivoVisor", str(archivo), "USUARIO")
+
+
+def test_lo_que_no_se_abre_no_queda_como_apertura(mundo, settings):
+    archivo = mundo["paquete"].archivo_id
+    url = reverse("visor:abrir", args=["FX-ACC", archivo])
+    topo = _cliente(mundo["topo"])
+    assert topo.get(url).status_code == 503  # sin visor instalado
+    _instalar_visor(settings.VISOR_DIR)
+    casos = [
+        (mundo["vecino"], url),  # no miembro
+        (mundo["mandante"], url),
+        (mundo["vecino"], reverse("visor:abrir", args=["FX-OTRO", archivo])),
+        (mundo["topo"], reverse("visor:abrir", args=["FX-ACC", 999999])),
+        (mundo["topo"], url + "?version=9"),
+    ]
+    for usuario, destino in casos:
+        assert _cliente(usuario).get(destino).status_code == 404, destino
+    assert _cliente().get(url).status_code == 302
+    assert topo.head(url).status_code == 200
+    publicacion.retirar(mundo["paquete"].archivo, 1, mundo["topo"], "FIXTURE: retiro")
+    assert topo.get(url).status_code == 404
+    assert _aperturas() == []
 
 
 @pytest.mark.parametrize("dano", ["marcado", "tamano", "falta", "manifiesto"])

@@ -13,6 +13,9 @@ from django.urls import reverse
 from projects.models import Project
 from topografia.management.commands import sembrar_topo_fx as sem
 from topografia.models import Levantamiento, MarcoLevantamiento, VinculoMarcos
+from visor import publicacion, servicios
+
+from tests.django.test_visor_publicar import _armar
 
 SIN_PROYECTOS = "Su cuenta no tiene proyectos asignados."
 SIN_LEVANTAMIENTOS = "Aún no hay levantamientos registrados en sus proyectos."
@@ -200,3 +203,20 @@ def test_mismas_consultas_con_1_y_con_6_levantamientos(client, db):
     for n in range(2, 7):
         _vincular(_lev(p, n))
     assert _consultas(client, u) == con_uno
+
+
+def test_archivo_3d_de_otro_proyecto_no_aparece(client, db, tmp_path, settings):
+    settings.PAQUETES_DIR = tmp_path / "paquetes"
+    propio, ajeno = _proyecto("FX-PROPIO3D"), _proyecto("FX-AJENO3D")
+    u = _persona("fx-3d", (propio, "TOPOGRAFO"))
+    otro = _persona("fx-3d-ajeno", (ajeno, "TOPOGRAFO"))
+    origen = _armar(tmp_path / "origen")
+    for project, autor, nombre in ((propio, u, "Patio propio"), (ajeno, otro, "Patio ajeno")):
+        carpeta, _ = servicios.crear_ruta(project, autor, "Nubes")
+        publicacion.publicar(project, autor, origen, carpeta, nombre)
+    html = _inicio(client, u)
+    assert "Patio propio" in html
+    assert "Patio ajeno" not in html and "FX-AJENO3D" not in html
+    # control negativo: el archivo ajeno sí está publicado y aparece al darle acceso
+    Membership.objects.create(user=u, project=ajeno, rol="TOPOGRAFO")
+    assert "Patio ajeno" in _inicio(client, u)
