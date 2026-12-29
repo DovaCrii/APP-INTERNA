@@ -13,11 +13,11 @@ Internet → Tailscale :8443 → nginx propio 127.0.0.1:8010 → uvicorn 127.0.0
 ## 0. Antes de empezar: lo que falta
 
 **Regla que manda sobre toda la guía: no afectar a lo que ya corre en el servidor.**
-- No ejecute `apt install`, `apt upgrade` ni reinicie la máquina, aunque haya actualizaciones o un reinicio pendiente.
-- No toque el nginx, el PostgreSQL ni Docker del sistema, ni archivos, usuarios o unidades de otras aplicaciones.
+- No instale ni actualice paquetes del sistema, ni reinicie la máquina.
+- No toque los servicios del sistema, ni archivos, usuarios o unidades de otras aplicaciones.
 - Todo lo nuestro lleva el prefijo `plataforma`. Solo se inician, detienen o recargan unidades `plataforma-*` y
   nuestro clúster de base.
-- En Tailscale solo se agrega y se quita el puerto 8443. Nunca `reset`, ni nada sobre 443.
+- En Tailscale solo se agrega y se quita el puerto 8443. Nunca `reset`, ni nada sobre otros puertos.
 
 **Para instalar:**
 - [ ] Aprobación de quien es dueño del servidor para: usuario y carpetas `plataforma` (paso 2), clúster PostgreSQL
@@ -28,8 +28,8 @@ Internet → Tailscale :8443 → nginx propio 127.0.0.1:8010 → uvicorn 127.0.0
 - [ ] `pg_createcluster`, `pg_dump` y `pg_restore` ya presentes en el sistema (no se instalan desde aquí).
 
 **Para publicar en internet (pasos 9 en adelante), además:**
-- [ ] Cookies `__Host-` y mensajes en sesión (T2). Hoy `sessionid` y `csrftoken` **chocan** con los de otra
-  aplicación Django del mismo nombre de host, aunque use otro puerto.
+- [ ] Cookies `__Host-` y mensajes en sesión (T2). Hoy los nombres `sessionid` y `csrftoken` pueden **chocar** con
+  los de otra aplicación que comparta el nombre de host, aunque use otro puerto.
 - [ ] Rutas de Documentos cerradas en `prod` hasta el encargo 37 (T2b).
 - [ ] Comando `salud`, avisos y purga (T3 y T6), y la prueba de despliegue en CI Linux (T8).
 
@@ -70,12 +70,16 @@ sudo install -d -o plataforma -g plataforma -m 700 /srv/plataforma/respaldos
 
 Ponga en `/opt/plataforma` la versión aprobada (un commit o etiqueta, con árbol limpio):
 
+`/opt/plataforma` es de `root`: instale y compile con `sudo`, con las cachés dentro de la misma carpeta (NV).
+
 ```bash
 cd /opt/plataforma
-export PIXI_CACHE_DIR=/opt/plataforma/.cache/pixi npm_config_cache=/opt/plataforma/.cache/npm
-pixi install --locked -e servidor
-pixi run --frozen -e servidor npm-ci && pixi run --frozen -e servidor build-visor
-pixi run --frozen -e servidor sync-estaticos
+PIXI=$(command -v pixi)
+CACHES="PIXI_CACHE_DIR=/opt/plataforma/.cache/pixi npm_config_cache=/opt/plataforma/.cache/npm"
+sudo env $CACHES "$PIXI" install --locked -e servidor
+sudo env $CACHES "$PIXI" run --frozen -e servidor npm-ci
+sudo env $CACHES "$PIXI" run --frozen -e servidor build-visor
+sudo env $CACHES "$PIXI" run --frozen -e servidor sync-estaticos
 ```
 
 `pixi run` se usa solo para instalar. Los servicios llaman directo al Python del entorno.
@@ -167,7 +171,7 @@ Clasifique **todas** las cuentas antes de publicar: a una cuenta sin clasificar 
 
 ## 7. nginx propio y servicios
 
-No toque el nginx del sistema: el nuestro es otro proceso, con su configuración y su unidad, y solo escucha en
+El nuestro es un nginx aparte: otro proceso, con su configuración y su unidad, y solo escucha en
 127.0.0.1:8010. `daemon-reload` solo relee las definiciones; no reinicia servicios.
 
 ```bash
@@ -196,9 +200,16 @@ for u in web worker nginx respaldo; do
     sudo tee /etc/systemd/system/plataforma-$u.service.d/aislamiento.conf >/dev/null
 done
 sudo systemctl daemon-reload && sudo systemctl restart plataforma-web plataforma-worker plataforma-nginx
-sudo -u plataforma ls '@RESPALDOS_AJENOS@'                 # debe decir «Permission denied»
+# dentro del aislamiento de cada servicio en marcha: las tres deben decir «Permission denied»
+for u in web worker nginx; do
+  pid=$(systemctl show -p MainPID --value plataforma-$u)
+  sudo nsenter -t "$pid" -m setpriv --reuid=plataforma --regid=plataforma --clear-groups ls '@RESPALDOS_AJENOS@'
+done
+systemctl show -p InaccessiblePaths plataforma-respaldo     # tarea puntual: se revisa la propiedad
+sudo -u plataforma ls '@RESPALDOS_AJENOS@'                  # fuera de las unidades (plataforma-manage)
 ```
 
+Si un `pid` es 0, ese servicio no está en marcha y la comprobación no vale: corríjalo y repita.
 `plataforma-manage` corre fuera de esas unidades: si el último comando **no** da «Permission denied», nuestro usuario
 puede leer la carpeta por sus permisos actuales. Avise a su dueño: cambiarlos requiere su aprobación.
 
@@ -259,14 +270,14 @@ ruta que ya existía: debe responder igual que antes.
 
 Lista de apertura (además: límites de CPU y memoria fijados, paso 7):
 1. Desde un teléfono con datos móviles aparece el ingreso.
-2. Las demás aplicaciones responden igual y `funnel status` conserva sus líneas de 443.
+2. Las demás aplicaciones responden igual y `funnel status` conserva las líneas que tenía antes.
 3. `/admin/`, `/api/docs` y `/_e2e/login/x/` dan 404.
 4. Con la otra aplicación abierta en el mismo navegador, ambas sesiones funcionan.
 5. Los intentos fallidos repetidos bloquean, y el registro muestra la IP real del visitante.
 6. Hay un respaldo del día fuera de la máquina y la restauración se ensayó.
 7. No hay cuentas `fx-*`, sin clasificar ni con clave temporal vencida (`plataforma-manage cuenta listar`), y todas
    las `INTERNO` muestran «2.º factor».
-8. La reversa se probó: 8443 deja de responder y 443 sigue igual.
+8. La reversa se probó: 8443 deja de responder y lo demás publicado sigue igual.
 
 `JEJ_ENTORNO=PRUEBA` hasta que se autoricen datos reales, con base nueva.
 
@@ -291,21 +302,44 @@ sudo /opt/plataforma/deploy/plataforma-manage restaurar /srv/plataforma/respaldo
 
 Solo escribe sobre una base **sin tablas** y un almacén **vacío**.
 
-Ensayo, sin tocar lo que está en uso: cree la base `plataforma_ensayo` y la carpeta
-`/srv/plataforma/ensayo/almacen`; copie `/etc/plataforma.env` a `/etc/plataforma-ensayo.env` (600) y cambie ahí
-`JEJ_DB_NAME` y `JEJ_ALMACEN_DIR`.
+Los comandos de esta sección están **NV**. `<puerto>` es el de nuestro clúster: confírmelo con `pg_lsclusters`
+(fila `plataforma`) antes de cada uso.
+
+**Ensayo**, sin tocar lo que está en uso, con base, carpeta y variables aparte:
 
 ```bash
+sudo -u postgres createdb -p <puerto> --owner plataforma plataforma_ensayo
+sudo install -d -o plataforma -g plataforma -m 750 /srv/plataforma/ensayo /srv/plataforma/ensayo/almacen
+sudo install -o root -g root -m 600 /etc/plataforma.env /etc/plataforma-ensayo.env
+sudo sed -i -e 's#^JEJ_DB_NAME=.*#JEJ_DB_NAME=plataforma_ensayo#' \
+    -e 's#^JEJ_ALMACEN_DIR=.*#JEJ_ALMACEN_DIR=/srv/plataforma/ensayo/almacen#' /etc/plataforma-ensayo.env
+sudo grep -E '^JEJ_(DB_NAME|DB_PORT|ALMACEN_DIR)=' /etc/plataforma-ensayo.env   # revise antes de seguir
 sudo PLATAFORMA_ENV=/etc/plataforma-ensayo.env /opt/plataforma/deploy/plataforma-manage \
-  restaurar /srv/plataforma/respaldos/<respaldo>
+    restaurar /srv/plataforma/respaldos/<respaldo>
 ```
 
 Compara filas por tabla, `route_sha256` de cada versión y el SHA-256 de cada documento. Anote cuánto tardó.
-Ante `INTEGRIDAD_ROTA` no use esa copia: pruebe la anterior.
+Ante `INTEGRIDAD_ROTA` no use esa copia: pruebe la anterior. Al terminar, borre **solo lo del ensayo**:
 
-Real: detenga `plataforma-web`, `plataforma-worker` y `plataforma-respaldo.timer`; **renombre** (no borre) la base
-y la carpeta `almacen`; créelas vacías; restaure; copie los paquetes desde la oficina a `paquetes/`; ejecute
-`plataforma-manage visor verificar`; inicie los servicios.
+```bash
+sudo -u postgres dropdb -p <puerto> plataforma_ensayo
+sudo rm -rf /srv/plataforma/ensayo
+sudo rm /etc/plataforma-ensayo.env
+```
+
+**Real.** La base y la carpeta actuales se renombran, no se borran:
+
+```bash
+sudo systemctl stop plataforma-web plataforma-worker plataforma-respaldo.timer
+sudo -u postgres psql -p <puerto> -d postgres -c 'ALTER DATABASE plataforma RENAME TO plataforma_anterior'
+sudo -u postgres createdb -p <puerto> --owner plataforma plataforma
+sudo mv /srv/plataforma/almacen /srv/plataforma/almacen.anterior
+sudo install -d -o plataforma -g plataforma -m 750 /srv/plataforma/almacen
+sudo /opt/plataforma/deploy/plataforma-manage restaurar /srv/plataforma/respaldos/<respaldo>
+# copie los paquetes desde la oficina a /srv/plataforma/paquetes/ y compruébelos
+sudo /opt/plataforma/deploy/plataforma-manage visor verificar
+sudo systemctl start plataforma-web plataforma-worker plataforma-respaldo.timer
+```
 
 ## 12. Actualizar y revertir
 
