@@ -118,6 +118,8 @@ Ficha E-H2 (2026-12-14). Aplica a `pixi run e2e-visor` y `pixi run e2e-gestion`,
 | 2026-12-29 | 31b7cf9 (con main/E35) | local: Windows 11; Python y node de e32, sin `pixi run` | `playwright test -c <temporal>` (gestión completa, puerto 8792) | 313 | 313 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
 | 2026-12-29 | 31b7cf9 | local: Windows 11; Python y node de e32, sin `pixi run` | `playwright test` (visor) | 508 | 507 | 1 | 0 | log local temporal (no versionado) | rojo: la prueba nueva a 360 px usaba el botón «Planta», oculto en angosto; error de la prueba |
 | 2026-12-29 | 31b7cf9 + arreglo de la prueba | local: Windows 11; Python y node de e32, sin `pixi run` | `playwright test visor-datos` (visor) | 47 | 47 | 0 | 0 | log local temporal (no versionado) | verde; solo ese archivo |
+| 2026-12-29 | 7f42e05 + B1 y B2 | local: Windows 11; Python y node de e32, sin `pixi run` | `playwright test` (visor) | 511 | 511 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-29 | 7f42e05 + B1 y B2 | local: Windows 11; Python y node de e32, sin `pixi run` | `playwright test -c <temporal>` (gestión completa, puerto 8792) | 313 | 313 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
 Notas del registro:
 - «Omitidas» = 0 porque el reporte de Playwright de cada job no muestra línea de omitidas; «Total» = pasadas + fallidas [H, derivado del log].
 - Corridas de e2e-gestion en verde sobre commits de PR (gate, PR 25 a 30): 6 de 6, 56 pasadas cada una; en main (push) se vieron además 40aea3f, 806910a, fb795cc, b522725 y 93bf1ca en verde (el push de 950f648 seguía en curso al registrar: NV). No es una tasa de estabilidad (§6).
