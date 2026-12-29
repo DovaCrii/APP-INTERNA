@@ -287,3 +287,14 @@ def test_pagina_entrega_los_datos_del_visor(mundo, settings):
     anterior = _cliente(mundo["topo"]).get(url + "?version=1").content.decode()
     assert f"datos/{mundo['paquete'].uuid}/" in anterior
     assert _cliente(mundo["topo"]).get(url + "?version=3").status_code == 404
+
+
+def test_sesion_limitada_recibe_401_y_nunca_redireccion(mundo):
+    """Clave temporal sin cambiar: el visor debe poder pedir que se vuelva a ingresar."""
+    topo = mundo["topo"]
+    assert _cliente(topo).get(_datos(mundo)).status_code == 200  # control: sin restricción, entrega
+    topo.debe_cambiar_clave = True
+    topo.save(update_fields=["debe_cambiar_clave"])
+    r = _cliente(topo).get(_datos(mundo))
+    assert r.status_code == 401
+    assert "Location" not in r

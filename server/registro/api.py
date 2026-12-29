@@ -1,7 +1,7 @@
 """API django-ninja del registro de documentos y de la administración de membresías.
 
 Autenticación por sesión de Django (con CSRF en las rutas autenticadas). No hay auto-registro: las
-cuentas las crea un administrador fuera de esta API. No miembro o proyecto inexistente -> 404 idéntico
+cuentas las crea un administrador fuera de esta API (`manage.py cuenta`). No miembro o proyecto inexistente -> 404 idéntico
 (ADR 0043 D1); miembro sin permiso para la acción -> 403.
 """
 
@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import re
 
-from accounts import acceso, bloqueo, roles
+from accounts import acceso, bloqueo, roles, totp
+from accounts import servicios as cuentas
 from accounts.models import Membership, User
-from core import audit, seguridad
+from core import seguridad
 from core.entradas import rechazar_nulos
 from django.contrib.auth import authenticate, login, logout
 from django.core.exceptions import ValidationError
@@ -73,6 +74,11 @@ def _invalido(request, exc):
     )
 
 
+@api.exception_handler(cuentas.UltimoAdmin)
+def _ultimo_admin(request, exc):
+    return _json(request, 409, str(exc))
+
+
 @api.exception_handler(servicios.Duplicado)
 def _duplicado(request, exc):
     return _json(request, 409, str(exc))
@@ -89,6 +95,7 @@ def _integridad(request, exc):
 class LoginIn(Schema):
     username: str
     password: str
+    codigo: str | None = None  # segundo factor, obligatorio si la cuenta lo tiene activo
 
 
 @api.get("/auth/csrf", auth=None)
@@ -115,7 +122,20 @@ def iniciar_sesion(request, datos: LoginIn):
     usuario = authenticate(request, username=datos.username, password=datos.password)
     if usuario is None:
         return _json(request, 401, "Credenciales inválidas.")  # mismo texto exista o no la cuenta
+    con_factor = totp.factor_activo(usuario) is not None
+    if con_factor:
+        if not datos.codigo:
+            return _json(request, 401, "Falta el código del segundo factor.", segundo_factor=True)
+        resultado = totp.comprobar(usuario, datos.codigo)
+        if resultado == totp.BLOQUEADO:
+            seguridad.registrar(seguridad.INGRESO_BLOQUEADO, request, estado=429)
+            return _json(request, 429, "Cuenta bloqueada temporalmente por intentos fallidos.")
+        if resultado != totp.OK:
+            seguridad.registrar(seguridad.INGRESO_FALLIDO, request, estado=401)
+            return _json(request, 401, "Código incorrecto.", segundo_factor=True)
     login(request, usuario)
+    if con_factor:
+        totp.marcar_sesion(request, usuario)
     return {"ok": True}
 
 
@@ -242,9 +262,19 @@ def asignar_membresia(request, codigo: str, datos: MembresiaIn):
     u = User.objects.filter(username=datos.usuario).first()
     if u is None:
         return _json(request, 404, "Usuario no encontrado.")  # no se crean cuentas aquí
-    m, creada = Membership.objects.update_or_create(user=u, project=p, defaults={"rol": datos.rol})
-    audit.registrar(
-        "MEMBRESIA_ASIGNADA", "Membership", m.pk, actor=request.user, proyecto=p,
-        despues={"usuario": u.username, "rol": datos.rol},
-    )  # fmt: skip
+    m, creada = cuentas.asignar(u, p, datos.rol, actor=request.user)
     return {"usuario": u.username, "rol": m.rol, "creada": creada}
+
+
+@api.delete("/proyectos/{codigo}/membresias/{usuario}")
+def revocar_membresia(request, codigo: str, usuario: str):
+    p = acceso.proyecto_de_miembro(request.user, codigo)
+    acceso.exigir(request.user, p, "administracion.membresias")
+    u = User.objects.filter(username=usuario).first()
+    try:
+        if u is None:
+            raise Membership.DoesNotExist
+        abiertas = cuentas.revocar(u, p, actor=request.user)
+    except Membership.DoesNotExist:
+        return _json(request, 404, "Usuario no encontrado.")
+    return {"usuario": u.username, "incidencias_abiertas": abiertas}

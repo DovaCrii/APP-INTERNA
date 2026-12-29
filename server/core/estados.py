@@ -33,11 +33,12 @@ def contexto_estado(
     detalle: str = "",
     no_verificado: bool | None = None,
     mono: bool = False,
+    solo_texto: bool = False,
 ) -> dict:
     """Contexto de `core/_estado.html`. `fixture` siempre es no verificado y `sin-dato` nunca; el resto se declara."""
     if nivel not in PALABRAS:
         raise ValueError(f"nivel de estado desconocido: {nivel!r}")
-    return {
+    contexto = {
         "nivel": nivel,
         "palabra": PALABRAS[nivel],
         "icono": ICONOS[nivel],
@@ -48,3 +49,6 @@ def contexto_estado(
         else nivel != "sin-dato" and bool(no_verificado),
         "mono": bool(mono),  # el detalle es un identificador o enum técnico: va en monoespaciada
     }
+    if solo_texto and texto:  # el texto ocupa el lugar de la palabra; ícono y color se mantienen
+        contexto.update(palabra=texto, texto="")
+    return contexto

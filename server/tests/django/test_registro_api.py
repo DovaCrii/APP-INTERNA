@@ -225,6 +225,7 @@ def test_solo_el_administrador_administra(proyecto, request, fixture):
 
 
 def test_administrador_lista_y_asigna_sin_crear_cuentas(proyecto, admin, mandante):
+    User.objects.filter(pk=mandante.pk).update(tipo="INTERNO")  # sin clasificar no recibe roles
     c = _cliente(admin)
     assert {m["usuario"] for m in c.get(BASE + "/membresias").json()} == {"adm", "mand"}
     r = c.post(

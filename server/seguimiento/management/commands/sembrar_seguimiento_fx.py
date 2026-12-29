@@ -50,7 +50,8 @@ def _proyecto():
     project, _ = Project.objects.get_or_create(codigo=codigo, defaults={"nombre": nombre})
     personas = {}
     for usuario, rol in CUENTAS:
-        u, nuevo = User.objects.get_or_create(username=usuario)
+        tipo = User.EXTERNO if rol == "CLIENTE_OBSERVADOR" else User.INTERNO
+        u, nuevo = User.objects.get_or_create(username=usuario, defaults={"tipo": tipo})
         if nuevo:
             u.set_unusable_password()
             u.save()

@@ -68,6 +68,8 @@ def test_ruta_inexistente_no_genera_enlace_ni_error():
         esperado = ["inicio", "resumen"]
         mandante = rol == "CLIENTE_OBSERVADOR"
         esperado += ["compartidas"] if mandante else ["seguimiento", "visor"]
+        if rol == "ADMIN":  # Personas (encargo 35-ext)
+            esperado.append("personas")
         assert [m["clave"] for m in visibles] == esperado
     assert [m["clave"] for m in modulos.modulos_visibles(None, "FX-P1")] == ["inicio"]
     for rol in [*roles.ROLES, None]:

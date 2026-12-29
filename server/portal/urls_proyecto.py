@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from django.urls import path, register_converter
 
-from portal import vistas
+from portal import personas, vistas
 
 
 class CodigoProyecto:
@@ -24,4 +24,17 @@ register_converter(CodigoProyecto, "codigo")
 
 PREFIJO = "proyectos/<codigo:codigo>/"
 
-urlpatterns = [path("", vistas.resumen, name="resumen")]
+urlpatterns = [
+    path("", vistas.resumen, name="resumen"),
+    path("personas/", personas.lista, name="personas"),
+    path("personas/invitar/", personas.invitar, name="personas_invitar"),
+    path("personas/agregar/", personas.agregar, name="personas_agregar"),
+    path("personas/<int:mid>/rol/", personas.cambiar_rol, name="personas_rol"),
+    path("personas/<int:mid>/quitar/", personas.quitar, name="personas_quitar"),
+    path(
+        "personas/invitaciones/<int:iid>/enlace/",
+        personas.otro_enlace,
+        name="personas_otro_enlace",
+    ),
+    path("personas/invitaciones/<int:iid>/anular/", personas.anular, name="personas_anular"),
+]
