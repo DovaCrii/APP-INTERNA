@@ -1,0 +1,25 @@
+{% load gestion %}<div class="tabla-region" role="region" tabindex="0" aria-label="Archivos 3D publicados recientemente">
+  <table class="seg-tabla archivos-recientes">
+    <caption class="solo-lectores">Archivos 3D publicados recientemente</caption>
+    <thead><tr><th scope="col">Nombre</th><th scope="col" class="col-ancha">Proyecto</th><th scope="col" class="col-ancha">Tipo</th><th scope="col" class="col-ancha">Versión</th><th scope="col" class="col-ancha">Publicado</th><th scope="col"><span class="solo-lectores">Acción</span></th></tr></thead>
+    <tbody>
+    {% for f in filas %}
+      <tr>
+        <td class="col-nombre">{{ f.nombre }}{% if f.fixture %} {% include "core/_estado_linea.html" with e=fixture %}{% endif %}
+          <span class="seg-angosta">
+            <span class="mono">{{ f.proyecto }}</span>
+            <span>{{ f.tipo }}</span>
+            <span>Versión {{ f.version }}</span>
+            <span class="mono">{{ f.publicado }}</span>
+          </span>
+        </td>
+        <td class="mono col-ancha">{{ f.proyecto }}</td>
+        <td class="col-ancha">{{ f.tipo }}</td>
+        <td class="col-ancha">{{ f.version }}</td>
+        <td class="mono col-ancha">{{ f.publicado }}</td>
+        <td>{% if f.danado %}{% estado "error" texto="No disponible: falló la verificación." %}{% else %}<a class="boton boton--compacto" href="{{ f.url }}">Abrir<span class="solo-lectores"> {{ f.nombre }}</span></a>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>

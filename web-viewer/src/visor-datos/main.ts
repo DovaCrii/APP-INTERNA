@@ -15,6 +15,7 @@ import { cajaInicial, CajaCorte } from "./corte";
 import { crearEjes } from "./ejes";
 import { Elementos } from "./elementos";
 import { crearEstados, type Estado } from "./estados";
+import { crearGrupo } from "./grupo";
 import { ErrorDatos, Fuente, resolverBase } from "./fuente";
 import { Ifc } from "./ifc";
 import { leerManifiesto, type Manifiesto } from "./manifiesto";
@@ -24,6 +25,7 @@ import { crearNav, ndcDe, teclaDeNavegacion, tocar } from "./navegar";
 import { abrirNube, centroMm, Nube } from "./nube";
 import { crearElementos, crearMediciones, crearPestanas, pintarCorte, pintarInformacion, pintarVista, toleranciaMm } from "./panel";
 import { instalarTactil } from "./tactil";
+import { montarMenuUsuario } from "./usuario";
 
 const porId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const raiz = porId("visor");
@@ -45,8 +47,13 @@ volver.setAttribute("aria-label", datos.carpeta ? `Volver a ${datos.carpeta}` : 
 volver.href = destinoVolver ?? "#";
 if (!destinoVolver) volver.addEventListener("click", (e) => (e.preventDefault(), history.back()));
 porId("usuario").textContent = datos.usuario ?? "";
+// «Más» está desde el comienzo: cerrar sesión no depende de que el archivo cargue
+const menuUsuario = montarMenuUsuario(document.querySelector<HTMLTemplateElement>("#plantilla-usuario"), porId("usuario"));
+porId("herramientas").append(...menuUsuario);
 
 let fallo = false;
+let conError: Estado | null = null; // aviso de error a la vista
+let medidas: Mediciones | null = null;
 let visible = false; // ya se mostraron datos
 const detalle = el("p", { role: "status", class: "detalle" });
 porId("avisos").append(detalle);
@@ -60,12 +67,14 @@ const estados = crearEstados(
       destino.searchParams.set("next", location.pathname + location.search);
       location.assign(destino);
     },
+    copiarMedidas: async () => medidas !== null && copiarAlPortapapeles(medidas.texto()),
   },
 );
 
 /** Todo error bloquea la página, salvo la pérdida de conexión con datos ya visibles. */
 function mostrarError(e: Exclude<Estado, "abriendo">): void {
   fallo = true;
+  conError = e;
   detalle.textContent = "";
   const parcial = e === "conexion" && visible;
   if (!parcial) {
@@ -77,7 +86,20 @@ function mostrarError(e: Exclude<Estado, "abriendo">): void {
 
 function alFallar(e: ErrorDatos): void {
   console.error("Datos del paquete:", e.message);
+  // un corte de conexión no tapa un error que no se arregla reintentando
+  if (e.falla === "conexion" && conError && conError !== "conexion") return;
   mostrarError(e.falla);
+}
+
+/** Volvió la conexión: se quita el aviso sin recargar; la escena y las mediciones siguen donde estaban. */
+function alRecuperar(): void {
+  if (conError !== "conexion") return;
+  conError = null;
+  fallo = false;
+  raiz.classList.remove("bloqueado");
+  canvas.classList.remove("sin-datos");
+  if (visible) estados.ocultar();
+  else estados.abriendo(datos.nombre ?? "el archivo");
 }
 
 async function iniciar(): Promise<void> {
@@ -90,7 +112,7 @@ async function iniciar(): Promise<void> {
   } catch {
     return mostrarError("sin-webgl");
   }
-  const fuente = new Fuente(base, alFallar);
+  const fuente = new Fuente(base, alFallar, alRecuperar);
   let m: Manifiesto;
   try {
     m = leerManifiesto(await fuente.json("paquete.json"));
@@ -150,6 +172,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
 
   let midiendo = false;
   const mediciones: Mediciones = new Mediciones(esc, porId("rotulos"), () => pintarMedir());
+  medidas = mediciones;
   const avisosMedida = (): string[] => {
     if (mod instanceof Nube) return mod.cargando ? ["Puede haber más puntos por cargar."] : [];
     const tol = toleranciaMm(m);
@@ -161,6 +184,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
       void copiarAlPortapapeles(mediciones.texto()).then((ok) => tablaMedir!.mensaje(ok ? "Copiado." : "No se pudo copiar."));
     });
     tablaMedir.pintar(avisosMedida());
+    estados.medidas(mediciones.lista.length > 0);
   }
   const medir = (si: boolean) => {
     midiendo = si;
@@ -237,7 +261,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
     el("button", { type: "button", id: `btn-${id}`, class: clase, onclick: accion }, icono(ic), el("span", {}, texto));
   const botones = {
     encuadrar: boton("encuadrar", "Encuadrar", "zoom-ext", () => vista.encuadrar(caja)),
-    vistas: boton("vistas", "Vistas", "vistas", () => abrirVistas(!grupoVistas.classList.contains("abierto")), "angosto"),
+    vistas: boton("vistas", "Vistas", "vistas", () => desplegableVistas.alternar(), "angosto"),
     planta: boton("planta", "Planta", "planta", () => elegirVista(() => vista.preset("1"))),
     frontal: boton("frontal", "Frontal", "frontal", () => elegirVista(() => vista.preset("2"))),
     lateral: boton("lateral", "Lateral", "lateral", () => elegirVista(() => vista.preset("3"))),
@@ -254,27 +278,11 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   // las cinco vistas van en la barra; en pantallas angostas son un grupo que se abre sobre ella
   const { encuadrar, vistas, planta, frontal, lateral: deLado, iso, paralela, ...resto } = botones;
   const grupoVistas = el("div", { id: "vistas", role: "group", "aria-label": "Vistas" }, planta, frontal, deLado, iso, paralela);
-  vistas.setAttribute("aria-controls", "vistas");
-  function abrirVistas(si: boolean): void {
-    grupoVistas.classList.toggle("abierto", si);
-    vistas.setAttribute("aria-expanded", String(si));
-  }
+  const desplegableVistas = crearGrupo(vistas, grupoVistas);
   function elegirVista(accion: () => void): void {
     accion();
-    if (!grupoVistas.classList.contains("abierto")) return;
-    abrirVistas(false);
-    vistas.focus();
+    desplegableVistas.cerrar();
   }
-  abrirVistas(false);
-  document.addEventListener("pointerdown", (e) => {
-    if (!grupoVistas.contains(e.target as Node) && !vistas.contains(e.target as Node)) abrirVistas(false);
-  }, true); // fmt: skip
-  document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape" || !grupoVistas.classList.contains("abierto")) return;
-    e.stopPropagation();
-    abrirVistas(false);
-    vistas.focus();
-  }, true); // fmt: skip
 
   botones.enfocar.hidden = !elementos;
   botones.enfocar.disabled = true;
@@ -286,7 +294,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
     const texto = fallas === 1 ? "1 elemento no se pudo mostrar" : `${fallas} elementos no se pudieron mostrar`;
     porId("avisos").append(el("button", { type: "button", class: "aviso", onclick: () => (abrirPestana(3), porId("no-mostrados").focus()) }, texto));
   }
-  reemplazar(porId("herramientas"), encuadrar, vistas, grupoVistas, ...Object.values(resto));
+  reemplazar(porId("herramientas"), encuadrar, vistas, grupoVistas, ...Object.values(resto), ...menuUsuario);
 
   canvas.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -341,7 +349,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   nav.preset("0");
   vista.encuadrar(caja);
   // solo en pruebas: acceso de lectura para medir puntos conocidos y contar cuadros
-  if (import.meta.env.MODE === "test") Object.assign(window, { __visorDatos: { esc, mod, nav, m, mediciones } });
+  if (import.meta.env.MODE === "test") Object.assign(window, { __visorDatos: { esc, mod, nav, m, mediciones, fuente } });
 }
 
 void iniciar();

@@ -36,14 +36,13 @@ def _inicio(client, usuario) -> str:
 
 
 def test_control_en_tolerancia_no_valida_la_georreferencia(sembrado):
-    registro, georref, control, derivados, visor = _etapas(_lev_fx(), _lev_fx().derivados.all())
+    registro, georref, control, derivados = _etapas(_lev_fx(), _lev_fx().derivados.all())
     assert (registro["nivel"], registro["texto"]) == ("correcto", "Registrado")
     assert (georref["nivel"], georref["texto"]) == ("advertencia", "Vinculado, NO validada")
     assert (control["nivel"], control["texto"]) == ("correcto", "1 de 1 en tolerancia")
     assert control["detalle"].startswith("Comprobación ")
     assert (derivados["nivel"], derivados["texto"]) == ("error", "1 falló")
     assert derivados["detalle"] == "1 de 4 terminados"
-    assert (visor["texto"], visor["detalle"]) == ("No disponible", presentacion.MOTIVO_SIN_VISOR)
 
 
 def test_la_pagina_nunca_dice_validada_ni_traza_continua_tras_georreferencia(client, sembrado):
@@ -51,9 +50,11 @@ def test_la_pagina_nunca_dice_validada_ni_traza_continua_tras_georreferencia(cli
     cadena = html.split('<ol class="cadena">')[1].split("</ol>")[0]
     assert "Georreferencia validada" not in cadena
     assert re.findall(r'class="riel riel--([\w-]+) d\d{3}"', cadena) == [
-        "correcto", "advertencia", "correcto", "error", "sin-dato",
+        "correcto", "advertencia", "correcto", "error",
     ]  # fmt: skip
     assert "El control en tolerancia no valida la georreferencia." in html and "style=" not in html
+    # Archivos 3D existe: Inicio no puede decir que el visor no está disponible
+    assert "procese el MDT" not in html and ">Visor<" not in cadena
 
 
 @pytest.mark.parametrize(

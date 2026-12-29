@@ -358,7 +358,7 @@ def etapas_cadena(
     puntos: dict | None,
     derivados: list[DerivadoTopo],
 ) -> list[dict]:
-    """Las cinco etapas del último levantamiento en Inicio (encargo 31, B2 de D2). No crea estados nuevos."""
+    """Las cuatro etapas del último levantamiento en Inicio (encargo 31, B2 de D2). No crea estados nuevos."""
     georref = georref_corto(marco)
     control = control_corto(puntos)
     filas = puntos["filas"] if puntos else []
@@ -371,9 +371,8 @@ def etapas_cadena(
         ("control", "Control", control["nivel"], control["texto"],
          f"Comprobación {', '.join(comprobacion)}" if comprobacion else "", False),
         ("curvas", "Derivados", nivel_d, texto_d, detalle_d, False),
-        ("visor", "Visor", "sin-dato", "No disponible", MOTIVO_SIN_VISOR, False),
     ]  # fmt: skip
-    retardos = ("d015", "d040", "d065", "d090", "d115")
+    retardos = ("d015", "d040", "d065", "d090")
     return [
         {
             "dibujo": dibujo,

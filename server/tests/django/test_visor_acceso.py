@@ -251,6 +251,16 @@ def _lista(mundo, consulta="", usuario=None):
     return _cliente(usuario or mundo["topo"]).get(url)
 
 
+def test_la_lista_dice_quien_publico_y_el_vacio_quien_publica(mundo):
+    html = _lista(mundo).content.decode()
+    assert ">Publicado por<" in html and 'data-rotulo="Publicado por">fx-topo<' in html
+    motivo = "Los publica Topografía, Coordinación o Dirección."
+    assert motivo not in html  # control negativo: con archivos no hay mensaje de vacío
+    publicacion.retirar(mundo["paquete"].archivo, 1, mundo["topo"], "FIXTURE: retiro")
+    assert motivo in _lista(mundo).content.decode()
+    assert motivo in _inicio(mundo["topo"])
+
+
 def test_lista_por_carpeta(mundo):
     r = _lista(mundo)  # sin pedir carpeta: la primera con archivos
     html = r.content.decode()
@@ -346,3 +356,68 @@ def test_sesion_limitada_recibe_401_y_nunca_redireccion(mundo):
     r = _cliente(topo).get(_datos(mundo))
     assert r.status_code == 401
     assert "Location" not in r
+
+
+# --- Inicio: «Archivos 3D publicados recientemente» -----------------------------------------------------
+
+SECCION = "Archivos 3D publicados recientemente"
+
+
+def _inicio(usuario) -> str:
+    return _cliente(usuario).get(reverse("portal:inicio")).content.decode()
+
+
+def test_inicio_lista_lo_publicado_con_abrir(mundo):
+    html = _inicio(mundo["topo"])
+    url = reverse("visor:abrir", args=["FX-ACC", mundo["paquete"].archivo_id])
+    for texto in [SECCION, "Patio norte", f'href="{url}"', "Abrir", "Nube LAZ", "FIXTURE"]:
+        assert texto in html, texto
+
+
+def test_inicio_mandante_no_ve_la_seccion(mundo):
+    html = _inicio(mundo["mandante"])
+    assert SECCION not in html and "Patio norte" not in html
+
+
+def test_inicio_aisla_por_proyecto_y_muestra_vacio(mundo):
+    html = _inicio(mundo["vecino"])  # ve el visor de FX-OTRO, donde no hay nada
+    assert SECCION in html and "Todavía no hay archivos publicados." in html
+    assert "Patio norte" not in html
+    # Mandante en el proyecto con archivos y con acceso en el otro: sigue sin ver los archivos
+    Membership.objects.create(
+        user=mundo["vecino"], project=mundo["project"], rol="CLIENTE_OBSERVADOR"
+    )
+    assert "Patio norte" not in _inicio(mundo["vecino"])
+
+
+def test_inicio_no_muestra_lo_retirado(mundo):
+    publicacion.retirar(mundo["paquete"].archivo, 1, mundo["topo"], "FIXTURE: retiro")
+    html = _inicio(mundo["topo"])
+    assert "Patio norte" not in html and "Todavía no hay archivos publicados." in html
+
+
+def test_inicio_consultas_no_crecen_con_los_archivos(mundo):
+    def consultas():
+        c = _cliente(mundo["topo"])
+        with CaptureQueriesContext(connection) as q:
+            c.get(reverse("portal:inicio"))
+        return len(q)
+
+    una = consultas()
+    publicacion.publicar(
+        mundo["project"], mundo["topo"], mundo["origen"], mundo["carpeta"], "Patio sur"
+    )
+    assert consultas() == una
+
+
+def test_la_pagina_trae_el_menu_del_portal(mundo, settings):
+    _instalar_visor(settings.VISOR_DIR)
+    url = reverse("visor:abrir", args=["FX-ACC", mundo["paquete"].archivo_id])
+    html = _cliente(mundo["topo"]).get(url).content.decode()
+    plantilla = html.split('<template id="plantilla-usuario">')[1].split("</template>")[0]
+    assert "Usuario: fx-topo" in plantilla and "Cerrar sesión" in plantilla
+    assert f'action="{reverse("portal:salir")}"' in plantilla and "csrfmiddlewaretoken" in plantilla
+    cabeza = html.split("</head>")[0]
+    # el tema va antes que los estilos y sin código en línea (CSP)
+    assert cabeza.index("ui/tema.js") < cabeza.index('rel="stylesheet"')
+    assert "<script>" not in html
