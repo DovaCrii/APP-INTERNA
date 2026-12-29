@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ nombre }} · Levantamiento Digital</title>
   <link rel="icon" type="image/svg+xml" href="{% static 'ui/marca/LD_icono_claro.svg' %}">
+  <script src="{% static 'ui/tema.js' %}"></script>
   {% if recursos %}{% for e in recursos.estilos %}<link rel="stylesheet" href="{% static e %}">
   {% endfor %}<script type="module" src="{% static recursos.codigo_js %}"></script>
   {% else %}<link rel="stylesheet" href="{% static 'ui/tokens.css' %}">

@@ -250,3 +250,23 @@ for (const ancho of [1280, 360] as const) {
     await expect(page.getByText("Sesión cerrada.")).toBeVisible();
   });
 }
+
+for (const [elegido, sistema] of [["oscuro", "light"], ["claro", "dark"], [null, "light"]] as const) {
+  test(`E42b tema del portal en el visor antes de dibujar: ${elegido ?? "automático (control negativo)"}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: sistema });
+    await entrar(page, "fx-topografo", RUTA);
+    if (elegido) await page.evaluate((t) => localStorage.setItem("jej.tema", t), elegido);
+    await carpeta(page, CARPETA).click();
+    const enlace = page.getByRole("row").filter({ hasText: NOMBRE }).getByRole("link", { name: "Abrir" });
+    // sin el código del visor solo actúa el script de <head>: el tema ya está puesto antes de dibujar nada
+    await page.route("**/static/visor/**/*.js", (route) => route.abort());
+    await enlace.click();
+    await expect(page.locator("#visor")).toBeAttached();
+    expect(await page.locator("html").getAttribute("data-tema")).toBe(elegido);
+    await page.unroute("**/static/visor/**/*.js");
+    await page.reload();
+    await expect(page.locator("#visor")).toHaveAttribute("data-cargando", "false", { timeout: 30_000 });
+    expect(await page.locator("html").getAttribute("data-tema")).toBe(elegido);
+    await page.screenshot({ path: `capturas/e42b/visor-tema-${elegido ?? "auto"}.png` });
+  });
+}

@@ -348,3 +348,7 @@ def test_la_pagina_trae_el_menu_del_portal(mundo, settings):
     plantilla = html.split('<template id="plantilla-usuario">')[1].split("</template>")[0]
     assert "Usuario: fx-topo" in plantilla and "Cerrar sesión" in plantilla
     assert f'action="{reverse("portal:salir")}"' in plantilla and "csrfmiddlewaretoken" in plantilla
+    cabeza = html.split("</head>")[0]
+    # el tema va antes que los estilos y sin código en línea (CSP)
+    assert cabeza.index("ui/tema.js") < cabeza.index('rel="stylesheet"')
+    assert "<script>" not in html
