@@ -111,6 +111,10 @@ Ficha E-H2 (2026-12-14). Aplica a `pixi run e2e-visor` y `pixi run e2e-gestion`,
 | 2026-12-28 | b0c5286 (E42) | local: Windows 11 | `pytest -m e2e` | 12 | 2 | 0 | 10 | log local temporal (no versionado) | verde, 10 omitidas; local, contexto (no es gate) |
 | 2026-12-28 | b0c5286 (E42) | local: Windows 11 | `playwright test -c (tmp gestión, sin pixi)` | 297 | 297 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
 | 2026-12-28 | b0c5286 (E42) | local: Windows 11 | `playwright test (visor)` | 500 | 500 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-29 | E42b punto 8 sin commit | local: Windows 11; Python y node de e32, sin `pixi run` | `playwright test -c <temporal> archivos-3d` (puerto 8791) | 15 | 12 | 1 | 0 | log local temporal (no versionado) | entorno: se conectó al servidor de gestión de otro árbol (e36); no vale |
+| 2026-12-29 | 08b94c8 | local: Windows 11; Python y node de e32, sin `pixi run` | `playwright test` (visor) | 506 | 506 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-29 | 08b94c8 | local: Windows 11; Python y node de e32, sin `pixi run` | `playwright test -c <temporal>` (gestión completa, puerto 8792) | 304 | 304 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
+| 2026-12-29 | 08b94c8, visor recompilado | local: Windows 11; Python y node de e32, sin `pixi run` | `playwright test -c <temporal> archivos-3d` (puerto 8792) | 19 | 19 | 0 | 0 | log local temporal (no versionado) | verde; local, contexto (no es gate) |
 Notas del registro:
 - «Omitidas» = 0 porque el reporte de Playwright de cada job no muestra línea de omitidas; «Total» = pasadas + fallidas [H, derivado del log].
 - Corridas de e2e-gestion en verde sobre commits de PR (gate, PR 25 a 30): 6 de 6, 56 pasadas cada una; en main (push) se vieron además 40aea3f, 806910a, fb795cc, b522725 y 93bf1ca en verde (el push de 950f648 seguía en curso al registrar: NV). No es una tasa de estabilidad (§6).
