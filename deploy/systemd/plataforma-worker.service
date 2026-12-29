@@ -16,7 +16,9 @@ ReadWritePaths=/srv/plataforma
 NoNewPrivileges=true
 PrivateTmp=true
 UMask=0027
-# Límite de memoria: NV, se fija con los datos del servidor (MemoryMax=).
+# Límites: POR DEFINIR tras medir la capacidad y el consumo en el servidor (guía, paso 7). Sin ellos no se publica.
+# MemoryMax=
+# CPUQuota=
 
 [Install]
 WantedBy=multi-user.target

@@ -7,6 +7,7 @@ exec systemd-run --quiet --pty --pipe --wait --collect \
   --uid=plataforma --gid=plataforma \
   --property=EnvironmentFile="${PLATAFORMA_ENV:-/etc/plataforma.env}" \
   --property=WorkingDirectory=/opt/plataforma/server \
+  --property=ProtectHome=true --property=PrivateTmp=true --property=NoNewPrivileges=true \
   --setenv=PYTHONPATH=/opt/plataforma/server:/opt/plataforma/worker \
   --setenv=PYTHONUTF8=1 --setenv=PYTHONNOUSERSITE=1 --setenv=PYTHONDONTWRITEBYTECODE=1 \
   /opt/plataforma/.pixi/envs/servidor/bin/python manage.py "$@"

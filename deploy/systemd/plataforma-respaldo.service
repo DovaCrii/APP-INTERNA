@@ -17,3 +17,6 @@ ReadWritePaths=/srv/plataforma/respaldos
 NoNewPrivileges=true
 PrivateTmp=true
 UMask=0077
+# Límites: POR DEFINIR tras medir la capacidad y el consumo en el servidor (guía, paso 7). Sin ellos no se publica.
+# MemoryMax=
+# CPUQuota=

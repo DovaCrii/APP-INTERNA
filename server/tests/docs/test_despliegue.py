@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -108,3 +111,82 @@ def test_el_ejemplo_trae_toda_variable_obligatoria():
 
     ejemplo = _leer("plataforma.env.ejemplo")
     assert [k for k in ENV_PROD if f"\n{k}=" not in ejemplo] == []
+
+
+# --- Aislamiento: nada de lo nuestro toca servicios ajenos ---
+
+GUIA = (DEPLOY.parent / "docs" / "operacion" / "DESPLIEGUE.md").read_text(encoding="utf-8")
+
+
+def _ordenes() -> list[str]:
+    """Líneas ejecutables: bloques `bash` de la guía y archivos de `deploy/`, sin comentarios."""
+    bloques = re.findall(r"^```bash\n(.*?)^```", GUIA, re.M | re.S)
+    archivos = [p.read_text(encoding="utf-8") for p in DEPLOY.rglob("*") if p.is_file()]
+    lineas = [x for t in (*bloques, *archivos) for x in _sin_comentarios(t).splitlines()]
+    return [re.sub(r"\s#.*$", "", x) for x in lineas]
+
+
+def test_nada_global_ni_sobre_servicios_ajenos():
+    prohibido = re.compile(
+        r"\bapt(-get)?\s+\w|\breboot\b|\bshutdown\b|tailscale\s+(serve|funnel)\s+reset|"
+        r"tailscale\s+(up|down|set|reset)\b|--https=443|\bdocker\s|\bpkill\b|\bkillall\b"
+    )
+    assert [x for x in _ordenes() if prohibido.search(x)] == []
+
+
+def test_systemctl_solo_actua_sobre_nuestras_unidades():
+    verbos = r"systemctl\s+(?:start|stop|restart|reload|enable|disable|kill|mask)\b"
+    for linea in _ordenes():
+        for resto in re.split(verbos, re.sub(r"\s-s\s+\w+", "", linea))[1:]:
+            nombres = [x for x in re.split(r"&&|\|\||;", resto)[0].split() if not x.startswith("-")]
+            assert nombres and all(x.startswith("plataforma-") for x in nombres), linea
+
+
+@pytest.mark.parametrize("unidad", UNIDADES, ids=lambda p: p.name)
+def test_unidades_con_los_limites_marcados_por_definir(unidad):
+    texto = unidad.read_text(encoding="utf-8")
+    assert "POR DEFINIR" in texto and "\n# MemoryMax=\n# CPUQuota=\n" in texto
+
+
+DOBLES = {
+    "ss": 'printf "LISTEN 0 1 127.0.0.1:%s 0.0.0.0:*\\n" ${PUERTOS_FX:-22}',
+    "tailscale": 'echo "${SERVE_FX:-https://fx.invalid (Funnel on)}"',
+    "getent": "exit 2",
+    "systemctl": '[ "$1" = cat ] && { [ "$2" = "${UNIDAD_FX:-}" ]; exit; }; echo "${SERVICIOS_FX:-fx.service}"',
+    "pg_lsclusters": 'echo "18 main 5432 online"',
+    "df": 'echo cabecera; echo "fx 1 1 ${LIBRE_KB_FX:-104857600} 1% /"',
+    "curl": "printf 200",
+}
+
+
+@pytest.mark.skipif(sys.platform == "win32" or not shutil.which("sh"), reason="guion POSIX")
+def test_aislamiento_aborta_ante_un_choque(tmp_path):
+    for nombre, cuerpo in DOBLES.items():
+        doble = tmp_path / nombre
+        doble.write_text(f"#!/bin/sh\n{cuerpo}\n", encoding="utf-8", newline="\n")
+        doble.chmod(0o755)
+
+    def correr(*args, **fx):
+        entorno = {"PATH": f"{tmp_path}:/usr/bin:/bin", **fx}
+        orden = [shutil.which("sh"), str(DEPLOY / "aislamiento.sh"), *args]
+        return subprocess.run(orden, env=entorno, capture_output=True, text=True, encoding="utf-8")
+
+    limpio = correr("choques", "5433", "10")
+    assert limpio.returncode == 0, limpio.stdout + limpio.stderr
+    for fx in (
+        {"PUERTOS_FX": "22 8011"},
+        {"PUERTOS_FX": "5433"},
+        {"SERVE_FX": "https://fx.invalid:8443"},
+        {"UNIDAD_FX": "plataforma-web.service"},
+        {"LIBRE_KB_FX": "1048576"},
+    ):
+        r = correr("choques", "5433", "10", **fx)
+        assert r.returncode == 1 and "ABORTAR" in r.stdout, (fx, r.stdout, r.stderr)
+    assert correr("choques", "5433", "x").returncode == 2
+
+    antes, despues = tmp_path / "antes", tmp_path / "despues"
+    antes.write_text(correr("foto", "http://fx.invalid/", SERVICIOS_FX="a.service").stdout)
+    despues.write_text(correr("foto", "http://fx.invalid/", SERVICIOS_FX="b.service").stdout)
+    assert correr("comparar", str(antes), str(antes)).returncode == 0
+    r = correr("comparar", str(antes), str(despues))
+    assert r.returncode == 1 and "a.service" in r.stdout

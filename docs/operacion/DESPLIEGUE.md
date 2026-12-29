@@ -12,10 +12,20 @@ Internet → Tailscale :8443 → nginx propio 127.0.0.1:8010 → uvicorn 127.0.0
 
 ## 0. Antes de empezar: lo que falta
 
+**Regla que manda sobre toda la guía: no afectar a lo que ya corre en el servidor.**
+- No ejecute `apt install`, `apt upgrade` ni reinicie la máquina, aunque haya actualizaciones o un reinicio pendiente.
+- No toque el nginx, el PostgreSQL ni Docker del sistema, ni archivos, usuarios o unidades de otras aplicaciones.
+- Todo lo nuestro lleva el prefijo `plataforma`. Solo se inician, detienen o recargan unidades `plataforma-*` y
+  nuestro clúster de base.
+- En Tailscale solo se agrega y se quita el puerto 8443. Nunca `reset`, ni nada sobre 443.
+
 **Para instalar:**
-- [ ] El entorno `servidor` de `pixi.toml` (solo linux-64: psycopg, pool y nginx; ficha E36 T1) **no existe**.
-  Agregarlo cambia dependencias y requiere aprobación. Las unidades esperan
-  `/opt/plataforma/.pixi/envs/servidor/`.
+- [ ] Aprobación de quien es dueño del servidor para: usuario y carpetas `plataforma` (paso 2), clúster PostgreSQL
+  propio (paso 4), unidades systemd y regla de logrotate (paso 7) y puerto 8443 en Tailscale (paso 9).
+- [ ] `pixi` disponible (si no está, instalarlo en una carpeta propia, sin `apt`; es una descarga que se aprueba
+  antes). El entorno `servidor` descarga unos 174 MB de conda-forge (cifra del `pixi.lock`, comprimidos), más los
+  paquetes de PyPI y de npm. Versiones y licencias: ADR 0010, anexo.
+- [ ] `pg_createcluster`, `pg_dump` y `pg_restore` ya presentes en el sistema (no se instalan desde aquí).
 
 **Para publicar en internet (pasos 9 en adelante), además:**
 - [ ] Cookies `__Host-` y mensajes en sesión (T2). Hoy `sessionid` y `csrftoken` **chocan** con los de otra
@@ -27,18 +37,24 @@ Mientras falte algo de la segunda lista, llegue solo hasta el paso 8.
 
 ## 1. Comprobación previa (solo lectura)
 
+`deploy/aislamiento.sh` no cambia nada. Cópielo a mano a una carpeta suya (el código aún no está en el servidor) y
+defina dos valores que **no** vienen fijados: el puerto libre del clúster propio y la reserva de disco que se le
+debe dejar al resto del servidor, según el espacio que muestre `df -h`.
+
 ```bash
-tailscale version; tailscale funnel status; tailscale serve status
-sudo ss -ltnp | grep -E ':(443|8443|8010|8011|5432|5433|80)\b'
-ls /etc/nginx/sites-enabled
-nproc; free -h; df -h; cat /etc/os-release; timedatectl
-pg_lsclusters
-sudo ufw status; journalctl --disk-usage
-getent passwd plataforma; ls -ld /opt/plataforma /srv/plataforma /etc/plataforma.env
+df -h; free -h; nproc; cat /etc/os-release; timedatectl; pg_lsclusters; tailscale version
+sudo sh aislamiento.sh choques <puerto_postgres> <reserva_GB>      # debe terminar en «Sin choques.»
 ```
 
-Siga solo si 8443, 8010 y 8011 están libres y no existen el usuario ni las carpetas `plataforma`.
-**Guarde la salida de `funnel status`**: sirve para comprobar después que 443 no cambió.
+Si dice `ABORTAR` o falla por un programa ausente, **no siga**. Luego guarde el estado previo fuera del repositorio.
+En `<url>` ponga la dirección de cada ruta que ya esté publicada (las muestra `tailscale serve status`) y de cada
+aplicación local que quiera vigilar:
+
+```bash
+sudo install -d -m 700 /root/plataforma-antes
+sudo sh aislamiento.sh foto <url> <url> | sudo tee /root/plataforma-antes/foto >/dev/null
+sudo tailscale serve status --json | sudo tee /root/plataforma-antes/tailscale.json >/dev/null
+```
 
 ## 2. Usuario y carpetas
 
@@ -52,21 +68,29 @@ sudo install -d -o plataforma -g plataforma -m 700 /srv/plataforma/respaldos
 
 ## 3. Código, entorno y visor
 
-Ponga en `/opt/plataforma` la versión aprobada (un commit o etiqueta, con árbol limpio). Con el entorno
-`servidor` ya definido (paso 0):
+Ponga en `/opt/plataforma` la versión aprobada (un commit o etiqueta, con árbol limpio):
 
 ```bash
 cd /opt/plataforma
+export PIXI_CACHE_DIR=/opt/plataforma/.cache/pixi npm_config_cache=/opt/plataforma/.cache/npm
 pixi install --locked -e servidor
-pixi run --frozen npm-ci && pixi run --frozen build-visor && pixi run --frozen sync-estaticos
+pixi run --frozen -e servidor npm-ci && pixi run --frozen -e servidor build-visor
+pixi run --frozen -e servidor sync-estaticos
 ```
 
 `pixi run` se usa solo para instalar. Los servicios llaman directo al Python del entorno.
 
 ## 4. PostgreSQL propio
 
-Un clúster aparte, en otro puerto, para no compartir reinicios ni conexiones (Debian o Ubuntu; `<v>` es la
-versión instalada). `pg_dump` y `pg_restore` deben ser de esa versión o posterior.
+**Clúster propio en otro puerto** (decisión U7), no una base dentro del clúster que ya usa el sistema:
+- nada del clúster existente se lee ni se cambia (roles, `pg_hba.conf`, TLS, memoria, extensiones) ni se reinicia;
+- un problema o una actualización de nuestra base no toca las otras, y la marcha atrás lo elimina completo;
+- cuesta memoria y disco propios: por eso se miden y se limitan (pasos 1 y 7).
+
+La alternativa (rol y base propios en el clúster existente) ahorra memoria, pero comparte conexiones, configuración y
+reinicios: **no la use sin que el dueño del servidor la apruebe y se cambie U7**. Crear el clúster propio también
+requiere su aprobación (paso 0). `<v>` es la versión de PostgreSQL ya instalada; `pg_dump` y `pg_restore` deben ser
+de esa versión o posterior.
 
 ```bash
 sudo pg_createcluster <v> plataforma --port <puerto> --start
@@ -140,7 +164,8 @@ Clasifique **todas** las cuentas antes de publicar: a una cuenta sin clasificar 
 
 ## 7. nginx propio y servicios
 
-No toque el nginx del sistema.
+No toque el nginx del sistema: el nuestro es otro proceso, con su configuración y su unidad, y solo escucha en
+127.0.0.1:8010. `daemon-reload` solo relee las definiciones; no reinicia servicios.
 
 ```bash
 cd /opt/plataforma/deploy
@@ -155,7 +180,32 @@ systemd-analyze verify /etc/systemd/system/plataforma-*.service
 ```
 
 Si `nginx -V` no lista `http_realip_module`, deténgase: sin él el límite por IP y los registros no sirven.
-Los límites de memoria de las unidades (`MemoryMax=`) están sin fijar: dependen de la capacidad medida en el paso 1.
+Compruebe además `sudo logrotate -d /etc/logrotate.d/plataforma` (simulación, no rota nada).
+
+**Aislamiento de nuestras unidades.** Si hay una carpeta que nuestra plataforma no debe poder leer (por ejemplo, los
+respaldos de otra aplicación), no cambie sus permisos: tápela desde nuestras unidades. `@RESPALDOS_AJENOS@` es su
+ruta real, que solo se escribe en el servidor:
+
+```bash
+for u in web worker nginx respaldo; do
+  sudo install -d /etc/systemd/system/plataforma-$u.service.d
+  printf '[Service]\nInaccessiblePaths=-%s\n' '@RESPALDOS_AJENOS@' |
+    sudo tee /etc/systemd/system/plataforma-$u.service.d/aislamiento.conf >/dev/null
+done
+sudo systemctl daemon-reload && sudo systemctl restart plataforma-web plataforma-worker plataforma-nginx
+sudo -u plataforma ls '@RESPALDOS_AJENOS@'                 # debe decir «Permission denied»
+```
+
+`plataforma-manage` corre fuera de esas unidades: si el último comando **no** da «Permission denied», nuestro usuario
+puede leer la carpeta por sus permisos actuales. Avise a su dueño: cambiarlos requiere su aprobación.
+
+**Límites de CPU y memoria: POR DEFINIR.** No hay valores medidos. Con la plataforma funcionando y una carga de
+prueba, mida con `systemctl show -p MemoryCurrent -p CPUUsageNSec plataforma-web` (y las demás), compare con
+`free -h` y `nproc`, y fije `MemoryMax=` y `CPUQuota=` de cada unidad en un archivo `limites.conf` junto al anterior.
+Sin límites fijados no se publica (paso 9).
+
+**Reserva de disco.** Nada la impone todavía: antes de cada carga grande y cada semana, repita
+`df -h /srv` y deténgase si queda menos que la reserva del paso 1.
 
 ## 8. Comprobaciones en el propio servidor
 
@@ -173,20 +223,38 @@ sudo systemctl start plataforma-respaldo && sudo journalctl -u plataforma-respal
 
 Con un paquete FIXTURE publicado, abra el visor y revise en las herramientas del navegador una petición a
 `.../visor/datos/...`: estado 206, `ETag` igual al SHA-256 (64 caracteres), `X-Content-Type-Options: nosniff`,
-sin `Content-Encoding`. Al recargar, 304. Reinicie la máquina y confirme que todo vuelve solo.
+sin `Content-Encoding`. Al recargar, 304.
+
+**No reinicie la máquina.** `systemctl is-enabled 'plataforma-*'` debe decir `enabled`; que todo vuelva solo tras un
+reinicio queda NV hasta que el dueño del servidor reinicie por sus propios motivos.
+
+**Lo que ya estaba sigue igual** (mismas `<url>` del paso 1):
+
+```bash
+sudo sh /opt/plataforma/deploy/aislamiento.sh foto <url> <url> | sudo tee /root/plataforma-antes/despues >/dev/null
+sudo sh /opt/plataforma/deploy/aislamiento.sh comparar /root/plataforma-antes/foto /root/plataforma-antes/despues
+```
+
+Si dice `ABORTAR`, revise cada línea (un puerto efímero puede cambiar solo) y, si la causa es nuestra, aplique la
+marcha atrás (paso 15).
 
 ## 9. Publicar (solo con la lista del paso 0 completa)
 
 ```bash
+sudo tailscale serve status                                     # antes: anote las rutas que ya hay
 sudo tailscale serve  --bg --https=8443 http://127.0.0.1:8010   # primero: solo la red privada
 sudo tailscale funnel --bg --https=8443 http://127.0.0.1:8010   # después: público
 sudo tailscale funnel --https=8443 off                          # reversa: solo este puerto
 ```
 
-**Nunca** use `tailscale funnel reset`, `tailscale serve reset` ni `--https=443 off`: afectan a las otras
-aplicaciones.
+**Nunca** use `tailscale funnel reset`, `tailscale serve reset`, `--https=443 off`, `tailscale up` ni
+`tailscale set`: afectan a las otras aplicaciones. La sintaxis de `serve`/`funnel` cambia entre versiones: confirme
+con `tailscale serve --help` (NV).
 
-Lista de apertura:
+Después de cada uno de los dos primeros comandos repita la foto y la comparación del paso 8, y abra desde fuera cada
+ruta que ya existía: debe responder igual que antes.
+
+Lista de apertura (además: límites de CPU y memoria fijados, paso 7):
 1. Desde un teléfono con datos móviles aparece el ingreso.
 2. Las demás aplicaciones responden igual y `funnel status` conserva sus líneas de 443.
 3. `/admin/`, `/api/docs` y `/_e2e/login/x/` dan 404.
@@ -286,3 +354,36 @@ aplicación **no la lee ni la muestra**. Entregue ese contacto a cada persona al
 
 Si quien pierde el acceso es usted, el mismo procedimiento sirve desde el servidor: proteja su acceso SSH y
 Tailscale, porque quien lo tenga puede restablecer cualquier cuenta.
+
+## 15. Marcha atrás (quitar la plataforma sin tocar nada más)
+
+Cada línea nombra solo cosas nuestras. Haga antes un respaldo y sáquelo de la máquina.
+
+```bash
+# 1. dejar de publicar (solo nuestro puerto)
+sudo tailscale funnel --https=8443 off
+sudo tailscale serve --https=8443 off
+# 2. detener y quitar nuestras unidades y reglas
+sudo systemctl disable --now plataforma-respaldo.timer plataforma-nginx.service plataforma-worker.service plataforma-web.service
+sudo rm /etc/systemd/system/plataforma-web.service /etc/systemd/system/plataforma-worker.service
+sudo rm /etc/systemd/system/plataforma-nginx.service /etc/systemd/system/plataforma-respaldo.service
+sudo rm /etc/systemd/system/plataforma-respaldo.timer
+sudo rm -rf /etc/systemd/system/plataforma-web.service.d /etc/systemd/system/plataforma-worker.service.d
+sudo rm -rf /etc/systemd/system/plataforma-nginx.service.d /etc/systemd/system/plataforma-respaldo.service.d
+sudo rm /etc/logrotate.d/plataforma /etc/plataforma-nginx.conf
+sudo systemctl daemon-reload
+```
+
+**Borrado de datos: irreversible, paso aparte y solo con confirmación expresa.** Nombre siempre el clúster
+`plataforma`; el clúster del sistema no se toca.
+
+```bash
+pg_lsclusters                                  # confirme versión, nombre y puerto
+sudo pg_dropcluster <v> plataforma --stop
+sudo rm /etc/plataforma.env                    # y /etc/plataforma-ensayo.env si existe
+sudo rm -rf /opt/plataforma /srv/plataforma /var/log/plataforma-nginx /var/cache/plataforma-nginx
+sudo userdel plataforma
+```
+
+Termine con la foto y la comparación del paso 8 contra `/root/plataforma-antes/foto` (copie antes `aislamiento.sh`
+fuera de `/opt/plataforma` si va a borrarla): todo lo anterior debe seguir ahí.
