@@ -23,6 +23,8 @@ export class CadNav {
   readonly target = new THREE.Vector3();
   readonly upv = new THREE.Vector3(0, 0, 1);
   hooks!: HooksNav;
+  /** Límite de alejamiento (mm). Una vista con datos más grandes puede ampliarlo (visor de datos). */
+  maxDistancia = D_MAX;
   private arrastre: null | { x: number; y: number; modo: "orbitar" | "panear"; pivote: THREE.Vector3 } = null;
   private ultimoCentral = 0;
 
@@ -109,7 +111,7 @@ export class CadNav {
 
   zoom(factor: number, ndc: THREE.Vector2): void {
     const dist = this.distancia;
-    const nueva = THREE.MathUtils.clamp(dist * factor, D_MIN, D_MAX);
+    const nueva = THREE.MathUtils.clamp(dist * factor, D_MIN, this.maxDistancia);
     const f = nueva / dist;
     const pt = this.hooks?.puntoBajoCursor(ndc) ?? this.puntoEnPlanoDelObjetivo(ndc);
     this.pos.sub(pt).multiplyScalar(f).add(pt);

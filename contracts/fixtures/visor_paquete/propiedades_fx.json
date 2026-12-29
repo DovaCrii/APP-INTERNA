@@ -1,0 +1,28 @@
+{
+  "schema": "jej.viewer-ifc-elements/1",
+  "clase": "PROPIEDADES",
+  "indice_adim": 0,
+  "elementos": [
+    {
+      "numero": 0,
+      "global_id": "FIXTURE0000000000000B1",
+      "conjuntos": [
+        {
+          "nombre": "Pset_FIXTURE",
+          "propiedades": [
+            {
+              "nombre": "Espesor",
+              "valor": 0.2,
+              "unidad": "m"
+            },
+            {
+              "nombre": "Marca",
+              "valor": "FIXTURE",
+              "unidad": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

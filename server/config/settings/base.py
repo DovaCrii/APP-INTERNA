@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     "registro",
     "seguimiento",
     "topografia",
+    "visor",
     "portal",
     "jej_worker",
 ]
@@ -155,6 +156,13 @@ ALMACEN_DIR = Path(os.environ.get("JEJ_ALMACEN_DIR") or (LOCAL_DIR / "almacen"))
 REGISTRO_TAMANO_MAX_BYTES = int(
     os.environ.get("JEJ_REGISTRO_TAMANO_MAX_BYTES", str(200 * 1024 * 1024))
 )
+
+# --- Archivos 3D (encargo 42): paquetes publicados del visor. Fuera del repositorio.
+PAQUETES_DIR = Path(os.environ.get("JEJ_PAQUETES_DIR") or (LOCAL_DIR / "paquetes"))
+# Con un valor (ubicación `internal` del proxy), los datos se entregan con `X-Accel-Redirect`; sin él, los sirve Django.
+PAQUETES_ACCEL = os.environ.get("JEJ_PAQUETES_ACCEL") or None
+# Visor compilado que copia `scripts/sync_estaticos.py`; se sirve como estático bajo `visor/`.
+VISOR_DIR = BASE_DIR / "static_gen" / "visor"
 
 # --- Seguimiento: tope TOTAL de vínculos tarea-elemento por cronograma (además del tope por rango del kernel).
 # Clasificación H8: política operativa, decisión pendiente (FIXTURE). Valor: DECISIÓN PENDIENTE, sin fuente

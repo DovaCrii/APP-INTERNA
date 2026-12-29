@@ -1,0 +1,129 @@
+// De dónde salen los datos y cómo se leen. La página no acepta direcciones desde la URL en producción:
+// usa `data-base` (mismo origen, terminado en «/»); `?paquete=` existe solo en desarrollo.
+export type Falla = "lectura" | "verificacion" | "no-disponible" | "sesion" | "conexion";
+
+export class ErrorDatos extends Error {
+  constructor(
+    readonly falla: Falla,
+    detalle: string,
+  ) {
+    super(detalle);
+  }
+}
+
+const CARPETA_DEV = /^[A-Za-z0-9_-]+$/;
+
+/** URL base absoluta del paquete, o null si no hay una admisible (no se descarga nada). */
+export function resolverBase(dataBase: string | undefined, busqueda: string, pagina: string, desarrollo: boolean): string | null {
+  // `import.meta.env.DEV` escrito aquí para que el empaquetado elimine esta vía
+  if (import.meta.env.DEV && desarrollo && !dataBase) {
+    const carpeta = new URLSearchParams(busqueda).get("paquete");
+    if (carpeta !== null) return CARPETA_DEV.test(carpeta) ? new URL(`/paquetes/${carpeta}/`, pagina).href : null;
+  }
+  if (!dataBase || !dataBase.endsWith("/") || /[?#]/.test(dataBase)) return null;
+  const url = new URL(dataBase, pagina);
+  return url.origin === new URL(pagina).origin ? url.href : null;
+}
+
+export function clasificar(estado: number): Falla {
+  if (estado === 401) return "sesion";
+  if (estado === 404) return "no-disponible";
+  if (estado === 409) return "verificacion";
+  return estado >= 500 ? "conexion" : "lectura";
+}
+
+/** Bytes que debe traer el cuerpo (sin dato: paquete.json, que no declara tamaño); lanza si la respuesta no sirve. */
+function comprobarCabeceras(r: Response, rango: string | null, total: number | undefined): number | undefined {
+  if (!r.ok) throw new ErrorDatos(clasificar(r.status), `HTTP ${r.status}`);
+  if (!rango) {
+    if (r.status !== 200) throw new ErrorDatos("lectura", `respuesta no pedida (HTTP ${r.status})`);
+    return total;
+  }
+  if (r.status !== 206) throw new ErrorDatos("lectura", `rango ignorado (HTTP ${r.status})`);
+  const m = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(r.headers.get("Content-Range") ?? "");
+  if (!m || (total !== undefined && Number(m[3]) !== total)) throw new ErrorDatos("lectura", "tamaño total distinto");
+  if (`bytes=${m[1]}-${m[2]}` !== rango) throw new ErrorDatos("lectura", "rango distinto del pedido");
+  return Number(m[2]) - Number(m[1]) + 1;
+}
+
+/** El cuerpo, sin pasar de `limite`: apenas sobra un byte se cancela la descarga y se devuelve lo recibido. */
+async function leerHasta(r: Response, limite: number | undefined): Promise<ArrayBuffer> {
+  if (limite === undefined || !r.body) return r.arrayBuffer();
+  const lector = r.body.getReader();
+  const trozos: Uint8Array<ArrayBuffer>[] = [];
+  let n = 0;
+  while (n <= limite) {
+    const { done, value } = await lector.read();
+    if (done) break;
+    trozos.push(value as Uint8Array<ArrayBuffer>);
+    n += value.byteLength;
+  }
+  if (n > limite) await lector.cancel().catch(() => {});
+  return new Blob(trozos).arrayBuffer();
+}
+
+/**
+ * Lectura vigilada: exige 206 con el total declarado cuando pide un rango, y el tamaño del manifiesto
+ * cuando pide el archivo entero. Cualquier falla se avisa una vez por `alFallar`.
+ */
+export class Fuente {
+  private tamanos = new Map<string, number>();
+  private detenida = new AbortController();
+
+  constructor(
+    readonly base: string,
+    private alFallar: (e: ErrorDatos) => void,
+  ) {}
+
+  declarar(archivos: ReadonlyArray<{ ruta: string; tamano_bytes: number }>): void {
+    for (const a of archivos) this.tamanos.set(new URL(a.ruta, this.base).href, a.tamano_bytes);
+  }
+
+  detener(): void {
+    this.detenida.abort();
+  }
+
+  async pedir(url: string, opciones: RequestInit = {}): Promise<Response> {
+    const absoluta = new URL(url, this.base).href;
+    try {
+      return await this.leer(absoluta, opciones);
+    } catch (e) {
+      if (opciones.signal?.aborted) throw e; // cancelado por quien lo pidió
+      const error = e instanceof ErrorDatos ? e : new ErrorDatos("conexion", String(e));
+      if (error.falla === "sesion") this.detener();
+      this.alFallar(error);
+      throw error;
+    }
+  }
+
+  private async leer(url: string, opciones: RequestInit): Promise<Response> {
+    if (!url.startsWith(this.base)) throw new ErrorDatos("lectura", "dirección fuera del paquete");
+    // quien pide puede pasar un objeto, un `Headers` o pares, con cualquier mayúscula
+    const rango = new Headers(opciones.headers).get("Range");
+    const senales = [this.detenida.signal, ...(opciones.signal ? [opciones.signal] : [])];
+    const r = await fetch(url, { ...opciones, signal: AbortSignal.any(senales), credentials: "same-origin", redirect: "error" });
+    // estado y cabeceras se comprueban antes de tocar el cuerpo: lo que no sirve se cancela sin descargarlo
+    let largo: number | undefined;
+    try {
+      largo = comprobarCabeceras(r, rango, this.tamanos.get(url));
+    } catch (e) {
+      await r.body?.cancel().catch(() => {});
+      throw e;
+    }
+    const cuerpo = await leerHasta(r, largo);
+    if (largo !== undefined && cuerpo.byteLength !== largo)
+      throw new ErrorDatos("lectura", rango ? "rango distinto del pedido" : "tamaño distinto del declarado");
+    return new Response(cuerpo, { status: r.status, headers: r.headers });
+  }
+
+  async json(ruta: string): Promise<unknown> {
+    const r = await this.pedir(ruta);
+    try {
+      return await r.json();
+    } catch {
+      const e = new ErrorDatos("lectura", `${ruta}: no es JSON`);
+      this.alFallar(e);
+      throw e;
+    }
+  }
+}

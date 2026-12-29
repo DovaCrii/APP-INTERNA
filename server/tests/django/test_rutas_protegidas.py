@@ -18,9 +18,15 @@ from projects.models import Project
 from seguimiento import referencia, servicios
 from seguimiento.management.commands.sembrar_seguimiento_fx import _linea, _parametros
 from topografia.models import Levantamiento
+from visor import publicacion
+from visor import servicios as visor_servicios
+
+from tests.django.test_visor_publicar import _armar as paquete_fx
 
 #: Fuera de la matriz: API, admin, salud y el ingreso de prueba del E2E (con sus propias pruebas).
 EXCLUIDAS = ("admin/", "api/", "health/", "_e2e/")
+#: Rutas de datos: sin sesión responden 401 y nunca redirigen (encargo 42).
+DATOS = {"visor:datos"}
 #: Se abren sin sesión (ADR 0040 §2).
 #: `codigo` es parte del ingreso: sin una contraseña ya aceptada solo devuelve a Ingresar.
 PUBLICAS = {
@@ -34,8 +40,8 @@ NO_MIEMBRO = "no_miembro"
 ANONIMO = "anonimo"
 
 
-def _por_rol(permitidos, denegado: int = 403, ajeno: int = 404) -> dict:
-    fila = {r: 200 if r in permitidos else denegado for r in roles.ROLES}
+def _por_rol(permitidos, denegado: int = 403, ajeno: int = 404, ok: int = 200) -> dict:
+    fila = {r: ok if r in permitidos else denegado for r in roles.ROLES}
     if roles.CLIENTE_OBSERVADOR not in permitidos:
         fila[roles.CLIENTE_OBSERVADOR] = 404  # el Mandante nunca recibe 403
     fila[NO_MIEMBRO] = ajeno
@@ -46,6 +52,10 @@ INTERNOS = set(roles.ROLES) - {roles.CLIENTE_OBSERVADOR}
 #: Tabla escrita a mano: código que recibe cada quien. El anónimo siempre va a ingresar.
 TABLA = {
     "topografia:levantamiento": _por_rol(INTERNOS),
+    # Archivos 3D (encargo 42): el Mandante recibe 404
+    "visor:visor": _por_rol(INTERNOS),
+    "visor:abrir": _por_rol(INTERNOS, ok=503),  # sin visor compilado; con él, `test_visor_acceso`
+    "visor:datos": _por_rol(INTERNOS),
     "seg:incidencias": _por_rol(INTERNOS),
     "seg:incidencia": _por_rol(INTERNOS),
     "seg:crear": _por_rol(INTERNOS - {roles.ADMIN}),
@@ -99,7 +109,7 @@ def rutas_de_producto() -> dict[str, list[str]]:
 
 
 @pytest.fixture
-def mundo(db):
+def mundo(db, tmp_path, settings):
     project = Project.objects.create(codigo="FX-MATRIZ", nombre="Proyecto FIXTURE de la matriz")
     lev = Levantamiento.objects.create(
         project=project, nombre="Nube FX matriz", tipo="LAS", sha256="a" * 64
@@ -115,11 +125,22 @@ def mundo(db):
     servicios.transicionar(inc, actores["COORDINADOR"], "COMPARTIR", 1, {"confirmar": True})
     return {
         "project": project,
+        "visor": _paquete(project, actores, tmp_path, settings),
         "lev": lev,
         "actores": actores,
         "numero": numero,
         "ref": referencia.calcular(project.pk, numero),
     }
+
+
+def _paquete(project, actores, tmp_path, settings) -> dict:
+    """Paquete FIXTURE publicado, para las rutas de Archivos 3D."""
+    settings.PAQUETES_DIR = tmp_path / "paquetes"
+    settings.VISOR_DIR = tmp_path / "sin-visor"
+    origen = paquete_fx(tmp_path / "origen")
+    carpeta = visor_servicios.crear_carpeta(project, actores["COORDINADOR"], "FX carpeta")
+    p = publicacion.publicar(project, actores["COORDINADOR"], origen, carpeta, "FX archivo")
+    return {"archivo": p.archivo_id, "uuid": p.uuid, "ruta": "metadata.json"}
 
 
 def _incidencia(project, actores) -> int:
@@ -133,12 +154,14 @@ def _incidencia(project, actores) -> int:
 
 
 def _url(
-    nombre: str, argumentos: list[str], codigo: str, pk: int, numero: int = 1, ref: str = ""
-) -> str:
+    nombre: str, argumentos: list[str], codigo: str, pk: int, numero: int = 1, ref: str = "",
+    visor: dict | None = None,
+) -> str:  # fmt: skip
     valores = {"codigo": codigo, "pk": pk, "numero": numero, "ref": ref or "R-0000000000"}
     # «Personas»: la membresía de MODELADOR (la del ADMIN no tiene pantallas) y una invitación
     miembro = Membership.objects.filter(rol="MODELADOR").first()
     valores.update(mid=miembro.pk if miembro else 1, iid=1)
+    valores.update(visor or {"archivo": 1, "uuid": "0" * 32, "ruta": "metadata.json"})
     return reverse(nombre, kwargs={a: valores[a] for a in argumentos})
 
 
@@ -155,9 +178,15 @@ def _problemas(mundo, tabla: dict) -> list[str]:
     for nombre, argumentos in rutas_de_producto().items():
         if nombre in PUBLICAS:
             continue
-        url = _url(nombre, argumentos, project.codigo, lev.pk, mundo["numero"], mundo["ref"])
+        url = _url(
+            nombre, argumentos, project.codigo, lev.pk, mundo["numero"], mundo["ref"],
+            mundo["visor"],
+        )  # fmt: skip
         r = _cliente().get(url)
-        if r.status_code != 302 or not r["Location"].startswith(reverse("portal:ingresar")):
+        if nombre in DATOS:
+            if r.status_code != 401 or "Location" in r:
+                problemas.append(f"{nombre} {ANONIMO}: {r.status_code}")
+        elif r.status_code != 302 or not r["Location"].startswith(reverse("portal:ingresar")):
             problemas.append(f"{nombre} {ANONIMO}: {r.status_code}")
         if nombre not in tabla:
             problemas.append(f"{nombre}: sin fila en la tabla")

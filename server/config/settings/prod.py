@@ -14,6 +14,8 @@ Tabla única de variables (las opcionales usan el valor de `base.py`, con su fue
 | `JEJ_HSTS_PRELOAD` | sí | `0` o `1` |
 | `JEJ_STATIC_ROOT` | sí | Destino de `collectstatic`; lo sirve el proxy |
 | `JEJ_ALMACEN_DIR` | sí | Archivos de documentos, fuera del código |
+| `JEJ_PAQUETES_DIR` | sí | Paquetes de Archivos 3D, fuera del código; se respalda |
+| `JEJ_PAQUETES_ACCEL` | sí | Prefijo de la ubicación `internal` del proxy hacia esa carpeta, p. ej. `/_paquetes/` |
 | `JEJ_DB_ENGINE` | sí | `postgresql` (ADR 0002) |
 | `JEJ_DB_NAME`, `JEJ_DB_USER`, `JEJ_DB_HOST` | sí | Base, usuario y servidor (`db.py`) |
 | `JEJ_DB_PASSWORD` | sí | Contraseña; solo por entorno |
@@ -27,6 +29,8 @@ Tabla única de variables (las opcionales usan el valor de `base.py`, con su fue
 | `JEJ_CRONOGRAMA_MAX_VINCULOS`, `JEJ_BANDEJA_PAGINA_MAX` | no | Topes de seguimiento |
 
 `collectstatic` necesita antes los estáticos generados (`pixi run sync-estaticos`).
+Archivos 3D: el proxy debe declarar esa ubicación como `internal` (si no, los paquetes se leen sin sesión),
+añadir `nosniff`, no comprimir y conservar el `ETag` de Django.
 Detrás de proxy: `SECURE_PROXY_SSL_HEADER` confía en `X-Forwarded-Proto`; el proxy DEBE sobrescribir esa
 cabecera (nunca reenviar la del cliente).
 """
@@ -71,6 +75,12 @@ def _entero_positivo(clave: str) -> int:
 
 SECRET_KEY = _exigir("JEJ_SECRET_KEY")
 STATIC_ROOT = _exigir("JEJ_STATIC_ROOT")
+# Archivos 3D: el proxy entrega los datos desde su ubicación `internal` hacia PAQUETES_DIR (encargo 36).
+# Obligatorio en producción: sin proxy, Django tendría que cargar archivos completos en memoria.
+PAQUETES_DIR = Path(_exigir("JEJ_PAQUETES_DIR"))
+PAQUETES_ACCEL = _exigir("JEJ_PAQUETES_ACCEL")
+if not (PAQUETES_ACCEL.startswith("/") and PAQUETES_ACCEL.endswith("/")):
+    raise ImproperlyConfigured("JEJ_PAQUETES_ACCEL debe empezar y terminar con «/»")
 ALMACEN_DIR = Path(_exigir("JEJ_ALMACEN_DIR"))
 if CLAVE_SEUDONIMO is None:  # noqa: F405
     warnings.warn(

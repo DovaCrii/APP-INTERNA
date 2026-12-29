@@ -19,6 +19,7 @@
 | fluids | 1.3.1 | conda-forge (MIT; H1: solo oráculo de prueba de fricción y Colebrook, nunca solver de producción; ADR 0025) |
 | three | 0.187.0 | npm (visor) |
 | three-mesh-bvh | 0.10.0 | npm (visor; `indirect: true`) |
+| 3d-tiles-renderer | 0.5.5 (fija) | npm (visor de datos, E42; Apache-2.0 según `package-lock.json`; arrastra pbf, pmtiles, @mapbox/vector-tile y sus dependencias) |
 | vite | 8.4.2 | npm (visor) |
 | @playwright/test | 1.65.2 | npm (E2E con el Chrome instalado, `channel: "chrome"`) |
 | @types/three | 0.187.0 | npm |
@@ -48,6 +49,8 @@ Instalado con `pixi install -e geo` en ~1 min (sin fallos). Sondeo con `pixi run
 | `filters.smrf` | presente | [H] `pdal --drivers` (también `filters.csf`, `filters.pmf`) |
 | `writers.gdal` | presente | [H] `pdal --drivers` |
 | `readers.e57` | presente | [H] solo se informa: listado en `pdal --drivers`; NO se probó con un E57 y su licencia/uso queda NV |
+| pye57 | 0.6.0 (fija) | PyPI, MIT (metadatos del wheel); incluye libE57Format (BSL-1.0) y Xerces-C (Apache-2.0). Lee el E57 en `jej_worker.preparar.e57` (E42) |
+| pyquaternion | 0.9.9 (fija) | PyPI, MIT (metadatos y `LICENSE.txt` del wheel); dependencia de pye57 |
 | `COG` (GDAL) | presente, escritura | [H] `gdalinfo --formats` → `COG -raster- (w+v)`; también `GTiff` |
 
 Límites: que el driver esté listado no demuestra que el job produzca resultados correctos; cada job (T5 en adelante) tendrá su propia prueba. El entorno `geo` no entra en `pixi run test-py` ni en la CI por defecto.

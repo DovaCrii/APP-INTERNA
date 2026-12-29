@@ -1,0 +1,258 @@
+[
+  {
+    "nombre": "sin_unidad",
+    "base": "nube_laz_fx.json",
+    "ruta": "/unidad"
+  },
+  {
+    "nombre": "unidad_mm",
+    "base": "nube_laz_fx.json",
+    "ruta": "/unidad",
+    "valor": "mm"
+  },
+  {
+    "nombre": "sin_unidad_lineal",
+    "base": "nube_laz_fx.json",
+    "ruta": "/origen/unidad_lineal"
+  },
+  {
+    "nombre": "unidad_lineal_sin_factor",
+    "base": "nube_laz_fx.json",
+    "ruta": "/origen/unidad_lineal/factor_a_m"
+  },
+  {
+    "nombre": "sin_trae_crs",
+    "base": "nube_laz_fx.json",
+    "ruta": "/origen/trae_crs"
+  },
+  {
+    "nombre": "sin_caja",
+    "base": "nube_laz_fx.json",
+    "ruta": "/caja_local_m"
+  },
+  {
+    "nombre": "origen_local_no_entero",
+    "base": "nube_laz_fx.json",
+    "ruta": "/origen_local_m/0",
+    "valor": 500000.5
+  },
+  {
+    "nombre": "sha_origen_ausente",
+    "base": "nube_laz_fx.json",
+    "ruta": "/origen/sha256"
+  },
+  {
+    "nombre": "sha_archivo_ausente",
+    "base": "nube_laz_fx.json",
+    "ruta": "/archivos/2/sha256"
+  },
+  {
+    "nombre": "archivo_vacio",
+    "base": "nube_laz_fx.json",
+    "ruta": "/archivos/2/tamano_bytes",
+    "valor": 0
+  },
+  {
+    "nombre": "original_vacio",
+    "base": "nube_laz_fx.json",
+    "ruta": "/origen/tamano_bytes",
+    "valor": 0
+  },
+  {
+    "nombre": "nombre_con_ruta",
+    "base": "nube_laz_fx.json",
+    "ruta": "/origen/nombre",
+    "valor": "C:\\datos\\patio_fx.laz"
+  },
+  {
+    "nombre": "nombre_con_barra",
+    "base": "nube_laz_fx.json",
+    "ruta": "/origen/nombre",
+    "valor": "datos/patio_fx.laz"
+  },
+  {
+    "nombre": "sin_herramientas",
+    "base": "nube_laz_fx.json",
+    "ruta": "/herramientas",
+    "valor": []
+  },
+  {
+    "nombre": "sin_que_no_demuestra",
+    "base": "nube_laz_fx.json",
+    "ruta": "/que_no_demuestra"
+  },
+  {
+    "nombre": "estado_georreferencia_presente",
+    "base": "nube_laz_fx.json",
+    "ruta": "/estado_georreferencia",
+    "valor": "PENDIENTE_DECLARAR"
+  },
+  {
+    "nombre": "sin_resolucion",
+    "base": "nube_laz_fx.json",
+    "ruta": "/nube/resolucion"
+  },
+  {
+    "nombre": "resolucion_sin_fuente",
+    "base": "nube_laz_fx.json",
+    "ruta": "/nube/resolucion/fuente"
+  },
+  {
+    "nombre": "sin_error_medido",
+    "base": "nube_laz_fx.json",
+    "ruta": "/nube/resolucion/error_guardado_max_mm"
+  },
+  {
+    "nombre": "paso_guardado_0001",
+    "base": "nube_laz_fx.json",
+    "ruta": "/nube/resolucion/paso_guardado_m",
+    "valor": 0.001
+  },
+  {
+    "nombre": "paso_original_demasiado_fino",
+    "base": "nube_laz_fx.json",
+    "ruta": "/nube/resolucion/original/paso_m/1",
+    "valor": 7.62939453125e-06
+  },
+  {
+    "nombre": "laz_sin_original",
+    "base": "nube_laz_fx.json",
+    "ruta": "/nube/resolucion/original"
+  },
+  {
+    "nombre": "laz_original_nulo",
+    "base": "nube_laz_fx.json",
+    "ruta": "/nube/resolucion/original",
+    "valor": null
+  },
+  {
+    "nombre": "e57_con_original",
+    "base": "nube_e57_fx.json",
+    "ruta": "/nube/resolucion/original",
+    "valor": {
+      "paso_m": [
+        0.001,
+        0.001,
+        0.001
+      ],
+      "desplazamiento_m": [
+        500000.0,
+        6300000.0,
+        500.0
+      ]
+    }
+  },
+  {
+    "nombre": "atributo_escaneo",
+    "base": "nube_laz_fx.json",
+    "ruta": "/nube/atributos/0",
+    "valor": "escaneo"
+  },
+  {
+    "nombre": "brotli",
+    "base": "nube_laz_fx.json",
+    "ruta": "/nube/codificacion",
+    "valor": "BROTLI"
+  },
+  {
+    "nombre": "cuarto_archivo_en_nube",
+    "base": "nube_laz_fx.json",
+    "ruta": "/archivos/-",
+    "valor": {
+      "ruta": "log.txt",
+      "tamano_bytes": 10,
+      "sha256": "04249ff00e4f58d3744652a0227ba046df59aa9344ac003fa2cd622adeec86e3"
+    }
+  },
+  {
+    "nombre": "nube_con_formato_ifc",
+    "base": "nube_laz_fx.json",
+    "ruta": "/origen/formato",
+    "valor": "IFC"
+  },
+  {
+    "nombre": "real_con_parametro_fixture",
+    "base": "ifc_fx.json",
+    "ruta": "/es_fixture",
+    "valor": false
+  },
+  {
+    "nombre": "ruta_con_retroceso",
+    "base": "ifc_fx.json",
+    "ruta": "/archivos/1/ruta",
+    "valor": "../0.glb"
+  },
+  {
+    "nombre": "ruta_absoluta",
+    "base": "ifc_fx.json",
+    "ruta": "/archivos/1/ruta",
+    "valor": "/etc/passwd"
+  },
+  {
+    "nombre": "ifc_sin_omitidos",
+    "base": "ifc_fx.json",
+    "ruta": "/ifc/omitidos"
+  },
+  {
+    "nombre": "omitido_codigo_desconocido",
+    "base": "ifc_fx.json",
+    "ruta": "/ifc/omitidos/0/codigo",
+    "valor": "OTRO"
+  },
+  {
+    "nombre": "ifc_formato_distinto",
+    "base": "ifc_fx.json",
+    "ruta": "/ifc/formato",
+    "valor": "GLB"
+  },
+  {
+    "nombre": "ifc_entrada_distinta",
+    "base": "ifc_fx.json",
+    "ruta": "/entrada",
+    "valor": "indice.json"
+  },
+  {
+    "nombre": "indice_sin_global_id",
+    "base": "elementos_fx.json",
+    "ruta": "/elementos/0/global_id"
+  },
+  {
+    "nombre": "global_id_corto",
+    "base": "elementos_fx.json",
+    "ruta": "/elementos/0/global_id",
+    "valor": "abc"
+  },
+  {
+    "nombre": "indice_con_conjuntos",
+    "base": "elementos_fx.json",
+    "ruta": "/elementos/0/conjuntos",
+    "valor": []
+  },
+  {
+    "nombre": "clase_desconocida",
+    "base": "elementos_fx.json",
+    "ruta": "/clase",
+    "valor": "OTRA"
+  },
+  {
+    "nombre": "numero_negativo",
+    "base": "elementos_fx.json",
+    "ruta": "/elementos/0/numero",
+    "valor": -1
+  },
+  {
+    "nombre": "propiedades_sin_global_id",
+    "base": "propiedades_fx.json",
+    "ruta": "/elementos/0/global_id"
+  },
+  {
+    "nombre": "propiedades_sin_bloque",
+    "base": "propiedades_fx.json",
+    "ruta": "/indice_adim"
+  },
+  {
+    "nombre": "propiedad_sin_unidad",
+    "base": "propiedades_fx.json",
+    "ruta": "/elementos/0/conjuntos/0/propiedades/0/unidad"
+  }
+]

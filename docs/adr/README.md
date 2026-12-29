@@ -34,6 +34,7 @@ Fuente de verdad del estado: la línea `Estado` de cada archivo. Este índice lo
 | 0044 | Conexión a proveedores GNSS: el descargador vive en AeroGeo y la plataforma ingiere por manifiesto | propuesto (2026-12-15; decide el usuario) | `0044-conexion-a-proveedores-gnss.md` |
 | 0045 | Vuelo AeroGeo como candidato: la plataforma ingiere la salida `vuelo-ppk` por manifiesto y SHA-256 | aceptado (2026-12-22; D-E5, «Aprobar todo») | `0045-vuelo-aerogeo-como-candidato.md` |
 | 0046 | Dirección visual D: sobria y técnica | aceptado (2026-12-22; U1-U3; enmienda 2026-12-23, variante A) | `0046-direccion-visual-d.md` |
+| 0048 | Visor en línea: paquetes publicados y nube en formato Potree 2 en el visor actual | propuesto (2026-12-28; decide el usuario) | `0048-visor-en-linea-paquetes-potree.md` |
 
 ## Planificados que NO existen (títulos del plan v2, `knowledge/archivo/PLAN_V2_2026-12-09.md` línea 214)
 No hay archivo; no se deben citar como vigentes. Si se redactan, conservan el número.
@@ -61,7 +62,8 @@ Tabla única de reserva. Un número aparece en una sola tabla (existentes, plani
 | 0038 | Visibilidad y presentación | al ejecutar la ficha v3.1 T13 (ficha de visibilidad y presentación del visor) | D-ADR, `docs/ux/HOJA_DE_RUTA_2026-12-14.md:130` |
 | 0039 | Movimiento | al ejecutar la ficha de Movimiento y portada v2 | D-ADR, `docs/ux/HOJA_DE_RUTA_2026-12-14.md:130` |
 | 0041 | IA-1 | antes de cualquier asistente AI que lea datos del proyecto (CLAUDE.md §4) | D-ADR, `docs/ux/HOJA_DE_RUTA_2026-12-14.md:130` |
+| 0047 | Publicación y operación en p340 | al ejecutar el encargo 36 (T0) | ficha de los encargos 35 y 36 |
 
 Diferidos por decisión D-R (ficha O-5): 0037, 0038, 0039 y 0041 no se redactan en este bloque.
 
-Siguiente número libre: 0047.
+Siguiente número libre: 0049.

@@ -1,0 +1,92 @@
+{
+  "schema": "jej.viewer-package/1",
+  "id": "FX-PAQ-IFC-1",
+  "es_fixture": true,
+  "tipo": "IFC",
+  "unidad": "m",
+  "origen_local_m": [
+    0,
+    0,
+    0
+  ],
+  "caja_local_m": {
+    "min": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "max": [
+      12.0,
+      8.0,
+      4.0
+    ]
+  },
+  "origen": {
+    "nombre": "nave_fx.ifc",
+    "formato": "IFC",
+    "sha256": "9a03f1f5170b72ad2786b6c6a6936a77a0a0b8b5f630203e3a839552323f3a35",
+    "tamano_bytes": 2048,
+    "unidad_lineal": {
+      "nombre": "metre",
+      "factor_a_m": 1.0,
+      "fuente": "FIXTURE"
+    },
+    "trae_crs": false
+  },
+  "herramientas": [
+    {
+      "nombre": "FIXTURE-teselador",
+      "version": "FIXTURE-0"
+    }
+  ],
+  "parametros": [
+    {
+      "nombre": "tolerancia_teselado",
+      "valor": 0.001,
+      "unidad": "m",
+      "fuente": "FIXTURE"
+    }
+  ],
+  "entrada": "tileset.json",
+  "archivos": [
+    {
+      "ruta": "tileset.json",
+      "tamano_bytes": 300,
+      "sha256": "6b1cbd835f001434e4908cd015bdf175d26a92219eef9933555bb479f94aded3"
+    },
+    {
+      "ruta": "teselas/0.glb",
+      "tamano_bytes": 1024,
+      "sha256": "a54386b90703b78dae292754dda05dadb80fcffbf757f91e769c67af679bb8ec"
+    },
+    {
+      "ruta": "elementos.json",
+      "tamano_bytes": 400,
+      "sha256": "76155c04bee12d94018a3343ab911741232f603298c98723d16551ca798f4ba9"
+    },
+    {
+      "ruta": "propiedades/0.json",
+      "tamano_bytes": 512,
+      "sha256": "a610b64f6475c15f26542f1e8f283f52242326224e879543db3b0b10a5ed8e61"
+    }
+  ],
+  "que_no_demuestra": [
+    "No demuestra exactitud absoluta ni georreferencia.",
+    "No reemplaza al archivo original."
+  ],
+  "ifc": {
+    "formato": "3DTILES_1_1_GLB",
+    "esquema": "IFC4",
+    "elementos_con_geometria_adim": 3,
+    "elementos_publicados_adim": 2,
+    "omitidos": [
+      {
+        "global_id": "FIXTURE0000000000000A1",
+        "codigo": "GEOMETRIA_FALLIDA",
+        "detalle": "FIXTURE"
+      }
+    ],
+    "bloque_adim": 500,
+    "distancia_max_al_origen_m": 14.9
+  }
+}

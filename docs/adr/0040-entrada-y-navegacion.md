@@ -74,3 +74,11 @@ Se agregan a §2 `/cuenta/contrasena/`, `/cuenta/segundo-factor/` y `/ingresar/c
 
 ## Enmienda 2026-12-28 (usuario; encargo 35-ext): Personas e invitación
 Se agregan la sección `/proyectos/<codigo>/personas/` (solo ADMIN; Mandante y no miembro, 404) y la ruta pública `/invitacion/`. El código del enlace llega como `?t=` y de inmediato se redirige a `/invitacion/` sin él. Un enlace que no sirve responde 404 con un único texto.
+
+## Enmienda 2026-12-28 (propuesta con el ADR 0048; no rige hasta que el usuario lo acepte): Archivos 3D
+Precisa §7.
+1. La pantalla «Archivos 3D» vive en `/proyectos/<codigo>/visor/` y es una entrada del catálogo único (§4).
+2. Ven los roles internos que tienen `topo.ver`. El Mandante recibe 404.
+3. Publican y organizan carpetas Coordinador, Dirección y Topógrafo. El Modelador publica solo IFC.
+4. Cada petición de datos 3D revisa sesión, membresía y rol.
+5. `visor.ver` y los permisos de publicación se agregan a `roles.py` con aprobación humana.

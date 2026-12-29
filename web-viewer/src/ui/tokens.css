@@ -80,6 +80,13 @@
      Fondo del lienzo 3D (antes literal 0xd5dbe1 en escena.ts), independiente del tema. */
   --lienzo-escena: #d5dbe1;
 
+  /* visor de datos (E42): rampa de altura, de menor a mayor; cada tramo se distingue del lienzo y va con leyenda en metros */
+  --rampa-1: #3b1f8c;
+  --rampa-2: #1f5aa8;
+  --rampa-3: #0f7c7c;
+  --rampa-4: #4f7a1f;
+  --rampa-5: #a35a00;
+
   /* ---- visor v3 (encargo 10): fuera de ESPEC v01 salvo donde se indica; pares verificados en test/contraste.test.ts ---- */
   --surface-3: #d0dae4;
   --hover-bg: #d0dae4;

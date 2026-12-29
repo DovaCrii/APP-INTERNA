@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load gestion %}
+{% block titulo %}Archivos 3D {{ project.codigo }} · Levantamiento Digital{% endblock %}
+{% block migas %}
+<nav class="migas" aria-label="Migas de pan">
+  <ol>
+    <li><a href="{% url 'portal:inicio' %}">Inicio</a></li>
+    <li><a href="{% url 'portal:resumen' project.codigo %}">{{ project.codigo }}</a></li>
+    {% if actual %}<li><a href="{% url 'visor:visor' project.codigo %}">Archivos 3D</a></li>
+    {% for c in actual.camino %}{% if forloop.last %}<li aria-current="page">{{ c.nombre }}</li>{% else %}<li><a href="?carpeta={{ c.pk }}">{{ c.nombre }}</a></li>{% endif %}{% endfor %}
+    {% else %}<li aria-current="page">Archivos 3D</li>{% endif %}
+  </ol>
+</nav>
+{% endblock %}
+{% block contenido %}
+<div class="pagina">
+  <div class="encabezado">
+    <div class="titulo"><h1>Archivos 3D</h1></div>
+  </div>
+  {% if vacio %}
+    {% include "core/_vacio.html" with titulo="Todavía no hay archivos publicados." motivo="" %}
+  {% else %}
+  <div class="archivos">
+    <nav class="archivos__carpetas" aria-label="Carpetas">
+      <h2>Carpetas</h2>
+      <ul>
+        {% for c in carpetas %}<li class="archivos__nivel-{{ c.nivel_arbol }}"><a href="?carpeta={{ c.pk }}"{% if c.pk == actual.pk %} aria-current="page"{% endif %}>{{ c.nombre }}</a></li>{% endfor %}
+      </ul>
+    </nav>
+    <section class="seccion archivos__lista" aria-labelledby="h-carpeta">
+      <header><h2 id="h-carpeta">{{ actual.nombre }}</h2></header>
+      {% if not filas %}
+        {% include "core/_vacio.html" with titulo="Esta carpeta no tiene archivos." motivo="" %}
+      {% else %}
+      <div class="tabla-region" role="region" tabindex="0" aria-labelledby="h-carpeta">
+        <table class="archivos__tabla">
+          <thead><tr>
+            <th scope="col">Nombre</th><th scope="col">Tipo</th><th scope="col" class="num">Tamaño del original</th><th scope="col">Georreferencia</th><th scope="col" class="num">Versión</th><th scope="col">Publicado</th><th scope="col"><span class="solo-lectores">Acción</span></th>
+          </tr></thead>
+          <tbody>
+          {% for f in filas %}
+            <tr id="archivo-{{ f.id }}">
+              <th scope="row">{{ f.nombre }}{% if f.fixture %} <span class="archivos__fixture">FIXTURE</span>{% endif %}</th>
+              <td data-rotulo="Tipo">{{ f.tipo }}</td>
+              <td class="num" data-rotulo="Tamaño del original">{{ f.tamano }}</td>
+              <td data-rotulo="Georreferencia">Sin declarar</td>
+              <td class="num" data-rotulo="Versión">{{ f.version }}</td>
+              <td data-rotulo="Publicado">{{ f.publicado }}</td>
+              <td>{% if f.danado %}{% estado "error" texto="No disponible: falló la verificación." %}{% else %}<a class="boton boton--compacto" href="{{ f.url }}">Abrir<span class="solo-lectores"> {{ f.nombre }}</span></a>{% endif %}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+    </section>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -27,6 +27,13 @@ Siembras con `SIEMBRA_FX`, entradas hostiles, carreras, ajustes de producción y
 ## Encargo 41 (auditoría, E41, E41b y E41c): implementado en rama local, sin push ni PR (2026-12-28)
 Registro de seguridad, `no-store`, páginas 400 y 500, textos acotados, consultas, CI, `DESIGN.md`, correcciones visuales V-01 a V-19 y ficha E41c (C1 a C7, R1 y R2). Pruebas `pg`, `e2e-visor` y CI no ejecutadas. Detalle y medidas: `docs/INFORME_ENCARGO41.md`.
 
+## Encargo 42 (visor en línea y carpetas): implementado en rama local, sin push ni PR (2026-12-28)
+Rama `encargo-42-visor-en-linea`, con el PR 46 (encargo 41) integrado. Paquetes de nube e IFC, visor de datos, pantalla «Archivos 3D» y entrega con permiso. El usuario aprobó en el chat los contratos `viewer-package-1` y `viewer-ifc-elements-1` («Sí, aprobar», transmitido por la sesión coordinadora). Detalle, medidas y límites: `docs/INFORME_ENCARGO42.md`; ficha: `docs/ux/FICHA_E42_VISOR.md`; ADR 0048 (propuesto).
+- Decisión pendiente: caché de los datos del visor (`private, no-cache` hoy, o `no-store`).
+- Condición previa a la carga web: límites de tiempo, memoria y tamaño para los conversores.
+- Condición del encargo 36: proxy con `/_paquetes/` `internal`, `nosniff`, sin compresión y conservando el `ETag`.
+- No hecho: T9 (CSP y E2E con ajustes de producción). No probado: `pg`, CI, GPU real, archivos reales.
+
 ## Encargos 23, 24, 27, 28 y 30 a 33: fusionados en `main`
 | Encargo | PR | Informe | Pendiente declarado al cerrar |
 |---|---|---|---|

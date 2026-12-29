@@ -31,6 +31,8 @@ ENV_PROD = {
     "JEJ_DB_POOL_MAX": "7",
     "JEJ_STATIC_ROOT": "/fixture/estaticos",
     "JEJ_ALMACEN_DIR": "/fixture/almacen",
+    "JEJ_PAQUETES_DIR": "/fixture/paquetes",
+    "JEJ_PAQUETES_ACCEL": "/_paquetes/",
 }
 
 
@@ -73,6 +75,7 @@ def _deploy(tmp_path, extra=None):
         "JEJ_SECRET_KEY", "JEJ_ALLOWED_HOSTS", "JEJ_CSRF_TRUSTED_ORIGINS", "JEJ_HSTS_SECONDS",
         "JEJ_HSTS_INCLUDE_SUBDOMAINS", "JEJ_HSTS_PRELOAD", "JEJ_DB_PASSWORD", "JEJ_DB_SSLMODE",
         "JEJ_ENTORNO", "JEJ_STATIC_ROOT", "JEJ_ALMACEN_DIR",
+        "JEJ_PAQUETES_DIR", "JEJ_PAQUETES_ACCEL",
     ],
 )  # fmt: skip
 def test_prod_sin_una_variable_obligatoria_falla_en_voz_alta(clave):
@@ -86,6 +89,7 @@ def test_prod_sin_una_variable_obligatoria_falla_en_voz_alta(clave):
     [
         {"JEJ_ALLOWED_HOSTS": "*"}, {"JEJ_DB_ENGINE": "sqlite"}, {"JEJ_HSTS_PRELOAD": "si"},
         {"JEJ_DB_SSLMODE": "prefer"}, {"JEJ_ENTORNO": "DEMO"}, {"JEJ_ADMIN_DJANGO": "1"},
+        {"JEJ_PAQUETES_ACCEL": "/_paquetes"}, {"JEJ_PAQUETES_ACCEL": "_paquetes/"},
     ],
 )  # fmt: skip
 def test_prod_con_valores_inseguros_falla(cambio):
