@@ -30,13 +30,14 @@ def _ajustes(carpeta: Path) -> dict:
     env = {k: v for k, v in os.environ.items() if not k.startswith(("JEJ_", "DJANGO_"))}
     env["DJANGO_SETTINGS_MODULE"] = "ajustes_respaldo"
     env["PYTHONPATH"] = os.pathsep.join([str(carpeta), str(SERVER), str(RAIZ / "worker")])
+    env["PYTHONUTF8"] = "1"  # el hijo escribe en UTF-8 aunque la consola use otra página de códigos
     return env
 
 
 def _manage(env: dict, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(
         [sys.executable, "manage.py", *args], cwd=SERVER, env=env, capture_output=True, text=True,
-        timeout=300,
+        encoding="utf-8", timeout=300,
     )  # fmt: skip
 
 
