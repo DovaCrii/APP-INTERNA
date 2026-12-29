@@ -220,3 +220,33 @@ test("sin sesión los datos responden 401 y el Mandante no ve la sección", asyn
   await page.goto(`/_e2e/login/fx-mandante/?next=${encodeURIComponent(RUTA)}`);
   await expect(page.getByText("Página no encontrada.")).toBeVisible();
 });
+
+for (const ancho of [1280, 360] as const) {
+  test(`E42b menú de usuario en el visor a ${ancho}: ${ancho === 360 ? "dentro de «Más»" : "en la cabecera"} y cierra la sesión`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    await entrar(page, "fx-topografo", RUTA);
+    await carpeta(page, CARPETA).click();
+    await page.getByRole("row").filter({ hasText: NOMBRE }).getByRole("link", { name: "Abrir" }).click();
+    await expect(page.locator("#visor")).toHaveAttribute("data-cargando", "false", { timeout: 30_000 });
+    const menu = page.locator("details.menu-usuario");
+    await expect(menu).toHaveCount(1);
+    if (ancho === 360) {
+      await expect(page.locator("header details.menu-usuario")).toHaveCount(0);
+      await expect(menu).toBeHidden(); // control negativo: cerrado «Más», no se ve
+      await page.getByRole("button", { name: "Más" }).click();
+      await expect(page.locator("#mas")).toBeVisible();
+    } else {
+      await expect(page.locator("#btn-mas")).toBeHidden(); // control negativo: ancho no usa «Más»
+      await expect(page.locator("header details.menu-usuario")).toHaveCount(1);
+      await menu.locator("summary").click();
+    }
+    await expect(menu.locator("summary")).toHaveText("Usuario: fx-topografo");
+    const axe = await new AxeBuilder({ page }).analyze();
+    expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+    await page.screenshot({ path: `capturas/e42b/visor-menu-${ancho}.png` });
+    await menu.getByRole("button", { name: "Tema: automático" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-tema", "claro");
+    await menu.getByRole("button", { name: "Cerrar sesión" }).click();
+    await expect(page.getByText("Sesión cerrada.")).toBeVisible();
+  });
+}

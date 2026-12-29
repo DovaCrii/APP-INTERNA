@@ -339,3 +339,12 @@ def test_inicio_consultas_no_crecen_con_los_archivos(mundo):
         mundo["project"], mundo["topo"], mundo["origen"], mundo["carpeta"], "Patio sur"
     )
     assert consultas() == una
+
+
+def test_la_pagina_trae_el_menu_del_portal(mundo, settings):
+    _instalar_visor(settings.VISOR_DIR)
+    url = reverse("visor:abrir", args=["FX-ACC", mundo["paquete"].archivo_id])
+    html = _cliente(mundo["topo"]).get(url).content.decode()
+    plantilla = html.split('<template id="plantilla-usuario">')[1].split("</template>")[0]
+    assert "Usuario: fx-topo" in plantilla and "Cerrar sesión" in plantilla
+    assert f'action="{reverse("portal:salir")}"' in plantilla and "csrfmiddlewaretoken" in plantilla

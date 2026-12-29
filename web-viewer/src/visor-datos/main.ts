@@ -15,6 +15,7 @@ import { cajaInicial, CajaCorte } from "./corte";
 import { crearEjes } from "./ejes";
 import { Elementos } from "./elementos";
 import { crearEstados, type Estado } from "./estados";
+import { crearGrupo } from "./grupo";
 import { ErrorDatos, Fuente, resolverBase } from "./fuente";
 import { Ifc } from "./ifc";
 import { leerManifiesto, type Manifiesto } from "./manifiesto";
@@ -24,6 +25,7 @@ import { crearNav, ndcDe, teclaDeNavegacion, tocar } from "./navegar";
 import { abrirNube, centroMm, Nube } from "./nube";
 import { crearElementos, crearMediciones, crearPestanas, pintarCorte, pintarInformacion, pintarVista, toleranciaMm } from "./panel";
 import { instalarTactil } from "./tactil";
+import { montarMenuUsuario } from "./usuario";
 
 const porId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const raiz = porId("visor");
@@ -45,6 +47,9 @@ volver.setAttribute("aria-label", datos.carpeta ? `Volver a ${datos.carpeta}` : 
 volver.href = destinoVolver ?? "#";
 if (!destinoVolver) volver.addEventListener("click", (e) => (e.preventDefault(), history.back()));
 porId("usuario").textContent = datos.usuario ?? "";
+// «Más» está desde el comienzo: cerrar sesión no depende de que el archivo cargue
+const menuUsuario = montarMenuUsuario(document.querySelector<HTMLTemplateElement>("#plantilla-usuario"), porId("usuario"));
+porId("herramientas").append(...menuUsuario);
 
 let fallo = false;
 let conError: Estado | null = null; // aviso de error a la vista
@@ -256,7 +261,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
     el("button", { type: "button", id: `btn-${id}`, class: clase, onclick: accion }, icono(ic), el("span", {}, texto));
   const botones = {
     encuadrar: boton("encuadrar", "Encuadrar", "zoom-ext", () => vista.encuadrar(caja)),
-    vistas: boton("vistas", "Vistas", "vistas", () => abrirVistas(!grupoVistas.classList.contains("abierto")), "angosto"),
+    vistas: boton("vistas", "Vistas", "vistas", () => desplegableVistas.alternar(), "angosto"),
     planta: boton("planta", "Planta", "planta", () => elegirVista(() => vista.preset("1"))),
     frontal: boton("frontal", "Frontal", "frontal", () => elegirVista(() => vista.preset("2"))),
     lateral: boton("lateral", "Lateral", "lateral", () => elegirVista(() => vista.preset("3"))),
@@ -273,27 +278,11 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   // las cinco vistas van en la barra; en pantallas angostas son un grupo que se abre sobre ella
   const { encuadrar, vistas, planta, frontal, lateral: deLado, iso, paralela, ...resto } = botones;
   const grupoVistas = el("div", { id: "vistas", role: "group", "aria-label": "Vistas" }, planta, frontal, deLado, iso, paralela);
-  vistas.setAttribute("aria-controls", "vistas");
-  function abrirVistas(si: boolean): void {
-    grupoVistas.classList.toggle("abierto", si);
-    vistas.setAttribute("aria-expanded", String(si));
-  }
+  const desplegableVistas = crearGrupo(vistas, grupoVistas);
   function elegirVista(accion: () => void): void {
     accion();
-    if (!grupoVistas.classList.contains("abierto")) return;
-    abrirVistas(false);
-    vistas.focus();
+    desplegableVistas.cerrar();
   }
-  abrirVistas(false);
-  document.addEventListener("pointerdown", (e) => {
-    if (!grupoVistas.contains(e.target as Node) && !vistas.contains(e.target as Node)) abrirVistas(false);
-  }, true); // fmt: skip
-  document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape" || !grupoVistas.classList.contains("abierto")) return;
-    e.stopPropagation();
-    abrirVistas(false);
-    vistas.focus();
-  }, true); // fmt: skip
 
   botones.enfocar.hidden = !elementos;
   botones.enfocar.disabled = true;
@@ -305,7 +294,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
     const texto = fallas === 1 ? "1 elemento no se pudo mostrar" : `${fallas} elementos no se pudieron mostrar`;
     porId("avisos").append(el("button", { type: "button", class: "aviso", onclick: () => (abrirPestana(3), porId("no-mostrados").focus()) }, texto));
   }
-  reemplazar(porId("herramientas"), encuadrar, vistas, grupoVistas, ...Object.values(resto));
+  reemplazar(porId("herramientas"), encuadrar, vistas, grupoVistas, ...Object.values(resto), ...menuUsuario);
 
   canvas.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
