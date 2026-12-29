@@ -4,6 +4,9 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { desborde } from "./medidas";
 
+// Este archivo usa addStyleTag (controles negativos), que la CSP bloquearía. La CSP real se exige en `e2e-prod`.
+test.use({ bypassCSP: true });
+
 const ORIGEN = "/proyectos/FX-P1/topografia/2/"; // «Nube FX patio norte»
 const NOMBRES = ["Nube FX patio norte", "Ortomosaico FX acceso"];
 const ETIQUETAS_AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
