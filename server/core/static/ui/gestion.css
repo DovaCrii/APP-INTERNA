@@ -1358,7 +1358,7 @@ p:has(> button:disabled) {
 }
 .cadena {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   list-style: none;
   margin: 0;
   padding: var(--esp-4) var(--esp-3) 0;
@@ -1538,9 +1538,6 @@ p:has(> button:disabled) {
 }
 .d090 {
   --d: 0.9s;
-}
-.d115 {
-  --d: 1.15s;
 }
 /* ---- seguimiento (encargo 30): paneles con superficie y borde, sin sombra (reservada a cuatro paneles, E28) ---- */
 .seccion--panel {
@@ -2790,6 +2787,13 @@ main.publica .ingreso__caja {
   .ingreso__caja .boton,
   .ingreso__caja button,
   .ingreso__caja input {
+    min-block-size: 2.75rem;
+  }
+}
+
+/* Inicio: «Abrir» de los archivos publicados, 44 px con tacto y en pantalla angosta */
+@media (max-width: 40rem), (pointer: coarse) {
+  .archivos-recientes .boton {
     min-block-size: 2.75rem;
   }
 }

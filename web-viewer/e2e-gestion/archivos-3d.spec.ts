@@ -220,3 +220,85 @@ test("sin sesión los datos responden 401 y el Mandante no ve la sección", asyn
   await page.goto(`/_e2e/login/fx-mandante/?next=${encodeURIComponent(RUTA)}`);
   await expect(page.getByText("Página no encontrada.")).toBeVisible();
 });
+
+for (const ancho of [1280, 360] as const) {
+  test(`E42b menú de usuario en el visor a ${ancho}: ${ancho === 360 ? "dentro de «Más»" : "en la cabecera"} y cierra la sesión`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    await entrar(page, "fx-topografo", RUTA);
+    await carpeta(page, CARPETA).click();
+    await page.getByRole("row").filter({ hasText: NOMBRE }).getByRole("link", { name: "Abrir" }).click();
+    await expect(page.locator("#visor")).toHaveAttribute("data-cargando", "false", { timeout: 30_000 });
+    const menu = page.locator("details.menu-usuario");
+    await expect(menu).toHaveCount(1);
+    if (ancho === 360) {
+      await expect(page.locator("header details.menu-usuario")).toHaveCount(0);
+      await expect(menu).toBeHidden(); // control negativo: cerrado «Más», no se ve
+      await page.getByRole("button", { name: "Más" }).click();
+      await expect(page.locator("#mas")).toBeVisible();
+    } else {
+      await expect(page.locator("#btn-mas")).toBeHidden(); // control negativo: ancho no usa «Más»
+      await expect(page.locator("header details.menu-usuario")).toHaveCount(1);
+      await menu.locator("summary").click();
+    }
+    await expect(menu.locator("summary")).toHaveText("Usuario: fx-topografo");
+    for (const nombre of ["Cambiar contraseña", "Segundo factor"]) {
+      const enlace = menu.getByRole("link", { name: nombre });
+      await expect(enlace).toBeVisible();
+      expect((await enlace.boundingBox())!.height).toBeGreaterThanOrEqual(ancho === 360 ? 44 : 24);
+    }
+    const axe = await new AxeBuilder({ page }).analyze();
+    expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+    await page.screenshot({ path: `capturas/e42b/visor-menu-${ancho}.png` });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState === "finished"));
+    await page.screenshot({ path: `capturas/e42b/visor-menu-${ancho}-oscuro.png` });
+    await page.emulateMedia({ colorScheme: "light" });
+    await menu.getByRole("button", { name: "Tema: automático" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-tema", "claro");
+    await menu.getByRole("button", { name: "Cerrar sesión" }).click();
+    await expect(page.getByText("Sesión cerrada.")).toBeVisible();
+  });
+}
+
+for (const [elegido, sistema] of [["oscuro", "light"], ["claro", "dark"], [null, "light"]] as const) {
+  test(`E42b tema del portal en el visor antes de dibujar: ${elegido ?? "automático (control negativo)"}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: sistema });
+    await entrar(page, "fx-topografo", RUTA);
+    if (elegido) await page.evaluate((t) => localStorage.setItem("jej.tema", t), elegido);
+    await carpeta(page, CARPETA).click();
+    const enlace = page.getByRole("row").filter({ hasText: NOMBRE }).getByRole("link", { name: "Abrir" });
+    // sin el código del visor solo actúa el script de <head>: el tema ya está puesto antes de dibujar nada
+    await page.route("**/static/visor/**/*.js", (route) => route.abort());
+    await enlace.click();
+    await expect(page.locator("#visor")).toBeAttached();
+    expect(await page.locator("html").getAttribute("data-tema")).toBe(elegido);
+    await page.unroute("**/static/visor/**/*.js");
+    await page.reload();
+    await expect(page.locator("#visor")).toHaveAttribute("data-cargando", "false", { timeout: 30_000 });
+    expect(await page.locator("html").getAttribute("data-tema")).toBe(elegido);
+    await page.screenshot({ path: `capturas/e42b/visor-tema-${elegido ?? "auto"}.png` });
+  });
+}
+
+for (const ancho of [1280, 360] as const) {
+  test(`E42b Inicio a ${ancho}: Archivos 3D publicados recientemente, con «Abrir»`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    await entrar(page, "fx-topografo", "/inicio/");
+    const seccion = page.locator("section").filter({ has: page.getByRole("heading", { name: "Archivos 3D publicados recientemente" }) });
+    await expect(seccion.getByRole("link", { name: `Abrir ${NOMBRE}`, exact: true })).toHaveCount(1);
+    await expect(page.getByText("procese el MDT")).toHaveCount(0);
+    await seccion.scrollIntoViewIfNeeded();
+    await revisar(page, `inicio-${ancho}`);
+    const abrir = seccion.getByRole("link", { name: `Abrir ${NOMBRE}`, exact: true });
+    const alto = (await abrir.boundingBox())!.height;
+    if (ancho === 360) expect(alto).toBeGreaterThanOrEqual(44);
+    else {
+      // control: con mouse y ancho, la regla no cambia el alto compacto
+      expect(alto).toBeLessThan(44);
+      await seccion.locator("table").evaluate((t) => t.classList.remove("archivos-recientes"));
+      expect((await abrir.boundingBox())!.height).toBe(alto);
+    }
+    await seccion.getByRole("link", { name: `Abrir ${NOMBRE}`, exact: true }).click();
+    await expect(page.locator("#nombre")).toHaveText(NOMBRE);
+  });
+}

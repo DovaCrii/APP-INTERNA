@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ nombre }} · Levantamiento Digital</title>
   <link rel="icon" type="image/svg+xml" href="{% static 'ui/marca/LD_icono_claro.svg' %}">
+  <script src="{% static 'ui/tema.js' %}"></script>
   {% if recursos %}{% for e in recursos.estilos %}<link rel="stylesheet" href="{% static e %}">
   {% endfor %}<script type="module" src="{% static recursos.codigo_js %}"></script>
   {% else %}<link rel="stylesheet" href="{% static 'ui/tokens.css' %}">
@@ -13,6 +14,7 @@
 </head>
 <body>
   {% if recursos %}<div id="visor" data-base="{{ base }}" data-volver="{{ volver }}" data-carpeta="{{ carpeta }}" data-nombre="{{ nombre }}" data-version="{{ version }}" data-usuario="{{ usuario }}" data-ingreso="{{ ingreso }}"></div>
+  <template id="plantilla-usuario">{% include "core/_menu_usuario.html" %}</template>
   {% else %}<main><p>El visor no está instalado.</p><p><a href="{{ volver }}">Volver a {{ carpeta }}</a></p></main>
   {% endif %}
 </body>

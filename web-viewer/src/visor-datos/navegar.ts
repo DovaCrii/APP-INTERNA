@@ -9,6 +9,8 @@ import type { Modelo, Toque } from "./modelo";
 export function rayoEn(esc: Escena, ndc: THREE.Vector2): { rayo: THREE.Ray; radioMm: (distancia: number) => number } {
   const rc = new THREE.Raycaster();
   rc.setFromCamera(ndc, esc.camara);
+  // en paralela el rayo nace en el plano de la cámara y lo de atrás también se dibuja: parte desde `near`
+  if (esc.camara === esc.orto) rc.ray.origin.addScaledVector(rc.ray.direction, Math.min(0, esc.orto.near));
   const alto = Math.max(1, esc.canvas.clientHeight);
   const radioMm =
     esc.camara === esc.orto
@@ -25,6 +27,17 @@ export function ndcDe(canvas: HTMLCanvasElement, x: number, y: number): THREE.Ve
 export function tocar(esc: Escena, modelo: Modelo, x: number, y: number): Toque | null {
   const { rayo, radioMm } = rayoEn(esc, ndcDe(esc.canvas, x, y));
   return modelo.elegir(rayo, radioMm);
+}
+
+/** En paralela, `near` y `far` rodean el modelo (su diagonal de margen), aunque quede detrás de la cámara. */
+function ajustarProfundidad(esc: Escena, caja: BBox, diagonal: number): void {
+  if (esc.camara !== esc.orto) return;
+  const centro = new THREE.Vector3(...caja.min).add(new THREE.Vector3(...caja.max)).multiplyScalar(0.5);
+  const fondo = centro.sub(esc.orto.position).dot(esc.orto.getWorldDirection(new THREE.Vector3()));
+  const margen = Math.max(diagonal, 1);
+  esc.orto.near = fondo - margen;
+  esc.orto.far = fondo + margen;
+  esc.orto.updateProjectionMatrix();
 }
 
 export function crearNav(esc: Escena, modelo: Modelo, caja: BBox): CadNav {
@@ -44,7 +57,10 @@ export function crearNav(esc: Escena, modelo: Modelo, caja: BBox): CadNav {
     piezaBajoCursor: () => null,
     bboxModelo: () => caja,
     bboxSeleccion: () => null,
-    cambio: () => modelo.actualizar(),
+    cambio: () => {
+      ajustarProfundidad(esc, caja, diagonal);
+      modelo.actualizar();
+    },
   };
   return nav;
 }

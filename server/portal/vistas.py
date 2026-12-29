@@ -139,12 +139,15 @@ def inicio(request):
     proyectos = consultas.proyectos_de(request.user)
     ids = consultas.con_topografia(proyectos)
     recientes = consultas.levantamientos_recientes(ids)
+    ids_visor = consultas.con_visor(proyectos)
     contexto = {
         "barra": barra_de_plataforma("inicio"),
         "proyectos": proyectos,
         "ve_topografia": bool(ids),
         "recientes": recientes,
         "ultimo": consultas.ultimo(recientes),
+        "ve_visor": bool(ids_visor),
+        "archivos": consultas.archivos_recientes(ids_visor),
         "fixture": presentacion.en_linea("fixture", "FIXTURE"),
     }
     return render(request, "portal/inicio.html", contexto)

@@ -1,5 +1,7 @@
 // De dónde salen los datos y cómo se leen. La página no acepta direcciones desde la URL en producción:
 // usa `data-base` (mismo origen, terminado en «/»); `?paquete=` existe solo en desarrollo.
+import { REINTENTO_MS } from "./config";
+
 export type Falla = "lectura" | "verificacion" | "no-disponible" | "sesion" | "conexion";
 
 export class ErrorDatos extends Error {
@@ -9,6 +11,16 @@ export class ErrorDatos extends Error {
   ) {
     super(detalle);
   }
+}
+
+/** Espera `ms`; se corta si `senal` aborta. */
+function esperar(ms: number, senal: AbortSignal): Promise<void> {
+  return new Promise((listo, cortada) => {
+    if (senal.aborted) return cortada(senal.reason);
+    const cortar = () => (clearTimeout(reloj), cortada(senal.reason));
+    const reloj = setTimeout(() => (senal.removeEventListener("abort", cortar), listo()), ms);
+    senal.addEventListener("abort", cortar, { once: true });
+  });
 }
 
 const CARPETA_DEV = /^[A-Za-z0-9_-]+$/;
@@ -64,15 +76,21 @@ async function leerHasta(r: Response, limite: number | undefined): Promise<Array
 
 /**
  * Lectura vigilada: exige 206 con el total declarado cuando pide un rango, y el tamaño del manifiesto
- * cuando pide el archivo entero. Cualquier falla se avisa una vez por `alFallar`.
+ * cuando pide el archivo entero. Cualquier falla se avisa una vez por `alFallar`. Las de conexión (red o 5xx)
+ * se reintentan con espera creciente; cuando ya no queda ninguna pendiente se avisa por `alRecuperar`.
  */
 export class Fuente {
   private tamanos = new Map<string, number>();
   private detenida = new AbortController();
+  private fallando = 0; // pedidos que fallaron por conexión y siguen reintentando
+  private avisada = false; // hay un aviso de conexión a la vista
+  private agotada = false; // algún pedido se rindió: ya no se quita el aviso
 
   constructor(
     readonly base: string,
     private alFallar: (e: ErrorDatos) => void,
+    private alRecuperar: () => void = () => {},
+    private esperas: readonly number[] = REINTENTO_MS,
   ) {}
 
   declarar(archivos: ReadonlyArray<{ ruta: string; tamano_bytes: number }>): void {
@@ -85,15 +103,45 @@ export class Fuente {
 
   async pedir(url: string, opciones: RequestInit = {}): Promise<Response> {
     const absoluta = new URL(url, this.base).href;
+    let fallando = false;
     try {
-      return await this.leer(absoluta, opciones);
-    } catch (e) {
-      if (opciones.signal?.aborted) throw e; // cancelado por quien lo pidió
-      const error = e instanceof ErrorDatos ? e : new ErrorDatos("conexion", String(e));
-      if (error.falla === "sesion") this.detener();
-      this.alFallar(error);
-      throw error;
+      for (let intento = 0; ; intento++) {
+        try {
+          const r = await this.leer(absoluta, opciones);
+          if (fallando) this.fallando--;
+          fallando = false;
+          this.recuperar();
+          return r;
+        } catch (e) {
+          if (opciones.signal?.aborted) throw e; // cancelado por quien lo pidió
+          const error = e instanceof ErrorDatos ? e : new ErrorDatos("conexion", String(e));
+          // tras una sesión vencida, lo que cae por haber detenido la lectura no tapa ese aviso
+          if (this.detenida.signal.aborted && error.falla !== "sesion") throw error;
+          const espera = error.falla === "conexion" ? this.esperas[intento] : undefined;
+          if (error.falla === "sesion") this.detener();
+          if (error.falla !== "conexion" || !this.avisada) this.alFallar(error);
+          if (error.falla === "conexion") this.avisada = true;
+          if (espera === undefined) {
+            if (error.falla === "conexion") this.agotada = true;
+            throw error;
+          }
+          if (!fallando) this.fallando++;
+          fallando = true;
+          const senales = [this.detenida.signal, ...(opciones.signal ? [opciones.signal] : [])];
+          await esperar(espera, AbortSignal.any(senales)).catch(() => {
+            throw opciones.signal?.aborted ? opciones.signal.reason : error;
+          });
+        }
+      }
+    } finally {
+      if (fallando) this.fallando--;
     }
+  }
+
+  private recuperar(): void {
+    if (!this.avisada || this.fallando || this.agotada) return;
+    this.avisada = false;
+    this.alRecuperar();
   }
 
   private async leer(url: string, opciones: RequestInit): Promise<Response> {
