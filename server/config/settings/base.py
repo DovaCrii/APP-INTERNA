@@ -157,6 +157,8 @@ if CLAVE_SEUDONIMO is not None and len(CLAVE_SEUDONIMO) < 32:
     raise ImproperlyConfigured("JEJ_CLAVE_SEUDONIMO debe tener al menos 32 caracteres")
 
 # --- Registro de documentos (Entregable -> Revision). Archivos fuera del repositorio.
+# `prod` lo cierra (404) hasta el encargo 37.
+REGISTRO_DOCUMENTOS_ABIERTO = True
 ALMACEN_DIR = Path(os.environ.get("JEJ_ALMACEN_DIR") or (LOCAL_DIR / "almacen"))
 # Tope por archivo: el de AeroBim (storage.TAMANO_MAXIMO_BYTES, 200 MiB). Política de tamaño, no valor de ingeniería.
 # Clasificación H8: política operativa, decisión pendiente (FIXTURE); la fuente citada es AeroBim, no una norma.

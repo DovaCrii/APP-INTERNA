@@ -226,7 +226,14 @@ test("cabeceras, cookies seguras y rutas cerradas", async ({ page, request }) =>
   await expect(page.getByRole("heading", { level: 1, name: "Archivos 3D" })).toBeVisible();
   const cookies = await page.context().cookies();
   expect(cookies.length).toBeGreaterThan(0);
-  expect(cookies.filter((c) => !c.secure).map((c) => c.name)).toEqual([]);
+  // todas propias: `__Host-`, seguras, de `/` y sin `Domain` (sin punto inicial: solo este host)
+  const impropias = cookies.filter((c) => !c.name.startsWith("__Host-") || !c.secure || c.path !== "/" || c.domain.startsWith("."));
+  expect(impropias.map((c) => c.name)).toEqual([]);
+  expect(cookies.map((c) => c.name).sort()).toEqual(["__Host-plataforma_csrf", "__Host-plataforma_sesion"]);
+  // una `sessionid` de otra aplicación del mismo host no saca a nadie
+  await page.context().addCookies([{ name: "sessionid", value: "ajena", url: page.url() }]);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Archivos 3D" })).toBeVisible();
   for (const ruta of ["/admin/", "/api/docs", "/_e2e/login/fx-topografo/"]) expect((await request.get(ruta)).status(), ruta).toBe(404);
 });
 

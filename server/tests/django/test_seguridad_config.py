@@ -224,3 +224,49 @@ def test_prod_no_deja_entrar_al_superusuario_por_la_web(tmp_path):
 
 def test_control_negativo_la_lectura_distingue_un_ajuste_abierto(tmp_path):
     assert _ingreso_superusuario(tmp_path, "INGRESO_SUPERUSUARIO = True\n") == "True"
+
+
+# --- cookies propias (auditoría T1) --------------------------------------------------------------
+_COOKIES = """
+from django.core.management import call_command
+from django.test import Client
+from accounts.models import User
+call_command("migrate", verbosity=0)
+User.objects.create_user("fx-cookies", password="una-frase-larga-de-prueba-7421", tipo=User.EXTERNO)
+c, host = Client(), {"HTTP_HOST": "jej.fixture.invalid"}
+c.cookies["sessionid"] = "ajena"  # cookie de otra aplicación del mismo host
+vistas = {}
+r = c.get("/ingresar/", secure=True, **host)
+vistas.update(r.cookies)
+r = c.post("/ingresar/", {"username": "fx-cookies", "password": "una-frase-larga-de-prueba-7421"}, secure=True, **host)
+vistas.update(r.cookies)
+for n, m in sorted(vistas.items()):
+    print("COOKIE", n, bool(m["secure"]), m["path"], m["domain"] or "-")
+print("DENTRO", c.get("/inicio/", secure=True, **host).status_code)
+"""
+
+
+def _cookies(tmp_path, extra: str = "") -> tuple[list[list[str]], str]:
+    r = _manage(_ajustes_sin_psycopg(tmp_path, extra), "shell", "-v", "0", "-c", _COOKIES)
+    assert r.returncode == 0, r.stdout + r.stderr
+    lineas = [x.split() for x in r.stdout.splitlines()]
+    (dentro,) = [x[1] for x in lineas if x[0] == "DENTRO"]
+    return [x[1:] for x in lineas if x[0] == "COOKIE"], dentro
+
+
+def _propias(cookies) -> bool:
+    return all(
+        nombre.startswith("__Host-") and segura == "True" and ruta == "/" and dominio == "-"
+        for nombre, segura, ruta, dominio in cookies
+    )
+
+
+def test_prod_usa_solo_cookies_propias(tmp_path):
+    cookies, dentro = _cookies(tmp_path)
+    assert {c[0] for c in cookies} == {"__Host-plataforma_csrf", "__Host-plataforma_sesion"}
+    assert _propias(cookies) and dentro == "200"
+
+
+def test_control_negativo_sin_nombre_propio_se_detecta(tmp_path):
+    cookies, _ = _cookies(tmp_path, "SESSION_COOKIE_NAME = 'sessionid'\n")
+    assert not _propias(cookies)
