@@ -68,3 +68,11 @@ Reemplaza en §5 el punto «Mandante».
 3. Sin `JEJ_CLAVE_SEUDONIMO`, la entrada no aparece y las rutas responden 404.
 4. Topografía responde 404 hasta que exista el ADR 0037 (reservado). Documentos, avance, bandeja y actividad responden 404.
 5. La entrada es del catálogo único (§4) y depende del rol; no agrega acciones a la matriz de permisos.
+
+## Enmienda 2026-12-28 (propuesta con el ADR 0048; no rige hasta que el usuario lo acepte): Archivos 3D
+Precisa §7.
+1. La pantalla «Archivos 3D» vive en `/proyectos/<codigo>/visor/` y es una entrada del catálogo único (§4).
+2. Ven los roles internos que tienen `topo.ver`. El Mandante recibe 404.
+3. Publican y organizan carpetas Coordinador, Dirección y Topógrafo. El Modelador publica solo IFC.
+4. Cada petición de datos 3D revisa sesión, membresía y rol.
+5. `visor.ver` y los permisos de publicación se agregan a `roles.py` con aprobación humana.

@@ -1,0 +1,512 @@
+// E42-T8: página del visor de datos con paquetes FIXTURE.
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { A, B, GUIDS, NOMBRE_HTML, servirPaquete, type Opciones } from "./util-paquete";
+
+async function abrir(page: Page, tipo: "NUBE" | "IFC", opciones: Opciones = {}): Promise<void> {
+  await servirPaquete(page, tipo, opciones);
+  await page.goto("/visor.html?paquete=fx");
+}
+async function listo(page: Page): Promise<void> {
+  await expect(page.locator("#visor")).toHaveAttribute("data-cargando", "false");
+  await expect(page.locator("#estado")).toBeHidden();
+}
+/** Píxel de página donde se ve un punto dado en metros locales. */
+async function pixel(page: Page, local: readonly number[]): Promise<[number, number]> {
+  return page.evaluate((p) => {
+    const v = (window as any).__visorDatos;
+    const c = v.m.caja_local_m;
+    const w = v.nav.pos.clone().set(...p.map((x: number, i: number) => x * 1000 - ((c.min[i] + c.max[i]) / 2) * 1000));
+    w.project(v.esc.camara);
+    const r = v.esc.canvas.getBoundingClientRect();
+    return [r.left + ((w.x + 1) / 2) * r.width, r.top + ((1 - w.y) / 2) * r.height] as [number, number];
+  }, [...local]);
+}
+const enReposo = async (page: Page, ms = 500) => {
+  const antes = await page.evaluate(() => (window as any).__visorDatos.esc.renders);
+  await page.waitForTimeout(ms);
+  return (await page.evaluate(() => (window as any).__visorDatos.esc.renders)) - antes;
+};
+const color = (page: Page, local: readonly number[]) =>
+  pixel(page, local).then(([x, y]) =>
+    page.evaluate(([px, py]) => {
+      const v = (window as any).__visorDatos;
+      const gl = v.esc.renderer.getContext();
+      v.esc.renderAhora();
+      const r = v.esc.canvas.getBoundingClientRect();
+      const k = gl.drawingBufferWidth / r.width;
+      const b = new Uint8Array(4);
+      gl.readPixels(Math.round((px - r.left) * k), Math.round(gl.drawingBufferHeight - (py - r.top) * k), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b);
+      return [...b.slice(0, 3)];
+    }, [x, y]),
+  );
+
+async function medir(page: Page): Promise<number[][]> {
+  await page.getByRole("button", { name: "Planta" }).click();
+  await listo(page);
+  await page.getByRole("button", { name: "Medir" }).first().click();
+  for (const p of [A, B]) await page.mouse.click(...(await pixel(page, p)));
+  return page.evaluate(() => {
+    const m = (window as any).__visorDatos.mediciones.lista[0];
+    return [m.a, m.b];
+  });
+}
+
+test("nube: carga, detalle en ambas proyecciones y reposo sin dibujos", async ({ page }) => {
+  const errores: string[] = [];
+  page.on("pageerror", (e) => errores.push(e.message));
+  await abrir(page, "NUBE");
+  await listo(page);
+  const puntos = () => page.evaluate(() => (window as any).__visorDatos.mod.puntosCargados);
+  const total = await page.evaluate(() => (window as any).__visorDatos.m.nube.puntos_publicados_adim);
+  await expect.poll(puntos).toBe(total);
+  await page.getByRole("button", { name: "Paralela" }).click();
+  await page.getByRole("button", { name: "Encuadrar" }).click();
+  await listo(page);
+  await expect.poll(puntos).toBe(total); // en paralela también baja el nivel hijo
+  // `data-cargando` puede leerse antes del cuadro que aplica el cambio de vista: primero se espera el reposo
+  await expect.poll(() => enReposo(page)).toBe(0);
+  expect(await enReposo(page, 2000)).toBe(0); // y se mantiene: no hay un bucle de dibujo
+  expect(errores).toEqual([]);
+});
+
+test("nube: el plano de arriba tapa al de abajo (profundidad) en las dos proyecciones", async ({ page }) => {
+  await abrir(page, "NUBE");
+  await listo(page);
+  await page.getByRole("button", { name: "Planta" }).click();
+  for (let i = 0; i < 2; i++) {
+    await listo(page);
+    const [r, g] = await color(page, [24, 24, 2]);
+    expect(g).toBeGreaterThan(200);
+    expect(r).toBeLessThan(60);
+    await page.getByRole("button", { name: "Paralela" }).click();
+  }
+});
+
+test("nube: medir elige puntos reales a 0,01 mm o menos", async ({ page }) => {
+  await abrir(page, "NUBE");
+  await listo(page);
+  const [a, b] = await medir(page);
+  for (const [real, leido] of [[A, a], [B, b]] as const)
+    for (let i = 0; i < 3; i++) expect(Math.abs(leido[i] - real[i]) * 1000).toBeLessThanOrEqual(0.01);
+  await expect(page.locator(".rotulo")).toContainText("M1 11,877 m");
+});
+
+test("control negativo: con el origen corrido 2 mm la medición ya no coincide", async ({ page }) => {
+  await abrir(page, "NUBE", { manifiesto: (m) => (m.origen_local_m[0] += 0.002) });
+  await listo(page);
+  const [a] = await medir(page);
+  expect(Math.abs(a[0] - A[0]) * 1000).toBeGreaterThan(0.01);
+});
+
+test("nube: la caja de corte no deja elegir lo cortado", async ({ page }) => {
+  await abrir(page, "NUBE");
+  await listo(page);
+  await page.getByRole("button", { name: "Planta" }).click();
+  await page.getByRole("button", { name: "Cortar" }).click();
+  await page.getByLabel("Z máximo").fill("5,000");
+  await page.getByRole("button", { name: "Aplicar" }).click();
+  await listo(page);
+  const [x, y] = await pixel(page, A);
+  await page.mouse.click(x, y);
+  await expect(page.locator("#coordenadas")).toContainText("Z 2,00");
+  await page.getByLabel("Z mínimo").fill("9,000");
+  await page.getByRole("button", { name: "Aplicar" }).click();
+  await expect(page.getByRole("alert")).toContainText("mínimo");
+});
+
+for (const [nombre, responder, texto] of [
+  ["200 en vez de 206", async (ruta: string, route: any) => ruta === "octree.bin" && (await route.fulfill({ status: 200, body: Buffer.alloc(10) }), true), "No se pudo leer el archivo correctamente"],
+  ["otro tamaño total", async (ruta: string, route: any) => ruta === "octree.bin" && (await route.fulfill({ status: 206, headers: { "Content-Range": "bytes 0-9/999" }, body: Buffer.alloc(10) }), true), "No se pudo leer el archivo correctamente"],
+  ["sesión vencida", async (ruta: string, route: any) => ruta === "octree.bin" && (await route.fulfill({ status: 401 }), true), "Su sesión venció."],
+  ["sin acceso", async (ruta: string, route: any) => ruta === "paquete.json" && (await route.fulfill({ status: 404 }), true), "Este archivo no está disponible."],
+  ["falla de verificación", async (ruta: string, route: any) => ruta === "paquete.json" && (await route.fulfill({ status: 409 }), true), "no pasó la verificación"],
+] as const) {
+  test(`estado: ${nombre}`, async ({ page }) => {
+    await abrir(page, "NUBE", { responder });
+    await expect(page.getByRole("alert")).toContainText(texto);
+  });
+}
+
+test("estado: escala de metadata.json distinta de 2^-17", async ({ page }) => {
+  await abrir(page, "NUBE", { manifiesto: (m) => (m.nube.resolucion.paso_guardado_m = 0.001) });
+  await expect(page.getByRole("alert")).toContainText("No se pudo leer");
+});
+
+test("data-base de otro origen o carpeta con «..»: no se descarga nada", async ({ page }) => {
+  const pedidos: string[] = [];
+  page.on("request", (r) => r.url().includes("paquete.json") && pedidos.push(r.url()));
+  await page.goto("/visor.html?paquete=../x");
+  await expect(page.getByRole("alert")).toContainText("no está disponible");
+  expect(pedidos).toEqual([]);
+});
+
+test("IFC: clic y buscador llevan al mismo elemento, con propiedades por bloque", async ({ page }) => {
+  const bloques: string[] = [];
+  page.on("request", (r) => r.url().includes("/propiedades/") && bloques.push(r.url().split("/").pop()!));
+  await abrir(page, "IFC");
+  await listo(page);
+  await page.getByRole("button", { name: "Planta" }).click();
+  await listo(page);
+  await page.mouse.click(...(await pixel(page, [1, 1, 4])));
+  await expect(page.locator("#sec-0")).toContainText(GUIDS[0]);
+  await expect(page.locator("#sec-0")).toContainText("valor 0");
+  await expect(page.locator("#sec-0")).toContainText("4 (unidad no declarada)");
+  await expect(page.locator("#sec-0")).toContainText("sin dato");
+  // el resalte cubre toda la cara, sin manchas del color original (profundidad)
+  const tonos = new Set<string>();
+  for (const dx of [0.3, 0.7, 1.1, 1.5, 1.7]) for (const dy of [0.3, 0.9, 1.5]) tonos.add((await color(page, [dx, dy, 4])).join(","));
+  expect([...tonos]).toHaveLength(1);
+  expect(Number([...tonos][0].split(",")[0])).toBeGreaterThan(200);
+  await page.getByLabel("Buscar elemento").fill("ifcbeam");
+  await page.getByLabel("Buscar elemento").press("Enter");
+  await expect(page.locator("#sec-0")).toContainText(GUIDS[1]);
+  await expect(page.locator("#sec-0 h2")).toHaveText(NOMBRE_HTML);
+  expect(await page.evaluate(() => (window as any).__inyectado)).toBeUndefined();
+  await page.getByLabel("Buscar elemento").fill(GUIDS[0]);
+  await page.getByRole("button", { name: /Columna C-01/ }).click();
+  await expect(page.locator("#sec-0")).toContainText("valor 0");
+  expect(bloques).toEqual(["0.json", "1.json"]);
+  await page.getByRole("button", { name: "1 elemento no se pudo mostrar" }).click();
+  await expect(page.locator("#sec-3")).toContainText("IfcSlab");
+  await expect(page.locator("#sec-3")).toContainText("Sin caras (ejes, anotaciones)");
+  await expect(page.locator("#no-mostrados + ul li")).toHaveCount(1);
+  await expect(page.locator("#sin-caras + ul li")).toContainText("IfcGrid");
+  await expect(page.locator("#sec-3")).toContainText("Desviación pedida: hasta 1 mm.");
+});
+
+for (const tipo of ["NUBE", "IFC"] as const) {
+  test(`accesibilidad y disposición a 1280 px (${tipo})`, async ({ page }) => {
+    await abrir(page, tipo);
+    await listo(page);
+    for (const nombre of [tipo === "IFC" ? "Elemento" : "Vista", "Medir", "Corte", "Información"]) {
+      await page.getByRole("tab", { name: nombre }).click();
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    }
+    const escena = await page.locator("main").boundingBox();
+    expect((escena!.width * escena!.height) / (1280 * 800)).toBeGreaterThanOrEqual(0.62);
+  });
+}
+
+test("360 px: escena amplia, barra inferior, hoja hasta la mitad y axe limpio", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 720 });
+  await abrir(page, "NUBE");
+  await listo(page);
+  expect((await page.locator("main").boundingBox())!.height / 720).toBeGreaterThanOrEqual(0.62);
+  await expect(page.getByRole("button", { name: "Planta" })).toBeHidden();
+  await page.getByRole("button", { name: "Georreferencia: pendiente" }).click();
+  expect((await page.locator("#panel").boundingBox())!.height).toBeLessThanOrEqual(360);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test("zoom 200 % (640 × 400 px de CSS): sin desplazamiento lateral, escena visible y axe limpio", async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 400 });
+  await abrir(page, "NUBE");
+  await listo(page);
+  expect(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])).toEqual([640, 400]);
+  expect((await page.locator("main").boundingBox())!.height).toBeGreaterThanOrEqual(200);
+  await page.getByRole("button", { name: "Panel" }).click();
+  await expect(page.getByRole("tab", { name: "Información" })).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test("teclado: medir, cancelar, pestañas y proyección con el foco en la escena", async ({ page }) => {
+  await abrir(page, "NUBE");
+  await listo(page);
+  await page.locator("#lienzo").focus();
+  await page.keyboard.press("m");
+  await expect(page.locator("#btn-medir")).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("p");
+  expect(await page.evaluate(() => (window as any).__visorDatos.nav.esOrtografica)).toBe(true);
+  await page.getByRole("tab", { name: "Medir" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Corte" })).toHaveAttribute("aria-selected", "true");
+});
+
+const cruza = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+for (const [nombre, ruta, estado, botones] of [
+  ["lectura", "octree.bin", 200, ["Reintentar", "Volver"]],
+  ["conexión antes de ver datos", "octree.bin", 500, ["Reintentar", "Volver"]],
+  ["sin acceso", "paquete.json", 404, ["Volver a Archivos 3D"]],
+] as const) {
+  test(`T8f-1: el error de ${nombre} bloquea la página a 360 px`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 720 });
+    await abrir(page, "NUBE", { responder: async (r, route) => r === ruta && (await route.fulfill({ status: estado, body: "x" }), true) });
+    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(page.locator("#herramientas")).toBeHidden();
+    await expect(page.getByRole("tab")).toHaveCount(0);
+    await expect(page.locator("#avisos")).toBeHidden();
+    for (const b of botones) await expect(page.getByRole("button", { name: b, exact: true })).toBeVisible();
+    await expect(page.locator("#estado button").first()).toBeFocused();
+    await expect(page.locator(".detalle")).toHaveText("");
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
+}
+
+test("T8f-1: cargando a 360 px, los avisos no cruzan la línea de marco", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 720 });
+  let pedidos = 0;
+  await abrir(page, "NUBE", {
+    responder: async (r) => {
+      if (r === "octree.bin" && ++pedidos > 1) await new Promise(() => {}); // el segundo nodo nunca llega
+      return false;
+    },
+  });
+  await expect(page.locator(".detalle")).toHaveText("Cargando detalle…");
+  expect(cruza((await page.locator(".detalle").boundingBox())!, (await page.locator("footer").boundingBox())!)).toBe(false);
+});
+
+for (const [ancho, alto] of [[360, 720], [640, 400]] as const) {
+  test(`T8f-2: las cinco vistas se alcanzan con toque y teclado a ${ancho} × ${alto}`, async ({ browser }) => {
+    const contexto = await browser.newContext({ viewport: { width: ancho, height: alto }, hasTouch: true });
+    const page = await contexto.newPage();
+    await abrir(page, "NUBE");
+    await listo(page);
+    const vistas = page.getByRole("button", { name: "Vistas", exact: true });
+    await expect(page.locator("#herramientas button:visible")).toHaveText(["Encuadrar", "Vistas", "Medir", "Cortar", "Panel"]);
+    for (const nombre of ["Planta", "Frontal", "Lateral", "Isométrica", "Paralela"]) {
+      await vistas.tap();
+      const boton = page.getByRole("button", { name: nombre, exact: true });
+      const caja = (await boton.boundingBox())!;
+      expect(Math.min(caja.width, caja.height)).toBeGreaterThanOrEqual(44);
+      expect(caja.y).toBeGreaterThanOrEqual(0);
+      await boton.tap();
+      await expect(boton).toBeHidden();
+    }
+    await expect(page.locator("#btn-proyeccion")).toHaveAttribute("aria-pressed", "true");
+    await vistas.focus();
+    await page.keyboard.press("Enter");
+    await expect(vistas).toHaveAttribute("aria-expanded", "true");
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Planta" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(vistas).toBeFocused();
+    await expect(vistas).toHaveAttribute("aria-expanded", "false");
+    await vistas.tap();
+    await page.locator("header h1").tap();
+    await expect(vistas).toHaveAttribute("aria-expanded", "false");
+    await contexto.close();
+  });
+}
+
+test("T8f-2: «Cortar» queda marcado mientras el corte esté activo y «Paralela» sigue a la tecla P", async ({ page }) => {
+  await abrir(page, "NUBE");
+  await listo(page);
+  const cortar = page.locator("#btn-cortar");
+  for (const apagar of ["Apagar", "Restablecer"]) {
+    await cortar.click();
+    await page.getByRole("button", { name: "Aplicar" }).click();
+    await page.getByRole("tab", { name: "Información" }).click();
+    await expect(cortar).toHaveAccessibleName("Cortar, corte activo");
+    await expect(cortar).toHaveAttribute("data-activo", "");
+    await cortar.click();
+    await page.getByRole("button", { name: apagar }).click();
+    await expect(cortar).toHaveAccessibleName("Cortar");
+    await expect(cortar).not.toHaveAttribute("data-activo");
+  }
+  await page.locator("#lienzo").focus();
+  await page.keyboard.press("p");
+  await expect(page.locator("#btn-proyeccion")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("T8f-3: al abrir y cerrar el panel se reencuadra, salvo que la persona haya movido la cámara", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 720 });
+  await abrir(page, "NUBE");
+  await listo(page);
+  const camara = () =>
+    page.evaluate(() => {
+      const n = (window as any).__visorDatos.nav;
+      return [...n.pos.toArray(), ...n.target.toArray()].map((v: number) => Math.round(v));
+    });
+  const esquinasDentro = () =>
+    page.evaluate(() => {
+      const v = (window as any).__visorDatos;
+      const { min, max } = v.m.caja_local_m;
+      const medio = (i: number) => (max[i] - min[i]) * 500;
+      return [0, 1, 2, 3, 4, 5, 6, 7].every((k) => {
+        const p = v.nav.pos.clone().set(...[0, 1, 2].map((i) => (k & (1 << i) ? 1 : -1) * medio(i))).project(v.esc.camara);
+        return Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1;
+      });
+    });
+  const alto = () => page.locator("#lienzo").evaluate((e) => e.clientHeight);
+  const inicial = await camara();
+  const altoInicial = await alto();
+  const panel = page.locator("#btn-panel");
+  await panel.click();
+  await expect.poll(alto).toBeLessThan(altoInicial);
+  await expect.poll(camara).not.toEqual(inicial);
+  expect(await esquinasDentro()).toBe(true);
+  await panel.click();
+  await expect.poll(camara).toEqual(inicial);
+  expect(await esquinasDentro()).toBe(true);
+  await expect.poll(() => enReposo(page)).toBe(0);
+  // control negativo: después de girar, abrir el panel no toca la cámara
+  await page.locator("#lienzo").focus();
+  await page.keyboard.press("ArrowLeft");
+  const girada = await camara();
+  await panel.click();
+  await expect.poll(alto).toBeLessThan(altoInicial);
+  await expect.poll(() => enReposo(page)).toBe(0);
+  expect(await camara()).toEqual(girada);
+});
+
+for (const [ancho, alto] of [[1280, 800], [360, 720]] as const) {
+  test(`T8f-4: mediciones de miles de metros sin desplazamiento lateral y copiar conserva el foco (${ancho} px)`, async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.setViewportSize({ width: ancho, height: alto });
+    await abrir(page, "NUBE");
+    await listo(page);
+    await page.locator("#btn-medir").click();
+    const copiar = page.getByRole("button", { name: "Copiar" });
+    await expect(copiar).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Borrar" })).toBeDisabled();
+    await page.evaluate(() => {
+      const v = (window as any).__visorDatos;
+      for (const local of [[0, 0, 0], [-8191.999, -8191.999, -8191.999]]) v.mediciones.agregar({ mundo: v.nav.pos.clone().set(0, 0, 0), local });
+    });
+    await expect(page.locator(".mediciones li")).toContainText("ΔZ −8.191,999");
+    expect(await page.locator("#secciones").evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    await copiar.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#sec-1")).toContainText("Copiado.");
+    await expect(copiar).toBeFocused();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("-8191.999");
+  });
+}
+
+test("T8f-4: el resalte distingue dos caras y mantiene un tono en cada una; Información muestra el último punto", async ({ page }) => {
+  await abrir(page, "IFC");
+  await listo(page);
+  await page.getByLabel("Buscar elemento").fill("C-01");
+  await page.getByLabel("Buscar elemento").press("Enter");
+  await expect(page.locator("#btn-enfocar")).toBeEnabled();
+  await page.locator("#lienzo").focus();
+  await page.keyboard.press("z");
+  await listo(page);
+  const tonos = async (puntos: number[][]) => {
+    const r = new Set<string>();
+    for (const p of puntos) r.add((await color(page, p)).join(","));
+    return [...r];
+  };
+  const tapa = await tonos([[0.5, 0.5, 4], [1, 1.5, 4], [1.5, 1, 4]]);
+  const frente = await tonos([[0.5, 0, 1], [1, 0, 2], [1.5, 0, 3]]);
+  expect(tapa).toHaveLength(1);
+  expect(frente).toHaveLength(1);
+  expect(tapa[0]).not.toBe(frente[0]);
+  await page.mouse.click(...(await pixel(page, [1, 1, 4])));
+  await page.getByRole("tab", { name: "Información" }).click();
+  await expect(page.locator("#sec-3")).toContainText("Último punto elegido (m locales): X 1,0");
+});
+
+/** Dirección en pantalla (derecha, abajo) de cada eje del indicador, en unidades de su largo. */
+const ejes = (page: Page) =>
+  page.locator("#ejes line").evaluateAll((l) => Object.fromEntries(l.map((e) => [e.getAttribute("data-eje"), [Number(e.getAttribute("x2")) / 18, Number(e.getAttribute("y2")) / 18]])));
+
+test("ejes: siguen la cámara, se leen por letra y no agregan dibujos", async ({ page }) => {
+  await abrir(page, "NUBE");
+  await listo(page);
+  await expect(page.locator("#ejes text")).toHaveText(["X", "Y", "Z"]);
+  const cerca = (v: number[], x: number, y: number) => {
+    expect(v[0]).toBeCloseTo(x, 1);
+    expect(v[1]).toBeCloseTo(y, 1);
+  };
+  await page.getByRole("button", { name: "Planta" }).click();
+  await expect.poll(async () => (await ejes(page)).X[0]).toBeCloseTo(1, 1);
+  let e = await ejes(page);
+  cerca(e.X, 1, 0); // X a la derecha
+  cerca(e.Y, 0, -1); // Y arriba
+  cerca(e.Z, 0, 0); // Z hacia la persona
+  await page.getByRole("button", { name: "Frontal" }).click();
+  await expect.poll(async () => (await ejes(page)).Z[1]).toBeCloseTo(-1, 1);
+  e = await ejes(page);
+  cerca(e.X, 1, 0);
+  cerca(e.Y, 0, 0);
+  await page.locator("#lienzo").focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(async () => Math.abs((await ejes(page)).Y[0])).toBeGreaterThan(0.1);
+  await expect.poll(() => enReposo(page)).toBe(0);
+  expect(await page.locator("#ejes button, #ejes a").count()).toBe(0);
+});
+
+for (const [ancho, alto] of [[1280, 800], [360, 720], [640, 400]] as const) {
+  test(`ejes: visibles sin cruzar avisos ni línea de marco a ${ancho} × ${alto}`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await abrir(page, "IFC"); // trae el aviso de elementos no mostrados
+    await listo(page);
+    for (let vuelta = 0; vuelta < 2; vuelta++) {
+      const indicador = (await page.locator("#ejes").boundingBox())!;
+      const escena = (await page.locator("main").boundingBox())!;
+      expect(indicador.y).toBeGreaterThanOrEqual(escena.y);
+      expect(cruza(indicador, (await page.locator("footer").boundingBox())!)).toBe(false);
+      expect(cruza(indicador, (await page.locator("#avisos button").boundingBox())!)).toBe(false);
+      await page.locator("#btn-panel").click(); // la otra posición del panel
+      await expect.poll(() => enReposo(page)).toBe(0);
+    }
+  });
+}
+
+test("C2: con un nodo retenido la nube se ve, se navega y al cortarse la conexión sigue visible", async ({ page }) => {
+  let pedidos = 0;
+  let cortar!: () => void;
+  const corte = new Promise<void>((ok) => (cortar = ok));
+  await abrir(page, "NUBE", {
+    responder: async (r, route) => {
+      if (r !== "octree.bin" || ++pedidos === 1) return false;
+      await corte;
+      await route.fulfill({ status: 500, body: "x" });
+      return true;
+    },
+  });
+  await expect(page.locator(".detalle")).toHaveText("Cargando detalle…");
+  await expect(page.locator("#estado")).toBeHidden();
+  const camara = () => page.evaluate(() => (window as any).__visorDatos.nav.pos.toArray() as number[]);
+  const antes = await camara();
+  await page.locator("#lienzo").focus();
+  await page.keyboard.press("ArrowLeft");
+  expect(await camara()).not.toEqual(antes);
+  cortar();
+  await expect(page.getByRole("alert")).toContainText("Se perdió la conexión.");
+  await expect(page.locator("#lienzo")).toBeVisible();
+  await expect(page.locator(".detalle")).toHaveText("");
+});
+
+test("C2: antes del primer nodo solo se lee «Abriendo»", async ({ page }) => {
+  await abrir(page, "NUBE", { responder: async (r) => (r === "octree.bin" && (await new Promise(() => {})), false) });
+  await expect(page.locator("#estado")).toContainText("Abriendo");
+  await expect(page.locator(".detalle")).toHaveText("");
+});
+
+test("C3: el título es el mismo antes y después de cargar y no dice «Visor J.E.J.»", async ({ page }) => {
+  await abrir(page, "NUBE");
+  await listo(page);
+  await expect(page).toHaveTitle(/· Levantamiento Digital$/);
+  expect(await page.content()).not.toContain("Visor J.E.J.");
+  await page.getByRole("tab", { name: "Información" }).click();
+  await expect(page.locator("#secciones")).toContainText("Versión");
+});
+
+test("C5: campo y resultados del buscador comparten borde izquierdo", async ({ page }) => {
+  await abrir(page, "IFC");
+  await listo(page);
+  const campo = page.getByRole("searchbox", { name: "Buscar elemento" });
+  await campo.fill("C-01");
+  const izquierda = async (l: ReturnType<typeof page.locator>) => Math.round((await l.boundingBox())!.x);
+  expect(await izquierda(page.locator(".resultados button").first())).toBe(await izquierda(campo));
+  await expect(page.locator("label[for=buscar-elemento]")).toBeVisible();
+});
+
+for (const [ancho, alto, filas] of [[360, 720, 3], [640, 400, 2]] as const) {
+  test(`C5: «Vistas» a ${ancho} px`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await abrir(page, "NUBE");
+    await listo(page);
+    await page.getByRole("button", { name: "Vistas", exact: true }).click();
+    const cajas = await page.locator("#vistas button").evaluateAll((b) => b.map((x) => x.getBoundingClientRect()).map((r) => [Math.round(r.x), Math.round(r.y)]));
+    expect(new Set(cajas.map((c) => c[1])).size).toBeLessThanOrEqual(filas);
+    if (ancho === 360) expect(new Set(cajas.map((c) => c[0])).size).toBe(2);
+  });
+}

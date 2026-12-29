@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:viewer-ifc-elements:1",
+  "title": "Tablas de elementos y propiedades de un paquete IFC del visor (ADR 0048)",
+  "$comment": "INDICE es `elementos.json`; PROPIEDADES es cada `propiedades/<bloque>.json`. JSON Schema no puede exigir que `numero` sea único entre elementos: lo comprueba `visor publicar`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "clase",
+    "elementos"
+  ],
+  "properties": {
+    "schema": {
+      "const": "jej.viewer-ifc-elements/1"
+    },
+    "clase": {
+      "enum": [
+        "INDICE",
+        "PROPIEDADES"
+      ]
+    },
+    "indice_adim": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Número del bloque."
+    },
+    "elementos": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "clase": {
+            "const": "INDICE"
+          }
+        },
+        "required": [
+          "clase"
+        ]
+      },
+      "then": {
+        "properties": {
+          "indice_adim": false,
+          "elementos": {
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "numero",
+                "global_id",
+                "clase_ifc",
+                "nombre"
+              ],
+              "properties": {
+                "numero": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16777215,
+                  "description": "Valor de `_FEATURE_ID_0`."
+                },
+                "global_id": {
+                  "$ref": "urn:jej:schema:model-manifest:1#/properties/elementos/items/properties/ifc_guid"
+                },
+                "clase_ifc": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "nombre": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "clase": {
+            "const": "PROPIEDADES"
+          }
+        },
+        "required": [
+          "clase"
+        ]
+      },
+      "then": {
+        "required": [
+          "indice_adim"
+        ],
+        "properties": {
+          "elementos": {
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "numero",
+                "global_id",
+                "conjuntos"
+              ],
+              "properties": {
+                "numero": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16777215,
+                  "description": "Valor de `_FEATURE_ID_0`."
+                },
+                "global_id": {
+                  "$ref": "urn:jej:schema:model-manifest:1#/properties/elementos/items/properties/ifc_guid"
+                },
+                "conjuntos": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "nombre",
+                      "propiedades"
+                    ],
+                    "properties": {
+                      "nombre": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "propiedades": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "nombre",
+                            "valor",
+                            "unidad"
+                          ],
+                          "properties": {
+                            "nombre": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "valor": {
+                              "type": [
+                                "number",
+                                "string",
+                                "boolean",
+                                "null"
+                              ]
+                            },
+                            "unidad": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "null si el IFC no la declara."
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -14,9 +14,8 @@ from projects.models import Project
 from topografia import presentacion
 from topografia.models import Levantamiento, MarcoLevantamiento
 
-# Tabla escrita a mano: qué ve cada quien si TODAS las rutas con nombre fijado existieran. El Visor queda fuera
-# porque `visor.ver` aún no está en la matriz (ADR 0040 §7).
-TODO = ["inicio", "resumen", "topografia", "seguimiento"]
+# Tabla escrita a mano: qué ve cada quien si TODAS las rutas con nombre fijado existieran.
+TODO = ["inicio", "resumen", "topografia", "seguimiento", "visor"]
 TABLA = {
     "ADMIN": [*TODO, "personas"],
     "DIRECCION": TODO,
@@ -36,8 +35,8 @@ def test_sin_clave_el_mandante_no_tiene_la_entrada(settings):
     assert [m["clave"] for m in visibles] == ["inicio", "resumen"]
 
 
-def _todo_menos_visor(m: modulos.Modulo, codigo: str | None) -> str | None:
-    return None if m.clave == "visor" else f"/x/{m.clave}/"
+def _todo(m: modulos.Modulo, codigo: str | None) -> str | None:
+    return f"/x/{m.clave}/"
 
 
 def test_la_tabla_cubre_los_ocho_roles():
@@ -46,7 +45,7 @@ def test_la_tabla_cubre_los_ocho_roles():
 
 @pytest.mark.parametrize("rol", list(TABLA), ids=str)
 def test_matriz_de_roles_contra_la_tabla_escrita_a_mano(rol):
-    visibles = modulos.modulos_visibles(rol, "FX", resolver=_todo_menos_visor)
+    visibles = modulos.modulos_visibles(rol, "FX", resolver=_todo)
     assert [m["clave"] for m in visibles] == TABLA[rol]
 
 
@@ -63,20 +62,24 @@ def test_orden_de_secciones():
 
 
 def test_ruta_inexistente_no_genera_enlace_ni_error():
-    """Con la URLconf real existen Inicio, Resumen y Seguimiento (interno): no se consulta `visor.ver`."""
+    """Con la URLconf real existen Inicio, Resumen, Seguimiento (interno) y Archivos 3D (interno)."""
     for rol in roles.ROLES:
         visibles = modulos.modulos_visibles(rol, "FX-P1")
         esperado = ["inicio", "resumen"]
-        esperado.append("compartidas" if rol == "CLIENTE_OBSERVADOR" else "seguimiento")
+        mandante = rol == "CLIENTE_OBSERVADOR"
+        esperado += ["compartidas"] if mandante else ["seguimiento", "visor"]
         assert [m["clave"] for m in visibles] == esperado
     assert [m["clave"] for m in modulos.modulos_visibles(None, "FX-P1")] == ["inicio"]
     for rol in [*roles.ROLES, None]:
         assert modulos.modulos_visibles(rol, "FX-P1", resolver=lambda m, c: None) == []
 
 
-def test_control_negativo_visor_resuelto_consulta_una_accion_que_no_existe():
+def test_control_negativo_una_accion_fuera_de_la_matriz_falla(monkeypatch):
+    """Un módulo ficticio con ruta resuelta y una acción inventada no aparece: lanza."""
+    ficticio = modulos.Modulo("fx", modulos.SECCIONES, 9, "FX", "fx:ruta", "fx.inventada")
+    monkeypatch.setattr(modulos, "CATALOGO", (*modulos.CATALOGO, ficticio))
     with pytest.raises(roles.AccionDesconocida):
-        modulos.modulos_visibles("TOPOGRAFO", "FX", resolver=lambda m, c: f"/x/{m.clave}/")
+        modulos.modulos_visibles("TOPOGRAFO", "FX", resolver=_todo)
 
 
 # --- levantamientos -----------------------------------------------------------------------------------

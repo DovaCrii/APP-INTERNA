@@ -8,6 +8,9 @@
 - Un sprite SVG con 16 íconos Tabler (MIT) y 4 propios (`server/core/iconos_propios/`), de trazo y `currentColor`,
   para estados, «Copiar» y la barra lateral.
 
+- El visor de datos compilado (`web-viewer/dist/`, lo genera `pixi run build-visor`), en `server/static_gen/visor/`:
+  solo lo que usa `visor.html` según el manifiesto de Vite (encargo 42). Si no está compilado, no se copia.
+
 Salvo los íconos propios, todo sale de `web-viewer/node_modules` (instalado por `pixi run npm-ci`). Sin red, sin CDN. El destino está en
 `.gitignore`: se regenera con `pixi run sync-estaticos`. No modifica el visor.
 """
@@ -15,6 +18,7 @@ Salvo los íconos propios, todo sale de `web-viewer/node_modules` (instalado por
 from __future__ import annotations
 
 import hashlib
+import json
 import shutil
 import sys
 import xml.etree.ElementTree as ET
@@ -26,6 +30,10 @@ NODE_MODULES = RAIZ / "web-viewer" / "node_modules"
 DESTINO = RAIZ / "server" / "static_gen" / "ui"
 DIR_PROPIOS = RAIZ / "server" / "core" / "iconos_propios"
 DIR_MARCA = RAIZ / "web-viewer" / "public" / "marca"
+DIST = RAIZ / "web-viewer" / "dist"
+DESTINO_VISOR = RAIZ / "server" / "static_gen" / "visor"
+#: Lo genera Vite (`build.manifest` en vite.config.ts) y Django lo lee para armar la página del visor.
+MANIFIESTO_VITE = "manifiesto-vite.json"
 
 #: (paquete @fontsource, peso). Solo subconjunto latino, estilo normal.
 FUENTES = (
@@ -156,6 +164,36 @@ def construir_sprite(
     return salida
 
 
+def archivos_del_visor(manifiesto: dict, entrada: str = "visor.html") -> list[str]:
+    """Archivos compilados que necesita `entrada`: su código, estilos, recursos y lo que importa."""
+    pendientes, vistos, archivos = [entrada], set(), {}
+    while pendientes:
+        clave = pendientes.pop()
+        if clave in vistos:
+            continue
+        vistos.add(clave)
+        trozo = manifiesto[clave]
+        for nombre in [trozo["file"], *trozo.get("css", []), *trozo.get("assets", [])]:
+            archivos[nombre] = None
+        pendientes += [*trozo.get("imports", []), *trozo.get("dynamicImports", [])]
+    return sorted(archivos)
+
+
+def copiar_visor(destino: Path = DESTINO_VISOR, dist: Path = DIST) -> int | None:
+    """Reemplaza `destino` por el visor compilado; None (y sin visor) si no se ha compilado."""
+    if destino.exists():
+        shutil.rmtree(destino)  # carpeta generada: nunca queda una compilación vieja
+    origen = dist / MANIFIESTO_VITE
+    if not origen.is_file():
+        return None
+    nombres = archivos_del_visor(json.loads(origen.read_text(encoding="utf-8")))
+    for nombre in [*nombres, MANIFIESTO_VITE]:
+        salida = destino / nombre
+        salida.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(_existe(dist / nombre), salida)
+    return len(nombres)
+
+
 def sincronizar(
     destino: Path = DESTINO, origen_tokens: Path = TOKENS, node_modules: Path = NODE_MODULES
 ) -> dict[str, str]:
@@ -183,6 +221,11 @@ def main() -> int:
     for nombre, huella in huellas.items():
         print(f"{huella[:12]}  ui/{nombre}")
     print(f"sync-estaticos: {len(huellas)} archivos en {DESTINO}")
+    n = copiar_visor()
+    if n is None:
+        print("sync-estaticos: visor sin compilar (`pixi run build-visor`): no se copia")
+    else:
+        print(f"sync-estaticos: visor: {n} archivos en {DESTINO_VISOR}")
     return 0
 
 

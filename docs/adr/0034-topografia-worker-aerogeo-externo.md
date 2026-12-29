@@ -35,3 +35,8 @@ Verificado el 2026-12-14 leyendo el código (ficha O-5). Hechos [H]; el ADR fija
 2. **Ningún job de Topografía está registrado como tarea.** `worker/jej_worker/tasks.py` solo define `qa_changeset` (`@task`, diseño); los módulos de Topografía no se encolan con `django.tasks`.
 3. **Estados:** el código usa PENDIENTE, EN_CURSO, TERMINADO y FALLIDO (`DerivadoTopo.ESTADOS`), no EN_COLA, EN_PROCESO ni OBSOLETO. La Decisión 7 quedó conciliada arriba.
 4. **Tipos y marco del derivado:** `DerivadoTopo.TIPOS` es COPC, MDT_COG, CURVAS, VOLUMEN y QA, y no coincide con el enum de `contracts/schemas/topo-derivative-1.schema.json` (COPC, MDT_COG, CURVAS, MUESTREO). Además `DerivadoTopo` no guarda `marco_id` (la Decisión 4 pide que todo derivado lo herede del levantamiento). Alinear tipos y marco es una tarea pendiente; tocar el contrato requiere aprobación humana.
+
+## Enmienda 2026-12-28 (propuesta con el ADR 0048; no rige hasta que el usuario lo acepte)
+1. **Decisión 4 (D-T5), nube:** para ver en el navegador se usa el formato Potree 2 dentro del visor actual, no COPC. COPC queda como formato de archivo y para SIG, y como alternativa si el ancho de banda no alcanza.
+2. **Decisión 1, dónde se convierte:** en el hito 1 la conversión del paquete del visor se hace en un PC de la oficina y se publica con un comando; no es un job del servidor.
+3. **Decisión 6, E57:** PDAL `readers.e57` usa libE57Format (BSL-1.0). Para leer escaneo por escaneo se usa pye57 (MIT).

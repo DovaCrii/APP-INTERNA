@@ -1,0 +1,18 @@
+{
+  "schema": "jej.viewer-ifc-elements/1",
+  "clase": "INDICE",
+  "elementos": [
+    {
+      "numero": 0,
+      "global_id": "FIXTURE0000000000000B1",
+      "clase_ifc": "IfcWall",
+      "nombre": "Muro FIXTURE"
+    },
+    {
+      "numero": 1,
+      "global_id": "FIXTURE0000000000000B2",
+      "clase_ifc": "IfcSlab",
+      "nombre": null
+    }
+  ]
+}
