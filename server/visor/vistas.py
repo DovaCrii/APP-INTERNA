@@ -1,4 +1,6 @@
-"""Pantallas de «Archivos 3D» (encargo 42, T7): la lista por carpetas y la página del visor. Solo lectura."""
+"""Pantallas de «Archivos 3D» (encargo 42, T7): la lista por carpetas y la página del visor.
+
+No cambian nada; abrir un archivo deja un evento de auditoría (encargo 47)."""
 
 from __future__ import annotations
 
@@ -6,7 +8,7 @@ import json
 from pathlib import Path
 
 from accounts import roles
-from core import formato, modulos
+from core import audit, formato, modulos
 from django.conf import settings
 from django.db.models import Prefetch
 from django.http import Http404
@@ -176,6 +178,16 @@ def abrir(request, project, rol, archivo: int):
     lista_url = reverse("visor:visor", args=[project.codigo])
     base = reverse("visor:datos", args=[project.codigo, paquete.uuid, publicacion.MANIFIESTO])
     recursos = _recursos()
+    # Solo cuenta lo que entrega la página: ni HEAD ni el 503 sin visor instalado.
+    if recursos and request.method == "GET":
+        audit.registrar(
+            "ARCHIVO_3D_ABIERTO",
+            "ArchivoVisor",
+            a.pk,
+            actor=request.user,
+            proyecto=project,
+            despues={"version": paquete.version},
+        )
     contexto = {
         "nombre": a.nombre,
         "version": paquete.version,
