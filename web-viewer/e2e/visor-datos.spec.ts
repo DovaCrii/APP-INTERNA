@@ -792,17 +792,26 @@ for (const [ancho, alto] of [[640, 400], [360, 720], [390, 844]] as const) {
   });
 }
 
-for (const [ancho, alto] of [[1280, 800], [360, 720], [640, 400]] as const) {
-  test(`E46 C2: versión antigua avisa sin tapar los ejes a ${ancho} × ${alto}`, async ({ page }) => {
+for (const [ancho, alto] of [[1440, 900], [1280, 800], [360, 720], [640, 400]] as const) {
+  test(`E46 C2: versión antigua avisa sin tapar los ejes ni la barra a ${ancho} × ${alto}`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: alto });
+    await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("FIXTURE")) } }));
     await conCabecera(page, { ...DATOS_CABECERA, version: "1", ultima: "false" });
     await abrir(page, "IFC"); // suma el aviso de elementos no mostrados
     await listo(page);
     const enlace = page.getByRole("link", { name: "Hay una versión más nueva" });
+    // en teléfono no hay «Copiar enlace»
+    if (ancho > 640) {
+      await page.getByRole("button", { name: "Copiar enlace" }).click();
+      await expect(page.locator(".aviso-enlace")).toHaveText("No se pudo copiar el enlace.");
+    }
     for (let vuelta = 0; vuelta < 2; vuelta++) {
       await expect(enlace).toBeVisible();
-      for (const aviso of await page.locator("#avisos a, #avisos button").all())
-        expect(cruza((await page.locator("#ejes").boundingBox())!, (await aviso.boundingBox())!)).toBe(false);
+      const avisos = await page.locator("#avisos > *:visible").all();
+      expect(avisos.length).toBeGreaterThanOrEqual(ancho > 640 ? 3 : 2);
+      const otros = await page.locator("#herramientas button:visible, #ejes").all();
+      for (const aviso of avisos)
+        for (const otro of otros) expect(cruza((await aviso.boundingBox())!, (await otro.boundingBox())!), await otro.evaluate((e) => e.id)).toBe(false);
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
       await page.screenshot({ path: `capturas/e46/version-antigua-${ancho}x${alto}${vuelta ? "-otro-panel" : ""}.png` });
       await page.locator("#btn-panel").click();

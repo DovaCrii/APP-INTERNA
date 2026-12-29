@@ -71,9 +71,6 @@ button:disabled { opacity: 0.5; cursor: default; }
 #avisos > * { pointer-events: auto; margin: 0; background: var(--surface); }
 #avisos .detalle:not(:empty), #avisos .aviso-enlace:not(:empty) { border: 1px solid var(--border-panel); border-radius: var(--radio-2); padding: 0 var(--esp-3); white-space: nowrap; }
 #avisos .version-nueva a { display: inline-flex; align-items: center; min-height: var(--control-h); padding: 0 var(--esp-3); border: 1px solid var(--border-panel); border-radius: var(--radio-2); white-space: nowrap; color: inherit; }
-@media (min-width: 75rem) {
-  #avisos { grid-area: her; align-self: center; justify-self: end; margin: 0 var(--esp-4); }
-}
 
 /* error que bloquea: quedan la cabecera, el mensaje y la línea de marco */
 #visor.bloqueado, #visor.bloqueado.sin-panel { grid-template: "cab" 3rem "esc" minmax(0, 1fr) "mar" var(--h-marco) / minmax(0, 1fr); }
