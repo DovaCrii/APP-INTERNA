@@ -53,6 +53,10 @@ jobs:
       - uses: prefix-dev/setup-pixi@ba3bb36eb2066252b2363392b7739741bb777659 # v0.8.1
         with:
           locked: true
+      # La pantalla «Archivos 3D» abre el visor compilado (encargo 42): sin `build-visor` la página responde 503.
+      # `dev-fx` lo copia con `sync-estaticos`.
+      - run: pixi run npm-ci
+      - run: pixi run build-visor
       - run: pixi run e2e-gestion
       - name: Subir test-results (trazas) solo si falla
         if: failure()
