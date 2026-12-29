@@ -510,3 +510,47 @@ for (const [ancho, alto, filas] of [[360, 720, 3], [640, 400, 2]] as const) {
     if (ancho === 360) expect(new Set(cajas.map((c) => c[0])).size).toBe(2);
   });
 }
+
+test("reintento: al volver la conexión el aviso se quita solo, sin recargar y con las medidas", async ({ page }) => {
+  let cortada = false;
+  await abrir(page, "NUBE", { responder: async (r, route) => cortada && r === "paquete.json" && (await route.fulfill({ status: 500, body: "x" }), true) });
+  await listo(page);
+  await medir(page);
+  // se pide un archivo que falla dos veces y después responde
+  let intentos = 0;
+  await page.route("**/paquetes/fx/elementos.json", async (route) => (++intentos < 3 ? route.fulfill({ status: 503, body: "x" }) : route.fulfill({ status: 200, body: "{}" })));
+  await page.evaluate(() => ((window as any).__marca = 1));
+  await page.evaluate(() => void (window as any).__visorDatos.fuente.pedir("elementos.json"));
+  await expect(page.getByRole("alert")).toContainText("Se perdió la conexión.");
+  await expect(page.getByRole("button", { name: "Copiar medidas" })).toBeVisible();
+  await page.screenshot({ path: "capturas/e42b/conexion-perdida.png" });
+  await expect(page.getByRole("alert")).toHaveCount(0, { timeout: 15_000 });
+  expect(await page.evaluate(() => (window as any).__marca)).toBe(1);
+  expect(await page.evaluate(() => (window as any).__visorDatos.mediciones.lista.length)).toBe(1);
+});
+
+test("reintento: un 500 al abrir se recupera solo", async ({ page }) => {
+  let n = 0;
+  await abrir(page, "NUBE", { responder: async (r, route) => r === "paquete.json" && ++n === 1 && (await route.fulfill({ status: 500, body: "x" }), true) });
+  await expect(page.getByRole("alert")).toContainText("Se perdió la conexión.");
+  await listo(page);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+for (const conMedidas of [true, false]) {
+  test(`sesión vencida ${conMedidas ? "con medidas ofrece copiarlas" : "sin medidas no ofrece copiar (control negativo)"}`, async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await abrir(page, "NUBE");
+    await listo(page);
+    if (conMedidas) await medir(page);
+    await page.route("**/paquetes/fx/elementos.json", (route) => route.fulfill({ status: 401 }));
+    await page.evaluate(() => void (window as any).__visorDatos.fuente.pedir("elementos.json").catch(() => {}));
+    await expect(page.getByRole("alert")).toContainText("Su sesión venció.");
+    const copiar = page.getByRole("button", { name: "Copiar medidas" });
+    if (!conMedidas) return void (await expect(copiar).toBeHidden());
+    await copiar.click();
+    await expect(page.getByRole("alert")).toContainText("Copiado.");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("M1\t");
+    await page.screenshot({ path: "capturas/e42b/sesion-copiar-medidas.png" });
+  });
+}

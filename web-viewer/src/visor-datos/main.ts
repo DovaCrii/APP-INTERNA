@@ -47,6 +47,8 @@ if (!destinoVolver) volver.addEventListener("click", (e) => (e.preventDefault(),
 porId("usuario").textContent = datos.usuario ?? "";
 
 let fallo = false;
+let conError: Estado | null = null; // aviso de error a la vista
+let medidas: Mediciones | null = null;
 let visible = false; // ya se mostraron datos
 const detalle = el("p", { role: "status", class: "detalle" });
 porId("avisos").append(detalle);
@@ -60,12 +62,14 @@ const estados = crearEstados(
       destino.searchParams.set("next", location.pathname + location.search);
       location.assign(destino);
     },
+    copiarMedidas: async () => medidas !== null && copiarAlPortapapeles(medidas.texto()),
   },
 );
 
 /** Todo error bloquea la página, salvo la pérdida de conexión con datos ya visibles. */
 function mostrarError(e: Exclude<Estado, "abriendo">): void {
   fallo = true;
+  conError = e;
   detalle.textContent = "";
   const parcial = e === "conexion" && visible;
   if (!parcial) {
@@ -77,7 +81,20 @@ function mostrarError(e: Exclude<Estado, "abriendo">): void {
 
 function alFallar(e: ErrorDatos): void {
   console.error("Datos del paquete:", e.message);
+  // un corte de conexión no tapa un error que no se arregla reintentando
+  if (e.falla === "conexion" && conError && conError !== "conexion") return;
   mostrarError(e.falla);
+}
+
+/** Volvió la conexión: se quita el aviso sin recargar; la escena y las mediciones siguen donde estaban. */
+function alRecuperar(): void {
+  if (conError !== "conexion") return;
+  conError = null;
+  fallo = false;
+  raiz.classList.remove("bloqueado");
+  canvas.classList.remove("sin-datos");
+  if (visible) estados.ocultar();
+  else estados.abriendo(datos.nombre ?? "el archivo");
 }
 
 async function iniciar(): Promise<void> {
@@ -90,7 +107,7 @@ async function iniciar(): Promise<void> {
   } catch {
     return mostrarError("sin-webgl");
   }
-  const fuente = new Fuente(base, alFallar);
+  const fuente = new Fuente(base, alFallar, alRecuperar);
   let m: Manifiesto;
   try {
     m = leerManifiesto(await fuente.json("paquete.json"));
@@ -150,6 +167,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
 
   let midiendo = false;
   const mediciones: Mediciones = new Mediciones(esc, porId("rotulos"), () => pintarMedir());
+  medidas = mediciones;
   const avisosMedida = (): string[] => {
     if (mod instanceof Nube) return mod.cargando ? ["Puede haber más puntos por cargar."] : [];
     const tol = toleranciaMm(m);
@@ -161,6 +179,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
       void copiarAlPortapapeles(mediciones.texto()).then((ok) => tablaMedir!.mensaje(ok ? "Copiado." : "No se pudo copiar."));
     });
     tablaMedir.pintar(avisosMedida());
+    estados.medidas(mediciones.lista.length > 0);
   }
   const medir = (si: boolean) => {
     midiendo = si;
@@ -341,7 +360,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   nav.preset("0");
   vista.encuadrar(caja);
   // solo en pruebas: acceso de lectura para medir puntos conocidos y contar cuadros
-  if (import.meta.env.MODE === "test") Object.assign(window, { __visorDatos: { esc, mod, nav, m, mediciones } });
+  if (import.meta.env.MODE === "test") Object.assign(window, { __visorDatos: { esc, mod, nav, m, mediciones, fuente } });
 }
 
 void iniciar();

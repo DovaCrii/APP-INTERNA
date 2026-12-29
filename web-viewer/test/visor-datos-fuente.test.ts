@@ -1,5 +1,6 @@
 // E42: la lectura vigilada decide con el estado y las cabeceras antes de leer, y no lee más de lo pedido.
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { REINTENTO_MS } from "../src/visor-datos/config";
 import { ErrorDatos, Fuente } from "../src/visor-datos/fuente";
 
 const BASE = "https://interno.example/datos/";
@@ -119,5 +120,63 @@ describe("lectura del archivo entero", () => {
     const { fuente } = armar(f);
     await expect(fuente.pedir("octree.bin")).rejects.toThrow("HTTP 206");
     expect([f.entregados(), f.cancelado()]).toEqual([0, true]);
+  });
+});
+
+describe("reintento ante fallas de conexión", () => {
+  const RAPIDO = [1, 1, 1];
+
+  function guion(...pasos: Array<number | "red">) {
+    let n = 0;
+    const pedir = vi.fn(async () => {
+      const paso = pasos[Math.min(n++, pasos.length - 1)];
+      if (paso === "red") throw new TypeError("Failed to fetch");
+      return new Response("{}", { status: paso });
+    });
+    vi.stubGlobal("fetch", pedir);
+    const fallas: string[] = [];
+    let recuperada = 0;
+    const fuente = new Fuente(BASE, (e) => fallas.push(e.falla), () => recuperada++, RAPIDO);
+    return { fuente, pedir, fallas, recuperada: () => recuperada };
+  }
+
+  it.each(["red", 500, 503] as const)("reintenta ante %s, avisa una vez y luego quita el aviso", async (paso) => {
+    const g = guion(paso, paso, 200);
+    expect((await g.fuente.pedir("paquete.json")).status).toBe(200);
+    expect(g.pedir).toHaveBeenCalledTimes(3);
+    expect(g.fallas).toEqual(["conexion"]);
+    expect(g.recuperada()).toBe(1);
+  });
+
+  // control negativo: lo que no es de conexión no se reintenta ni «se recupera»
+  it.each([401, 404, 409, 416] as const)("control negativo: un %s no se reintenta", async (estado) => {
+    const g = guion(estado, 200);
+    await expect(g.fuente.pedir("paquete.json")).rejects.toThrow(`HTTP ${estado}`);
+    expect(g.pedir).toHaveBeenCalledTimes(1);
+    expect(g.recuperada()).toBe(0);
+  });
+
+  it("control negativo: agotados los reintentos, el aviso queda aunque otro pedido responda", async () => {
+    const g = guion(500, 500, 500, 500, 200);
+    await expect(g.fuente.pedir("paquete.json")).rejects.toThrow("HTTP 500");
+    expect(g.pedir).toHaveBeenCalledTimes(RAPIDO.length + 1);
+    await g.fuente.pedir("paquete.json");
+    expect(g.fallas).toEqual(["conexion"]);
+    expect(g.recuperada()).toBe(0);
+  });
+
+  it("la espera crece y tiene tope", () => {
+    expect(REINTENTO_MS.length).toBeGreaterThan(1);
+    REINTENTO_MS.slice(1).forEach((ms, i) => expect(ms).toBeGreaterThan(REINTENTO_MS[i]));
+  });
+
+  it("cancelar el pedido corta la espera y no vuelve a pedir", async () => {
+    const g = guion(500, 200);
+    const corte = new AbortController();
+    const lenta = new Fuente(BASE, () => {}, () => {}, [60_000]);
+    const pedido = lenta.pedir("paquete.json", { signal: corte.signal });
+    setTimeout(() => corte.abort(), 5);
+    await expect(pedido).rejects.toThrow();
+    expect(g.pedir).toHaveBeenCalledTimes(1);
   });
 });
