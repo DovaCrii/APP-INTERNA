@@ -250,3 +250,20 @@ def test_sin_la_clave_el_codigo_no_sirve(client, persona):
     r = _api(client, password="mala-mala-mala-000", codigo=codigo_vigente(factor))
     assert r.status_code == 401 and "segundo_factor" not in r.json()
     assert User.objects.get().segundo_factor.ultimo_paso is None
+
+
+# --- cuentas sin clasificar (ADR 0049, auditoría T3) ----------------------------------------------
+@pytest.mark.parametrize(
+    ("tipo", "obligada"), [(None, True), (User.INTERNO, True), (User.EXTERNO, False)]
+)
+def test_sin_clasificar_tambien_debe_activar_el_segundo_factor(client, db, tipo, obligada):
+    u = cuenta("fx-2f")
+    User.objects.filter(pk=u.pk).update(tipo=tipo)
+    assert _ingresar(client).status_code == 302
+    r = client.get(reverse(INICIO))
+    api = client.get("/api/v1/notificaciones")
+    if obligada:
+        assert r.status_code == 302 and r["Location"].startswith(reverse("portal:segundo_factor"))
+        assert api.status_code == 403
+    else:  # control: la regla de EXTERNO no cambia
+        assert r.status_code == 200 and api.status_code == 200

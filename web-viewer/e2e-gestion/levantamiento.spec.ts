@@ -6,6 +6,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { auditar } from "../e2e/legibilidad";
 import { desborde, paradaActual, paresNoTexto, razon } from "./medidas";
 
+// Este archivo usa addStyleTag y atributos style (controles negativos), que la CSP bloquearía. La CSP real se exige en `e2e-prod`.
+test.use({ bypassCSP: true });
+
 const RAIZ = "/proyectos/FX-P1/topografia";
 const ORIGEN = `${RAIZ}/2/`; // «Nube FX patio norte»: vinculado, 4 puntos, derivados en 4 estados
 const DESTINO = `${RAIZ}/1/`; // «Ortomosaico FX acceso»: EPSG declarado, sin puntos

@@ -1,0 +1,22 @@
+[Unit]
+Description=Plataforma J.E.J.: respaldo de base y documentos
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=plataforma
+Group=plataforma
+WorkingDirectory=/opt/plataforma/server
+EnvironmentFile=/etc/plataforma.env
+Environment=PYTHONPATH=/opt/plataforma/server:/opt/plataforma/worker PYTHONUTF8=1 PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
+# 14 copias (decisión U8). La copia cifrada FUERA de la máquina es un paso aparte (ver la guía).
+ExecStart=/opt/plataforma/.pixi/envs/servidor/bin/python manage.py respaldar /srv/plataforma/respaldos --conservar 14
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/plataforma/respaldos
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077
+# Límites: POR DEFINIR tras medir la capacidad y el consumo en el servidor (guía, paso 7). Sin ellos no se publica.
+# MemoryMax=
+# CPUQuota=

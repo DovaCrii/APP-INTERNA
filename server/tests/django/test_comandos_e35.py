@@ -27,14 +27,14 @@ def _cmd(*args) -> str:
 
 # --- cuenta clasificar ------------------------------------------------------------------------------
 @pytest.mark.django_db
-def test_clasificar_activa_la_obligacion_del_segundo_factor(client, settings):
+def test_clasificar_como_externo_levanta_la_obligacion_del_segundo_factor(client, settings):
     settings.SEGUNDO_FACTOR_OBLIGATORIO = True
     client.force_login(cuenta("fx-vieja", tipo=None))
-    assert client.get(reverse("portal:inicio")).status_code == 200
-    _cmd("cuenta", "clasificar", "fx-vieja", "--tipo", "INTERNO")
-    assert client.get(reverse("portal:inicio"))["Location"].startswith(
+    assert client.get(reverse("portal:inicio"))["Location"].startswith(  # ADR 0049
         reverse("portal:segundo_factor")
     )
+    _cmd("cuenta", "clasificar", "fx-vieja", "--tipo", "EXTERNO")
+    assert client.get(reverse("portal:inicio")).status_code == 200
     assert AuditEvent.objects.filter(accion="CUENTA_CLASIFICADA").exists()
 
 

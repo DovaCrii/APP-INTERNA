@@ -463,3 +463,27 @@ def test_el_listado_no_consulta_por_entregable(proyecto, coord):
     assert [f["codigo"] for f in filas] == [
         e.codigo for e in Entregable.objects.filter(project=proyecto)
     ]
+
+
+# --- Documentos cerrados en producción (auditoría T2) --------------------------------------------
+def _las_cinco(c):
+    json = "application/json"
+    return [
+        c.get(BASE + "/entregables"),
+        c.post(BASE + "/entregables", {"codigo": "FX-E9", "titulo": "t"}, content_type=json),
+        c.get(URL_REV),
+        _subir(c),
+        c.get(URL_REV + "/P01/archivo"),
+    ]
+
+
+def test_cerrados_dan_404_incluso_a_admin_y_no_escriben(admin, entregable, settings, tmp_path):
+    settings.REGISTRO_DOCUMENTOS_ABIERTO = False
+    assert [r.status_code for r in _las_cinco(_cliente(admin))] == [404] * 5
+    assert Entregable.objects.count() == 1 and Revision.objects.count() == 0
+    assert not [p for p in (tmp_path / "almacen").rglob("*") if p.is_file()]
+
+
+def test_control_negativo_abiertos_responden(admin, entregable, settings):
+    assert settings.REGISTRO_DOCUMENTOS_ABIERTO
+    assert [r.status_code for r in _las_cinco(_cliente(admin))] == [200, 201, 200, 201, 200]

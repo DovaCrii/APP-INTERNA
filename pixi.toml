@@ -50,8 +50,19 @@ psycopg-pool = "*"
 httpx = "*"
 py-spy = "*"
 
+# Servidor de producción (encargo 36, ficha E36 T1): solo Linux. Comparte resolución con `default` para desplegar las
+# mismas versiones que se prueban. Se instala en el servidor con `pixi install --locked -e servidor`.
+[feature.servidor]
+platforms = ["linux-64"]
+
+[feature.servidor.dependencies]
+psycopg = "*"
+psycopg-pool = "*"
+nginx = "*"
+
 [environments]
-default = []
+default = { features = [], solve-group = "producto" }
+servidor = { features = ["servidor"], solve-group = "producto" }
 geo = ["geo"]
 s1b = ["s1b"]
 
@@ -77,6 +88,8 @@ sync-estaticos = { cmd = "python scripts/sync_estaticos.py", depends-on = ["npm-
 dev = { cmd = "python scripts/dev.py", depends-on = ["migrate", "sync-estaticos"] }
 dev-fx = { cmd = "python scripts/dev_fx.py", depends-on = ["sync-estaticos"] }
 e2e-gestion = { cmd = "npx playwright test -c playwright.gestion.config.ts", cwd = "web-viewer", depends-on = ["npm-ci"] }
+# CSP y gestión con ajustes de producción (encargo 36): compila, copia estáticos y prueba contra un servidor FIXTURE
+e2e-prod = { cmd = "npm run build && python ../scripts/sync_estaticos.py && npx playwright test -c playwright.prod.config.ts", cwd = "web-viewer", depends-on = ["npm-ci"] }
 gen-visor-fx = "python scripts/gen_visor_fx.py"
 test-visor = { cmd = "npm run test", cwd = "web-viewer" }
 build-visor = { cmd = "npm run build", cwd = "web-viewer" }

@@ -1,0 +1,28 @@
+[Unit]
+Description=Plataforma J.E.J.: aplicación (uvicorn)
+After=network.target postgresql.service
+
+[Service]
+User=plataforma
+Group=plataforma
+WorkingDirectory=/opt/plataforma/server
+EnvironmentFile=/etc/plataforma.env
+Environment=PYTHONPATH=/opt/plataforma/server:/opt/plataforma/worker PYTHONUTF8=1 PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
+# Sin registro de accesos: uvicorn lo escribiría con la consulta (tokens). El de nginx la omite.
+ExecStart=/opt/plataforma/.pixi/envs/servidor/bin/python -m uvicorn config.asgi:application --host 127.0.0.1 --port 8011 --no-access-log
+Restart=on-failure
+ProtectSystem=strict
+ProtectHome=true
+# Solo lo que se escribe en marcha; los respaldos los escribe su propia unidad.
+ReadWritePaths=/srv/plataforma/almacen /srv/plataforma/paquetes
+# los servicios comparten usuario: lo que no necesitan queda tapado
+InaccessiblePaths=/srv/plataforma/respaldos
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0027
+# Límites: POR DEFINIR tras medir la capacidad y el consumo en el servidor (guía, paso 7). Sin ellos no se publica.
+# MemoryMax=
+# CPUQuota=
+
+[Install]
+WantedBy=multi-user.target

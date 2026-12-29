@@ -67,6 +67,26 @@ jobs:
           retention-days: 14 # FIXTURE operativo (ficha E-H2)
           if-no-files-found: ignore
 
+  e2e-prod:
+    # CSP y pantallas con ajustes de PRODUCCIÓN (encargo 36). Servidor FIXTURE `scripts/prod_local.py`, sin nginx.
+    # Sin continue-on-error ni retries: bloqueante. La tarea compila el visor y copia los estáticos.
+    runs-on: windows-latest
+    timeout-minutes: 30 # FIXTURE operativo: aún sin tiempos observados en CI
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: prefix-dev/setup-pixi@ba3bb36eb2066252b2363392b7739741bb777659 # v0.8.1
+        with:
+          locked: true
+      - run: pixi run e2e-prod
+      - name: Subir test-results (trazas) solo si falla
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-prod-test-results
+          path: web-viewer/test-results/
+          retention-days: 14 # FIXTURE operativo (igual que los otros E2E)
+          if-no-files-found: ignore
+
   linux-pg:
     # Paridad con producción (ADR 0002): PostgreSQL con pool. Ejecuta las pruebas Python (incluye las
     # marcadas `pg`), los E2E de Django y las migraciones desde cero en PostgreSQL.

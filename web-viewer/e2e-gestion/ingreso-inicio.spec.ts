@@ -6,6 +6,9 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { desborde } from "./medidas";
 
+// Este archivo usa addStyleTag (controles negativos), que la CSP bloquearía. La CSP real se exige en `e2e-prod`.
+test.use({ bypassCSP: true });
+
 const BASE = "http://127.0.0.1:8791";
 const CLAVE = process.env.JEJ_FX_CLAVE ?? "";
 const CARPETA = "capturas/gestion/e31";
