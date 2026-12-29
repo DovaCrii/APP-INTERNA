@@ -94,12 +94,12 @@ class Intermediario(BaseHTTPRequestHandler):
 def main() -> int:
     env = {**os.environ}
     env["PYTHONPATH"] = os.pathsep.join([str(RAIZ / "scripts"), str(SERVER), str(RAIZ / "worker")])
-    siembra = {**env, "DJANGO_SETTINGS_MODULE": "config.settings.e2e", "JEJ_E2E_LOGIN": "1"}
+    siembra = {**env, "DJANGO_SETTINGS_MODULE": "prod_local_siembra", "JEJ_E2E_LOGIN": "1"}
     for clave in ("JEJ_DB_ENGINE",):
         del siembra[clave]
     (SERVER / ".local").mkdir(exist_ok=True)
     for sufijo in ("", "-wal", "-shm"):
-        (SERVER / ".local" / f"e2e.sqlite3{sufijo}").unlink(missing_ok=True)
+        (SERVER / ".local" / f"e2e_prod.sqlite3{sufijo}").unlink(missing_ok=True)
     for entorno, comando in (
         (siembra, ["migrate", "-v", "0"]),
         (siembra, ["sembrar_topo_fx"]),

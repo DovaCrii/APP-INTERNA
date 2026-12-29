@@ -17,7 +17,7 @@ if os.environ.get("JEJ_PROD_LOCAL") != "1":
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": LOCAL_DIR / "e2e.sqlite3",
+        "NAME": LOCAL_DIR / "e2e_prod.sqlite3",  # aparte de la de e2e-gestion
         "OPTIONS": dict(SQLITE_OPCIONES),
     }
 }

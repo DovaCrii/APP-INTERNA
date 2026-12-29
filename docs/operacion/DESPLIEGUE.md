@@ -302,7 +302,8 @@ sudo /opt/plataforma/deploy/plataforma-manage restaurar /srv/plataforma/respaldo
 
 Solo escribe sobre una base **sin tablas** y un almacén **vacío**.
 
-Los comandos de esta sección están **NV**. `<puerto>` es el de nuestro clúster: confírmelo con `pg_lsclusters`
+La ida y vuelta con PostgreSQL tiene prueba (`test_respaldo_pg.py`, job `linux-pg`), que no reemplaza el ensayo en
+el servidor. Los comandos de esta sección están **NV**. `<puerto>` es el de nuestro clúster: confírmelo con `pg_lsclusters`
 (fila `plataforma`) antes de cada uso.
 
 **Ensayo**, sin tocar lo que está en uso, con base, carpeta y variables aparte:
