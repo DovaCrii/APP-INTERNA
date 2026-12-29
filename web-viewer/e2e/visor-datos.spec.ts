@@ -634,3 +634,261 @@ for (const [tipo, x, y, cota, distancia, arriba] of [
     await page.screenshot({ path: `capturas/e42b/a0-${tipo}.png` });
   });
 }
+
+// Encargo 46 (L1): cabecera técnica. La página de desarrollo recibe los mismos `data-*` que entrega Django.
+const DATOS_CABECERA = { version: "3", carpeta: "02 Nubes FX", ruta: "FX-01 / 02 Nubes FX", publicado: "28-12-2026", nombre: "Patio FX sintético", usuario: "fx-topografo" };
+/** El menú que Django entrega en un <template> (core/_menu_usuario.html). */
+const MENU = '<template id="plantilla-usuario"><details class="menu-usuario"><summary>Usuario: fx-topografo</summary><div class="menu-usuario__panel"><button type="button" id="boton-tema" hidden>Tema: automático</button><button type="button" id="boton-densidad" hidden>Densidad: compacta</button></div></details></template>';
+async function conCabecera(page: Page, datos: Record<string, string> = DATOS_CABECERA): Promise<void> {
+  await page.route(/\/visor\.html/, async (route) => {
+    const r = await route.fetch();
+    const atributos = Object.entries(datos).map(([k, v]) => `data-${k}="${v}"`).join(" ");
+    let html = await r.text();
+    if (datos.logo !== undefined) html = html.replace(/ data-logo="\/marca[^"]*"/, "");
+    await route.fulfill({ response: r, body: html.replace('<div id="visor"', `${MENU}<div id="visor" ${atributos}`) });
+  });
+}
+/** Marca, archivo y FIXTURE dentro de la ventana y la marca sin recortes. */
+async function cabeceraEntera(page: Page, ancho: number, fixture = true): Promise<void> {
+  await expect.poll(() => page.locator("#logo").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+  for (const s of ["#logo", "#marca", "#nombre", ...(fixture ? ["#fixture"] : [])]) {
+    await expect(page.locator(s)).toBeVisible();
+    const c = (await page.locator(s).boundingBox())!;
+    expect(c.x, s).toBeGreaterThanOrEqual(0);
+    expect(c.x + c.width, s).toBeLessThanOrEqual(ancho);
+  }
+  expect(await page.locator("#marca, #marca span").evaluateAll((m) => Math.max(...m.map((x) => x.scrollWidth - x.clientWidth)))).toBeLessThanOrEqual(0);
+  const fuera = await page.locator("header .seg:visible").evaluateAll((e, w) => e.filter((x) => x.getBoundingClientRect().right > w + 0.5).map((x) => x.className), ancho);
+  expect(fuera).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
+}
+
+for (const tipo of ["NUBE", "IFC"] as const) {
+  for (const [ancho, alto] of [[1440, 900], [1280, 800], [768, 1024], [390, 844], [360, 720]] as const) {
+    test(`E46 cabecera ${tipo} a ${ancho} px`, async ({ page }) => {
+      await page.setViewportSize({ width: ancho, height: alto });
+      await conCabecera(page);
+      await abrir(page, tipo);
+      await listo(page);
+      await cabeceraEntera(page, ancho);
+      const telefono = ancho <= 640;
+      expect((await page.locator("header").boundingBox())!.height).toBe(telefono ? 72 : 48);
+      // los datos salen del manifiesto
+      const m = await page.evaluate(() => (window as any).__visorDatos.m);
+      const n = String(tipo === "NUBE" ? m.nube.puntos_publicados_adim : m.ifc.elementos_publicados_adim).replace(/\B(?=(\d{3})+$)/g, ".");
+      const nombreTipo = `${tipo === "NUBE" ? "Nube" : "Modelo"} ${m.origen.formato}`;
+      if (telefono) {
+        await expect(page.locator("#tira")).toHaveText(`${nombreTipo} · Versión 3 · ${n} ${tipo === "NUBE" ? "puntos" : "elementos"}`);
+        await expect(page.locator("#copiar-enlace")).toBeHidden();
+      } else {
+        await expect(page.locator("#tira")).toBeHidden();
+        await expect(page.locator("#tipo")).toHaveText(nombreTipo);
+        await expect(page.locator("#cantidad")).toHaveText(n);
+        await expect(page.locator("#cantidad-rotulo")).toHaveText(tipo === "NUBE" ? "PUNTOS" : "ELEMENTOS");
+        await expect(page.locator("#version .fecha")).toBeVisible({ visible: ancho >= 1280 });
+        await expect(page.locator("#volver .ruta")).toBeVisible({ visible: ancho >= 1024 });
+        await expect(page.locator("#copiar-enlace span")).toBeVisible({ visible: ancho >= 1440 });
+        await expect(page.getByRole("button", { name: "Copiar enlace" })).toBeVisible();
+        await expect(page.getByRole("link", { name: "Volver a FX-01 / 02 Nubes FX" })).toBeVisible();
+      }
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      const escena = (await page.locator("main").boundingBox())!;
+      const antesDeL1 = telefono ? alto - 48 - 44 - 56 : alto - 44 - 40 - 28;
+      expect(antesDeL1 - escena.height).toBeLessThanOrEqual(telefono ? 24 : 4);
+      const libre = telefono ? escena.height / alto : (escena.width * escena.height) / (ancho * alto);
+      console.log(`E46 escena ${tipo} ${ancho}×${alto}: ${libre.toFixed(3)}`);
+      // los mínimos vigentes son a 1280 y 360; en los demás anchos solo se informa (a 768 manda el panel de 320 px)
+      if (ancho === 1280 || ancho === 360) expect(libre).toBeGreaterThanOrEqual(0.62);
+      await page.screenshot({ path: `capturas/e46/cabecera-${tipo === "NUBE" ? "nube" : "modelo"}-${ancho}.png` });
+    });
+  }
+}
+
+for (const ancho of [1280, 360] as const) {
+  test(`E46 a ${ancho} px: marca, archivo y FIXTURE también cargando y con error`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 720 });
+    await conCabecera(page);
+    let fallar!: () => void;
+    const espera = new Promise<void>((ok) => (fallar = ok));
+    await abrir(page, "NUBE", {
+      responder: async (r, route) => {
+        if (r !== "octree.bin") return false;
+        await espera;
+        await route.fulfill({ status: 500, body: "x" });
+        return true;
+      },
+    });
+    await expect(page.locator("#estado")).toContainText("Abriendo");
+    await expect(page.locator("#fixture")).toBeVisible();
+    await cabeceraEntera(page, ancho);
+    fallar();
+    await expect(page.getByRole("alert")).toBeVisible();
+    await cabeceraEntera(page, ancho);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.screenshot({ path: `capturas/e46/cabecera-error-${ancho}.png` });
+  });
+
+  test(`E46 a ${ancho} px: un nombre de 100 caracteres se recorta sin empujar nada`, async ({ page }) => {
+    const largo = "Patio FX sintético con un nombre muy largo ".padEnd(100, "x");
+    await page.setViewportSize({ width: ancho, height: 720 });
+    await conCabecera(page, { ...DATOS_CABECERA, nombre: largo });
+    await abrir(page, "NUBE");
+    await listo(page);
+    await cabeceraEntera(page, ancho);
+    const titulo = page.getByRole("heading", { level: 1, name: largo });
+    await expect(titulo).toHaveAttribute("title", largo);
+    expect(await titulo.evaluate((h) => h.scrollWidth > h.clientWidth)).toBe(true);
+  });
+}
+
+test("E46: sin conteo, versión ni fecha dice «sin dato», nunca 0, y no hay enlace que copiar", async ({ page }) => {
+  await abrir(page, "NUBE", { manifiesto: (m) => delete m.nube.puntos_publicados_adim });
+  await listo(page);
+  await expect(page.locator("#cantidad")).toHaveText("sin dato");
+  await expect(page.locator("#version")).toHaveText("sin dato");
+  await expect(page.locator("#copiar-enlace")).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("#tira")).toContainText("Versión sin dato · Puntos: sin dato");
+});
+
+test("E46: «Copiar enlace» lleva la versión que se está viendo", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await conCabecera(page);
+  await abrir(page, "NUBE");
+  await listo(page);
+  await page.getByRole("button", { name: "Copiar enlace" }).click();
+  await expect(page.getByText("Enlace copiado.")).toBeVisible();
+  const enlace = new URL(await page.evaluate(() => navigator.clipboard.readText()));
+  expect([enlace.pathname, enlace.searchParams.get("version"), enlace.searchParams.get("paquete")]).toEqual(["/visor.html", "3", "fx"]);
+});
+
+test("E46 control negativo: un logo de otro origen no se solicita y queda el nombre", async ({ page }) => {
+  const ajenos: string[] = [];
+  page.on("request", (r) => r.url().includes("otro.invalid") && ajenos.push(r.url()));
+  await conCabecera(page, { ...DATOS_CABECERA, logo: "https://otro.invalid/logo.svg" });
+  await abrir(page, "NUBE");
+  await listo(page);
+  await expect(page.locator("#marca")).toHaveText("Levantamiento Digital");
+  await expect(page.locator("#logo")).toHaveCount(0);
+  expect(ajenos).toEqual([]);
+});
+
+for (const [ancho, alto] of [[640, 400], [360, 720], [390, 844]] as const) {
+  test(`E46 C1: la tira ${alto <= 480 ? "se oculta" : "se ve"} a ${ancho} × ${alto} e Información dice tipo y versión`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await conCabecera(page);
+    await abrir(page, "NUBE");
+    await listo(page);
+    await expect(page.locator("#tira")).toBeVisible({ visible: alto > 480 });
+    expect((await page.locator("header").boundingBox())!.height).toBe(alto > 480 ? 72 : 48);
+    await cabeceraEntera(page, ancho);
+    await page.locator("#btn-panel").click();
+    await page.getByRole("tab", { name: "Información" }).click();
+    const formato = await page.evaluate(() => (window as any).__visorDatos.m.origen.formato);
+    await expect(page.locator("#sec-3 tr").filter({ hasText: "Tipo" })).toContainText(`Nube ${formato}`);
+    await expect(page.locator("#sec-3 tr").filter({ hasText: "Versión" })).toContainText("3");
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    if (alto <= 480) await page.screenshot({ path: `capturas/e46/panel-abierto-${ancho}x${alto}.png` });
+  });
+}
+
+for (const [ancho, alto] of [[1440, 900], [1280, 800], [360, 720], [640, 400]] as const) {
+  test(`E46 C2: versión antigua avisa sin tapar los ejes ni la barra a ${ancho} × ${alto}`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("FIXTURE")) } }));
+    await conCabecera(page, { ...DATOS_CABECERA, version: "1", ultima: "false" });
+    await abrir(page, "IFC"); // suma el aviso de elementos no mostrados
+    await listo(page);
+    const enlace = page.getByRole("link", { name: "Hay una versión más nueva" });
+    // en teléfono no hay «Copiar enlace»
+    if (ancho > 640) {
+      await page.getByRole("button", { name: "Copiar enlace" }).click();
+      await expect(page.locator(".aviso-enlace")).toHaveText("No se pudo copiar el enlace.");
+    }
+    for (let vuelta = 0; vuelta < 2; vuelta++) {
+      await expect(enlace).toBeVisible();
+      const avisos = await page.locator("#avisos > *:visible").all();
+      expect(avisos.length).toBeGreaterThanOrEqual(ancho > 640 ? 3 : 2);
+      const otros = await page.locator("#herramientas button:visible, #ejes").all();
+      for (const aviso of avisos)
+        for (const otro of otros) expect(cruza((await aviso.boundingBox())!, (await otro.boundingBox())!), await otro.evaluate((e) => e.id)).toBe(false);
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      await page.screenshot({ path: `capturas/e46/version-antigua-${ancho}x${alto}${vuelta ? "-otro-panel" : ""}.png` });
+      await page.locator("#btn-panel").click();
+      await expect.poll(() => enReposo(page)).toBe(0);
+    }
+    const destino = new URL((await enlace.getAttribute("href"))!, page.url());
+    expect([destino.pathname, destino.search]).toEqual(["/visor.html", ""]);
+  });
+}
+
+for (const [caso, datos] of [["con la última", { ...DATOS_CABECERA, ultima: "true" }], ["sin el dato", DATOS_CABECERA]] as const) {
+  test(`E46 C2 control negativo: ${caso} no hay aviso de versión`, async ({ page }) => {
+    await conCabecera(page, datos);
+    await abrir(page, "NUBE");
+    await listo(page);
+    await expect(page.getByRole("link", { name: "Hay una versión más nueva" })).toHaveCount(0);
+  });
+}
+
+test("E46 C3: con tacto a 768 px el menú de usuario mide 44 × 44 y conserva su nombre", async ({ browser }) => {
+  const contexto = await browser.newContext({ viewport: { width: 768, height: 1024 }, hasTouch: true, isMobile: true });
+  const page = await contexto.newPage();
+  await conCabecera(page);
+  await abrir(page, "NUBE");
+  await listo(page);
+  const menu = page.locator("header .menu-usuario > summary");
+  const caja = (await menu.boundingBox())!;
+  expect(Math.min(caja.width, caja.height)).toBeGreaterThanOrEqual(44);
+  await expect(menu).toHaveAccessibleName(/Usuario:/);
+  await contexto.close();
+});
+
+test("E46 C4: el rechazo al copiar no se borra, y un intento nuevo cancela el temporizador anterior", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).__negar = false;
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: () => ((window as any).__negar ? Promise.reject(new Error("FIXTURE")) : Promise.resolve()) } });
+  });
+  await conCabecera(page);
+  await abrir(page, "NUBE");
+  await listo(page);
+  const copiar = page.getByRole("button", { name: "Copiar enlace" });
+  const aviso = page.locator(".aviso-enlace");
+  // control: el éxito se borra solo
+  await copiar.click();
+  await expect(aviso).toHaveText("Enlace copiado.");
+  await expect(aviso).toHaveText("", { timeout: 6000 });
+  // éxito y enseguida rechazo: el temporizador del primero no borra el segundo
+  await copiar.click();
+  await expect(aviso).toHaveText("Enlace copiado.");
+  await page.evaluate(() => ((window as any).__negar = true));
+  await copiar.click();
+  await expect(aviso).toHaveText("No se pudo copiar el enlace.");
+  await page.waitForTimeout(5000);
+  await expect(aviso).toHaveText("No se pudo copiar el enlace.");
+});
+
+for (const ancho of [1280, 360] as const) {
+  for (const fixture of ["true", "false"] as const) {
+    test(`E46 C5: sin manifiesto a ${ancho} px se ven los datos de la página (fixture ${fixture})`, async ({ page }) => {
+      await page.setViewportSize({ width: ancho, height: 720 });
+      await conCabecera(page, { ...DATOS_CABECERA, tipo: "Nube LAZ", fixture });
+      await abrir(page, "NUBE", { responder: async (r, route) => r === "paquete.json" && (await route.fulfill({ status: 500, body: "x" }), true) });
+      await expect(page.getByRole("alert")).toBeVisible();
+      if (ancho === 360) await expect(page.locator("#tira")).toHaveText("Nube LAZ · Versión 3");
+      else await expect(page.locator("#tipo")).toHaveText("Nube LAZ");
+      await expect(page.locator("#fixture")).toBeVisible({ visible: fixture === "true" });
+      await cabeceraEntera(page, ancho, fixture === "true");
+      if (fixture === "true") await page.screenshot({ path: `capturas/e46/sin-manifiesto-${ancho}.png` });
+    });
+  }
+}
+
+test("E46 C5: con el manifiesto cargado manda el manifiesto", async ({ page }) => {
+  await conCabecera(page, { ...DATOS_CABECERA, tipo: "Modelo IFC", fixture: "false" });
+  await abrir(page, "NUBE");
+  await listo(page);
+  await expect(page.locator("#tipo")).toContainText("Nube");
+  await expect(page.locator("#seg-tipo")).toHaveClass("seg nube");
+  await expect(page.locator("#fixture")).toBeVisible();
+});

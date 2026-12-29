@@ -289,3 +289,17 @@ describe("encargo 28: variante A de gestión", () => {
     });
   }
 });
+
+describe("visor v4: cabecera (encargo 46)", () => {
+  for (const [tema, t] of Object.entries(TEMAS)) {
+    it(`texto y rótulos sobre los dos niveles de la cabecera (${tema})`, () => {
+      for (const fondo of ["header", "header-2"])
+        for (const texto of ["on-header", "on-header-muted"])
+          expect(contraste(valor(t, texto), valor(t, fondo)), `--${texto} sobre --${fondo}`).toBeGreaterThanOrEqual(4.5);
+      for (const linea of ["visor-nube", "visor-modelo"]) expect(contraste(valor(t, linea), valor(t, "header-2")), linea).toBeGreaterThanOrEqual(3);
+    });
+    it(`control negativo: --header-linea no sirve como color de texto (${tema})`, () => {
+      expect(contraste(valor(t, "header-linea"), valor(t, "header-2"))).toBeLessThan(4.5);
+    });
+  }
+});

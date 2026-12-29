@@ -41,11 +41,36 @@ const mismaPagina = (url: string | undefined): string | null => {
 
 const volver = porId<HTMLAnchorElement>("volver");
 const destinoVolver = mismaPagina(datos.volver);
-// en pantallas angostas queda solo «‹»
-reemplazar(volver, "‹", el("span", { class: "ancho" }, ` ${datos.carpeta ?? "Volver"}`));
-volver.setAttribute("aria-label", datos.carpeta ? `Volver a ${datos.carpeta}` : "Volver");
+// con poco ancho queda solo «‹»
+const ruta = datos.ruta || datos.carpeta;
+reemplazar(volver, "‹", el("span", { class: "ancho ruta" }, ` ${ruta ?? "Volver"}`));
+volver.setAttribute("aria-label", ruta ? `Volver a ${ruta}` : "Volver");
 volver.href = destinoVolver ?? "#";
 if (!destinoVolver) volver.addEventListener("click", (e) => (e.preventDefault(), history.back()));
+// el logo solo se pide si es de este mismo origen; sin él queda el nombre
+const logo = mismaPagina(datos.logo);
+if (logo) porId("marca").before(el("img", { id: "logo", src: logo, alt: "" }));
+
+// nombre y versión se ven desde el comienzo, también cargando y con error
+const nombrar = (nombre: string) => {
+  const titulo = porId("nombre");
+  titulo.textContent = titulo.title = nombre;
+};
+nombrar(datos.nombre ?? "Archivo");
+const version = datos.version || "sin dato";
+porId("version").replaceChildren(version, ...(datos.publicado ? [el("span", { class: "fecha" }, ` · ${datos.publicado}`)] : []));
+porId("seg-cantidad").hidden = true; // hasta saber si son puntos o elementos
+
+/** Tipo y FIXTURE: primero los de la página, después manda el manifiesto. */
+function pintarTipo(tipo: string | undefined, fixture: boolean): void {
+  porId("tipo").textContent = tipo || "sin dato";
+  porId("seg-tipo").classList.toggle("nube", !!tipo?.startsWith("Nube"));
+  porId("seg-tipo").classList.toggle("modelo", !!tipo?.startsWith("Modelo"));
+  porId("fixture").hidden = !fixture;
+}
+pintarTipo(datos.tipo, datos.fixture === "true");
+porId("tira").textContent = [datos.tipo, `Versión ${version}`].filter(Boolean).join(" · ");
+
 porId("usuario").textContent = datos.usuario ?? "";
 // «Más» está desde el comienzo: cerrar sesión no depende de que el archivo cargue
 const menuUsuario = montarMenuUsuario(document.querySelector<HTMLTemplateElement>("#plantilla-usuario"), porId("usuario"));
@@ -56,7 +81,27 @@ let conError: Estado | null = null; // aviso de error a la vista
 let medidas: Mediciones | null = null;
 let visible = false; // ya se mostraron datos
 const detalle = el("p", { role: "status", class: "detalle" });
-porId("avisos").append(detalle);
+const avisoEnlace = el("p", { role: "status", class: "aviso-enlace" });
+porId("avisos").append(detalle, avisoEnlace);
+if (datos.ultima === "false") porId("avisos").append(el("p", { role: "status", class: "aviso version-nueva" }, el("a", { href: location.pathname }, "Hay una versión más nueva")));
+
+// el enlace fija la versión que se está viendo; no otorga acceso
+if (datos.version) {
+  porId("seg-enlace").hidden = false;
+  let borrar = 0;
+  porId("copiar-enlace").addEventListener("click", () => {
+    const enlace = new URL(location.href);
+    enlace.hash = "";
+    enlace.searchParams.set("version", datos.version!);
+    clearTimeout(borrar);
+    void copiarAlPortapapeles(enlace.href).then((ok) => {
+      clearTimeout(borrar);
+      avisoEnlace.textContent = ok ? "Enlace copiado." : "No se pudo copiar el enlace.";
+      // el rechazo se queda a la vista: la persona tiene que saber que no tiene el enlace
+      if (ok) borrar = window.setTimeout(() => (avisoEnlace.textContent = ""), 3500);
+    });
+  });
+}
 const estados = crearEstados(
   porId("estado"),
   {
@@ -102,6 +147,22 @@ function alRecuperar(): void {
   else estados.abriendo(datos.nombre ?? "el archivo");
 }
 
+/** Con el manifiesto: tipo, cantidad y FIXTURE definitivos. */
+function pintarCabecera(m: Manifiesto): void {
+  const nube = m.tipo === "NUBE";
+  const tipo = `${nube ? "Nube" : "Modelo"} ${m.origen.formato}`;
+  pintarTipo(tipo, m.es_fixture);
+  const [plural, singular] = nube ? ["puntos", "punto"] : ["elementos", "elemento"];
+  const n = nube ? m.nube?.puntos_publicados_adim : m.ifc?.elementos_publicados_adim;
+  const cantidad = formatoEsCL(n, 0); // ausente: «sin dato», nunca 0
+  const rotulo = plural.toUpperCase();
+  porId("cantidad-rotulo").textContent = rotulo;
+  porId("cantidad").textContent = cantidad;
+  porId("seg-cantidad").hidden = false;
+  const conUnidades = typeof n === "number" ? `${cantidad} ${n === 1 ? singular : plural}` : `${plural[0].toUpperCase()}${plural.slice(1)}: ${cantidad}`;
+  porId("tira").textContent = `${tipo} · Versión ${version} · ${conUnidades}`;
+}
+
 async function iniciar(): Promise<void> {
   const base = resolverBase(datos.base, location.search, location.href, import.meta.env.DEV);
   if (!base) return mostrarError("no-disponible");
@@ -123,9 +184,8 @@ async function iniciar(): Promise<void> {
   fuente.declarar(m.archivos);
   const nombre = datos.nombre ?? m.origen.nombre;
   document.title = `${nombre} · Levantamiento Digital`;
-  porId("nombre").textContent = nombre;
-  porId("tipo").textContent = `${m.tipo === "NUBE" ? "Nube" : "Modelo"} ${m.origen.formato}`;
-  porId("fixture").hidden = !m.es_fixture;
+  nombrar(nombre);
+  pintarCabecera(m);
   if (fallo) return;
   estados.abriendo(nombre);
   try {

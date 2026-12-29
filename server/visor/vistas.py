@@ -20,7 +20,7 @@ from topografia import presentacion
 
 from visor import publicacion
 from visor.consultas import TIPOS
-from visor.models import ArchivoVisor, Carpeta, PaqueteVisor
+from visor.models import NIVELES_MAX, ArchivoVisor, Carpeta, PaqueteVisor
 
 #: Lo genera Vite; ver `scripts/sync_estaticos.py`.
 MANIFIESTO_VITE = "manifiesto-vite.json"
@@ -84,6 +84,15 @@ def _barra(project, rol: str) -> dict:
         if roles.puede(rol, "topo.ver")
         else None,
     }
+
+
+def _ruta(project, carpeta: Carpeta) -> str:
+    """Código del proyecto y carpetas desde la raíz, para la cabecera del visor."""
+    camino: list[str] = []
+    while carpeta is not None:
+        camino.insert(0, carpeta.nombre)
+        carpeta = carpeta.superior
+    return " / ".join([project.codigo, *camino])
 
 
 def _entero(texto: str) -> int:
@@ -154,10 +163,12 @@ def _recursos() -> dict | None:
 @require_safe
 @vista_proyecto("visor.ver")
 def abrir(request, project, rol, archivo: int):
-    a = ArchivoVisor.objects.select_related("carpeta").filter(pk=archivo, project=project).first()
+    padres = "carpeta" + "__superior" * (NIVELES_MAX - 1)
+    a = ArchivoVisor.objects.select_related(padres).filter(pk=archivo, project=project).first()
     if a is None:
         raise Http404
     versiones = a.paquetes.exclude(estado=PaqueteVisor.RETIRADO)
+    ultima = versiones.order_by("-version").values_list("version", flat=True).first()
     pedida = request.GET.get("version")
     if pedida is not None:
         versiones = versiones.filter(version=_entero(pedida))
@@ -181,6 +192,12 @@ def abrir(request, project, rol, archivo: int):
         "nombre": a.nombre,
         "version": paquete.version,
         "carpeta": a.carpeta.nombre,
+        "ruta": _ruta(project, a.carpeta),
+        "publicado": formato.fecha_hora_cl(paquete.fecha)[:10],  # solo la fecha
+        # del paquete que se abre, no del vigente: se pintan antes de leer el manifiesto
+        "tipo": f"{TIPOS[a.tipo]} {paquete.manifiesto['origen']['formato']}",
+        "fixture": "true" if paquete.manifiesto["es_fixture"] else "false",
+        "ultima": "true" if paquete.version == ultima else "false",
         "usuario": request.user.get_username(),
         "base": base.removesuffix(publicacion.MANIFIESTO),
         "volver": f"{lista_url}?carpeta={a.carpeta_id}#archivo-{a.pk}",

@@ -147,7 +147,7 @@ export function pintarInformacion(sec: HTMLElement, m: Manifiesto, version?: str
   const punto = el("span", {}, "sin dato");
   const marco = tablaClaveValor([["Georreferencia", "pendiente de declarar"], ["Marco", "sin dato"], ["EPSG", "sin dato"], ["Datum vertical", "sin dato"], ["Unidad", "m"]], {}, true);
   const ultimo = el("p", {}, "Último punto elegido (m locales): ", punto);
-  const filas: Array<[string, string]> = [["Versión", version ?? "sin dato"], ["Original", m.origen.nombre], ["SHA-256", m.origen.sha256]];
+  const filas: Array<[string, string]> = [["Tipo", `${m.tipo === "NUBE" ? "Nube" : "Modelo"} ${m.origen.formato}`], ["Versión", version ?? "sin dato"], ["Original", m.origen.nombre], ["SHA-256", m.origen.sha256]];
   const extra: Node[] = [];
   if (m.nube) {
     filas.push(["Puntos", formatoEsCL(m.nube.puntos_publicados_adim, 0)], ["Precisión", PRECISION_NUBE(m)]);

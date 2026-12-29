@@ -8,6 +8,7 @@ import re
 
 import pytest
 from accounts.models import Membership, User
+from core import formato
 from core.models import AuditEvent
 from django.db import connection
 from django.test import Client
@@ -339,11 +340,19 @@ def test_pagina_entrega_los_datos_del_visor(mundo, settings):
         "version": "2",
         "usuario": "fx-topo",
         "ingreso": reverse("portal:ingresar"),
+        "ruta": "FX-ACC / 02 Nubes / Patio",
+        "publicado": formato.fecha_hora_cl(ultimo.fecha)[:10],
+        "ultima": "true",
+        "tipo": f"Nube {ultimo.manifiesto['origen']['formato']}",
+        "fixture": "true",
+        "logo": "/static/ui/marca/LD_icono_oscuro.svg",
     }
     for recurso in ["/static/visor/assets/a.js", "/static/visor/assets/a.css", "f.css"]:
         assert recurso in html
+    # un enlace con ?version=1 sigue abriendo la 1, que ya no es la última
     anterior = _cliente(mundo["topo"]).get(url + "?version=1").content.decode()
     assert f"datos/{mundo['paquete'].uuid}/" in anterior
+    assert 'data-version="1"' in anterior and 'data-ultima="false"' in anterior
     assert _cliente(mundo["topo"]).get(url + "?version=3").status_code == 404
 
 
@@ -421,3 +430,18 @@ def test_la_pagina_trae_el_menu_del_portal(mundo, settings):
     # el tema va antes que los estilos y sin código en línea (CSP)
     assert cabeza.index("ui/tema.js") < cabeza.index('rel="stylesheet"')
     assert "<script>" not in html
+
+
+def test_la_cabecera_describe_la_version_abierta_y_no_la_vigente(mundo, settings, tmp_path):
+    _instalar_visor(settings.VISOR_DIR)
+    origen = _armar(tmp_path / "real", cambiar=lambda m: m.update(es_fixture=False))
+    publicacion.publicar(
+        mundo["project"], mundo["topo"], origen, mundo["carpeta"], "Patio norte",
+        nueva_version=True, confirmo_datos_reales=True,
+    )  # fmt: skip
+    url = reverse("visor:abrir", args=["FX-ACC", mundo["paquete"].archivo_id])
+    cliente = _cliente(mundo["topo"])
+    vigente, anterior = [cliente.get(url + q).content.decode() for q in ("", "?version=1")]
+    assert 'data-fixture="false"' in vigente and 'data-fixture="true"' in anterior
+    formato_abierto = mundo["paquete"].manifiesto["origen"]["formato"]
+    assert f'data-tipo="Nube {formato_abierto}"' in anterior
