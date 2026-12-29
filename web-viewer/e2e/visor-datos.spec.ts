@@ -634,3 +634,137 @@ for (const [tipo, x, y, cota, distancia, arriba] of [
     await page.screenshot({ path: `capturas/e42b/a0-${tipo}.png` });
   });
 }
+
+// Encargo 46 (L1): cabecera técnica. La página de desarrollo recibe los mismos `data-*` que entrega Django.
+const DATOS_CABECERA = { version: "3", carpeta: "02 Nubes FX", ruta: "FX-01 / 02 Nubes FX", publicado: "28-12-2026", nombre: "Patio FX sintético", usuario: "fx-topografo" };
+async function conCabecera(page: Page, datos: Record<string, string> = DATOS_CABECERA): Promise<void> {
+  await page.route(/\/visor\.html/, async (route) => {
+    const r = await route.fetch();
+    const atributos = Object.entries(datos).map(([k, v]) => `data-${k}="${v}"`).join(" ");
+    let html = await r.text();
+    if (datos.logo !== undefined) html = html.replace(/ data-logo="\/marca[^"]*"/, "");
+    await route.fulfill({ response: r, body: html.replace('<div id="visor"', `<div id="visor" ${atributos}`) });
+  });
+}
+/** Marca, archivo y FIXTURE dentro de la ventana y la marca sin recortes. */
+async function cabeceraEntera(page: Page, ancho: number, fixture = true): Promise<void> {
+  await expect.poll(() => page.locator("#logo").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+  for (const s of ["#logo", "#marca", "#nombre", ...(fixture ? ["#fixture"] : [])]) {
+    await expect(page.locator(s)).toBeVisible();
+    const c = (await page.locator(s).boundingBox())!;
+    expect(c.x, s).toBeGreaterThanOrEqual(0);
+    expect(c.x + c.width, s).toBeLessThanOrEqual(ancho);
+  }
+  expect(await page.locator("#marca, #marca span").evaluateAll((m) => Math.max(...m.map((x) => x.scrollWidth - x.clientWidth)))).toBeLessThanOrEqual(0);
+  const fuera = await page.locator("header .seg:visible").evaluateAll((e, w) => e.filter((x) => x.getBoundingClientRect().right > w + 0.5).map((x) => x.className), ancho);
+  expect(fuera).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
+}
+
+for (const tipo of ["NUBE", "IFC"] as const) {
+  for (const [ancho, alto] of [[1440, 900], [1280, 800], [768, 1024], [390, 844], [360, 720]] as const) {
+    test(`E46 cabecera ${tipo} a ${ancho} px`, async ({ page }) => {
+      await page.setViewportSize({ width: ancho, height: alto });
+      await conCabecera(page);
+      await abrir(page, tipo);
+      await listo(page);
+      await cabeceraEntera(page, ancho);
+      const telefono = ancho <= 640;
+      expect((await page.locator("header").boundingBox())!.height).toBe(telefono ? 72 : 48);
+      // los datos salen del manifiesto
+      const m = await page.evaluate(() => (window as any).__visorDatos.m);
+      const n = String(tipo === "NUBE" ? m.nube.puntos_publicados_adim : m.ifc.elementos_publicados_adim).replace(/\B(?=(\d{3})+$)/g, ".");
+      const nombreTipo = `${tipo === "NUBE" ? "Nube" : "Modelo"} ${m.origen.formato}`;
+      if (telefono) {
+        await expect(page.locator("#tira")).toHaveText(`${nombreTipo} · Versión 3 · ${n} ${tipo === "NUBE" ? "puntos" : "elementos"}`);
+        await expect(page.locator("#copiar-enlace")).toBeHidden();
+      } else {
+        await expect(page.locator("#tira")).toBeHidden();
+        await expect(page.locator("#tipo")).toHaveText(nombreTipo);
+        await expect(page.locator("#cantidad")).toHaveText(n);
+        await expect(page.locator("#cantidad-rotulo")).toHaveText(tipo === "NUBE" ? "PUNTOS" : "ELEMENTOS");
+        await expect(page.locator("#version .fecha")).toBeVisible({ visible: ancho >= 1280 });
+        await expect(page.locator("#volver .ruta")).toBeVisible({ visible: ancho >= 1024 });
+        await expect(page.locator("#copiar-enlace span")).toBeVisible({ visible: ancho >= 1440 });
+        await expect(page.getByRole("button", { name: "Copiar enlace" })).toBeVisible();
+        await expect(page.getByRole("link", { name: "Volver a FX-01 / 02 Nubes FX" })).toBeVisible();
+      }
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      const escena = (await page.locator("main").boundingBox())!;
+      const libre = telefono ? escena.height / alto : (escena.width * escena.height) / (ancho * alto);
+      console.log(`E46 escena ${tipo} ${ancho}×${alto}: ${libre.toFixed(3)}`);
+      // los mínimos vigentes son a 1280 y 360; en los demás anchos solo se informa (a 768 manda el panel de 320 px)
+      if (ancho === 1280 || ancho === 360) expect(libre).toBeGreaterThanOrEqual(0.62);
+      await page.screenshot({ path: `capturas/e46/cabecera-${tipo === "NUBE" ? "nube" : "modelo"}-${ancho}.png` });
+    });
+  }
+}
+
+for (const ancho of [1280, 360] as const) {
+  test(`E46 a ${ancho} px: marca, archivo y FIXTURE también cargando y con error`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 720 });
+    await conCabecera(page);
+    let fallar!: () => void;
+    const espera = new Promise<void>((ok) => (fallar = ok));
+    await abrir(page, "NUBE", {
+      responder: async (r, route) => {
+        if (r !== "octree.bin") return false;
+        await espera;
+        await route.fulfill({ status: 500, body: "x" });
+        return true;
+      },
+    });
+    await expect(page.locator("#estado")).toContainText("Abriendo");
+    await expect(page.locator("#fixture")).toBeVisible();
+    await cabeceraEntera(page, ancho);
+    fallar();
+    await expect(page.getByRole("alert")).toBeVisible();
+    await cabeceraEntera(page, ancho);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.screenshot({ path: `capturas/e46/cabecera-error-${ancho}.png` });
+  });
+
+  test(`E46 a ${ancho} px: un nombre de 100 caracteres se recorta sin empujar nada`, async ({ page }) => {
+    const largo = "Patio FX sintético con un nombre muy largo ".padEnd(100, "x");
+    await page.setViewportSize({ width: ancho, height: 720 });
+    await conCabecera(page, { ...DATOS_CABECERA, nombre: largo });
+    await abrir(page, "NUBE");
+    await listo(page);
+    await cabeceraEntera(page, ancho);
+    const titulo = page.getByRole("heading", { level: 1, name: largo });
+    await expect(titulo).toHaveAttribute("title", largo);
+    expect(await titulo.evaluate((h) => h.scrollWidth > h.clientWidth)).toBe(true);
+  });
+}
+
+test("E46: sin conteo, versión ni fecha dice «sin dato», nunca 0, y no hay enlace que copiar", async ({ page }) => {
+  await abrir(page, "NUBE", { manifiesto: (m) => delete m.nube.puntos_publicados_adim });
+  await listo(page);
+  await expect(page.locator("#cantidad")).toHaveText("sin dato");
+  await expect(page.locator("#version")).toHaveText("sin dato");
+  await expect(page.locator("#copiar-enlace")).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("#tira")).toContainText("Versión sin dato · Puntos: sin dato");
+});
+
+test("E46: «Copiar enlace» lleva la versión que se está viendo", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await conCabecera(page);
+  await abrir(page, "NUBE");
+  await listo(page);
+  await page.getByRole("button", { name: "Copiar enlace" }).click();
+  await expect(page.getByText("Enlace copiado.")).toBeVisible();
+  const enlace = new URL(await page.evaluate(() => navigator.clipboard.readText()));
+  expect([enlace.pathname, enlace.searchParams.get("version"), enlace.searchParams.get("paquete")]).toEqual(["/visor.html", "3", "fx"]);
+});
+
+test("E46 control negativo: un logo de otro origen no se solicita y queda el nombre", async ({ page }) => {
+  const ajenos: string[] = [];
+  page.on("request", (r) => r.url().includes("otro.invalid") && ajenos.push(r.url()));
+  await conCabecera(page, { ...DATOS_CABECERA, logo: "https://otro.invalid/logo.svg" });
+  await abrir(page, "NUBE");
+  await listo(page);
+  await expect(page.locator("#marca")).toHaveText("Levantamiento Digital");
+  await expect(page.locator("#logo")).toHaveCount(0);
+  expect(ajenos).toEqual([]);
+});

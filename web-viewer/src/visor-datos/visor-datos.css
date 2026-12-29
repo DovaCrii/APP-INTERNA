@@ -14,22 +14,45 @@ button[aria-pressed="true"], button[aria-selected="true"] { background: var(--se
 .mono, td.mono { font-family: var(--font-mono); font-size: var(--fs-mono); overflow-wrap: anywhere; }
 .aviso { color: var(--aviso-fg); font-weight: 600; }
 
-#visor { height: 100%; display: grid; grid-template: "cab cab" 2.75rem "her her" 2.5rem "esc pan" minmax(0, 1fr) "mar mar" var(--h-marco) / minmax(0, 1fr) 20rem; background: var(--surface); }
+#visor { height: 100%; display: grid; grid-template: "cab cab" 3rem "her her" 2.5rem "esc pan" minmax(0, 1fr) "mar mar" var(--h-marco) / minmax(0, 1fr) 20rem; background: var(--surface); }
 #visor.sin-panel { grid-template-columns: minmax(0, 1fr) 0; }
 #visor.sin-panel #panel { display: none; }
 
-header { grid-area: cab; display: flex; align-items: center; gap: var(--esp-5); padding: 0 var(--esp-5); background: var(--header); color: var(--on-header); min-width: 0; }
-header a { color: var(--on-header); white-space: nowrap; }
-header h1 { margin: 0; font-size: var(--fs-14); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-header #tipo { color: var(--on-header-muted); white-space: nowrap; }
-header #fixture { border: 1px solid var(--on-header-muted); border-radius: var(--radio-2); padding: 0 var(--esp-2); font-size: var(--fs-12); }
-header #usuario { margin-left: auto; white-space: nowrap; }
+/* cabecera: segmentos con dos niveles de superficie y divisores completos */
+header { grid-area: cab; display: flex; align-items: stretch; background: var(--header); color: var(--on-header); min-width: 0; }
+.seg { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 0 var(--esp-3); background: var(--header-2); border-left: 1px solid var(--header-linea); line-height: 1.2; white-space: nowrap; }
+.seg .rot { font-size: var(--fs-12); color: var(--on-header-muted); overflow: hidden; text-overflow: ellipsis; }
+.seg .dato { font-size: var(--fs-14); overflow: hidden; text-overflow: ellipsis; }
+.seg-marca { flex: none; flex-direction: row; align-items: center; justify-content: flex-start; gap: var(--esp-3); background: var(--header); border-left: 0; }
+#logo { width: 1.75rem; height: 1.75rem; flex: none; }
+#marca { font: 600 var(--fs-14) / 1.2 var(--font-marca); }
+#marca span { display: block; }
+.seg-archivo { flex: 1 1 0; min-width: 7.5rem; }
+header h1 { margin: 0; font-size: var(--fs-14); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+#volver { min-height: var(--objetivo-min); line-height: var(--objetivo-min); overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-12); color: var(--on-header-muted); text-decoration: none; }
+#seg-tipo.nube { box-shadow: inset 0 -2px 0 var(--visor-nube); }
+#seg-tipo.modelo { box-shadow: inset 0 -2px 0 var(--visor-modelo); }
+.seg-fx, .seg-acc { flex: none; align-items: center; padding: 0 var(--esp-2); }
+header #fixture { font: var(--fs-12) var(--font-mono); border: 1px solid var(--on-header-muted); border-radius: var(--radio-1); padding: 0 var(--esp-2); }
+#copiar-enlace { display: inline-flex; align-items: center; justify-content: center; gap: var(--esp-2); min-width: var(--control-h); background: transparent; border: 0; color: var(--on-header); }
+#copiar-enlace svg { width: var(--icono-s); height: var(--icono-s); flex: none; }
+header :focus-visible { outline-color: var(--on-header); }
+#seg-usuario { line-height: var(--lh-ui); }
+#tira { display: none; }
+@media (max-width: 89.99rem) { #copiar-enlace span { display: none; } }
+@media (max-width: 79.99rem) { #version .fecha { display: none; } }
+@media (max-width: 63.99rem) {
+  #volver .ruta { display: none; }
+  /* solo el indicador; el texto sigue siendo el nombre accesible */
+  header .menu-usuario > summary { display: flex; align-items: center; justify-content: center; min-width: var(--objetivo-min); font-size: 0; }
+  header .menu-usuario > summary::before { content: "▾"; font-size: var(--fs-14); }
+}
 /* menú de usuario: mismas reglas que el del portal (core/static/ui/gestion.css) */
 .menu-usuario { position: relative; font-size: var(--fs-13); }
-header .menu-usuario { margin-left: auto; white-space: nowrap; }
+header .menu-usuario { white-space: nowrap; }
 .menu-usuario > summary { display: list-item; min-height: var(--objetivo-min); padding: var(--esp-1) var(--esp-2); cursor: pointer; }
-header .menu-usuario > summary { color: var(--on-header-muted); }
-header summary:focus-visible { outline-color: var(--on-header); }
+header .menu-usuario > summary { color: var(--on-header-muted); max-width: 12rem; overflow: hidden; text-overflow: ellipsis; }
+.menu-usuario__panel :focus-visible { outline-color: var(--focus); }
 .menu-usuario__panel { position: absolute; right: 0; top: calc(100% + var(--esp-2)); z-index: 3; display: grid; gap: var(--esp-2); padding: var(--esp-3); white-space: nowrap; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radio-2); }
 .menu-usuario__panel a { display: flex; align-items: center; min-height: var(--objetivo-min); color: var(--primary); }
 .entorno-menu { display: none; margin: 0; font-size: var(--fs-12); color: var(--text-muted); }
@@ -45,14 +68,14 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 #avisos { grid-area: esc; align-self: start; justify-self: start; z-index: 2; display: flex; flex-wrap: wrap; gap: var(--esp-3); margin: var(--esp-3); pointer-events: none; }
 #avisos > * { pointer-events: auto; margin: 0; background: var(--surface); }
-#avisos .detalle:not(:empty) { border: 1px solid var(--border-panel); border-radius: var(--radio-2); padding: 0 var(--esp-3); white-space: nowrap; }
+#avisos .detalle:not(:empty), #avisos .aviso-enlace:not(:empty) { border: 1px solid var(--border-panel); border-radius: var(--radio-2); padding: 0 var(--esp-3); white-space: nowrap; }
 @media (min-width: 75rem) {
   #avisos { grid-area: her; align-self: center; justify-self: end; margin: 0 var(--esp-4); }
 }
 
 /* error que bloquea: quedan la cabecera, el mensaje y la línea de marco */
-#visor.bloqueado, #visor.bloqueado.sin-panel { grid-template: "cab" 2.75rem "esc" minmax(0, 1fr) "mar" var(--h-marco) / minmax(0, 1fr); }
-.bloqueado #herramientas, .bloqueado #panel, .bloqueado #avisos, .bloqueado #ejes { display: none; }
+#visor.bloqueado, #visor.bloqueado.sin-panel { grid-template: "cab" 3rem "esc" minmax(0, 1fr) "mar" var(--h-marco) / minmax(0, 1fr); }
+.bloqueado #herramientas, .bloqueado #panel, .bloqueado #avisos, .bloqueado #ejes, .bloqueado #seg-enlace { display: none; }
 
 main { grid-area: esc; position: relative; min-width: 0; min-height: 0; background: var(--lienzo); overflow: hidden; }
 #lienzo { width: 100%; height: 100%; display: block; touch-action: none; }
@@ -102,8 +125,8 @@ footer { grid-area: mar; display: flex; align-items: center; gap: var(--esp-5); 
 #georef-movil { border: 0; background: transparent; min-height: 0; padding: 0; font-size: var(--fs-12); display: none; }
 
 @media (max-width: 40rem) {
-  #visor.bloqueado, #visor.bloqueado.sin-panel { grid-template: "cab" 3rem "esc" minmax(0, 1fr) "mar" 2.75rem / minmax(0, 1fr); }
-  #visor, #visor.sin-panel { grid-template: "cab" 3rem "esc" minmax(0, 1fr) "pan" auto "mar" 2.75rem "her" 3.5rem / minmax(0, 1fr); }
+  #visor.bloqueado, #visor.bloqueado.sin-panel { grid-template: "cab" 4.5rem "esc" minmax(0, 1fr) "mar" 2.75rem / minmax(0, 1fr); }
+  #visor, #visor.sin-panel { grid-template: "cab" 4.5rem "esc" minmax(0, 1fr) "pan" auto "mar" 2.75rem "her" 3.5rem / minmax(0, 1fr); }
   #panel { height: 45vh; border-left: 0; border-top: 2px solid var(--border-panel); }
   #herramientas { border-top: 1px solid var(--border); border-bottom: 0; padding: var(--esp-2); overflow: visible; position: relative; }
   #herramientas button { flex: 1; flex-direction: column; justify-content: center; min-height: 2.75rem; min-width: 0; padding: 0 var(--esp-1); font-size: var(--fs-12); }
@@ -118,10 +141,18 @@ footer { grid-area: mar; display: flex; align-items: center; gap: var(--esp-5); 
   #mas button { min-width: 12rem; }
   #mas .menu-usuario__panel a { min-height: 2.75rem; }
   .entorno-menu { display: block; }
-  header { gap: var(--esp-3); padding: 0 var(--esp-3); }
-  header #tipo, header #usuario { display: none; }
+  /* teléfono: 48 px de marca y archivo más una tira de 24 px */
+  header { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-rows: 1.5rem 1.5rem 1.5rem; column-gap: var(--esp-2); align-items: center; }
+  .seg-marca, .seg-archivo, .seg-fx { display: contents; }
+  #seg-tipo, #seg-version, #seg-cantidad, .seg-acc { display: none; }
+  #volver { grid-area: 1 / 1 / 3 / 2; display: inline-flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; font-size: var(--fs-16); color: var(--on-header); }
+  #logo { grid-area: 1 / 2 / 3 / 3; }
+  #marca { grid-area: 1 / 3; align-self: end; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-12); }
+  #marca span { display: inline; }
+  header #fixture { grid-area: 1 / 4; align-self: end; margin-right: var(--esp-3); }
+  header h1 { grid-area: 2 / 3 / 3 / 5; align-self: start; white-space: nowrap; }
+  #tira { grid-area: 3 / 1 / 4 / 5; display: block; align-self: stretch; padding: 0 var(--esp-3); background: var(--header-2); border-top: 1px solid var(--header-linea); font-size: var(--fs-12); line-height: 1.4375rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   footer .ancho, header .ancho { display: none; }
-  header a { display: inline-flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; text-decoration: none; }
   #georef-movil { display: inline; min-height: 2.75rem; }
   #georef { display: none; }
   #pestanas button { min-height: 2.75rem; }

@@ -56,6 +56,7 @@ import t52 from "@tabler/icons/outline/layout-bottombar.svg?raw";
 import t53 from "@tabler/icons/outline/keyboard.svg?raw";
 import t54 from "@tabler/icons/outline/filter.svg?raw";
 import t55 from "@tabler/icons/outline/history.svg?raw";
+import t56 from "@tabler/icons/outline/link.svg?raw";
 import c_caja_seccion from "./iconos/cad/caja-seccion.svg?raw";
 import c_rayos_x from "./iconos/cad/rayos-x.svg?raw";
 import c_plano_a from "./iconos/cad/plano-a.svg?raw";
@@ -120,6 +121,7 @@ export const ICONOS = {
   "teclado": t53,
   "filtro": t54,
   "historial": t55,
+  "enlace": t56,
   "caja-seccion": c_caja_seccion,
   "rayos-x": c_rayos_x,
   "plano-a": c_plano_a,

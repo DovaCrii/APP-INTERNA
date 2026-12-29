@@ -14,6 +14,11 @@
   --surface-2: #eef2f6;
   --header: #14293d;
   --on-header: #ffffff;
+  /* visor v4 (encargo 46): segmentos de la cabecera y línea de color del tipo; iguales en ambos temas */
+  --header-2: #10263a;
+  --header-linea: #3a5a75;
+  --visor-nube: #4cc1a8;
+  --visor-modelo: #7fc4f2;
   --text: #0e1721;
   --text-muted: #33404e;
   --text-subtle: #465462;
