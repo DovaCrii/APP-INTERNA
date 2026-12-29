@@ -35,6 +35,7 @@ Fuente de verdad del estado: la línea `Estado` de cada archivo. Este índice lo
 | 0045 | Vuelo AeroGeo como candidato: la plataforma ingiere la salida `vuelo-ppk` por manifiesto y SHA-256 | aceptado (2026-12-22; D-E5, «Aprobar todo») | `0045-vuelo-aerogeo-como-candidato.md` |
 | 0046 | Dirección visual D: sobria y técnica | aceptado (2026-12-22; U1-U3; enmienda 2026-12-23, variante A) | `0046-direccion-visual-d.md` |
 | 0048 | Visor en línea: paquetes publicados y nube en formato Potree 2 en el visor actual | propuesto (2026-12-28; decide el usuario) | `0048-visor-en-linea-paquetes-potree.md` |
+| 0049 | Segundo factor para las cuentas sin clasificar | propuesto (2026-12-29; decide el usuario) | `0049-segundo-factor-cuentas-sin-clasificar.md` |
 
 ## Planificados que NO existen (títulos del plan v2, `knowledge/archivo/PLAN_V2_2026-12-09.md` línea 214)
 No hay archivo; no se deben citar como vigentes. Si se redactan, conservan el número.
@@ -66,4 +67,4 @@ Tabla única de reserva. Un número aparece en una sola tabla (existentes, plani
 
 Diferidos por decisión D-R (ficha O-5): 0037, 0038, 0039 y 0041 no se redactan en este bloque.
 
-Siguiente número libre: 0049.
+Siguiente número libre: 0050.

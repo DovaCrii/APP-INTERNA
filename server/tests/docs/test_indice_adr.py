@@ -146,10 +146,10 @@ def test_control_negativo_reservado_con_archivo(tmp_path):
 
 def test_control_negativo_adr_fuera_del_indice_y_numero_repetido(tmp_path):
     copia = _copia(tmp_path / "adr")
-    (copia / "0049-nuevo.md").write_text("# ADR 0049\n\n- Estado: propuesto\n", encoding="utf-8")
+    (copia / "0050-nuevo.md").write_text("# ADR 0050\n\n- Estado: propuesto\n", encoding="utf-8")
     (copia / "0042-otro.md").write_text("# ADR 0042\n\n- Estado: propuesto\n", encoding="utf-8")
     errores = comprobar_indice(copia)
-    assert any("0049" in e and "no figura" in e for e in errores)
+    assert any("0050" in e and "no figura" in e for e in errores)
     assert any("repetido 0042" in e for e in errores)
 
 
@@ -195,14 +195,14 @@ def test_control_negativo_estado_ausente_en_archivo(tmp_path):
 
 def test_control_negativo_siguiente_numero_libre_incorrecto(tmp_path):
     copia = _copia(tmp_path / "adr")
-    _editar(_readme(copia), "Siguiente número libre: 0049", "Siguiente número libre: 0040")
+    _editar(_readme(copia), "Siguiente número libre: 0050", "Siguiente número libre: 0040")
     errores = comprobar_indice(copia)
-    assert any("dice 0040" in e and "debería ser 0049" in e for e in errores)
+    assert any("dice 0040" in e and "debería ser 0050" in e for e in errores)
 
 
 def test_control_negativo_siguiente_numero_libre_ausente(tmp_path):
     copia = _copia(tmp_path / "adr")
-    _editar(_readme(copia), "Siguiente número libre: 0049.", "")
+    _editar(_readme(copia), "Siguiente número libre: 0050.", "")
     errores = comprobar_indice(copia)
     assert any("falta la línea «Siguiente número libre»" in e for e in errores)
 
