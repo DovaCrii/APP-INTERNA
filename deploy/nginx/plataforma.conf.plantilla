@@ -86,6 +86,12 @@ http {
             proxy_pass http://plataforma_app;
         }
 
+        # La portada `/` también autentica (POST). El límite solo cuenta los POST.
+        location = / {
+            limit_req zone=ingreso burst=9 nodelay;
+            proxy_pass http://plataforma_app;
+        }
+
         location ~ ^/(ingresar/|ingresar/codigo/|invitacion/|api/auth/login)$ {
             limit_req zone=ingreso burst=9 nodelay;
             proxy_pass http://plataforma_app;

@@ -109,7 +109,10 @@ python3 -c 'import secrets; print(secrets.token_urlsafe(50))'   # una vez para c
 
 - Complete `@HOST@`, el puerto de la base, `JEJ_DB_POOL_MIN` y `JEJ_DB_POOL_MAX` (sin valor por defecto; el spike
   S1b midió de 4 a 20 como referencia) y `JEJ_SOPORTE_CONTACTO`.
-- HSTS vale para todo el nombre de host: debe ser igual a lo que ya envíe la otra aplicación que use ese nombre.
+- HSTS (`JEJ_HSTS_*`) viene **vacío** y hay que decidirlo aquí: vale para todo el nombre de host, lo comparten los
+  demás servicios que lo usen y el navegador lo recuerda. Mire qué se envía hoy
+  (`curl -sI https://@HOST@/ | grep -i strict`) y no prometa más que eso. No active subdominios ni precarga sin la
+  aprobación de quien administra el nombre.
 - Guarde `JEJ_SECRET_KEY` y `JEJ_CLAVE_SEUDONIMO` **fuera del servidor**: no van en el respaldo.
 
 ## 6. Base y estáticos

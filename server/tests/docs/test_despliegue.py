@@ -43,6 +43,31 @@ def test_nginx_solo_escucha_en_bucle_local_y_va_al_8011():
     assert "return 444;" in NGINX  # host desconocido
 
 
+# Rutas sin sesión que comprueban una clave, un código o un enlace.
+RUTAS_DE_INGRESO = ("/", "/ingresar/", "/ingresar/codigo/", "/invitacion/", "/api/auth/login")
+
+
+def _con_limite(ruta: str, texto: str = NGINX) -> bool:
+    """¿La ubicación que nginx elegiría para `ruta` (exacta antes que expresión) limita los ingresos?"""
+    bloques = re.findall(r"location\s+(=|~)\s+(\S+)\s*\{([^}]*)\}", texto)
+    for operador, patron, cuerpo in sorted(bloques, key=lambda b: b[0] != "="):
+        if ruta == patron if operador == "=" else re.search(patron, ruta):
+            return "limit_req zone=ingreso" in cuerpo
+    return False
+
+
+def test_toda_ruta_que_autentica_tiene_limite():
+    from django.urls import resolve
+
+    for ruta in RUTAS_DE_INGRESO:
+        resolve(ruta)  # existe en la aplicación
+        assert _con_limite(ruta), ruta
+    assert not _con_limite("/inicio/") and not _con_limite("/ingresar/otra")
+    # control negativo: sin la ubicación exacta, la portada queda sin límite
+    sin_portada = re.sub(r"location = / \{[^}]*\}", "", NGINX)
+    assert sin_portada != NGINX and not _con_limite("/", sin_portada)
+
+
 def test_paquetes_internos_sin_compresion_y_con_el_etag_de_django():
     bloque = _bloque("location /_paquetes/")
     for directiva in (
@@ -104,6 +129,8 @@ def test_el_ejemplo_de_variables_no_trae_secretos():
     for clave in ("JEJ_SECRET_KEY", "JEJ_CLAVE_SEUDONIMO", "JEJ_DB_PASSWORD"):
         assert valores[clave] == ""
     assert valores["JEJ_ALLOWED_HOSTS"] == "@HOST@"
+    # HSTS no viene decidido: afecta a todo el nombre de host
+    assert [valores[k] for k in valores if k.startswith("JEJ_HSTS_")] == ["", "", ""]
 
 
 def test_el_ejemplo_trae_toda_variable_obligatoria():
