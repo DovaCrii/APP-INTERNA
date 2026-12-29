@@ -167,12 +167,12 @@ test("negativos: una animación infinita y un nodo de 2000 px se detectan", asyn
   expect(d.scrollWidth).toBeGreaterThan(d.innerWidth);
 });
 
-test("1280×800 con la barra desplegada: la cadena cabe en sus cinco columnas", async ({ page }) => {
+test("1280×800 con la barra desplegada: la cadena cabe en sus cuatro columnas", async ({ page }) => {
   await abrir(page, "fx-dos-proyectos", "/inicio/");
   const medidas = await page.evaluate(() =>
     [document.querySelector(".cadena")!, ...document.querySelectorAll(".cadena__etapa")].map((n) => [n.scrollWidth, n.clientWidth]),
   );
-  expect(medidas.length).toBe(6);
+  expect(medidas.length).toBe(5);
   for (const [s, c] of medidas) expect(s).toBeLessThanOrEqual(c);
   const tops = await page.locator(".cadena__etapa").evaluateAll((n) => n.map((e) => Math.round(e.getBoundingClientRect().top)));
   expect(new Set(tops).size, "en una sola fila").toBe(1);

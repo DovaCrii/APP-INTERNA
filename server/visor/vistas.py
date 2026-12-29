@@ -17,12 +17,11 @@ from portal.acceso import vista_proyecto
 from topografia import presentacion
 
 from visor import publicacion
+from visor.consultas import TIPOS
 from visor.models import ArchivoVisor, Carpeta, PaqueteVisor
 
 #: Lo genera Vite; ver `scripts/sync_estaticos.py`.
 MANIFIESTO_VITE = "manifiesto-vite.json"
-#: El mismo rótulo que muestra la cabecera del visor.
-_TIPOS = {"NUBE": "Nube", "IFC": "Modelo"}
 
 
 def _tamano(n: int) -> str:
@@ -106,7 +105,7 @@ def lista(request, project, rol):
         {
             "id": a.pk,
             "nombre": a.nombre,
-            "tipo": f"{_TIPOS[a.tipo]} {a.vigente.manifiesto['origen']['formato']}",
+            "tipo": f"{TIPOS[a.tipo]} {a.vigente.manifiesto['origen']['formato']}",
             "tamano": _tamano(a.vigente.manifiesto["origen"]["tamano_bytes"]),
             "version": a.vigente.version,
             "publicado": formato.fecha_hora_cl(a.vigente.fecha),

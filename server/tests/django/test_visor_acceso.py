@@ -287,3 +287,55 @@ def test_pagina_entrega_los_datos_del_visor(mundo, settings):
     anterior = _cliente(mundo["topo"]).get(url + "?version=1").content.decode()
     assert f"datos/{mundo['paquete'].uuid}/" in anterior
     assert _cliente(mundo["topo"]).get(url + "?version=3").status_code == 404
+
+
+# --- Inicio: «Archivos 3D publicados recientemente» -----------------------------------------------------
+
+SECCION = "Archivos 3D publicados recientemente"
+
+
+def _inicio(usuario) -> str:
+    return _cliente(usuario).get(reverse("portal:inicio")).content.decode()
+
+
+def test_inicio_lista_lo_publicado_con_abrir(mundo):
+    html = _inicio(mundo["topo"])
+    url = reverse("visor:abrir", args=["FX-ACC", mundo["paquete"].archivo_id])
+    for texto in [SECCION, "Patio norte", f'href="{url}"', "Abrir", "Nube LAZ", "FIXTURE"]:
+        assert texto in html, texto
+
+
+def test_inicio_mandante_no_ve_la_seccion(mundo):
+    html = _inicio(mundo["mandante"])
+    assert SECCION not in html and "Patio norte" not in html
+
+
+def test_inicio_aisla_por_proyecto_y_muestra_vacio(mundo):
+    html = _inicio(mundo["vecino"])  # ve el visor de FX-OTRO, donde no hay nada
+    assert SECCION in html and "Todavía no hay archivos publicados." in html
+    assert "Patio norte" not in html
+    # Mandante en el proyecto con archivos y con acceso en el otro: sigue sin ver los archivos
+    Membership.objects.create(
+        user=mundo["vecino"], project=mundo["project"], rol="CLIENTE_OBSERVADOR"
+    )
+    assert "Patio norte" not in _inicio(mundo["vecino"])
+
+
+def test_inicio_no_muestra_lo_retirado(mundo):
+    publicacion.retirar(mundo["paquete"].archivo, 1, mundo["topo"], "FIXTURE: retiro")
+    html = _inicio(mundo["topo"])
+    assert "Patio norte" not in html and "Todavía no hay archivos publicados." in html
+
+
+def test_inicio_consultas_no_crecen_con_los_archivos(mundo):
+    def consultas():
+        c = _cliente(mundo["topo"])
+        with CaptureQueriesContext(connection) as q:
+            c.get(reverse("portal:inicio"))
+        return len(q)
+
+    una = consultas()
+    publicacion.publicar(
+        mundo["project"], mundo["topo"], mundo["origen"], mundo["carpeta"], "Patio sur"
+    )
+    assert consultas() == una

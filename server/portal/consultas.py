@@ -8,6 +8,7 @@ from core import formato
 from core.modulos import ETIQUETA_ROL
 from topografia import plano_svg, presentacion
 from topografia.models import Levantamiento, MarcoLevantamiento
+from visor import consultas as visor
 
 #: máximo de levantamientos recientes (FIXTURE: valor de interfaz, no de ingeniería)
 MAX_RECIENTES = 6
@@ -33,6 +34,15 @@ def proyectos_de(usuario) -> list[dict]:
 def con_topografia(proyectos: list[dict]) -> list[int]:
     """Identificadores de los proyectos cuyo rol puede ver la topografía."""
     return [p["pk"] for p in proyectos if roles.puede(p["rol"], "topo.ver")]
+
+
+def con_visor(proyectos: list[dict]) -> list[int]:
+    """Identificadores de los proyectos cuyo rol puede ver Archivos 3D."""
+    return [p["pk"] for p in proyectos if roles.puede(p["rol"], "visor.ver")]
+
+
+def archivos_recientes(ids_proyecto: list[int], limite: int = MAX_RECIENTES) -> list[dict]:
+    return visor.publicados_recientemente(ids_proyecto, limite)
 
 
 def _marcos_vigentes(ids: list[int]) -> dict[int, MarcoLevantamiento]:

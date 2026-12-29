@@ -1352,7 +1352,7 @@ p:has(> button:disabled) {
 }
 .cadena {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   list-style: none;
   margin: 0;
   padding: var(--esp-4) var(--esp-3) 0;
@@ -1532,9 +1532,6 @@ p:has(> button:disabled) {
 }
 .d090 {
   --d: 0.9s;
-}
-.d115 {
-  --d: 1.15s;
 }
 /* ---- seguimiento (encargo 30): paneles con superficie y borde, sin sombra (reservada a cuatro paneles, E28) ---- */
 .seccion--panel {

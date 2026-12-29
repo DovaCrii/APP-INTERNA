@@ -79,6 +79,16 @@
     {% include "core/_vacio.html" with titulo="Aún no hay levantamientos registrados en sus proyectos." motivo="" %}
   {% endif %}
   {% endif %}
+  {% if ve_visor %}
+  <section class="seccion">
+    <header><h2>Archivos 3D publicados recientemente</h2></header>
+    {% if archivos %}
+      {% include "portal/_archivos.html" with filas=archivos %}
+    {% else %}
+      {% include "core/_vacio.html" with titulo="Todavía no hay archivos publicados." motivo="" %}
+    {% endif %}
+  </section>
+  {% endif %}
   {% endif %}
 </div>
 {% endblock %}
