@@ -1,5 +1,6 @@
 // CSP y flujo del visor bajo ajustes de producción (encargo 36, T9 del E42): 0 violaciones, 1280 y 360 px, axe.
-// Paquetes FIXTURE. No prueba nginx: el intermediario es `scripts/prod_local.py`.
+// Datos FIXTURE. No prueba nginx: el intermediario es `scripts/prod_local.py`. Las pantallas del encargo 35 (cuentas)
+// no existen en esta rama: se cubren al integrarlo (la última prueba fallará hasta entonces si no se agregan).
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
@@ -50,6 +51,17 @@ function escribirPaquete(tipo: "NUBE" | "IFC"): string {
   return carpeta;
 }
 
+/** Rutas (sin consulta) que el navegador pidió como documento y respondieron sin error. */
+const visitadas = new Set<string>();
+
+/** Rutas de Django que no son una pantalla, con el motivo. Se comparan por prefijo del patrón. */
+const EXCLUIDAS: Record<string, string> = {
+  "health/": "sonda JSON",
+  "api/": "API JSON, no HTML",
+  "proyectos/<codigo:codigo>/visor/datos/": "bytes del paquete, no HTML (se piden al abrir el visor)",
+  "_fx/500/": "ruta de prueba de `prod_local_urls`, no existe en producción",
+};
+
 /** Junta las violaciones de CSP de todas las páginas, y los errores de JavaScript. */
 async function vigilar(page: Page): Promise<string[]> {
   const fallas: string[] = [];
@@ -59,6 +71,9 @@ async function vigilar(page: Page): Promise<string[]> {
   });
   page.on("pageerror", (e) => fallas.push(e.message));
   page.on("console", (m) => m.text().includes("Content Security Policy") && fallas.push(m.text()));
+  page.on("response", (r) => {
+    if (r.request().resourceType() === "document" && r.status() < 400) visitadas.add(new URL(r.url()).pathname);
+  });
   return fallas;
 }
 
@@ -69,11 +84,57 @@ async function revisar(page: Page, captura: string): Promise<void> {
   await page.screenshot({ path: `capturas/prod/${captura}.png` });
 }
 
-async function ingresar(page: Page, next: string): Promise<void> {
+async function ingresar(page: Page, next: string, usuario = "fx-dos-proyectos"): Promise<void> {
   await page.goto(`/ingresar/?next=${encodeURIComponent(next)}`);
-  await page.locator("#us").fill("fx-dos-proyectos");
+  await page.locator("#us").fill(usuario);
   await page.locator("#cl").fill(process.env.JEJ_FX_CLAVE!);
   await page.getByRole("button", { name: "Ingresar" }).click();
+  await expect(page).not.toHaveURL(/\/ingresar\//);
+}
+
+/** Abre una pantalla y exige que responda 200 con CSP. */
+async function ver(page: Page, ruta: string, estado = 200): Promise<void> {
+  const r = await page.goto(ruta);
+  expect(r!.status(), ruta).toBe(estado);
+  expect(r!.headers()["content-security-policy"], ruta).toContain("default-src 'self'");
+  await page.waitForLoadState("networkidle");
+}
+
+/** Mide dos puntos de la nube: prueba posiciones cerca del centro, sin depender de ganchos de prueba. */
+async function medirDistancia(page: Page): Promise<void> {
+  const caja = (await page.locator("main canvas").boundingBox())!;
+  const [x, y] = [caja.x + caja.width / 2, caja.y + caja.height / 2];
+  const medida = page.getByText(/^M1 · /);
+  for (const [dx, dy] of [[0, 0], [60, 0], [0, 60], [-60, 0], [0, -60], [40, 40], [-40, -40]]) {
+    await page.mouse.click(x + dx, y + dy);
+    if (await medida.isVisible()) break;
+  }
+  await expect(medida).toBeVisible();
+}
+
+/** Cortar, medir, color y «Copiar» en la nube; elegir un elemento en el IFC. Solo a 1280 px. */
+async function usarVisor(page: Page, tipo: string): Promise<void> {
+  if (tipo === "NUBE") {
+    await page.getByRole("button", { name: "Planta" }).click();
+    await expect(page.locator("#visor")).toHaveAttribute("data-cargando", "false");
+    await page.getByRole("button", { name: /^Medir/ }).first().click(); // ya estaba activo: se apaga y se enciende
+    await page.getByRole("button", { name: /^Medir/ }).first().click();
+    await medirDistancia(page);
+    await page.getByRole("button", { name: "Copiar" }).click();
+    await expect(page.getByText("Copiado.")).toBeVisible();
+    await page.getByRole("tab", { name: "Vista" }).click();
+    await page.getByLabel("Altura").check();
+    await expect(page.getByText("Altura local:")).toBeVisible();
+    await page.getByRole("tab", { name: "Corte" }).click();
+    await page.getByLabel("Z máximo").fill("5,000");
+    await page.getByRole("button", { name: "Aplicar" }).click();
+    await expect(page.locator("#btn-cortar")).toHaveAttribute("data-activo", "");
+  } else {
+    await page.getByRole("tab", { name: "Elemento" }).click();
+    await page.getByLabel("Buscar elemento").fill("C-01");
+    await page.getByRole("button", { name: /Columna C-01/ }).click();
+    await expect(page.locator("#sec-0")).toContainText("FIXTURE000000000000001");
+  }
 }
 
 test.describe.configure({ mode: "serial" });
@@ -83,7 +144,19 @@ test.beforeAll(() => {
   for (const tipo of ["NUBE", "IFC"] as const) visor("publicar", escribirPaquete(tipo), "--carpeta", CARPETA, "--nombre", NOMBRES[tipo]);
 });
 
-test("el detector sí ve una violación (control negativo)", async ({ page }) => {
+test("el detector sí ve un estilo en línea (control negativo)", async ({ page }) => {
+  const fallas = await vigilar(page);
+  await page.goto("/ingresar/");
+  await page.evaluate(() => {
+    const s = document.createElement("style");
+    s.textContent = "body { outline: 3px solid red }";
+    document.head.append(s);
+  });
+  await expect.poll(() => fallas.join("\n")).toContain("style-src");
+  expect(await page.evaluate(() => getComputedStyle(document.body).outlineStyle)).toBe("none");
+});
+
+test("el detector sí ve un script en línea (control negativo)", async ({ page }) => {
   const fallas = await vigilar(page);
   await page.goto("/ingresar/");
   await page.evaluate(() => {
@@ -108,7 +181,8 @@ test("cabeceras, cookies seguras y rutas cerradas", async ({ page, request }) =>
 });
 
 for (const [ancho, alto] of [[1280, 800], [360, 800]] as const) {
-  test(`${ancho} px: ingresar, abrir nube e IFC, usar el visor y volver sin violaciones`, async ({ page }) => {
+  test(`${ancho} px: ingresar, abrir nube e IFC, usar el visor y volver sin violaciones`, async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.setViewportSize({ width: ancho, height: alto });
     const fallas = await vigilar(page);
     await ingresar(page, RUTA);
@@ -123,19 +197,142 @@ for (const [ancho, alto] of [[1280, 800], [360, 800]] as const) {
       await page.getByRole("button", { name: /^Medir/ }).first().click();
       await revisar(page, `visor-${tipo}-${ancho}`);
       await page.getByRole("button", { name: /^Cortar/ }).first().click();
+      if (ancho === 1280) await usarVisor(page, tipo);
       await page.locator("#volver").click();
     }
     expect(fallas).toEqual([]);
   });
 }
 
-test("pantallas de gestión sin violaciones", async ({ page }) => {
+test("portada, inicio, resumen y Archivos 3D", async ({ page }) => {
   const fallas = await vigilar(page);
+  await ver(page, "/");
+  await ver(page, "/ingresar/");
   await ingresar(page, "/inicio/");
-  for (const ruta of ["/inicio/", "/proyectos/FX-P1/", "/proyectos/FX-P1/seguimiento/incidencias/", "/proyectos/FX-P1/seguimiento/avance/", "/proyectos/FX-P1/seguimiento/actividad/", RUTA]) {
-    const r = await page.goto(ruta);
-    expect(r!.status(), ruta).toBe(200);
-    await page.waitForLoadState("networkidle");
+  await ver(page, "/inicio/");
+  await expect(page.locator("svg.plano")).toBeVisible(); // el plano del último levantamiento vive en Inicio
+  for (const ruta of ["/proyectos/FX-P1/", RUTA]) await ver(page, ruta);
+  expect(fallas).toEqual([]);
+});
+
+test("Topografía: un levantamiento, sus cuatro pestañas y «Copiar»", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const fallas = await vigilar(page);
+  const lev = "/proyectos/FX-P1/topografia/2/";
+  await ingresar(page, lev);
+  for (const [clave, nombre] of [["resumen", "Resumen"], ["georreferencia", "Georreferencia"], ["control", "Control"], ["derivados", "Derivados"]]) {
+    await ver(page, `${lev}?pestana=${clave}`);
+    await expect(page.getByRole("navigation", { name: "Secciones del levantamiento" }).getByRole("link", { name: nombre })).toHaveAttribute("aria-current", "page");
+    if (clave !== "control") continue;
+    await page.getByRole("button", { name: "Copiar puntos de control" }).click();
+    await expect(page.locator("#estado-copia")).toContainText("Copiado");
   }
   expect(fallas).toEqual([]);
+});
+
+test("Seguimiento: listas, nueva incidencia, detalle y declarar avance (válido y rechazado)", async ({ page }) => {
+  const fallas = await vigilar(page);
+  const seg = "/proyectos/FX-P1/seguimiento";
+  await ingresar(page, `${seg}/bandeja/`, "fx-coordinador");
+  for (const ruta of ["bandeja/", "incidencias/", "actividad/", "avance/"]) await ver(page, `${seg}/${ruta}`);
+
+  await ver(page, `${seg}/incidencias/nueva/`);
+  await page.getByRole("button", { name: "Crear incidencia" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await page.getByLabel("Elemento").fill("FX-L1-S04");
+  await page.getByLabel("Tipo").selectOption("DEFECTO");
+  await page.getByLabel("Título").fill("CSP incidencia FIXTURE");
+  await page.getByLabel("Prioridad").selectOption("ALTA");
+  await page.getByLabel("Responsable").selectOption({ label: "fx-modelador" });
+  await page.getByRole("button", { name: "Crear incidencia" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "creada." })).toBeVisible();
+  expect(new URL(page.url()).pathname).toMatch(/\/incidencias\/\d+\/$/);
+
+  await ver(page, `${seg}/avance/declarar/`);
+  await page.getByRole("button", { name: "Declarar avance" }).click();
+  await expect(page.locator("#error-declarar")).toBeVisible(); // rechazado: sin tramo
+  await page.locator('input[name="tramo"]').last().check();
+  await page.locator('input[name="que"]').first().check();
+  await page.getByLabel(/^Motivo/).fill("Motivo FIXTURE de la prueba de CSP.");
+  await page.getByRole("button", { name: "Declarar avance" }).click();
+  await expect(page).toHaveURL(/\/seguimiento\/avance\/\?/);
+  await expect(page.locator("#error-declarar")).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: /\S/ }).first()).toBeVisible();
+  expect(fallas).toEqual([]);
+});
+
+test("Mandante con su cuenta: lista y detalle compartidos", async ({ page }) => {
+  const fallas = await vigilar(page);
+  const lista = "/proyectos/FX-P1/seguimiento/compartidas/";
+  await ingresar(page, lista, "fx-mandante");
+  await ver(page, lista);
+  await page.getByRole("region", { name: "Tabla de incidencias compartidas" }).getByRole("link", { name: /^R-/ }).first().click();
+  await expect(page).toHaveURL(/\/compartidas\/R-[0-9a-f]{10}\/$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  expect(fallas).toEqual([]);
+});
+
+test("ingreso fallido, 403, 404, 500 y cerrar sesión", async ({ page }) => {
+  const fallas = await vigilar(page);
+  await ver(page, "/ingresar/");
+  await page.locator("#us").fill("fx-no-existe");
+  await page.locator("#cl").fill("x-clave-erronea-de-prueba");
+  await page.getByRole("button", { name: "Ingresar" }).click();
+  await expect(page.getByText("Usuario o contraseña incorrectos.")).toBeVisible();
+
+  await ingresar(page, "/inicio/");
+  await ver(page, "/proyectos/FX-P2/seguimiento/avance/declarar/", 403); // REVISOR no declara
+  await expect(page.getByText("Su rol no permite abrir esta sección.")).toBeVisible();
+  await ver(page, "/proyectos/NO-EXISTE/", 404);
+  await ver(page, "/_fx/500/", 500);
+  await ver(page, "/inicio/");
+  await page.locator(".menu-usuario summary").click();
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expect(page.getByText("Sesión cerrada.")).toBeVisible();
+  expect(fallas).toEqual([]);
+});
+
+test("tema, densidad y menú: plegado y a 360 px", async ({ page }) => {
+  const fallas = await vigilar(page);
+  const raiz = page.locator("html");
+  await ingresar(page, "/proyectos/FX-P1/");
+  await page.locator(".menu-usuario summary").click();
+  await page.locator("#boton-tema").click();
+  await expect(raiz).toHaveAttribute("data-tema", "claro");
+  await page.locator("#boton-densidad").click();
+  await expect(raiz).toHaveAttribute("data-densidad", "comoda");
+  await page.locator(".menu-usuario summary").click(); // se cierra para no tapar la barra
+  await page.locator(".barra-lateral__plegar").click();
+  await expect(raiz).toHaveAttribute("data-menu", "plegado");
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.locator("#boton-menu").click();
+  await expect(page.locator("#menu-dialogo")).toHaveAttribute("open", "");
+  await revisar(page, "menu-360");
+  expect(fallas).toEqual([]);
+});
+
+// Última: en modo serial `visitadas` junta lo recorrido por las pruebas anteriores.
+test("cada ruta HTML de Django quedó recorrida o está excluida con motivo", () => {
+  const codigo = `
+import json
+from django.urls import URLResolver, get_resolver
+def recorrer(patrones, ruta, regex):
+    for p in patrones:
+        r = p.pattern.regex.pattern.removeprefix("^").removesuffix("\\\\Z")
+        if isinstance(p, URLResolver):
+            yield from recorrer(p.url_patterns, ruta + str(p.pattern), regex + r)
+        else:
+            yield [ruta + str(p.pattern), "^" + regex + r + "$"]
+print(json.dumps(list(recorrer(get_resolver().url_patterns, "", ""))))
+`;
+  const salida = execFileSync("python", ["manage.py", "shell", "-v", "0", "-c", codigo], { cwd: join(RAIZ, "server") }).toString();
+  const rutas: [string, string][] = JSON.parse(salida.trim().split("\n").at(-1)!);
+  expect(rutas.length).toBeGreaterThan(15);
+  const excluida = (ruta: string) => Object.keys(EXCLUIDAS).some((p) => ruta.startsWith(p));
+  const sinCubrir = rutas
+    .filter(([ruta, regex]) => !excluida(ruta) && ![...visitadas].some((v) => new RegExp(regex.replaceAll("(?P<", "(?<")).test(v.slice(1))))
+    .map(([ruta]) => ruta);
+  expect(sinCubrir, "rutas sin recorrer ni excluir").toEqual([]);
+  const sobrantes = Object.keys(EXCLUIDAS).filter((p) => !rutas.some(([ruta]) => ruta.startsWith(p)));
+  expect(sobrantes, "exclusiones que ya no existen").toEqual([]);
 });

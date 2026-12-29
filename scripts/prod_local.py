@@ -23,6 +23,14 @@ ESTATICOS = Path(os.environ["JEJ_STATIC_ROOT"])
 PAQUETES = Path(os.environ["JEJ_PAQUETES_DIR"])
 ACCEL = os.environ["JEJ_PAQUETES_ACCEL"]
 mimetypes.add_type("text/javascript", ".js")
+# `sembrar_seguimiento_fx` crea sus cuentas sin clave: aquí se les pone la FIXTURE de la corrida
+CLAVES_FX = """import os
+from accounts.models import User
+for nombre in ("fx-coordinador", "fx-mandante"):
+    u = User.objects.get(username=nombre)
+    u.set_password(os.environ["JEJ_FX_CLAVE"])
+    u.save()
+"""
 
 
 class Intermediario(BaseHTTPRequestHandler):
@@ -96,6 +104,8 @@ def main() -> int:
         (siembra, ["migrate", "-v", "0"]),
         (siembra, ["sembrar_topo_fx"]),
         (siembra, ["sembrar_acceso_fx"]),
+        (siembra, ["sembrar_seguimiento_fx"]),
+        (siembra, ["shell", "-c", CLAVES_FX]),
         (env, ["collectstatic", "--noinput", "-v", "0"]),
     ):
         r = subprocess.run([sys.executable, "manage.py", *comando], cwd=SERVER, env=entorno)

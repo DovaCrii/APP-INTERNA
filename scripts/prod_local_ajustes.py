@@ -21,3 +21,6 @@ DATABASES = {
         "OPTIONS": dict(SQLITE_OPCIONES),
     }
 }
+
+# rutas de la aplicación más la de 500 (solo prueba)
+ROOT_URLCONF = "prod_local_urls"
