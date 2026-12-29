@@ -23,3 +23,26 @@ APP-INTERNA incorpora código portado de repositorios del propio autor y puede u
 ## Alternativas descartadas
 - Copiar sin registro de procedencia (impide auditar el origen).
 - Prohibir todo copyleft incluso como proceso separado (descarta OpenFOAM sin necesidad).
+
+## Anexo (2026-12-29): componentes del entorno `servidor` (encargo 36)
+
+Entorno solo `linux-64`, desde conda-forge, resuelto con el grupo `producto` (mismas versiones que `default`).
+Versiones y licencias tomadas de los metadatos registrados en `pixi.lock`; no se instaló ni ejecutó ninguno.
+
+| Componente | Versión | Licencia declarada | Forma de uso |
+|---|---|---|---|
+| nginx | 1.31.11 | BSD-2-Clause | proceso separado |
+| psycopg y psycopg-c | 3.3.11 | LGPL-3.0-only | librería enlazada dinámicamente |
+| psycopg-pool | 3.3.4 | LGPL-3.0-or-later | librería |
+| libpq | 19.0 | PostgreSQL | librería (cliente) |
+
+Dependencias que arrastran (mismas reglas):
+- LGPL: `libiconv` 1.18 (LGPL-2.1-only), `keyutils` 1.6.3 y `libntlm` 1.8 (LGPL-2.1-or-later).
+- Doble licencia: `libfreetype` 2.15.0 (GPL-2.0-only **o** FTL); se usa bajo FTL.
+- Permisivas: `krb5`, `fontconfig`, `libdeflate`, `libxml2`, `libxslt` (MIT); `lerc` (Apache-2.0); `libedit` (BSD-2-Clause);
+  `libwebp-base`, `pcre2` (BSD-3-Clause); `cyrus-sasl` (BSD-3-Clause-Attribution); `openldap` (OLDAP-2.8); `libgd` (GD);
+  `libjpeg-turbo` (IJG, BSD-3-Clause y Zlib); `libpng` (zlib-acknowledgement); `libtiff` (HPND).
+- Tipografías: `font-ttf-inconsolata` y `font-ttf-source-code-pro` (OFL-1.1), `font-ttf-ubuntu` (Ubuntu-font-1.0),
+  `font-ttf-dejavu-sans-mono`, `fonts-conda-forge` y `fonts-conda-ecosystem` (declaradas BSD-3-Clause).
+
+Los binarios no se versionan ni se redistribuyen: se descargan en el servidor según `pixi.lock`.

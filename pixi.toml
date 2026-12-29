@@ -50,8 +50,19 @@ psycopg-pool = "*"
 httpx = "*"
 py-spy = "*"
 
+# Servidor de producción (encargo 36, ficha E36 T1): solo Linux. Comparte resolución con `default` para desplegar las
+# mismas versiones que se prueban. Se instala en el servidor con `pixi install --locked -e servidor`.
+[feature.servidor]
+platforms = ["linux-64"]
+
+[feature.servidor.dependencies]
+psycopg = "*"
+psycopg-pool = "*"
+nginx = "*"
+
 [environments]
-default = []
+default = { features = [], solve-group = "producto" }
+servidor = { features = ["servidor"], solve-group = "producto" }
 geo = ["geo"]
 s1b = ["s1b"]
 
