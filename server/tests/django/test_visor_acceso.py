@@ -389,7 +389,7 @@ def test_la_cabecera_describe_la_version_abierta_y_no_la_vigente(mundo, settings
     origen = _armar(tmp_path / "real", cambiar=lambda m: m.update(es_fixture=False))
     publicacion.publicar(
         mundo["project"], mundo["topo"], origen, mundo["carpeta"], "Patio norte",
-        nueva_version=True,
+        nueva_version=True, confirmo_datos_reales=True,
     )  # fmt: skip
     url = reverse("visor:abrir", args=["FX-ACC", mundo["paquete"].archivo_id])
     cliente = _cliente(mundo["topo"])
