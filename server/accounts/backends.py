@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.backends import ModelBackend
 from django.core.exceptions import PermissionDenied
@@ -7,6 +8,12 @@ from accounts import bloqueo
 
 class BackendConBloqueo(ModelBackend):
     """`ModelBackend` con bloqueo por fallos. Protege la API y también `/admin/`."""
+
+    def user_can_authenticate(self, user):
+        """En producción el superusuario no entra por la web: ni ingresa ni conserva sesión (U2)."""
+        if user.is_superuser and not settings.INGRESO_SUPERUSUARIO:
+            return False
+        return super().user_can_authenticate(user)
 
     def authenticate(self, request, username=None, password=None, **kwargs):
         if username is None:

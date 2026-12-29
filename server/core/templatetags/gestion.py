@@ -10,9 +10,9 @@ register = template.Library()
 
 
 @register.inclusion_tag("core/_estado.html")
-def estado(nivel, texto="", detalle="", no_verificado=None, mono=False):
+def estado(nivel, texto="", detalle="", no_verificado=None, mono=False, solo_texto=False):
     """`{% estado "advertencia" texto="Georreferencia NO validada" no_verificado=True %}`."""
-    return estados.contexto_estado(nivel, texto, detalle, no_verificado, mono)
+    return estados.contexto_estado(nivel, texto, detalle, no_verificado, mono, solo_texto)
 
 
 @register.inclusion_tag("core/_icono.html")

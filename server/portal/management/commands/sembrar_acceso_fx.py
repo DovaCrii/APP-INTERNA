@@ -30,6 +30,11 @@ CUENTAS = (
     ("fx-dos-proyectos", (("FX-P1", "TOPOGRAFO"), ("FX-P2", "REVISOR"))),
 )
 
+#: una por ancho del recorrido de cambio de clave y código (encargo 35, T9): parten con clave temporal
+TEMPORALES = ("fx-temporal-1280", "fx-temporal-360", "fx-temporal-menu")
+#: miembro desactivado, para ver ese estado en «Personas»
+DESACTIVADA = ("fx-desactivada", "FX-P1", "REVISOR")
+
 
 class Command(BaseCommand):
     help = "Siembra cuentas FIXTURE con clave para el E2E del ingreso (exige E2E_LOGIN)."
@@ -47,10 +52,27 @@ class Command(BaseCommand):
         }
         for nombre, membresias in CUENTAS:
             usuario, _ = User.objects.get_or_create(username=nombre)
+            solo_mandante = bool(membresias) and all(
+                r == "CLIENTE_OBSERVADOR" for _, r in membresias
+            )
+            usuario.tipo = User.EXTERNO if solo_mandante else User.INTERNO
             usuario.set_password(clave)
             usuario.save()
             for codigo, rol in membresias:
                 Membership.objects.get_or_create(
                     user=usuario, project=proyectos[codigo], defaults={"rol": rol}
                 )
+        for nombre in TEMPORALES:
+            usuario, _ = User.objects.get_or_create(username=nombre)
+            usuario.tipo, usuario.debe_cambiar_clave = User.INTERNO, True
+            usuario.set_password(clave)
+            usuario.save()
+        nombre, codigo, rol = DESACTIVADA
+        usuario, _ = User.objects.get_or_create(username=nombre)
+        usuario.tipo, usuario.is_active = User.INTERNO, False
+        usuario.set_unusable_password()
+        usuario.save()
+        Membership.objects.get_or_create(
+            user=usuario, project=proyectos[codigo], defaults={"rol": rol}
+        )
         self.stdout.write(f"sembrar_acceso_fx: {len(CUENTAS)} cuentas FIXTURE.")

@@ -43,8 +43,10 @@ def test_cabecera_con_marca_migas_y_menu_de_usuario(client, lev):
     assert re.findall(r'<a href="([^"]+)">([^<]+)</a>', cab) == [
         ("/inicio/", "Inicio"),
         (f"/proyectos/{lev.project.codigo}/", lev.project.codigo),
+        ("/cuenta/contrasena/", "Cambiar contraseña"),  # menú de usuario (encargo 35)
+        ("/cuenta/segundo-factor/", "Segundo factor"),
     ]
-    assert cab.count("<a ") == 2
+    assert cab.count("<a ") == 4
     assert "<li>Topografía</li>" in cab and f'<li aria-current="page">{lev}</li>' in cab
     menu = re.search(r'<details class="menu-usuario">.*?</details>', cab, re.S).group(0)
     assert "Usuario: fx-topografo" in menu and 'id="boton-tema"' in menu

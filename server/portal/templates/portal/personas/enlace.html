@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load gestion formato %}
+{% block titulo %}Enlace creado · {{ project.codigo }} · Levantamiento Digital{% endblock %}
+{% block contenido %}
+<section class="cuenta cuenta--barra pagina" aria-labelledby="h-enlace">
+  <h1 id="h-enlace">Enlace creado</h1>
+  <div class="cuenta__caja">
+  <p>Envíelo solo a <strong>{{ inv.nombre }}</strong>.</p>
+  <div class="campo">
+    <label for="enlace">Enlace de invitación</label>
+    <input id="enlace" class="mono" type="text" readonly value="{{ enlace }}">
+  </div>
+  <p>{% estado "advertencia" texto="No se volverá a mostrar." %}</p>
+  <p>Vence el {{ inv.vence|fecha_cl }} y sirve una vez.</p>
+  <div class="cuenta__acciones">
+    <button type="button" class="boton boton--primario" data-copia="{{ enlace }}" data-copia-nombre="enlace" data-copia-de="enlace" hidden>Copiar enlace</button>
+    <span data-copia-aviso></span>
+    <a class="boton" href="{% url 'portal:personas' project.codigo %}">Listo</a>
+  </div>
+  </div>
+</section>
+{% endblock %}

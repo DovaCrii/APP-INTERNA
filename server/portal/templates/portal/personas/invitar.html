@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titulo %}Invitar persona · {{ project.codigo }} · Levantamiento Digital{% endblock %}
+{% block contenido %}
+<section class="cuenta cuenta--barra pagina" aria-labelledby="h-invitar">
+  <h1 id="h-invitar">Invitar persona</h1>
+  <div class="cuenta__caja">
+  {% if error %}<div class="ingreso__error" role="alert">{% include "core/_error.html" with titulo=error detalle="" %}</div>{% endif %}
+  <form method="post" action="{% url 'portal:personas_invitar' project.codigo %}" novalidate data-una-vez>
+    {% csrf_token %}
+    <div class="campo">
+      <label for="nombre">Nombre</label>
+      <input id="nombre" name="nombre" type="text" autocomplete="off" value="{{ datos.nombre }}"{% if error %} autofocus aria-invalid="true"{% endif %}>
+    </div>
+    <div class="campo">
+      <label for="usuario">Usuario</label>
+      <input id="usuario" name="usuario" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" value="{{ datos.usuario }}" aria-describedby="usuario-ayuda">
+      <p class="prosa" id="usuario-ayuda">Letras, números, punto o guion. No use el RUT.</p>
+    </div>
+    {% include "portal/personas/_campo_rol.html" with elegido=datos.rol %}
+    <div class="cuenta__acciones">
+      <button type="submit" class="boton boton--primario">Crear enlace</button>
+      <a class="boton" href="{% url 'portal:personas' project.codigo %}">Cancelar</a>
+    </div>
+  </form>
+  </div>
+</section>
+{% endblock %}

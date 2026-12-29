@@ -158,9 +158,43 @@
     });
   }
 
+  // cambio de contraseña: «Mostrar» descubre los tres campos a la vez. Sin JavaScript el formulario funciona igual.
+  function iniciarMostrar() {
+    var boton = document.querySelector("button[data-mostrar]");
+    if (!boton) return;
+    var campos = boton.getAttribute("data-mostrar").split(" ").map(function (id) {
+      return document.getElementById(id);
+    });
+    boton.hidden = false;
+    boton.addEventListener("click", function () {
+      var mostrar = campos[0].type === "password";
+      campos.forEach(function (c) {
+        c.type = mostrar ? "text" : "password";
+      });
+      boton.textContent = mostrar ? "Ocultar" : "Mostrar";
+      boton.setAttribute("aria-label", boton.textContent + " contraseñas");
+    });
+  }
+
+  // deja el texto marcado para copiarlo a mano
+  function seleccionar(el) {
+    if (!el) return;
+    if (el.select) {
+      el.focus();
+      el.select();
+      return;
+    }
+    var rango = document.createRange();
+    rango.selectNodeContents(el);
+    var seleccion = window.getSelection();
+    seleccion.removeAllRanges();
+    seleccion.addRange(rango);
+  }
+
   function iniciar() {
     iniciarBarra();
     iniciarIngreso();
+    iniciarMostrar();
     iniciarUnaVez();
     var bTema = document.getElementById("boton-tema");
     if (bTema) {
@@ -193,8 +227,14 @@
         b.hidden = false;
         b.addEventListener("click", function () {
           var texto = b.getAttribute("data-copia") || "";
+          // aviso visible junto al botón, si la pantalla lo declara (cuentas e invitaciones)
+          var visible = b.parentNode.querySelector("[data-copia-aviso]");
           var avisar = function (m) {
             if (estado) estado.textContent = m;
+            if (!visible) return;
+            var bien = m.indexOf("Copiado") === 0;
+            visible.textContent = bien ? "Copiado" : "No se pudo copiar. Selecciónelo y cópielo.";
+            if (!bien) seleccionar(document.getElementById(b.getAttribute("data-copia-de") || ""));
           };
           if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(texto).then(

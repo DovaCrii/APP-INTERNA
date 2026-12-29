@@ -101,7 +101,8 @@ class Command(BaseCommand):
         )
         usuarios = {}
         for nombre, rol in USUARIOS:
-            u, nuevo = User.objects.get_or_create(username=nombre)
+            tipo = User.EXTERNO if rol == "CLIENTE_OBSERVADOR" else User.INTERNO
+            u, nuevo = User.objects.get_or_create(username=nombre, defaults={"tipo": tipo})
             if nuevo:
                 u.set_unusable_password()
                 u.save()

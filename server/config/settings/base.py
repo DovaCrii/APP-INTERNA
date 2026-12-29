@@ -47,14 +47,19 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
+    "accounts.middleware.RestriccionDeCuenta",  # clave temporal y segundo factor (encargo 35)
 ]
 # Anti-clickjacking: la API y el admin no se incrustan en marcos (cabecera X-Frame-Options y CSP).
 X_FRAME_OPTIONS = "DENY"
 SECURE_CSP = {"frame-ancestors": [CSP.NONE]}
-# Contraseñas: validadores estándar de Django (longitud mínima 8 por defecto de Django, comunes, numéricas, similitud).
+# Contraseñas: validadores estándar de Django (comunes, numéricas, similitud) y largo mínimo 15, el de NIST SP
+# 800-63B-4 cuando es el único factor (decisión U4 del usuario, 2026-12-24).
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 15},
+    },
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
@@ -112,6 +117,18 @@ LOGIN_MAX_FALLOS = int(
     os.environ.get("JEJ_LOGIN_MAX_FALLOS", "5")
 )  # decisión del usuario 2026-12-10
 LOGIN_BLOQUEO_SEGUNDOS = int(os.environ.get("JEJ_LOGIN_BLOQUEO_SEGUNDOS", "900"))  # AeroBim: 15 min
+
+# --- Cuentas (encargo 35).
+# Vigencia de una clave temporal: 72 h (decisión U10; propuesta operativa, sin norma).
+CLAVE_TEMPORAL_SEGUNDOS = 72 * 3600
+# Vigencia del enlace de invitación: el mismo plazo aprobado en U10.
+INVITACION_SEGUNDOS = 72 * 3600
+# Plazo entre la contraseña correcta y el código: 5 min. Política operativa (FIXTURE), sin fuente.
+SEGUNDO_FACTOR_ESPERA_SEGUNDOS = 300
+# Segundo factor obligatorio para cuentas INTERNO; opcional para el resto (decisión U3).
+SEGUNDO_FACTOR_OBLIGATORIO = True
+# El superusuario puede usar la web en desarrollo; `prod` lo apaga (decisión U2).
+INGRESO_SUPERUSUARIO = True
 
 # --- Sesión (encargo 31, T1). 12 h y cierre al cerrar el navegador: decisión D-E7 de
 # `docs/ux/FICHA_ENTRADA_NAVEGACION_V2.md` (ADR 0040 §8), «política aprobada (FIXTURE operativo)»; K1 = A la extiende
