@@ -7,6 +7,9 @@ User=plataforma
 Group=plataforma
 RuntimeDirectory=plataforma-nginx
 LogsDirectory=plataforma-nginx
+# Registros solo para `plataforma` (y root): carpeta 0750 y archivos 0640.
+LogsDirectoryMode=0750
+UMask=0027
 CacheDirectory=plataforma-nginx
 ExecStartPre=/opt/plataforma/.pixi/envs/servidor/bin/nginx -t -c /etc/plataforma-nginx.conf -e /var/log/plataforma-nginx/error.log
 ExecStart=/opt/plataforma/.pixi/envs/servidor/bin/nginx -c /etc/plataforma-nginx.conf -e /var/log/plataforma-nginx/error.log -g "daemon off;"

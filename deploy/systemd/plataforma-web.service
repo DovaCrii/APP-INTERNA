@@ -13,7 +13,8 @@ ExecStart=/opt/plataforma/.pixi/envs/servidor/bin/python -m uvicorn config.asgi:
 Restart=on-failure
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/srv/plataforma
+# Solo lo que se escribe en marcha; los respaldos los escribe su propia unidad.
+ReadWritePaths=/srv/plataforma/almacen /srv/plataforma/paquetes
 NoNewPrivileges=true
 PrivateTmp=true
 UMask=0027

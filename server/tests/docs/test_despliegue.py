@@ -68,6 +68,24 @@ def test_toda_ruta_que_autentica_tiene_limite():
     assert sin_portada != NGINX and not _con_limite("/", sin_portada)
 
 
+def test_logrotate_reabre_sin_privilegios_y_los_registros_quedan_cerrados():
+    rotar = _sin_comentarios(_leer("logrotate/plataforma"))
+    pid = re.search(r"^pid (\S+);", NGINX, re.M)[1]
+    assert "su plataforma plataforma" in rotar and "create 0640" in rotar
+    assert "systemctl" not in rotar and f'kill -USR1 "$(cat {pid})"' in rotar
+    unidad = _leer("systemd/plataforma-nginx.service")
+    assert "\nLogsDirectoryMode=0750\n" in unidad and "\nUMask=0027\n" in unidad
+
+
+@pytest.mark.parametrize("nombre", ["web", "worker", "respaldo"])
+def test_solo_la_unidad_de_respaldo_escribe_en_respaldos(nombre):
+    texto = _sin_comentarios(_leer(f"systemd/plataforma-{nombre}.service"))
+    rutas = re.search(r"^ReadWritePaths=(.*)$", texto, re.M)[1].split()
+    esperadas = {"/srv/plataforma/almacen", "/srv/plataforma/paquetes"}
+    assert set(rutas) == ({"/srv/plataforma/respaldos"} if nombre == "respaldo" else esperadas)
+    assert "ProtectSystem=strict" in texto
+
+
 def test_paquetes_internos_sin_compresion_y_con_el_etag_de_django():
     bloque = _bloque("location /_paquetes/")
     for directiva in (
@@ -180,8 +198,8 @@ DOBLES = {
     "tailscale": 'echo "${SERVE_FX:-https://fx.invalid (Funnel on)}"',
     "getent": "exit 2",
     "systemctl": '[ "$1" = cat ] && { [ "$2" = "${UNIDAD_FX:-}" ]; exit; }; echo "${SERVICIOS_FX:-fx.service}"',
-    "pg_lsclusters": 'echo "18 main 5432 online"',
-    "df": 'echo cabecera; echo "fx 1 1 ${LIBRE_KB_FX:-104857600} 1% /"',
+    "pg_lsclusters": 'echo "18 main 5432 online"; [ -z "${CLUSTER_FX:-}" ] || echo "$CLUSTER_FX"',
+    "df": 'echo cabecera; k=${LIBRE_KB_FX:-104857600}; [ "$2" != /var ] || k=${LIBRE_VAR_KB_FX:-$k}; echo "fx 1 1 $k 1% /"',
     "curl": "printf 200",
 }
 
@@ -206,10 +224,15 @@ def test_aislamiento_aborta_ante_un_choque(tmp_path):
         {"SERVE_FX": "https://fx.invalid:8443"},
         {"UNIDAD_FX": "plataforma-web.service"},
         {"LIBRE_KB_FX": "1048576"},
+        {"LIBRE_VAR_KB_FX": "1048576"},  # solo /var sin espacio
+        {"CLUSTER_FX": "18 otro 5433 down"},  # detenido: no escucha, pero el puerto es suyo
+        {"CLUSTER_FX": "18 otro 8011 down"},
     ):
         r = correr("choques", "5433", "10", **fx)
         assert r.returncode == 1 and "ABORTAR" in r.stdout, (fx, r.stdout, r.stderr)
     assert correr("choques", "5433", "x").returncode == 2
+    otro = correr("choques", "5433", "10", CLUSTER_FX="18 otro 5434 down")
+    assert otro.returncode == 0, otro.stdout + otro.stderr
 
     antes, despues = tmp_path / "antes", tmp_path / "despues"
     antes.write_text(correr("foto", "http://fx.invalid/", SERVICIOS_FX="a.service").stdout)

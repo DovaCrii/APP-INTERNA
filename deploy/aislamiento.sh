@@ -52,11 +52,17 @@ choques() {
         if [ -e "$ruta" ]; then choque "ya existe $ruta"; fi
     done
     clusteres=$(pg_lsclusters -h)
+    # un clúster detenido no aparece en `ss`, pero su puerto ya está asignado
+    asignados=$(printf '%s\n' "$clusteres" | awk '{print $3}')
+    for puerto in $PUERTOS "$1"; do
+        if printf '%s\n' "$asignados" | grep -qx "$puerto"; then choque "puerto $puerto asignado a un clúster PostgreSQL"; fi
+    done
     if printf '%s\n' "$clusteres" | awk '{print $2}' | grep -qx plataforma; then
         choque "ya existe un clúster PostgreSQL llamado plataforma"
     fi
 
-    for punto in /opt /srv; do
+    # en /var quedan el clúster de base y los registros
+    for punto in /opt /srv /var; do
         uso=$(df -Pk "$punto")
         libre=$(printf '%s\n' "$uso" | awk 'NR==2 {print int($4 / 1048576)}')
         entero "$libre"

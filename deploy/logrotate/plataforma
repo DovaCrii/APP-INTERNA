@@ -10,6 +10,8 @@
     delaycompress
     create 0640 plataforma plataforma
     postrotate
-        systemctl kill -s USR1 plataforma-nginx.service
+        # Con `su`, este guion corre como `plataforma`, que no puede usar `systemctl kill`: la señal va directo al
+        # proceso maestro (que es suyo) para que reabra los registros.
+        if [ -s /run/plataforma-nginx/nginx.pid ]; then kill -USR1 "$(cat /run/plataforma-nginx/nginx.pid)"; fi
     endscript
 }
