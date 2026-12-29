@@ -60,7 +60,16 @@ nombrar(datos.nombre ?? "Archivo");
 const version = datos.version || "sin dato";
 porId("version").replaceChildren(version, ...(datos.publicado ? [el("span", { class: "fecha" }, ` · ${datos.publicado}`)] : []));
 porId("seg-cantidad").hidden = true; // hasta saber si son puntos o elementos
-porId("tira").textContent = `Versión ${version}`;
+
+/** Tipo y FIXTURE: primero los de la página, después manda el manifiesto. */
+function pintarTipo(tipo: string | undefined, fixture: boolean): void {
+  porId("tipo").textContent = tipo || "sin dato";
+  porId("seg-tipo").classList.toggle("nube", !!tipo?.startsWith("Nube"));
+  porId("seg-tipo").classList.toggle("modelo", !!tipo?.startsWith("Modelo"));
+  porId("fixture").hidden = !fixture;
+}
+pintarTipo(datos.tipo, datos.fixture === "true");
+porId("tira").textContent = [datos.tipo, `Versión ${version}`].filter(Boolean).join(" · ");
 
 porId("usuario").textContent = datos.usuario ?? "";
 // «Más» está desde el comienzo: cerrar sesión no depende de que el archivo cargue
@@ -74,6 +83,7 @@ let visible = false; // ya se mostraron datos
 const detalle = el("p", { role: "status", class: "detalle" });
 const avisoEnlace = el("p", { role: "status", class: "aviso-enlace" });
 porId("avisos").append(detalle, avisoEnlace);
+if (datos.ultima === "false") porId("avisos").append(el("p", { role: "status", class: "aviso version-nueva" }, el("a", { href: location.pathname }, "Hay una versión más nueva")));
 
 // el enlace fija la versión que se está viendo; no otorga acceso
 if (datos.version) {
@@ -83,10 +93,12 @@ if (datos.version) {
     const enlace = new URL(location.href);
     enlace.hash = "";
     enlace.searchParams.set("version", datos.version!);
+    clearTimeout(borrar);
     void copiarAlPortapapeles(enlace.href).then((ok) => {
-      avisoEnlace.textContent = ok ? "Enlace copiado." : "No se pudo copiar el enlace.";
       clearTimeout(borrar);
-      borrar = window.setTimeout(() => (avisoEnlace.textContent = ""), 3500);
+      avisoEnlace.textContent = ok ? "Enlace copiado." : "No se pudo copiar el enlace.";
+      // el rechazo se queda a la vista: la persona tiene que saber que no tiene el enlace
+      if (ok) borrar = window.setTimeout(() => (avisoEnlace.textContent = ""), 3500);
     });
   });
 }
@@ -135,12 +147,11 @@ function alRecuperar(): void {
   else estados.abriendo(datos.nombre ?? "el archivo");
 }
 
-/** Tipo, cantidad y FIXTURE salen del manifiesto. */
+/** Con el manifiesto: tipo, cantidad y FIXTURE definitivos. */
 function pintarCabecera(m: Manifiesto): void {
   const nube = m.tipo === "NUBE";
   const tipo = `${nube ? "Nube" : "Modelo"} ${m.origen.formato}`;
-  porId("tipo").textContent = tipo;
-  porId("seg-tipo").classList.add(nube ? "nube" : "modelo");
+  pintarTipo(tipo, m.es_fixture);
   const [plural, singular] = nube ? ["puntos", "punto"] : ["elementos", "elemento"];
   const n = nube ? m.nube?.puntos_publicados_adim : m.ifc?.elementos_publicados_adim;
   const cantidad = formatoEsCL(n, 0); // ausente: «sin dato», nunca 0
@@ -150,7 +161,6 @@ function pintarCabecera(m: Manifiesto): void {
   porId("seg-cantidad").hidden = false;
   const conUnidades = typeof n === "number" ? `${cantidad} ${n === 1 ? singular : plural}` : `${plural[0].toUpperCase()}${plural.slice(1)}: ${cantidad}`;
   porId("tira").textContent = `${tipo} · Versión ${version} · ${conUnidades}`;
-  porId("fixture").hidden = !m.es_fixture;
 }
 
 async function iniciar(): Promise<void> {

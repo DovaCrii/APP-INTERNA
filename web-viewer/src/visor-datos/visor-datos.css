@@ -52,6 +52,7 @@ header :focus-visible { outline-color: var(--on-header); }
 header .menu-usuario { white-space: nowrap; }
 .menu-usuario > summary { display: list-item; min-height: var(--objetivo-min); padding: var(--esp-1) var(--esp-2); cursor: pointer; }
 header .menu-usuario > summary { color: var(--on-header-muted); max-width: 12rem; overflow: hidden; text-overflow: ellipsis; }
+@media (pointer: coarse) { header .menu-usuario > summary { min-width: 2.75rem; min-height: 2.75rem; } }
 .menu-usuario__panel :focus-visible { outline-color: var(--focus); }
 .menu-usuario__panel { position: absolute; right: 0; top: calc(100% + var(--esp-2)); z-index: 3; display: grid; gap: var(--esp-2); padding: var(--esp-3); white-space: nowrap; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radio-2); }
 .menu-usuario__panel a { display: flex; align-items: center; min-height: var(--objetivo-min); color: var(--primary); }
@@ -69,6 +70,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 #avisos { grid-area: esc; align-self: start; justify-self: start; z-index: 2; display: flex; flex-wrap: wrap; gap: var(--esp-3); margin: var(--esp-3); pointer-events: none; }
 #avisos > * { pointer-events: auto; margin: 0; background: var(--surface); }
 #avisos .detalle:not(:empty), #avisos .aviso-enlace:not(:empty) { border: 1px solid var(--border-panel); border-radius: var(--radio-2); padding: 0 var(--esp-3); white-space: nowrap; }
+#avisos .version-nueva a { display: inline-flex; align-items: center; min-height: var(--control-h); padding: 0 var(--esp-3); border: 1px solid var(--border-panel); border-radius: var(--radio-2); white-space: nowrap; color: inherit; }
 @media (min-width: 75rem) {
   #avisos { grid-area: her; align-self: center; justify-self: end; margin: 0 var(--esp-4); }
 }
@@ -156,6 +158,14 @@ footer { grid-area: mar; display: flex; align-items: center; gap: var(--esp-5); 
   #georef-movil { display: inline; min-height: 2.75rem; }
   #georef { display: none; }
   #pestanas button { min-height: 2.75rem; }
+}
+
+/* teléfono apaisado o con zoom: sin la tira; tipo y versión siguen en Información */
+@media (max-width: 40rem) and (max-height: 30rem) {
+  #visor.bloqueado, #visor.bloqueado.sin-panel { grid-template: "cab" 3rem "esc" minmax(0, 1fr) "mar" 2.75rem / minmax(0, 1fr); }
+  #visor, #visor.sin-panel { grid-template: "cab" 3rem "esc" minmax(0, 1fr) "pan" auto "mar" 2.75rem "her" 3.5rem / minmax(0, 1fr); }
+  header { grid-template-rows: 1.5rem 1.5rem; }
+  #tira { display: none; }
 }
 
 @media (pointer: coarse) {
