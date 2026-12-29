@@ -1,0 +1,15 @@
+# Registros de nginx: 30 días (decisión U10). Copiar a /etc/logrotate.d/plataforma.
+/var/log/plataforma-nginx/*.log {
+    su plataforma plataforma
+    daily
+    rotate 30
+    maxage 30
+    missingok
+    notifempty
+    compress
+    delaycompress
+    create 0640 plataforma plataforma
+    postrotate
+        systemctl kill -s USR1 plataforma-nginx.service
+    endscript
+}

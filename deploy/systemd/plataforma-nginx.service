@@ -1,0 +1,22 @@
+[Unit]
+Description=Plataforma J.E.J.: nginx propio (127.0.0.1:8010)
+After=network.target plataforma-web.service
+
+[Service]
+User=plataforma
+Group=plataforma
+RuntimeDirectory=plataforma-nginx
+LogsDirectory=plataforma-nginx
+CacheDirectory=plataforma-nginx
+ExecStartPre=/opt/plataforma/.pixi/envs/servidor/bin/nginx -t -c /etc/plataforma-nginx.conf -e /var/log/plataforma-nginx/error.log
+ExecStart=/opt/plataforma/.pixi/envs/servidor/bin/nginx -c /etc/plataforma-nginx.conf -e /var/log/plataforma-nginx/error.log -g "daemon off;"
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+ProtectSystem=strict
+ProtectHome=true
+NoNewPrivileges=true
+PrivateTmp=true
+# Límite de memoria: NV, se fija con los datos del servidor (MemoryMax=).
+
+[Install]
+WantedBy=multi-user.target
