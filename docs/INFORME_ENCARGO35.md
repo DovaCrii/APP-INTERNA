@@ -103,3 +103,14 @@ Pruebas confirmadas:
 Código QR para activar el segundo factor (sección D): no se implementó; requiere una dependencia nueva y un ADR.
 
 Capturas: `web-viewer/capturas/gestion/e35/` (no versionadas).
+
+## Integración con `main` (2026-12-29, encargo 42 incluido)
+Conflictos resueltos conservando ambos lados. La entrega de datos del visor responde 401 a una sesión limitada (prueba nueva).
+
+| Comando | Resultado |
+|---|---|
+| `pytest -m "not e2e"` | 2749 pasadas, 1 falló (tabla de enlaces de ADMIN, corregida y repetida con las del visor: 47 pasadas), 28 omitidas |
+| `lint_schemas` | 0 hallazgos |
+| E2E de gestión (configuración temporal) | 306 pasadas |
+
+Vitest, `e2e-visor` y las pruebas `pg` no se corrieron en este equipo tras integrar: las ejecuta la CI.
