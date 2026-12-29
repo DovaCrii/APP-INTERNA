@@ -48,7 +48,8 @@ def test_los_enlaces_por_rol_son_los_de_la_tabla(client, mundo, rol):
     #: tabla escrita a mano: Seguimiento y Archivos 3D son las secciones con ruta (la lista de Topografía no existe)
     interno = [seguimiento, "/proyectos/FX-RES/visor/", detalle]
     tabla = {
-        "ADMIN": interno,
+        # encargo 35-ext: ADMIN suma Personas
+        "ADMIN": [seguimiento, "/proyectos/FX-RES/visor/", "/proyectos/FX-RES/personas/", detalle],
         "DIRECCION": interno,
         "COORDINADOR": interno,
         "ESPECIALISTA": interno,

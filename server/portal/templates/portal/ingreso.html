@@ -9,10 +9,7 @@
   </div>
   <div class="ingreso__lado">
     <section class="ingreso__caja" aria-labelledby="h-ingresar">
-      <header class="ingreso__marca">
-        <img src="{% static 'ui/marca/LD_icono_oscuro.svg' %}" alt="" width="36" height="36">
-        <div><strong>Levantamiento Digital</strong><span>J.E.J. Ingeniería</span></div>
-      </header>
+      {% include "portal/_marca.html" %}
       <form class="ingreso__formulario" method="post" action="{% url 'portal:ingresar' %}" novalidate data-ingreso>
         {% csrf_token %}
         <input type="hidden" name="next" value="{{ destino }}">

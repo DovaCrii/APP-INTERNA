@@ -58,6 +58,7 @@ RUTAS: dict[tuple[str, str], tuple[dict | None, set[str]]] = {
     ("post", _E): ({"correlativo": "P02"}, _sin("registro.subir_revision")),
     ("get", _E + "/{correlativo}/archivo"): (None, _sin("registro.descargar")),
     ("get", _R + "/membresias"): (None, _sin("administracion.membresias")),
+    ("delete", _R + "/membresias/{usuario}"): (None, _sin("administracion.membresias")),
     ("post", _R + "/membresias"): (
         {"usuario": "nadie", "rol": "REVISOR"},
         _sin("administracion.membresias"),
@@ -170,6 +171,7 @@ def mundo(proyecto, linea, dv1, autor, coordinador):
             "linea": linea.codigo,
             "fecha": FECHA,
             "nid": 1,
+            "usuario": "nadie",
         },
     }
 
@@ -187,6 +189,8 @@ def _pedir(cliente, mundo, ruta, codigo=None):
     datos = RUTAS[ruta][0] if ruta in RUTAS else None
     if metodo == "get":
         return cliente.get(url, datos or {})
+    if metodo == "delete":
+        return cliente.delete(url)
     if ruta == ("post", _E):  # multipart
         archivo = SimpleUploadedFile("plano.pdf", PDF, content_type="application/pdf")
         return cliente.post(url, {**datos, "archivo": archivo})

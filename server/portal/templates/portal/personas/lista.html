@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load gestion formato %}
+{% block titulo %}Personas · {{ project.codigo }} · Levantamiento Digital{% endblock %}
+{% block contenido %}
+<div class="pagina personas-pagina">
+  <h1>Personas</h1>
+  {% for m in messages %}<p role="{% if m.level_tag == 'error' %}alert{% else %}status{% endif %}">{{ m }}</p>{% endfor %}
+  <div class="cuenta__acciones">
+    <a class="boton boton--primario" href="{% url 'portal:personas_invitar' project.codigo %}">Invitar persona</a>
+    <a class="boton" href="{% url 'portal:personas_agregar' project.codigo %}">Agregar con cuenta</a>
+  </div>
+  <div class="tabla-region" role="region" aria-label="Tabla de personas" tabindex="0">
+    <table class="personas">
+      <thead><tr><th scope="col">Nombre</th><th scope="col">Usuario</th><th scope="col">Rol</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
+      <tbody>
+        {% for f in filas %}
+        <tr>
+          <td><strong>{{ f.nombre }}</strong></td>
+          <td class="mono" data-etiqueta="Usuario"><span>{{ f.usuario }}</span></td>
+          <td data-etiqueta="Rol"><span>{{ f.rol }}</span></td>
+          <td data-etiqueta="Estado"><span>{% estado f.nivel texto=f.estado solo_texto=True %}</span></td>
+          <td>
+            {% if f.admin %}<span class="muted">Se administra por comando</span>
+            {% else %}<div class="cuenta__acciones">
+              {% if f.cambia_rol %}<a class="boton boton--compacto" href="{% url 'portal:personas_rol' project.codigo f.id %}">Cambiar rol<span class="solo-lectores"> de {{ f.usuario }}</span></a>{% endif %}
+              <a class="boton boton--compacto" href="{% url 'portal:personas_quitar' project.codigo f.id %}">Quitar acceso<span class="solo-lectores"> a {{ f.usuario }}</span></a>
+            </div>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <h2>Invitaciones pendientes</h2>
+  {% if pendientes %}
+  <div class="tabla-region" role="region" aria-label="Tabla de invitaciones pendientes" tabindex="0">
+    <table class="personas">
+      <thead><tr><th scope="col">Nombre</th><th scope="col">Usuario</th><th scope="col">Rol</th><th scope="col">Vence</th><th scope="col">Acciones</th></tr></thead>
+      <tbody>
+        {% for i in pendientes %}
+        <tr>
+          <td><strong>{{ i.nombre }}</strong></td>
+          <td class="mono" data-etiqueta="Usuario"><span>{{ i.usuario }}</span></td>
+          <td data-etiqueta="Rol"><span>{{ i.rol }}</span></td>
+          <td data-etiqueta="Vence"><span>{% if i.vencida %}Venció {% endif %}{{ i.vence|fecha_cl }}</span></td>
+          <td>
+            <div class="cuenta__acciones">
+              <form method="post" action="{% url 'portal:personas_otro_enlace' project.codigo i.id %}" data-una-vez>{% csrf_token %}<button type="submit" class="boton boton--compacto">Crear otro enlace<span class="solo-lectores"> para {{ i.usuario }}</span></button></form>
+              <form method="post" action="{% url 'portal:personas_anular' project.codigo i.id %}" data-una-vez>{% csrf_token %}<button type="submit" class="boton boton--compacto">Anular<span class="solo-lectores"> la invitación de {{ i.usuario }}</span></button></form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="muted">No hay invitaciones pendientes.</p>{% endif %}
+</div>
+{% endblock %}

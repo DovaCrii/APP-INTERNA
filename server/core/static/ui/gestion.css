@@ -277,6 +277,12 @@ main:focus {
   border: 1px solid var(--border-strong);
   border-radius: var(--radio-2);
 }
+/* dos enlaces seguidos: cada uno con el alto mínimo de objetivo */
+.menu-usuario__panel a {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--objetivo-min);
+}
 .cabecera .menu-usuario__panel :focus-visible {
   outline-color: var(--focus);
   box-shadow: 0 0 0 4px var(--focus-halo);
@@ -2621,6 +2627,167 @@ main.ingreso {
   }
   .barra-lateral .ramo::before {
     background: Highlight;
+  }
+}
+
+/* ---- cuenta (encargo 35): una columna, usable a 360 px; reusa `.campo`, `.boton` y el aviso de error ---- */
+.cuenta {
+  display: grid;
+  gap: var(--esp-5);
+  align-content: start;
+  max-width: 28rem;
+  margin-inline: auto;
+}
+main.cuenta {
+  padding: var(--esp-6);
+}
+.cuenta h1 {
+  font-size: var(--fs-16);
+}
+/* con barra lateral va a la izquierda, como las listas; las pantallas obligatorias quedan centradas */
+.cuenta--barra {
+  margin-inline: 0;
+}
+.cuenta.pagina > * + *,
+.personas-pagina.pagina > * + * {
+  margin-block-start: 0; /* ya separa `gap` */
+}
+.cuenta__caja {
+  display: grid;
+  gap: var(--esp-5);
+  padding: var(--esp-5);
+  background: var(--surface);
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radio-2);
+}
+.cuenta form.cuenta__salir {
+  justify-items: start;
+}
+.cuenta form {
+  display: grid;
+  gap: var(--esp-5);
+}
+.cuenta__clave {
+  overflow-wrap: anywhere;
+  padding: var(--esp-3);
+  font-size: var(--fs-16);
+  background: var(--surface-2);
+  border-radius: var(--radio-2);
+}
+.cuenta__pasos {
+  display: grid;
+  gap: var(--esp-4);
+  padding-inline-start: var(--esp-6);
+  list-style: decimal;
+}
+.cuenta__pasos li > * + * {
+  margin-block-start: var(--esp-3);
+}
+.campo input.cuenta__codigo {
+  inline-size: 10rem;
+}
+.campo input.mono {
+  font-family: var(--font-mono);
+}
+.cuenta__movil {
+  display: none; /* en el computador el enlace `otpauth:` no abre nada */
+}
+@media (pointer: coarse) {
+  .cuenta__movil {
+    display: inline;
+  }
+}
+/* pantallas públicas: la misma caja y marca del ingreso, sin ilustración */
+main.publica {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  max-inline-size: none;
+  min-block-size: 100vh;
+  margin: 0;
+  background: var(--surface-3);
+}
+main.publica .ingreso__caja {
+  inline-size: min(100vw - 2rem, 24.5rem);
+}
+.ingreso__caja .cuenta {
+  max-width: none;
+  padding: var(--esp-6);
+}
+.cuenta__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
+  align-items: center;
+}
+
+/* ---- personas (encargo 35-ext): mismos campos y tablas; en angosto cada fila se apila ---- */
+.campo select {
+  inline-size: 100%;
+  min-block-size: 2.25rem;
+  padding: 0 var(--esp-4);
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radio-2);
+}
+.personas-pagina {
+  display: grid;
+  gap: var(--esp-5);
+  align-content: start;
+}
+.personas-pagina h1 {
+  font-size: var(--fs-16);
+}
+.personas-pagina h2 {
+  font-size: var(--fs-13);
+}
+@media (max-width: 40rem) {
+  .personas thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .personas tr,
+  .personas td {
+    display: block;
+  }
+  .personas tbody tr {
+    padding: var(--esp-3);
+    border-block-end: 1px solid var(--border-strong);
+  }
+  .personas tbody td {
+    block-size: auto;
+    border: 0;
+  }
+  .personas td[data-etiqueta] {
+    display: grid;
+    grid-template-columns: 5.5rem 1fr;
+    align-items: center;
+  }
+  .personas td[data-etiqueta]::before {
+    content: attr(data-etiqueta);
+    font-family: var(--font-ui);
+    font-size: var(--fs-12);
+    color: var(--text-muted);
+  }
+}
+/* tacto y pantalla angosta: 44 px de alto en todo control de cuentas, personas e ingreso */
+@media (max-width: 40rem), (pointer: coarse) {
+  .cuenta .boton,
+  .cuenta button,
+  .cuenta input,
+  .cuenta select,
+  .campo select,
+  .personas-pagina .boton,
+  .personas-pagina button,
+  .ingreso__caja .boton,
+  .ingreso__caja button,
+  .ingreso__caja input {
+    min-block-size: 2.75rem;
   }
 }
 

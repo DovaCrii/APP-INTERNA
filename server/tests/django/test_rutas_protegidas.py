@@ -28,7 +28,14 @@ EXCLUIDAS = ("admin/", "api/", "health/", "_e2e/")
 #: Rutas de datos: sin sesión responden 401 y nunca redirigen (encargo 42).
 DATOS = {"visor:datos"}
 #: Se abren sin sesión (ADR 0040 §2).
-PUBLICAS = {"portal:portada", "portal:ingresar", "portal:salir"}
+#: `codigo` es parte del ingreso: sin una contraseña ya aceptada solo devuelve a Ingresar.
+PUBLICAS = {
+    "portal:portada",
+    "portal:ingresar",
+    "portal:salir",
+    "portal:codigo",
+    "portal:invitacion",
+}
 NO_MIEMBRO = "no_miembro"
 ANONIMO = "anonimo"
 
@@ -58,6 +65,16 @@ TABLA = {
     "seg:declarar": _por_rol(INTERNOS - {roles.ADMIN, roles.REVISOR}),
     "portal:inicio": {r: 200 for r in [*roles.ROLES, NO_MIEMBRO]},  # basta con tener sesión
     "portal:resumen": _por_rol(set(roles.ROLES)),  # cualquier miembro
+    "portal:contrasena": {r: 200 for r in [*roles.ROLES, NO_MIEMBRO]},  # la propia cuenta
+    "portal:segundo_factor": {r: 200 for r in [*roles.ROLES, NO_MIEMBRO]},
+    "portal:personas": _por_rol({roles.ADMIN}),
+    "portal:personas_invitar": _por_rol({roles.ADMIN}),
+    "portal:personas_agregar": _por_rol({roles.ADMIN}),
+    "portal:personas_rol": _por_rol({roles.ADMIN}),
+    "portal:personas_quitar": _por_rol({roles.ADMIN}),
+    # solo POST: quien tiene permiso recibe 405; los demás, lo mismo que en las otras
+    "portal:personas_otro_enlace": {**_por_rol({roles.ADMIN}), roles.ADMIN: 405},
+    "portal:personas_anular": {**_por_rol({roles.ADMIN}), roles.ADMIN: 405},
     # vista del Mandante (encargo 33): para los roles internos la ruta no existe (404, nunca 403)
     "seg:compartidas": {
         **{r: 404 for r in [*roles.ROLES, NO_MIEMBRO]},
@@ -99,7 +116,7 @@ def mundo(db, tmp_path, settings):
     )
     actores = {}
     for rol in roles.ROLES:
-        u = User.objects.create_user(f"fx-{rol.lower()}", password=None)
+        u = User.objects.create_user(f"fx-{rol.lower()}", password=None, tipo="INTERNO")
         Membership.objects.create(user=u, project=project, rol=rol)
         actores[rol] = u
     actores[NO_MIEMBRO] = User.objects.create_user("fx-ajeno", password=None)
@@ -141,6 +158,9 @@ def _url(
     visor: dict | None = None,
 ) -> str:  # fmt: skip
     valores = {"codigo": codigo, "pk": pk, "numero": numero, "ref": ref or "R-0000000000"}
+    # «Personas»: la membresía de MODELADOR (la del ADMIN no tiene pantallas) y una invitación
+    miembro = Membership.objects.filter(rol="MODELADOR").first()
+    valores.update(mid=miembro.pk if miembro else 1, iid=1)
     valores.update(visor or {"archivo": 1, "uuid": "0" * 32, "ruta": "metadata.json"})
     return reverse(nombre, kwargs={a: valores[a] for a in argumentos})
 

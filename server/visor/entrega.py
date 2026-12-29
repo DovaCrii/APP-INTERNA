@@ -130,3 +130,7 @@ def _local(request, local: Path, tipo: str, tamano: int | None, sha: str) -> Htt
         respuesta["Content-Range"] = f"bytes {desde}-{hasta}/{total}"
     respuesta["Accept-Ranges"] = "bytes"
     return respuesta
+
+
+#: Sesión limitada (encargo 35): una vista de datos responde 401 y nunca redirige.
+datos.codigo_restringido = 401
