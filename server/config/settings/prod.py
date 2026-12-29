@@ -99,11 +99,18 @@ if os.environ.get("JEJ_DB_ENGINE", "").strip().lower() != "postgresql":
 
 # El superusuario solo opera por comandos (decisión U2): ni ingreso web ni `/admin/`.
 INGRESO_SUPERUSUARIO = False
+REGISTRO_DOCUMENTOS_ABIERTO = False  # rutas de entregables cerradas hasta el encargo 37
 if ADMIN_DJANGO:  # noqa: F405
     raise ImproperlyConfigured("producción no publica /admin/: quite JEJ_ADMIN_DJANGO")
 
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
+# Nombres propios: el nombre de host puede compartirse con otra aplicación Django. `__Host-` exige `Secure`, `Path=/`
+# y sin `Domain`; no impide que otra aplicación del mismo host RECIBA la cookie (RFC 6265 §8.5).
+SESSION_COOKIE_NAME = "__Host-plataforma_sesion"
+CSRF_COOKIE_NAME = "__Host-plataforma_csrf"
+# los avisos viajan en la sesión: ninguna cookie aparte
+MESSAGE_STORAGE = "django.contrib.messages.storage.session.SessionStorage"
 SECURE_SSL_REDIRECT = True
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_HSTS_SECONDS = _entero_positivo("JEJ_HSTS_SECONDS")

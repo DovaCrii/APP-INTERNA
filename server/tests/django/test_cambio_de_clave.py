@@ -132,7 +132,9 @@ def test_superusuario_rechazado_como_credenciales_invalidas(client, db, settings
 
 
 def test_superusuario_con_sesion_previa_la_pierde(client, db, settings):
-    u = cuenta("fx-super", tipo=None, is_superuser=True)
+    u = cuenta(
+        "fx-super", tipo="EXTERNO", is_superuser=True
+    )  # sin segundo factor obligado (ADR 0049)
     client.force_login(u)
     assert client.get(reverse("portal:inicio")).status_code == 200  # control: en desarrollo entra
     settings.INGRESO_SUPERUSUARIO = False

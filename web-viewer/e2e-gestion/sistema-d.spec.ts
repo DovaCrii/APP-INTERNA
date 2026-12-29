@@ -5,6 +5,9 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { paradaActual, razon } from "./medidas";
 
+// Este archivo usa addStyleTag e inyecta atributos style (controles negativos), que la CSP bloquearía. La CSP real se exige en `e2e-prod`.
+test.use({ bypassCSP: true });
+
 const ORIGEN = "/proyectos/FX-P1/topografia/2/"; // «Nube FX patio norte»: vinculado
 const BASE = "http://127.0.0.1:8791";
 const CARPETA = "capturas/gestion/e28"; // no se versiona

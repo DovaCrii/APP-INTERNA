@@ -3,6 +3,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { desborde, paresNoTexto, razon } from "./medidas";
 
+// Este archivo usa addStyleTag y una imagen data: propia, que la CSP bloquearía. La CSP real se exige en `e2e-prod`.
+test.use({ bypassCSP: true });
+
 const ORIGEN = "/proyectos/FX-P1/topografia/2/"; // «Nube FX patio norte»: vinculado, 4 puntos, derivados en 4 estados
 const CARPETA = "capturas/gestion";
 const FONDOS: Record<string, string> = {

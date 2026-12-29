@@ -14,10 +14,11 @@ from accounts import servicios as cuentas
 from accounts.models import Membership, User
 from core import seguridad
 from core.entradas import rechazar_nulos
+from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.core.exceptions import ValidationError
 from django.db.models import OuterRef, Subquery
-from django.http import FileResponse, JsonResponse
+from django.http import FileResponse, Http404, JsonResponse
 from django.middleware.csrf import CsrfViewMiddleware, get_token
 from ninja import File, Form, NinjaAPI, Schema, Status, UploadedFile
 from ninja.security import django_auth
@@ -151,6 +152,11 @@ class EntregableIn(Schema):
     titulo: str
 
 
+def _documentos_abiertos() -> None:
+    if not settings.REGISTRO_DOCUMENTOS_ABIERTO:
+        raise Http404("Documentos cerrados")
+
+
 def _entregable_out(e: Entregable, vigente: str | None) -> dict:
     return {"codigo": e.codigo, "titulo": e.titulo, "revision_vigente": vigente}
 
@@ -168,6 +174,7 @@ def _revision_out(r: Revision) -> dict:
 
 @api.get("/proyectos/{codigo}/entregables")
 def listar_entregables(request, codigo: str):
+    _documentos_abiertos()
     p = acceso.proyecto_de_miembro(request.user, codigo)
     acceso.exigir(request.user, p, "registro.ver")
     # correlativo vigente por subconsulta, con el orden de `Entregable.revision_vigente`
@@ -180,6 +187,7 @@ def listar_entregables(request, codigo: str):
 
 @api.post("/proyectos/{codigo}/entregables", response={201: dict})
 def crear_entregable(request, codigo: str, datos: EntregableIn):
+    _documentos_abiertos()
     p = acceso.proyecto_de_miembro(request.user, codigo)
     e = servicios.crear_entregable(p, request.user, datos.codigo, datos.titulo)
     return Status(201, _entregable_out(e, None))  # recién creado: sin revisiones
@@ -187,6 +195,7 @@ def crear_entregable(request, codigo: str, datos: EntregableIn):
 
 def _entregable(user, codigo: str, ecodigo: str, accion: str) -> Entregable:
     """Membresía, permiso y búsqueda, en ese orden: sin permiso no se sabe si el entregable existe."""
+    _documentos_abiertos()  # revisiones: listar, subir y descargar
     p = acceso.proyecto_de_miembro(user, codigo)
     acceso.exigir(user, p, accion)
     e = Entregable.objects.filter(project=p, codigo=ecodigo).first()

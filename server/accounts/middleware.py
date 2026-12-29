@@ -62,7 +62,8 @@ class RestriccionDeCuenta:
 
 
 def _exige_factor(user) -> bool:
-    return settings.SEGUNDO_FACTOR_OBLIGATORIO and user.tipo == User.INTERNO
+    # solo EXTERNO queda fuera (ADR 0049): una cuenta sin clasificar no entra con la clave sola
+    return settings.SEGUNDO_FACTOR_OBLIGATORIO and user.tipo != User.EXTERNO
 
 
 def _negar(request, view_func, es_api, detalle, destino, estado_api):

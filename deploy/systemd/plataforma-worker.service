@@ -1,0 +1,27 @@
+[Unit]
+Description=Plataforma J.E.J.: trabajos en segundo plano (db_worker)
+After=network.target postgresql.service
+
+[Service]
+User=plataforma
+Group=plataforma
+WorkingDirectory=/opt/plataforma/server
+EnvironmentFile=/etc/plataforma.env
+Environment=PYTHONPATH=/opt/plataforma/server:/opt/plataforma/worker PYTHONUTF8=1 PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/plataforma/.pixi/envs/servidor/bin/python manage.py db_worker
+Restart=on-failure
+ProtectSystem=strict
+ProtectHome=true
+# Solo lo que se escribe en marcha; los respaldos los escribe su propia unidad.
+ReadWritePaths=/srv/plataforma/almacen /srv/plataforma/paquetes
+# los servicios comparten usuario: lo que no necesitan queda tapado
+InaccessiblePaths=/srv/plataforma/respaldos
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0027
+# Límites: POR DEFINIR tras medir la capacidad y el consumo en el servidor (guía, paso 7). Sin ellos no se publica.
+# MemoryMax=
+# CPUQuota=
+
+[Install]
+WantedBy=multi-user.target

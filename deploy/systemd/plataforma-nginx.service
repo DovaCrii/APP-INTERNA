@@ -1,0 +1,29 @@
+[Unit]
+Description=Plataforma J.E.J.: nginx propio (127.0.0.1:8010)
+After=network.target plataforma-web.service
+
+[Service]
+User=plataforma
+Group=plataforma
+RuntimeDirectory=plataforma-nginx
+LogsDirectory=plataforma-nginx
+# Registros solo para `plataforma` (y root): carpeta 0750 y archivos 0640.
+LogsDirectoryMode=0750
+UMask=0027
+CacheDirectory=plataforma-nginx
+ExecStartPre=/opt/plataforma/.pixi/envs/servidor/bin/nginx -t -c /etc/plataforma-nginx.conf -e /var/log/plataforma-nginx/error.log
+ExecStart=/opt/plataforma/.pixi/envs/servidor/bin/nginx -c /etc/plataforma-nginx.conf -e /var/log/plataforma-nginx/error.log -g "daemon off;"
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+ProtectSystem=strict
+ProtectHome=true
+# los servicios comparten usuario: lo que no necesitan queda tapado
+InaccessiblePaths=/srv/plataforma/respaldos /srv/plataforma/almacen
+NoNewPrivileges=true
+PrivateTmp=true
+# Límites: POR DEFINIR tras medir la capacidad y el consumo en el servidor (guía, paso 7). Sin ellos no se publica.
+# MemoryMax=
+# CPUQuota=
+
+[Install]
+WantedBy=multi-user.target
