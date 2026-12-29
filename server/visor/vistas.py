@@ -182,6 +182,9 @@ def abrir(request, project, rol, archivo: int):
         "carpeta": a.carpeta.nombre,
         "ruta": _ruta(project, a.carpeta),
         "publicado": formato.fecha_hora_cl(paquete.fecha)[:10],  # solo la fecha
+        # del paquete que se abre, no del vigente: se pintan antes de leer el manifiesto
+        "tipo": f"{TIPOS[a.tipo]} {paquete.manifiesto['origen']['formato']}",
+        "fixture": "true" if paquete.manifiesto["es_fixture"] else "false",
         "ultima": "true" if paquete.version == ultima else "false",
         "usuario": request.user.get_username(),
         "base": base.removesuffix(publicacion.MANIFIESTO),

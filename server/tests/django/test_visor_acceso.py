@@ -295,6 +295,8 @@ def test_pagina_entrega_los_datos_del_visor(mundo, settings):
         "ruta": "FX-ACC / 02 Nubes / Patio",
         "publicado": formato.fecha_hora_cl(ultimo.fecha)[:10],
         "ultima": "true",
+        "tipo": f"Nube {ultimo.manifiesto['origen']['formato']}",
+        "fixture": "true",
         "logo": "/static/ui/marca/LD_icono_oscuro.svg",
     }
     for recurso in ["/static/visor/assets/a.js", "/static/visor/assets/a.css", "f.css"]:
@@ -380,3 +382,18 @@ def test_la_pagina_trae_el_menu_del_portal(mundo, settings):
     # el tema va antes que los estilos y sin código en línea (CSP)
     assert cabeza.index("ui/tema.js") < cabeza.index('rel="stylesheet"')
     assert "<script>" not in html
+
+
+def test_la_cabecera_describe_la_version_abierta_y_no_la_vigente(mundo, settings, tmp_path):
+    _instalar_visor(settings.VISOR_DIR)
+    origen = _armar(tmp_path / "real", cambiar=lambda m: m.update(es_fixture=False))
+    publicacion.publicar(
+        mundo["project"], mundo["topo"], origen, mundo["carpeta"], "Patio norte",
+        nueva_version=True,
+    )  # fmt: skip
+    url = reverse("visor:abrir", args=["FX-ACC", mundo["paquete"].archivo_id])
+    cliente = _cliente(mundo["topo"])
+    vigente, anterior = [cliente.get(url + q).content.decode() for q in ("", "?version=1")]
+    assert 'data-fixture="false"' in vigente and 'data-fixture="true"' in anterior
+    formato_abierto = mundo["paquete"].manifiesto["origen"]["formato"]
+    assert f'data-tipo="Nube {formato_abierto}"' in anterior

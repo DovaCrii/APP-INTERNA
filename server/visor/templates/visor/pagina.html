@@ -13,7 +13,7 @@
   {% endif %}
 </head>
 <body>
-  {% if recursos %}<div id="visor" data-base="{{ base }}" data-volver="{{ volver }}" data-carpeta="{{ carpeta }}" data-ruta="{{ ruta }}" data-nombre="{{ nombre }}" data-version="{{ version }}" data-publicado="{{ publicado }}" data-ultima="{{ ultima }}" data-logo="{% static 'ui/marca/LD_icono_oscuro.svg' %}" data-usuario="{{ usuario }}" data-ingreso="{{ ingreso }}"></div>
+  {% if recursos %}<div id="visor" data-base="{{ base }}" data-volver="{{ volver }}" data-carpeta="{{ carpeta }}" data-ruta="{{ ruta }}" data-nombre="{{ nombre }}" data-version="{{ version }}" data-publicado="{{ publicado }}" data-ultima="{{ ultima }}" data-tipo="{{ tipo }}" data-fixture="{{ fixture }}" data-logo="{% static 'ui/marca/LD_icono_oscuro.svg' %}" data-usuario="{{ usuario }}" data-ingreso="{{ ingreso }}"></div>
   <template id="plantilla-usuario">{% include "core/_menu_usuario.html" %}</template>
   {% else %}<main><p>El visor no está instalado.</p><p><a href="{{ volver }}">Volver a {{ carpeta }}</a></p></main>
   {% endif %}
