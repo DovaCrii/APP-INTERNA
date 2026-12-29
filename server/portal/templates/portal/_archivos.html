@@ -5,14 +5,14 @@
     <tbody>
     {% for f in filas %}
       <tr>
-        <th scope="row" class="col-nombre">{{ f.nombre }}{% if f.fixture %} {% include "core/_estado_linea.html" with e=fixture %}{% endif %}
+        <td class="col-nombre">{{ f.nombre }}{% if f.fixture %} {% include "core/_estado_linea.html" with e=fixture %}{% endif %}
           <span class="seg-angosta">
             <span class="mono">{{ f.proyecto }}</span>
             <span>{{ f.tipo }}</span>
             <span>Versión {{ f.version }}</span>
             <span class="mono">{{ f.publicado }}</span>
           </span>
-        </th>
+        </td>
         <td class="mono col-ancha">{{ f.proyecto }}</td>
         <td class="col-ancha">{{ f.tipo }}</td>
         <td class="col-ancha">{{ f.version }}</td>

@@ -45,7 +45,7 @@
               <td class="num" data-rotulo="Tamaño del original">{{ f.tamano }}</td>
               <td data-rotulo="Georreferencia">Sin declarar</td>
               <td class="num" data-rotulo="Versión">{{ f.version }}</td>
-              <td data-rotulo="Publicado">{{ f.publicado }}</td>
+              <td data-rotulo="Publicado">{% with p=f.publicado.split %}<span class="sin-corte">{{ p.0 }}</span> {{ p.1 }}{% endwith %}</td>
               <td data-rotulo="Publicado por">{{ f.autor }}</td>
               <td>{% if f.danado %}{% estado "error" texto="No disponible: falló la verificación." %}{% else %}<a class="boton boton--compacto" href="{{ f.url }}">Abrir<span class="solo-lectores"> {{ f.nombre }}</span></a>{% endif %}</td>
             </tr>
