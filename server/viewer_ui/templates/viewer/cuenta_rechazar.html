@@ -1,0 +1,13 @@
+{% extends "viewer/centrado.html" %}
+{% block titulo %}Rechazar cuenta{% endblock %}
+{% block cuadro %}
+<div class="rot-linea"><p class="rotulo">Confirmar</p><a href="{% url 'portal:cuenta_asignar' cuenta.pk %}">‹ Volver</a></div>
+<h1 class="destacado">Rechazar cuenta</h1>
+<p><b>{{ nombre }}</b> · <span class="mono">{{ cuenta.username }}</span></p>
+<p>La cuenta queda desactivada y ese usuario no se puede volver a registrar. Solo se reactiva por comando.</p>
+{% if cuenta.email %}<p><b>{{ cuenta.email }}</b> · El correo se podrá volver a registrar.</p>{% else %}<p class="meta">Sin correo declarado</p>{% endif %}
+<form method="post" action="{% url 'portal:cuenta_rechazar' cuenta.pk %}" data-una-vez>
+  {% csrf_token %}
+  <div class="franja"><button type="submit" class="principal">Rechazar cuenta</button><a class="boton borde" href="{% url 'portal:cuenta_asignar' cuenta.pk %}">Cancelar</a></div>
+</form>
+{% endblock %}

@@ -1,0 +1,8 @@
+{% extends "viewer/centrado.html" %}
+{% load viewer %}
+{% block titulo %}No se envió el formulario{% endblock %}
+{% block cuadro %}
+<p class="rotulo">403</p>
+<div class="error" role="alert">{% icono_v "aviso" %}<div><h1>No se envió el formulario.</h1><span>Venció o se abrió en otra pestaña. Lo escrito no se guardó. Vuelva a la página e inténtelo de nuevo.</span></div></div>
+<div class="franja">{% if request.user.is_authenticated %}<a class="boton principal" href="{% url 'portal:inicio' %}">Ir a Inicio</a>{% else %}<a class="boton principal" href="{% url 'portal:ingresar' %}">Ir a Ingresar</a>{% endif %}</div>
+{% endblock %}

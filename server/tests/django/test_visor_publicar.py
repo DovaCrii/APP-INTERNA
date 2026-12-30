@@ -6,6 +6,7 @@ import hashlib
 import json
 from io import StringIO
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from accounts.models import Membership, User
@@ -155,7 +156,12 @@ def _poner(*ruta_y_valor):
 
 MALOS = {
     "sha": ("NUBE", _poner("archivos", 2, "sha256", "0" * 64), {}, "no coincide"),
-    "tamano": ("NUBE", _poner("archivos", 2, "tamano_bytes", 1), {}, "no coincide"),
+    "tamano": (
+        "NUBE",
+        _poner("archivos", 2, "tamano_bytes", 1),
+        {},
+        "tamaño no coincide con el declarado",
+    ),
     "fuera": ("NUBE", _poner("archivos", 2, "ruta", "../octree.bin"), {}, "contrato"),
     "puntos": ("NUBE", _poner("nube", "puntos_publicados_adim", 1), {}, "válidos"),
     "caja": ("NUBE", _poner("caja_local_m", "min", [9e9, 0, 0]), {}, "coherente"),
@@ -449,3 +455,58 @@ def test_publicar_en_una_carpeta_que_no_existe(proyecto, raiz, tmp_path):
         _publicar(_armar(tmp_path / "origen"))
     _nada_quedo(raiz)
     assert servicios.buscar_carpeta(proyecto, "02 Nubes") is None
+
+
+def test_tamano_distinto_se_rechaza_antes_de_copiar(proyecto, raiz, tmp_path, monkeypatch):
+    origen = _armar(tmp_path / "origen", "NUBE", _poner("archivos", 2, "tamano_bytes", 1))
+    _carpeta()
+    copias = []
+    monkeypatch.setattr(publicacion.shutil, "copyfile", lambda *a, **k: copias.append(a))
+    with pytest.raises(CommandError, match="El tamaño no coincide con el declarado: "):
+        _publicar(origen)
+    assert copias == []
+    _nada_quedo(raiz)
+
+
+@pytest.mark.parametrize("falta", [0, 1], ids=["limite-exacto", "un-byte-menos"])
+def test_espacio_antes_de_copiar(falta, proyecto, raiz, tmp_path, settings, monkeypatch):
+    origen = _armar(tmp_path / "origen")
+    _carpeta()
+    settings.DISCO_RESERVA_GB = 1  # FIXTURE
+    pesa = sum(p.stat().st_size for p in origen.rglob("*") if p.is_file())
+    libre = 1024**3 + pesa - falta
+    monkeypatch.setattr(
+        publicacion.shutil, "disk_usage", lambda _: SimpleNamespace(free=libre)
+    )  # fmt: skip
+    if not falta:
+        _publicar(origen)
+        assert PaqueteVisor.objects.count() == 1
+        return
+    with pytest.raises(CommandError, match="No hay espacio"):
+        _publicar(origen)
+    _nada_quedo(raiz)
+
+
+def test_sin_reserva_declarada_solo_se_exige_que_quepa(
+    proyecto, raiz, tmp_path, settings, monkeypatch
+):
+    origen = _armar(tmp_path / "origen")
+    _carpeta()
+    settings.DISCO_RESERVA_GB = None
+    pesa = sum(p.stat().st_size for p in origen.rglob("*") if p.is_file())
+    monkeypatch.setattr(publicacion.shutil, "disk_usage", lambda _: SimpleNamespace(free=pesa - 1))
+    with pytest.raises(CommandError, match="No hay espacio"):
+        _publicar(origen)
+    _nada_quedo(raiz)
+    monkeypatch.setattr(publicacion.shutil, "disk_usage", lambda _: SimpleNamespace(free=pesa))
+    _publicar(origen)
+
+
+@pytest.mark.parametrize("niveles", [3_000, 200_000])
+def test_un_tileset_demasiado_anidado_se_rechaza_sin_reventar(niveles, proyecto, raiz, tmp_path):
+    texto = '{"root": ' + '{"children": [' * niveles + "{}" + "]}" * niveles + "}"
+    origen = _armar(tmp_path / "origen", "IFC", tileset__json=texto.encode())
+    _carpeta()
+    with pytest.raises(CommandError, match="tileset.json"):
+        _publicar(origen)
+    _nada_quedo(raiz)

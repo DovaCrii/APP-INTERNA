@@ -19,10 +19,10 @@ from core import audit
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from jej_kernel import contratos
-from jej_worker.preparar.nube import publicar as renombrar
+from jej_paquete.carpeta import publicar as renombrar
 
 from visor.models import ArchivoVisor, Carpeta, PaqueteVisor, clave_nombre
-from visor.servicios import ErrorVisor, exigir_publicador
+from visor.servicios import ErrorVisor, exigir_abierto, exigir_publicador
 
 #: Nombre reservado del manifiesto: no se lista en `archivos`.
 MANIFIESTO = "paquete.json"
@@ -52,7 +52,7 @@ def _sha_y_tamano(ruta: Path) -> tuple[str, int]:
 def _json(ruta: Path) -> dict:
     try:
         datos = json.loads(ruta.read_bytes().decode("utf-8"))
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, RecursionError) as e:  # recursión: anidado en exceso
         raise ErrorVisor(f"No se pudo leer {ruta.name}: {e}") from e
     if not isinstance(datos, dict):
         raise ErrorVisor(f"{ruta.name} no es un objeto JSON")
@@ -190,7 +190,10 @@ def _comprobar_contenido(m: dict, carpeta: Path) -> None:
     for a in m["archivos"]:
         if a["ruta"].endswith(".glb"):
             _comprobar_glb(carpeta / a["ruta"])
-    usados = set(_contenidos(_json(carpeta / "tileset.json").get("root")))
+    try:
+        usados = set(_contenidos(_json(carpeta / "tileset.json").get("root")))
+    except RecursionError as e:
+        raise ErrorVisor("tileset.json está demasiado anidado.") from e
     teselas = {a["ruta"] for a in m["archivos"] if a["ruta"].endswith(".glb")}
     if usados != teselas:
         raise ErrorVisor("tileset.json no usa exactamente las teselas declaradas.")
@@ -224,6 +227,23 @@ def _leer_origen(origen: Path) -> tuple[dict, bytes]:
     if sobran or faltan:
         raise ErrorVisor(f"Archivos sin declarar: {sobran}; declarados que faltan: {faltan}.")
     return manifiesto, crudo
+
+
+def _comprobar_espacio(manifiesto: dict, crudo: bytes, origen: Path) -> None:
+    """Antes de copiar: cada archivo mide lo declarado y, ya copiado, queda libre la reserva del disco."""
+    total = len(crudo)
+    for a in manifiesto["archivos"]:
+        tamano = (origen / a["ruta"]).stat().st_size
+        if tamano != a["tamano_bytes"]:
+            raise ErrorVisor(f"El tamaño no coincide con el declarado: {a['ruta']}")
+        total += tamano
+    reserva_gb = settings.DISCO_RESERVA_GB or 0
+    libre = shutil.disk_usage(raiz()).free
+    if libre - total < reserva_gb * 1024**3:
+        raise ErrorVisor(
+            f"No hay espacio: el paquete pesa {total} bytes, hay {libre} libres y deben quedar "
+            f"{reserva_gb} GB de reserva. No se copió nada."
+        )
 
 
 def _comprobar_entorno(manifiesto: dict, confirmo_datos_reales: bool) -> None:
@@ -283,6 +303,7 @@ def publicar(
     confirmo_datos_reales: bool = False,
 ) -> PaqueteVisor:
     exigir_publicador(usuario, project)
+    exigir_abierto(project)
     if carpeta.project_id != project.pk:
         raise ErrorVisor("La carpeta es de otro proyecto.")
     origen = Path(origen)
@@ -292,6 +313,7 @@ def publicar(
 
     ident = uuid.uuid4()
     raiz().mkdir(parents=True, exist_ok=True)
+    _comprobar_espacio(manifiesto, crudo, origen)
     parcial, destino = raiz() / f".parcial-{ident}", raiz() / str(ident)
     parcial.mkdir()
     creada = parcial

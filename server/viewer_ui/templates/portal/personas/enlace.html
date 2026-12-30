@@ -1,0 +1,12 @@
+{% extends "viewer/centrado.html" %}
+{% load viewer formato %}
+{% block titulo %}Enlace creado · {{ project.codigo }}{% endblock %}
+{% block cuadro %}
+<p class="rotulo">Personas</p>
+<h1 class="destacado">Enlace creado</h1>
+<p>Envíelo solo a <strong>{{ inv.nombre }}</strong>.</p>
+<div class="campo"><label for="enlace">Enlace de invitación</label><div class="caja-campo enlace"><input id="enlace" type="text" readonly value="{{ enlace }}"></div></div>
+<p class="advierte">{% glifo "nodisp" %}No se volverá a mostrar.</p>
+<p>Vence el {{ inv.vence|fecha_cl }} y sirve una vez.</p>
+<div class="franja"><button type="button" class="principal" data-copia="{{ enlace }}" data-copia-nombre="enlace" data-copia-de="enlace" hidden>Copiar enlace</button><span data-copia-aviso></span><a class="boton borde" href="{% url 'portal:personas' project.codigo %}">Listo</a></div>
+{% endblock %}

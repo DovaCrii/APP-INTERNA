@@ -1,0 +1,69 @@
+{% extends "viewer/base.html" %}
+{% load viewer %}
+{% block titulo %}{{ archivo.nombre }}{% endblock %}
+{% block contenido %}
+<div class="rejilla-det">
+  {% with alt="Vista de "|add:archivo.nombre %}{% if estado == "nodisp" %}{% include "viewer/_vista.html" with url=miniatura alt=alt clase="v-detalle apagada" icono=icono glifo="nodisp" %}{% else %}{% include "viewer/_vista.html" with url=miniatura alt=alt clase="v-detalle" icono=icono glifo=estado %}{% endif %}{% endwith %}
+  <section class="cuadro ficha">
+    <div class="rot-linea"><p class="rotulo">Versión {{ p.version }}</p><a href="{{ lista }}?carpeta={{ archivo.carpeta_id }}">‹ Archivos 3D</a></div>
+    <h1 class="destacado">{{ archivo.nombre }}</h1>
+    {% if estado == "nodisp" %}
+      {% include "viewer/_error.html" with titulo="No disponible: falló la verificación. Cargue una versión nueva o retire esta." detalle="" %}
+    {% else %}
+      {% estado_v estado emitido %}
+      {% if mensaje and not reemplazada %}<p class="mensaje">{{ mensaje }}</p>{% endif %}
+    {% endif %}
+    <dl>
+      <dt>{% if emitida %}Emitido por{% else %}Cargado por{% endif %}</dt><dd>{{ autor }}</dd>
+      <dt>Tipo</dt><dd>{{ tipo }}</dd>
+      <dt>Fecha</dt><dd class="cifra">{{ fecha }}</dd>
+      <dt>Tamaño</dt><dd class="cifra">{{ tamano }}</dd>
+      <dt>Georreferencia</dt><dd>Pendiente de declarar</dd>
+      <dt>Aperturas</dt><dd>{{ aperturas }}</dd>
+      <dt>Respuestas</dt><dd>{{ respuestas }}</dd>
+    </dl>
+    <div class="acciones">
+      {% if estado != "nodisp" %}
+        {# un solo principal por estado: en «Por emitir» es «Emitir»; en otro caso, «Abrir» #}
+        {% if estado == "emitir" and not cerrado and not posterior %}<a class="boton principal" href="{{ emitir }}">Emitir</a><a class="boton borde" href="{{ abrir }}">Abrir</a>
+        {% else %}<a class="boton principal" href="{{ abrir }}">Abrir</a>{% endif %}
+        {% if posterior and estado != "revision" %}<a class="boton borde" href="{{ ver_posterior }}">Ver versión {{ posterior }}</a>
+        {% elif estado == "revision" %}{% if not cerrado %}<a class="boton borde" href="{{ compartir }}">Compartir con más personas</a>{% endif %}<a class="boton borde" href="{{ cerrar }}">Cerrar revisión</a>
+        {% elif estado == "cerrada" and not cerrado %}<a class="boton borde" href="{{ reabrir }}">Reabrir</a>{% endif %}
+      {% endif %}
+    </div>
+    <div class="retirar"><a class="boton texto" href="{{ retirar }}">Retirar versión</a></div>
+  </section>
+  <section class="dock d-personas">
+    <h2 class="seccion">Personas</h2>
+    {% if not emitida %}<p class="vacio">Nadie la ha recibido todavía.</p>
+    {% elif reemplazada %}<p class="vacio">Dejaron de verla al emitirse la versión siguiente.</p>
+    {% elif not con_acceso %}<p class="vacio">Nadie tiene acceso. Compártala o cierre la revisión.</p>{% endif %}
+    {% if personas %}
+    <div class="cab-t" aria-hidden="true"><span>Persona</span><span>Primera apertura</span><span>Última apertura</span><span></span></div>
+    <ul>{% for q in personas %}
+      <li class="p-fila">
+        <span class="persona">{% hexa q.nombre %}<span><b>{{ q.nombre }}</b><small class="mono">{{ q.usuario }}</small></span></span>
+        <span class="cifra">{% if q.primera %}<small class="solo-tel">Primera apertura </small>{{ q.primera }}{% else %}Sin abrir{% endif %}</span>
+        <span class="cifra">{% if q.ultima %}<small class="solo-tel">Última apertura </small>{{ q.ultima }}{% else %}<span class="nulo">–</span>{% endif %}</span>
+        {% if puede_quitar and q.mid %}<a class="boton borde" href="{% url 'visor:quitar' ruta.0 ruta.1 ruta.2 q.mid %}">Quitar acceso<span class="oculto"> a {{ q.nombre }}</span></a>{% else %}<span></span>{% endif %}
+        <div class="p-resp">
+          {% if q.sin_acceso %}<p class="nulo">Ya no tiene acceso</p>{% endif %}
+          {% if q.respuesta %}
+            <p class="resultado con-obs">{% if q.respuesta.con_observaciones %}{% icono_v "aviso" %}{% endif %}<b>{{ q.respuesta.resultado }}</b><span class="meta">{{ q.respuesta.fecha }}</span></p>
+            {% if q.respuesta.texto %}<p class="mensaje-todo">{{ q.respuesta.texto }}</p>{% endif %}
+            {% if q.anteriores %}<details><summary>Respuestas anteriores ({{ q.anteriores|length }})<span class="oculto"> de {{ q.nombre }}</span></summary><ol>{% for r in q.anteriores %}<li><p class="resultado"><b>{{ r.resultado }}</b><span class="meta">{{ r.fecha }}</span></p>{% if r.texto %}<p class="mensaje-todo">{{ r.texto }}</p>{% endif %}</li>{% endfor %}</ol></details>{% endif %}
+          {% else %}<p class="nulo">Sin respuesta</p>{% endif %}
+        </div>
+      </li>{% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  <section class="dock d-versiones">
+    <h2 class="seccion">Versiones</h2>
+    <ol class="versiones">{% for v in historia %}
+      <li{% if forloop.first and v.estado == "emitir" %} class="punteada"{% endif %}><span class="nodo" aria-hidden="true"></span>{% if v.url %}<a href="{{ v.url }}" aria-label="Ver versión {{ v.version }}">{{ v.version }}</a>{% else %}<b{% if v.actual %} aria-current="true"{% endif %}>{{ v.version }}</b>{% endif %}{% if v.estado == "nodisp" and v.actual %}<span></span>{% elif v.actual %}{% estado_v v.estado emitido %}{% else %}{% estado_v v.estado %}{% endif %}<small>{{ v.texto }}</small></li>{% endfor %}
+    </ol>
+  </section>
+</div>
+{% endblock %}

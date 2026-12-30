@@ -19,6 +19,8 @@ from jej_kernel import contratos
 NIVELES_MAX = 5
 #: Largo máximo de un nombre de carpeta o de archivo (política de interfaz).
 NOMBRE_MAX = 100
+#: Largo máximo del mensaje de una emisión (ADR 0054; política de interfaz).
+MENSAJE_MAX = 500
 
 
 class ErrorInmutable(Exception):
@@ -186,3 +188,88 @@ class PaqueteVisor(models.Model):
 
     def delete(self, *args, **kwargs):
         raise ErrorInmutable("un paquete no se borra: se retira")
+
+
+class MiniaturaPaquete(models.Model):
+    """Imagen de la lista para UNA versión: una versión nueva no hereda la anterior. No cambia el paquete.
+
+    Va en la base y no en `PAQUETES_DIR`, donde `verificar` la informaría como archivo sin registro.
+    """
+
+    paquete = models.OneToOneField(PaqueteVisor, on_delete=models.PROTECT, related_name="miniatura")
+    png = models.BinaryField()
+    sha256 = models.CharField(max_length=64)
+    autor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    fecha = models.DateTimeField(auto_now=True)
+
+
+class Emision(models.Model):
+    """Una versión puesta a revisión (ADR 0054). Sin emisión está «Por emitir»; con `cerrada_en`, «Cerrada»."""
+
+    paquete = models.OneToOneField(PaqueteVisor, on_delete=models.PROTECT, related_name="emision")
+    autor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    fecha = models.DateTimeField(auto_now_add=True)
+    mensaje = models.CharField(max_length=MENSAJE_MAX, blank=True)
+    cerrada_en = models.DateTimeField(null=True, blank=True)
+    motivo_cierre = models.CharField(max_length=100, blank=True)
+
+
+class Destinatario(models.Model):
+    """Revisor de una emisión. Va atado a la membresía: al quitarla se pierde el acceso y no vuelve solo."""
+
+    emision = models.ForeignKey(Emision, on_delete=models.CASCADE, related_name="destinatarios")
+    membresia = models.ForeignKey(
+        "accounts.Membership", on_delete=models.CASCADE, related_name="emisiones_recibidas"
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["emision", "membresia"], name="destinatario_unico")
+        ]
+
+
+class _RespuestasFijas(models.QuerySet):
+    def update(self, **kwargs):
+        raise ErrorInmutable("update masivo prohibido")
+
+    def delete(self):
+        raise ErrorInmutable("las respuestas no se borran")
+
+
+class Respuesta(models.Model):
+    """Respuesta de un revisor a una emisión (ADR 0054). Cada envío es una fila fija; vale la última.
+
+    Cuelga de la emisión y de la persona, no del destinatario: quitar el acceso no la borra.
+    """
+
+    REVISADO = "REVISADO"
+    OBSERVACIONES = "OBSERVACIONES"
+    RESULTADOS = [(REVISADO, "Revisado"), (OBSERVACIONES, "Con observaciones")]
+
+    emision = models.ForeignKey(Emision, on_delete=models.PROTECT, related_name="respuestas")
+    autor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    resultado = models.CharField(max_length=13, choices=RESULTADOS)
+    texto = models.CharField(max_length=MENSAJE_MAX, blank=True)
+    fecha = models.DateTimeField(auto_now_add=True)
+
+    objects = _RespuestasFijas.as_manager()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(resultado__in=["REVISADO", "OBSERVACIONES"]),
+                name="respuesta_resultado_valido",
+            ),
+            models.CheckConstraint(
+                condition=~Q(resultado="OBSERVACIONES") | ~Q(texto=""),
+                name="respuesta_observaciones_con_texto",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ErrorInmutable("una respuesta no cambia")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ErrorInmutable("las respuestas no se borran")

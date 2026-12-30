@@ -44,7 +44,16 @@ FUENTES = (
     ("ibm-plex-mono", 500),
 )
 #: Íconos LD (marca); se copian tal cual desde el visor.
-MARCA = ("LD_icono_claro.svg", "LD_icono_oscuro.svg")
+MARCA = (
+    "LD_icono_claro.svg",
+    "LD_icono_oscuro.svg",
+    # SOFOS Viewer (ADR 0050): página del visor de datos
+    "sofos_atlas_horizontal_oscuro.svg",
+    "sofos_atlas_16px_oscuro.svg",
+    "sofos_atlas_16px_claro.svg",
+)
+#: Licencias de letras que no vienen de un paquete (viven en el repositorio).
+LICENCIAS_PROPIAS = (RAIZ / "web-viewer" / "public" / "licencias" / "OFL-Inter.txt",)
 #: Íconos Tabler de navegación (barra lateral, maqueta D2): Inicio, secciones, plegar, «Menú» y cerrar.
 ICONOS_NAV = (
     "home",
@@ -124,6 +133,8 @@ def copiar_licencias(destino: Path, node_modules: Path = NODE_MODULES) -> list[P
     for paquete in dict.fromkeys(p for p, _ in FUENTES):
         origen = _existe(node_modules / "@fontsource" / paquete / "LICENSE")
         copiadas.append(Path(shutil.copyfile(origen, salida / nombre_licencia(paquete))))
+    for propia in LICENCIAS_PROPIAS:
+        copiadas.append(Path(shutil.copyfile(_existe(propia), salida / propia.name)))
     return copiadas
 
 

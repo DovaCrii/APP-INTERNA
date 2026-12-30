@@ -68,3 +68,13 @@ class FormularioInvitar(FormularioPersona):
 class FormularioAceptar(_SinNulos):
     password = forms.CharField(strip=False, error_messages={"required": "Ingrese una contraseña."})
     repetir = forms.CharField(strip=False, error_messages={"required": "Repita la contraseña."})
+
+
+class FormularioCrearCuenta(_SinNulos):
+    """Registro libre (encargo 62). Formato y reglas de la contraseña: `accounts.registro_libre.validar`."""
+
+    nombre = forms.CharField(error_messages={"required": "Ingrese su nombre y apellido."})
+    correo = forms.CharField(error_messages={"required": "Ingrese su correo de la oficina."})
+    usuario = forms.CharField(error_messages={"required": "Ingrese un usuario."})
+    password = forms.CharField(strip=False, error_messages={"required": "Ingrese una contraseña."})
+    repetir = forms.CharField(strip=False, error_messages={"required": "Repita la contraseña."})

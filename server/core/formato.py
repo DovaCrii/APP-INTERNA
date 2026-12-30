@@ -4,19 +4,19 @@ Espejo de `web-viewer/src/ui/formato.ts`: coma decimal, punto de miles (siempre 
 «sin dato» para ausentes y un negativo que redondea a cero no lleva signo. Es solo presentación: no calcula nada
 ni fija valores de ingeniería.
 
-Ingreso y copia técnica NO se reimplementan: viven en `topografia.textos` (`leer_decimal`, `copia_tecnica`) y se
-reexportan aquí. Ingreso: un solo separador decimal, sin separador de miles. Copia: punto decimal, sin miles,
+Ingreso y copia técnica (`leer_decimal`, `copia_tecnica`) viven aquí y `topografia.textos` los
+reexporta. Ingreso: un solo separador decimal, sin separador de miles. Copia: punto decimal, sin miles,
 exacta (vuelve al mismo float64).
 """
 
 from __future__ import annotations
 
 import math
+import re
 from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.utils import timezone
-from topografia.textos import NumeroInvalido, copia_tecnica, leer_decimal
 
 SIN_DATO = "sin dato"
 MENOS = "−"
@@ -25,14 +25,21 @@ MENOS = "−"
 DECIMALES_M = 3
 DECIMALES_MM = 1
 
+MSJ_SEPARADOR = "Use un solo separador decimal, sin separador de miles."
+MSJ_NUMERO_INVALIDO = "Valor numérico no válido."
+_DECIMAL = re.compile(r"^[+-]?\d+(?:[.,]\d+)?$")
+
 __all__ = [
     "DECIMALES_M",
     "DECIMALES_MM",
     "MENOS",
+    "MSJ_NUMERO_INVALIDO",
+    "MSJ_SEPARADOR",
     "SIN_DATO",
     "NumeroInvalido",
     "con_unidad",
     "coordenada",
+    "copia_tecnica",
     "copia_tecnica_o_vacio",
     "fecha_hora_cl",
     "formato_es_cl",
@@ -41,6 +48,36 @@ __all__ = [
     "milimetros",
     "truncar_medio",
 ]
+
+
+class NumeroInvalido(ValueError):
+    """Texto numérico rechazado; el mensaje es el que se muestra a la persona."""
+
+
+def leer_decimal(texto: str | int | float) -> float:
+    """Texto es-CL o técnico -> float64. Un número ya numérico pasa tal cual (si es finito)."""
+    if isinstance(texto, bool):
+        raise NumeroInvalido(MSJ_NUMERO_INVALIDO)
+    if isinstance(texto, int | float):
+        if not math.isfinite(texto):
+            raise NumeroInvalido(MSJ_NUMERO_INVALIDO)
+        return float(texto)
+    if not isinstance(texto, str):
+        raise NumeroInvalido(MSJ_NUMERO_INVALIDO)
+    t = texto.strip()
+    if sum(t.count(c) for c in ".,") > 1:
+        raise NumeroInvalido(MSJ_SEPARADOR)
+    if not _DECIMAL.match(t):
+        raise NumeroInvalido(MSJ_NUMERO_INVALIDO)
+    x = float(t.replace(",", "."))
+    if not math.isfinite(x):
+        raise NumeroInvalido(MSJ_NUMERO_INVALIDO)
+    return x
+
+
+def copia_tecnica(x: float) -> str:
+    """Texto con punto decimal, posicional (sin notación científica), que vuelve exacto al mismo float64."""
+    return format(Decimal(repr(float(x))), "f")
 
 
 def _valido(v: object) -> bool:

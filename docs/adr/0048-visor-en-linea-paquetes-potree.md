@@ -1,6 +1,6 @@
 # ADR 0048 — Visor en línea: paquetes publicados y nube en formato Potree 2 en el visor actual
 
-- Estado: propuesto (2026-12-28; decide el usuario)
+- Estado: aceptado por el usuario el 2026-12-29
 - Fecha: 2026-12-28
 - Origen: ruta crítica «nubes y modelos en línea», ficha del encargo 42 (§4 a §7); decisiones D2 a D5 aprobadas por el usuario
 - Relación: enmienda el ADR 0034 (D-T5) y el ADR 0040 §7; cita 0004 (marco espacial), 0010 (licencias), 0032 (marcos por levantamiento) y 0043 (aislamiento) sin cambiarlos
@@ -61,3 +61,9 @@ Descartadas: B (mantener el paso original, sesgo de hasta 1 mm por eje) y C (par
 - Rendimiento con GPU real, en la red pública (Funnel) ni en p340.
 - Comportamiento con archivos reales ni con los tamaños del piloto.
 - Exactitud absoluta ni georreferencia.
+
+## Enmienda 2026-12-30 (usuario; ADR 0054): emisión y ver sin bajar
+Vale solo para la aplicación viewer; en la plataforma lo publicado se ve como hoy.
+1. Publicar (cargar) lo hacen Coordinador y ADMIN y deja la versión «Por emitir»; la ven los revisores elegidos solo mientras está en revisión.
+2. `octree.bin` se entrega solo con rango cerrado y no por apertura directa; los datos llevan `private, no-store`.
+3. No es una barrera contra la copia: el navegador recibe los puntos y la geometría que muestra.

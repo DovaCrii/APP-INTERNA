@@ -46,3 +46,9 @@ El usuario aprobó la maqueta de «Personas» y que solo se invite personal inte
 3. **Cuentas:** además del comando, la invitación crea cuentas, siempre INTERNO y sin clave temporal (la persona elige la suya).
 4. **Enlace:** 32 bytes aleatorios; en la base solo su SHA-256. Vence a las 72 h, se muestra una vez y abrirlo no lo consume. Deja de servir si se anula, vence, se crea otro, el proyecto se cierra o quien invitó perdió el permiso.
 5. **Riesgo aceptado:** quien intercepte el enlace puede usarlo primero; el invitado verá que ya no sirve y «Personas» muestra la cuenta creada para quitarla.
+
+## Enmienda 2026-12-30 (usuario; ADR 0054): acceso por emisión en SOFOS Viewer
+Vale solo para la aplicación viewer.
+1. El Revisor ve solo las versiones emitidas a su membresía y en revisión; lo demás responde 404 en lista, página, datos, miniatura e Inicio.
+2. El destinatario es la membresía: al quitarla se borra su acceso, y volver a agregarla no lo devuelve.
+3. La pantalla «Accesos» solo muestra proyectos donde quien mira es ADMIN.

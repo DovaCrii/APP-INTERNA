@@ -4,6 +4,8 @@
 - Fecha: 2026-12-10
 - Origen: ficha del encargo 3 (Opus 5.5); `docs/ux/ESPEC_UX_UI_v01.md` §2, §6, §7 y §9; ADR 0023
 
+> Nota 2026-12-29: en el visor en línea, el ADR 0050 reemplaza el §4 (selector de tema) y el §5 (familias) y suma al §6 los logos SOFOS. Para el visor de diseño esta ADR no cambia por el 0050. Decidido, no implementado.
+
 ## Contexto
 El visor reconstruido (ADR 0023) usaba un CSS mínimo con colores repartidos en `estilos.css`. La ESPEC UX/UI v01 define un sistema de diseño mínimo (colores con contrastes calculados,
 tipografía, espaciado, movimiento, densidad y objetivos táctiles) y pide un único `tokens.css` compartido, sin Tailwind ni librería visual. Antes del encargo 3 había defectos medibles:

@@ -82,3 +82,11 @@ Precisa §7.
 3. Publican y organizan carpetas Coordinador, Dirección y Topógrafo. El Modelador publica solo IFC.
 4. Cada petición de datos 3D revisa sesión, membresía y rol.
 5. `visor.ver` y los permisos de publicación se agregan a `roles.py` con aprobación humana.
+
+## Enmienda 2026-12-30 (usuario; ADR 0054): entrada y navegación de SOFOS Viewer
+Vale solo para la aplicación viewer; la plataforma no cambia.
+1. Flujo: Ingresar → Inicio → Archivos → Visor. Se parte siempre en Inicio, aunque haya un solo proyecto.
+2. Inicio muestra «Por revisar», «Proyectos» y, para Administrador y Publicador, «Por emitir».
+3. Menú: Inicio y, por proyecto, Archivos 3D y Personas (solo ADMIN). Pantallas nuevas: Detalle, Emitir y Accesos (desde Personas; solo proyectos donde quien mira es ADMIN).
+4. El ingreso es una columna, sin la escena de Levantamiento Digital.
+5. Las rutas de otros módulos no existen en el viewer (404).

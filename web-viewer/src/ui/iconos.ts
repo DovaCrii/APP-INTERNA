@@ -138,9 +138,14 @@ const cache = new Map<string, SVGElement>();
 
 /** Ícono decorativo (aria-hidden): el significado va siempre en una etiqueta de texto o en aria-label del botón que lo contiene. */
 export function icono(nombre: NombreIcono, clase = ""): SVGElement {
+  return dibujar(nombre, ICONOS[nombre], clase);
+}
+
+/** Dibuja un SVG del propio paquete (nunca datos del modelo); `nombre` identifica la caché y la clase. */
+export function dibujar(nombre: string, svg: string, clase = ""): SVGElement {
   let base = cache.get(nombre);
   if (!base) {
-    const doc = new DOMParser().parseFromString(ICONOS[nombre], "image/svg+xml");
+    const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
     base = document.importNode(doc.documentElement, true) as unknown as SVGElement;
     base.removeAttribute("width");
     base.removeAttribute("height");

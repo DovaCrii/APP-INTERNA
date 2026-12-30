@@ -1,0 +1,137 @@
+#!/bin/sh
+# Instala SOFOS Viewer por fases (encargo 63; guía docs/operacion/INSTALAR_VIEWER_PASOS.md). No abre Tailscale.
+# Uso: sudo sh instalar carpetas <instalacion.env>
+#      sudo sh instalar programa <sofosviewer-<commit>.tar.gz> <sha256>
+#      sudo sh instalar base | ajustes | encender
+set -eu
+aqui=$(dirname -- "$0")
+. "$aqui/comun"
+
+USO="Uso: instalar carpetas <instalacion.env> | programa <tar> <sha256> | base | ajustes | encender"
+
+carpetas() {
+    [ $# -eq 1 ] || uso "$USO"
+    cargar_parametros "$1"
+    getent passwd "$OPERADOR" >/dev/null || fallar "no existe la cuenta $OPERADOR"
+    if [ "$DATOS" = disco ]; then
+        mountpoint -q "$DATOS_DIR" || fallar "DATOS=disco: $DATOS_DIR no está montado (preparar-disco formatear)"
+        montaje
+    else
+        ! mountpoint -q "$DATOS_DIR" || fallar "DATOS=sistema, pero $DATOS_DIR es un disco montado"
+        if [ -e "$DATOS_DIR" ] && [ ! -f "$DATOS_DIR/.sofosviewer-disco" ] && [ -n "$(ls -A "$DATOS_DIR")" ]; then
+            fallar "$DATOS_DIR ya existe con contenido y sin marca: no se toca"
+        fi
+        echo "AVISO: DATOS=sistema. Los datos quedan en el disco del SISTEMA; para pasarlos al disco nuevo, ver la guía."
+    fi
+    getent passwd sofosviewer >/dev/null ||
+        useradd --system --home-dir "$DATOS_DIR" --shell /usr/sbin/nologin sofosviewer
+    # solo root escribe en la raíz; 751: la cuenta operadora puede pasar a recepcion/ sin listar lo demás
+    install -d -o root -g sofosviewer -m 751 "$DATOS_DIR"
+    if [ "$DATOS" = sistema ]; then
+        printf 'sofosviewer-datos-1\n' >"$DATOS_DIR/.sofosviewer-disco"
+        chmod 644 "$DATOS_DIR/.sofosviewer-disco"
+    fi
+    install -d -o "$OPERADOR" -g sofosviewer -m 750 "$DATOS_DIR/recepcion"
+    install -d -o root -g sofosviewer -m 750 "$DATOS_DIR/entrada"
+    for c in estaticos almacen paquetes; do
+        install -d -o sofosviewer -g sofosviewer -m 750 "$DATOS_DIR/$c"
+    done
+    install -d -o sofosviewer -g sofosviewer -m 700 "$DATOS_DIR/respaldos"
+    install -d -o root -g root -m 700 "$DATOS_DIR/fuentes" "$DATOS_DIR/apartado"
+    install -o root -g root -m 644 "$1" "$INSTALACION"
+    echo "Carpetas listas. Parámetros guardados en $INSTALACION."
+}
+
+programa() {
+    [ $# -eq 2 ] || uso "$USO"
+    cargar_parametros "$INSTALACION"
+    montaje
+    verificar_paquete "$1" "$2"
+    if [ -e "$ENLACE" ] || [ -L "$ENLACE" ]; then
+        [ -L "$ENLACE" ] || fallar "$ENLACE existe y no es un enlace: no se toca"
+        [ "$(readlink -f "$ENLACE")" = "$VERSIONES/$COMMIT" ] ||
+            fallar "ya hay otra versión instalada: use «actualizar»"
+    fi
+    compilar "$1"
+    cambiar_enlace "$VERSIONES/$COMMIT"
+    echo "Programa listo: $ENLACE -> $VERSIONES/$COMMIT"
+}
+
+base() {
+    [ $# -eq 0 ] || uso "$USO"
+    cargar_parametros "$INSTALACION"
+    montaje
+    command -v pg_createcluster >/dev/null 2>&1 || fallar "no está pg_createcluster (no se instalan paquetes)"
+    clusteres=$(pg_lsclusters -h)
+    puerto=$(printf '%s\n' "$clusteres" | awk '$2 == "sofosviewer" {print $3}')
+    if [ -z "$puerto" ]; then
+        ! printf '%s\n' "$clusteres" | awk '{print $3}' | grep -qx "$PG_PUERTO" ||
+            fallar "el puerto $PG_PUERTO ya es de otro clúster"
+        pg_createcluster "$PG_VERSION" sofosviewer --port "$PG_PUERTO" --start
+    else
+        [ "$puerto" = "$PG_PUERTO" ] || fallar "el clúster sofosviewer usa el puerto $puerto, no $PG_PUERTO"
+    fi
+    rol=$(sudo -u postgres psql -p "$PG_PUERTO" -Atc "SELECT 1 FROM pg_roles WHERE rolname = 'sofosviewer'")
+    if [ "$rol" != 1 ]; then
+        echo "Escriba la clave de la base (dos veces). La necesitará para $AJUSTES y debe guardarla fuera del servidor."
+        sudo -u postgres createuser -p "$PG_PUERTO" --pwprompt sofosviewer
+    fi
+    bd=$(sudo -u postgres psql -p "$PG_PUERTO" -Atc "SELECT 1 FROM pg_database WHERE datname = 'sofosviewer'")
+    if [ "$bd" != 1 ]; then sudo -u postgres createdb -p "$PG_PUERTO" --owner sofosviewer sofosviewer; fi
+    [ "$(sudo -u postgres psql -p "$PG_PUERTO" -Atc 'SHOW ssl')" = on ] || fallar "el clúster propio no tiene SSL (on)"
+    echo "Base lista en el puerto $PG_PUERTO."
+}
+
+poner() { sed -i "s#^$1=.*#$1=$2#" "$AJUSTES"; }
+
+ajustes() {
+    [ $# -eq 0 ] || uso "$USO"
+    cargar_parametros "$INSTALACION"
+    montaje
+    [ -L "$ENLACE" ] || fallar "falta el programa (instalar programa)"
+    if [ ! -f "$AJUSTES" ]; then
+        install -o root -g root -m 600 "$ENLACE/deploy/sofosviewer/sofosviewer.env.ejemplo" "$AJUSTES"
+        sed -i "s#@HOST@#$HOST#g" "$AJUSTES"
+        poner JEJ_DB_PORT "$PG_PUERTO"
+        poner JEJ_DB_POOL_MIN "$DB_POOL_MIN"
+        poner JEJ_DB_POOL_MAX "$DB_POOL_MAX"
+        poner JEJ_DISCO_RESERVA_GB "$RESERVA_GB"
+        grep -q '^JEJ_REGISTRO_DOMINIO=' "$AJUSTES" ||
+            printf '\n# Dominio real del correo de la oficina, sin @ (registro libre); lo completa usted\nJEJ_REGISTRO_DOMINIO=\n' >>"$AJUSTES"
+        echo "Creado $AJUSTES. AHORA complete los secretos y decisiones: sudoedit $AJUSTES"
+        echo "  JEJ_SECRET_KEY, JEJ_DB_PASSWORD, JEJ_HSTS_* y, con registro libre, JEJ_REGISTRO_DOMINIO (dominio real, sin @)."
+        echo "Luego repita: sudo sh instalar ajustes"
+        exit 1
+    fi
+    validar_ajustes
+    manage check --deploy
+    manage migrate
+    manage collectstatic --noinput --clear
+    echo "Ajustes correctos, base migrada y estáticos copiados."
+}
+
+encender() {
+    [ $# -eq 0 ] || uso "$USO"
+    cargar_parametros "$INSTALACION"
+    montaje
+    validar_ajustes
+    "$ENLACE/.pixi/envs/servidor/bin/nginx" -V 2>&1 | grep -q http_realip_module ||
+        fallar "el nginx del entorno no trae http_realip_module"
+    ! ocho443_publico || fallar "el 8443 está abierto a internet (Funnel): ciérrelo antes de encender"
+    instalar_unidades
+    systemctl enable --now sofosviewer-web sofosviewer-nginx sofosviewer-respaldo.timer
+    systemctl enable --now sofosviewer-verificar.timer sofosviewer-disco.timer
+    systemctl start sofosviewer-disco
+    salud || fallar "no responde /health/ (journalctl -u sofosviewer-web -u sofosviewer-nginx)"
+    echo "Encendido solo dentro del equipo (127.0.0.1:8020)."
+    echo "Para abrirlo en la red privada Tailscale, ejecútelo usted:"
+    echo "  sudo tailscale serve --bg --https=8443 http://127.0.0.1:8020"
+}
+
+[ $# -ge 1 ] || uso "$USO"
+fase=$1
+shift
+case "$fase" in
+    carpetas | programa | base | ajustes | encender) exigir_root; "$fase" "$@" ;;
+    *) uso "$USO" ;;
+esac

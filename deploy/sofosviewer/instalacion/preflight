@@ -1,0 +1,63 @@
+#!/bin/sh
+# Revisión previa del servidor (encargo 63). SOLO LECTURA: no crea, cambia ni reinicia nada.
+# Termina en «APTO» (0) o en líneas «FALTA: ...» (1). Se ejecuta ANTES de preparar el disco.
+# Uso: sudo sh preflight <instalacion.env>
+set -eu
+export LC_ALL=C
+aqui=$(dirname -- "$0")
+. "$aqui/comun"
+
+[ $# -eq 1 ] || uso "Uso: preflight <instalacion.env>"
+exigir_root
+cargar_parametros "$1"
+
+faltas=
+falta() { faltas="$faltas
+FALTA: $*"; }
+titulo() { echo; echo "== $*"; }
+
+titulo "Sistema, memoria, CPU y carga"
+cat /etc/os-release || true
+free -h || true
+nproc || true
+uptime || true
+
+titulo "Discos"
+lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT || true
+df -h || true
+
+titulo "PostgreSQL"
+command -v pg_createcluster >/dev/null 2>&1 || falta "pg_createcluster no está"
+pg_lsclusters || falta "pg_lsclusters no responde"
+[ -x "/usr/lib/postgresql/$PG_VERSION/bin/pg_dump" ] || falta "PostgreSQL $PG_VERSION no está instalado"
+
+titulo "pixi"
+if [ -x "$PIXI" ]; then "$PIXI" --version || true; else falta "pixi no está en $PIXI (instálelo como $OPERADOR; ver la guía)"; fi
+getent passwd "$OPERADOR" >/dev/null || falta "no existe la cuenta $OPERADOR"
+
+titulo "Tailscale"
+tailscale version || falta "tailscale no responde"
+tailscale serve status || true
+if ocho443_publico; then falta "el 8443 ya está abierto a internet (Funnel)"; fi
+
+titulo "Hora"
+timedatectl || true
+[ "$(timedatectl show -p NTPSynchronized --value || true)" = yes ] || falta "la hora no está sincronizada"
+
+titulo "HSTS que envía hoy https://$HOST/"
+curl -sI --max-time 10 "https://$HOST/" | grep -i '^strict-transport-security' || echo "No se ve la cabecera."
+
+titulo "Memoria y CPU por servicio en marcha"
+servicios=$(systemctl list-units --type=service --state=running --no-legend --plain | awk '{print $1}')
+# shellcheck disable=SC2086
+systemctl show -p Id -p MemoryCurrent -p CPUUsageNSec $servicios || true
+
+titulo "Choques (nada nuestro debe existir todavía)"
+sh "$aqui/../../aislamiento.sh" --sofosviewer choques "$PG_PUERTO" "$RESERVA_GB" || falta "hay choques (ver arriba)"
+
+echo
+if [ -n "$faltas" ]; then
+    echo "NO APTO:$faltas"
+    exit 1
+fi
+echo "APTO"

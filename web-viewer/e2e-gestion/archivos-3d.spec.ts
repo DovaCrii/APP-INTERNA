@@ -253,8 +253,8 @@ for (const ancho of [1280, 360] as const) {
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState === "finished"));
     await page.screenshot({ path: `capturas/e42b/visor-menu-${ancho}-oscuro.png` });
     await page.emulateMedia({ colorScheme: "light" });
-    await menu.getByRole("button", { name: "Tema: automático" }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-tema", "claro");
+    // el visor de datos es siempre oscuro (ADR 0050): el cambio de tema no se ofrece en su menú
+    await expect(menu.getByRole("button", { name: /^Tema/ })).toBeHidden();
     await menu.getByRole("button", { name: "Cerrar sesión" }).click();
     await expect(page.getByText("Sesión cerrada.")).toBeVisible();
   });
@@ -285,11 +285,11 @@ for (const ancho of [1280, 360] as const) {
     await page.setViewportSize({ width: ancho, height: 800 });
     await entrar(page, "fx-topografo", "/inicio/");
     const seccion = page.locator("section").filter({ has: page.getByRole("heading", { name: "Archivos 3D publicados recientemente" }) });
-    await expect(seccion.getByRole("link", { name: `Abrir ${NOMBRE}`, exact: true })).toHaveCount(1);
+    await expect(seccion.getByRole("link", { name: `Abrir en SOFOS Viewer ${NOMBRE}`, exact: true })).toHaveCount(1);
     await expect(page.getByText("procese el MDT")).toHaveCount(0);
     await seccion.scrollIntoViewIfNeeded();
     await revisar(page, `inicio-${ancho}`);
-    const abrir = seccion.getByRole("link", { name: `Abrir ${NOMBRE}`, exact: true });
+    const abrir = seccion.getByRole("link", { name: `Abrir en SOFOS Viewer ${NOMBRE}`, exact: true });
     const alto = (await abrir.boundingBox())!.height;
     if (ancho === 360) expect(alto).toBeGreaterThanOrEqual(44);
     else {
@@ -298,7 +298,7 @@ for (const ancho of [1280, 360] as const) {
       await seccion.locator("table").evaluate((t) => t.classList.remove("archivos-recientes"));
       expect((await abrir.boundingBox())!.height).toBe(alto);
     }
-    await seccion.getByRole("link", { name: `Abrir ${NOMBRE}`, exact: true }).click();
+    await seccion.getByRole("link", { name: `Abrir en SOFOS Viewer ${NOMBRE}`, exact: true }).click();
     await expect(page.locator("#nombre")).toHaveText(NOMBRE);
   });
 }

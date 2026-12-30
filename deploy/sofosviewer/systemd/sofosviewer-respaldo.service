@@ -1,0 +1,30 @@
+[Unit]
+Description=SOFOS Viewer: respaldo de base y almacén
+RequiresMountsFor=/srv/sofosviewer
+After=postgresql.service
+OnFailure=sofosviewer-aviso@%n.service
+
+[Service]
+Slice=sofosviewer.slice
+Type=oneshot
+User=sofosviewer
+Group=sofosviewer
+WorkingDirectory=/opt/sofosviewer/server
+EnvironmentFile=/etc/sofosviewer.env
+Environment=PYTHONPATH=/opt/sofosviewer/server:/opt/sofosviewer/worker PYTHONUTF8=1 PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
+# 14 copias (decisión U8). La copia cifrada FUERA de la máquina es un paso aparte (ver la guía).
+ExecStart=/bin/sh /opt/sofosviewer/deploy/sofosviewer/con-entorno-propio /opt/sofosviewer/.pixi/envs/servidor/bin/python manage.py respaldar /srv/sofosviewer/respaldos --conservar 14
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/sofosviewer/respaldos
+InaccessiblePaths=/srv/sofosviewer/entrada
+# originales, recepción y apartados: ningún servicio los lee
+InaccessiblePaths=-/srv/sofosviewer/fuentes -/srv/sofosviewer/recepcion -/srv/sofosviewer/apartado
+# nada de la otra aplicación
+InaccessiblePaths=-/srv/plataforma -/etc/plataforma.env -/etc/plataforma-ensayo.env
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077
+# Límites: POR DEFINIR tras medir la capacidad y el consumo en el servidor (guía, paso 8). Sin ellos no se publica.
+# MemoryMax=
+# CPUQuota=

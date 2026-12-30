@@ -1,0 +1,24 @@
+{% extends "viewer/base.html" %}
+{% load viewer %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block contenido %}
+<div class="centro">
+  <div class="arte-c">{% with alt="Vista de "|add:archivo.nombre %}{% include "viewer/_vista.html" with url=miniatura alt=alt icono=icono %}{% endwith %}</div>
+  <section class="cuadro c480">
+    <div class="rot-linea"><p class="rotulo">Confirmar</p><a href="{{ detalle }}">‹ Volver</a></div>
+    <h1 class="destacado">{{ titulo }}</h1>
+    <form method="post" novalidate data-una-vez>
+      {% csrf_token %}
+      {% if que == "cerrar" %}<p><b>{{ archivo.nombre }}</b> · versión {{ p.version }}</p><p>Dejarán de verla: {{ nombres }}. Puede reabrirla mientras no emita una versión posterior. Las respuestas se conservan.</p>
+      {% elif que == "reabrir" %}<p><b>{{ archivo.nombre }}</b> · versión {{ p.version }}</p><p>Volverán a verla: {{ nombres }}.</p>
+      {% elif que == "quitar" %}<p>{{ persona }} dejará de ver {{ archivo.nombre }}, versión {{ p.version }}. Sigue en el proyecto.</p>
+      {% else %}<p><b>{{ archivo.nombre }}</b> · versión {{ p.version }}</p><p>Nadie podrá abrirla y no se puede deshacer. Los archivos se conservan.</p>
+        <div class="campo{% if error_motivo %} mal{% endif %}"><label for="motivo">Motivo</label><div class="caja-campo"><input id="motivo" name="motivo" type="text" autocomplete="off" value="{{ motivo }}"{% if error_motivo %} aria-invalid="true" aria-describedby="motivo-error" autofocus{% endif %}></div></div>
+        {% if error_motivo %}<p class="campo-error" id="motivo-error" role="alert">{{ error_motivo }}</p>{% endif %}
+      {% endif %}
+      {% if error %}{% include "viewer/_error.html" with titulo="No se hizo el cambio." detalle=error %}{% endif %}
+      <div class="franja"><button type="submit" class="principal">{{ verbo }}</button><a class="boton borde" href="{{ detalle }}">Cancelar</a></div>
+    </form>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,122 @@
+# nginx PROPIO de SOFOS Viewer (ADR 0054). No es un sitio del nginx del sistema: es la configuración completa.
+# Antes de instalar, reemplazar: @HOST@ (nombre público, sin puerto), @ESTATICOS@ (JEJ_STATIC_ROOT)
+# y @PAQUETES@ (JEJ_PAQUETES_DIR). Sin rutas terminadas en «/». Comprobar con `nginx -t`.
+#
+# Escucha solo en 127.0.0.1:8020; delante va Tailscale (TLS, puerto 8443) y detrás uvicorn en 127.0.0.1:8021.
+
+worker_processes auto;
+pid /run/sofosviewer-nginx/nginx.pid;
+# `error` escribiría la línea de petición COMPLETA, con su consulta (tokens de invitación): solo `crit` o peor.
+error_log /var/log/sofosviewer-nginx/error.log crit;
+
+events {}
+
+http {
+    server_tokens off;
+    types {
+        text/css                 css;
+        text/javascript          js mjs;
+        application/json         json map;
+        image/svg+xml            svg;
+        image/png                png;
+        image/webp               webp;
+        font/woff2               woff2;
+        text/plain               txt;
+    }
+    default_type application/octet-stream;
+
+    client_body_temp_path /var/cache/sofosviewer-nginx/cuerpo;
+    proxy_temp_path       /var/cache/sofosviewer-nginx/proxy;
+    fastcgi_temp_path     /var/cache/sofosviewer-nginx/fastcgi;
+    uwsgi_temp_path       /var/cache/sofosviewer-nginx/uwsgi;
+    scgi_temp_path        /var/cache/sofosviewer-nginx/scgi;
+
+    gzip off;
+    log_not_found off;
+
+    # La IP del visitante la pone Tailscale en X-Forwarded-For. NV: confirmar en el servidor (módulo realip).
+    set_real_ip_from 127.0.0.1;
+    real_ip_header X-Forwarded-For;
+
+    # Registro: fecha, IP, ruta SIN consulta, estado y duración. Sin referer, cookies, cuerpos ni agente.
+    map $request_uri $ruta_sin_consulta {
+        "~^(?<antes>[^?]*)" $antes;
+    }
+    log_format sin_consulta '$time_iso8601 $remote_addr $request_method $ruta_sin_consulta $status $request_time';
+    access_log /var/log/sofosviewer-nginx/acceso.log sin_consulta;
+
+    # Límite por IP solo a los POST de ingreso: 10 por minuto (decisión U10). La ráfaga de 9 es la misma cifra
+    # usada de una vez [E].
+    map $request_method $llave_ingreso {
+        POST    $binary_remote_addr;
+        default "";
+    }
+    limit_req_zone $llave_ingreso zone=ingreso:1m rate=10r/m;
+    limit_req_status 429;
+
+    upstream sofosviewer_app {
+        server 127.0.0.1:8021;
+    }
+
+    # Host desconocido: se cierra la conexión sin responder.
+    server {
+        listen 127.0.0.1:8020 default_server;
+        server_name _;
+        return 444;
+    }
+
+    server {
+        listen 127.0.0.1:8020;
+        server_name @HOST@;
+
+        # Tope general. El viewer no recibe archivos grandes por la web: los paquetes llegan por comando (ADR 0054).
+        client_max_body_size 5m;
+
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Host "";
+        # Django confía en esta cabecera (`SECURE_PROXY_SSL_HEADER`): se SOBRESCRIBE, nunca se reenvía.
+        proxy_set_header X-Forwarded-Proto https;
+
+        add_header X-Robots-Tag noindex always;
+
+        location / {
+            proxy_pass http://sofosviewer_app;
+        }
+
+        # La portada `/` también autentica (POST). El límite solo cuenta los POST.
+        location = / {
+            limit_req zone=ingreso burst=9 nodelay;
+            proxy_pass http://sofosviewer_app;
+        }
+
+        location ~ ^/(ingresar/|ingresar/codigo/|invitacion/|crear-cuenta/)$ {
+            limit_req zone=ingreso burst=9 nodelay;
+            proxy_pass http://sofosviewer_app;
+        }
+
+        location /static/ {
+            alias @ESTATICOS@/;
+            add_header X-Content-Type-Options nosniff always;
+            add_header X-Robots-Tag noindex always;
+        }
+
+        # Archivos 3D: SOLO por X-Accel-Redirect de Django, que ya autorizó. Pedido directo: 404.
+        location /_paquetes/ {
+            internal;
+            alias @PAQUETES@/;
+            gzip off;
+            max_ranges 1;
+            if_modified_since off;
+            # El ETag es el de Django (SHA-256), no el que armaría nginx. En una redirección interna nginx descarta
+            # las cabeceras de la aplicación salvo unas pocas (entre ellas Cache-Control y Content-Type).
+            etag off;
+            add_header ETag $upstream_http_etag always;
+            add_header Strict-Transport-Security $upstream_http_strict_transport_security always;
+            add_header X-Content-Type-Options nosniff always;
+            add_header X-Robots-Tag noindex always;
+        }
+    }
+}

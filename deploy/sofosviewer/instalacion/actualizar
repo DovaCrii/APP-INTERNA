@@ -1,0 +1,37 @@
+#!/bin/sh
+# Actualiza SOFOS Viewer: compila la versión nueva aparte, detiene la web, respalda, cambia el enlace y migra.
+# Uso: sudo sh actualizar <sofosviewer-<commit>.tar.gz> <sha256>
+set -eu
+aqui=$(dirname -- "$0")
+. "$aqui/comun"
+
+[ $# -eq 2 ] || uso "Uso: actualizar <tar> <sha256>"
+exigir_root
+cargar_parametros "$INSTALACION"
+montaje
+[ -L "$ENLACE" ] || fallar "no hay una versión instalada (instalar programa)"
+anterior=$(readlink -f "$ENLACE")
+verificar_paquete "$1" "$2"
+[ "$anterior" != "$VERSIONES/$COMMIT" ] || fallar "esa versión ya es la instalada"
+compilar "$1"
+validar_ajustes
+
+# La web se detiene ANTES del respaldo: lo escrito entre el respaldo y la migración se perdería al restaurarlo.
+# Los timers también: un respaldo de una base a medio migrar desplazaría a los buenos.
+systemctl stop sofosviewer-web sofosviewer-respaldo.timer sofosviewer-verificar.timer
+if ! systemctl start sofosviewer-respaldo; then
+    systemctl start sofosviewer-web sofosviewer-respaldo.timer sofosviewer-verificar.timer ||
+        fallar "el respaldo falló y la web quedó detenida (systemctl status sofosviewer-web)"
+    fallar "el respaldo falló: no se actualiza (la web vuelve a quedar encendida)"
+fi
+
+echo "Versión anterior: ${anterior##*/}. Sus migraciones quedan en $anterior/.sofosviewer-migraciones"
+cambiar_enlace "$VERSIONES/$COMMIT"
+ayuda="Para volver: sudo sh $ENLACE/deploy/sofosviewer/instalacion/revertir ${anterior##*/}  (si migró, guía §12)"
+manage migrate || fallar "migrate falló y la web quedó detenida. $ayuda"
+manage collectstatic --noinput --clear || fallar "collectstatic falló y la web quedó detenida. $ayuda"
+instalar_unidades
+systemctl restart sofosviewer-web sofosviewer-nginx
+salud || fallar "no responde /health/. $ayuda"
+systemctl start sofosviewer-respaldo.timer sofosviewer-verificar.timer
+echo "Actualizado a $COMMIT."

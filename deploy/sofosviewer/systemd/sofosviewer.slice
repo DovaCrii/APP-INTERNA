@@ -1,0 +1,7 @@
+[Unit]
+Description=SOFOS Viewer: límite conjunto de memoria y CPU (web, nginx, tareas, comandos y compilación)
+
+[Slice]
+# Los valores los pone `instalar` desde instalacion.env (MEMORIA_MAX y CPU_MAX) en sofosviewer.slice.d/limites.conf.
+# MemoryMax=
+# CPUQuota=

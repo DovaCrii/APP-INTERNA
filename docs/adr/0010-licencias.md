@@ -46,3 +46,23 @@ Dependencias que arrastran (mismas reglas):
   `font-ttf-dejavu-sans-mono`, `fonts-conda-forge` y `fonts-conda-ecosystem` (declaradas BSD-3-Clause).
 
 Los binarios no se versionan ni se redistribuyen: se descargan en el servidor según `pixi.lock`.
+
+## Anexo (2026-12-29): recursos de SOFOS Viewer (ADR 0050)
+
+Estado al 2026-12-29: entran los logos, los íconos y la copia local de Inter; `@fontsource/inter` y `dejavu-mono` no se instalan.
+
+| Recurso | Versión | Licencia | Condición |
+|---|---|---|---|
+| `@fontsource/inter` | 6.0.1 | OFL-1.1 | se sirve localmente con su texto de licencia |
+| `@fontsource/dejavu-mono` | 6.0.1 | Bitstream Vera (declarada por el paquete) | entra solo con la licencia completa de DejaVu, incluidos los avisos de Arev; si no, se mantiene IBM Plex Mono |
+| Logos SOFOS (tres SVG) | — | marca no inscrita, sin búsqueda de registros; sin licencia de uso definida | publicación autorizada por el usuario el 2026-12-29 (riesgo aceptado, ADR 0050) |
+| Íconos SOFOS (SVG usados por el visor de datos) | — | propios; sin licencia de uso para terceros | publicación autorizada por el usuario el 2026-12-29 (ADR 0050); copia byte a byte, SHA-256 en `web-viewer/src/ui/iconos/sofos/LEEME.md` |
+| Inter (`Inter.woff2`) | variable | SIL OFL 1.1 | copia local de los recursos de SOFOS (origen: Blender 4.5); copyright 2020 The Inter Project Authors |
+
+Las versiones y licencias de los paquetes vienen del registro npm consultado al planificar (2026-12-29); no se instalaron ni se revisaron sus archivos.
+
+## Nota (2026-12-30): recursos del templo de SOFOS Viewer (encargo 61)
+
+No cambia la decisión de esta ADR. Los recursos del templo del fondo de Inicio (`templo.js`, `templo.bin` y las
+imágenes `templo_*.webp`; © 2026 Cristobal Muñoz Montiel) son todos los derechos reservados: excepción decidida por
+el titular. El aviso está en `server/viewer_ui/static/ORIGEN.md`.

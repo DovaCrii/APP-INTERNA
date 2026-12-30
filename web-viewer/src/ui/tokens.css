@@ -371,3 +371,75 @@ html[data-densidad="comoda"] {
     --h-dock-inf-plegado: 3rem; /* botón táctil 2.75rem + 2 px redondeado a 3rem */
   }
 }
+
+/* SOFOS Viewer (ADR 0050): solo la página del visor de datos, siempre oscura. Va al final para ganar a D2 en ambos temas.
+   El rojo de marca #D44959 queda solo en el logo. */
+:root[data-producto="sofos-viewer"] {
+  color-scheme: dark;
+  --bg: #141416;
+  --surface: #222225;
+  --surface-2: #222225;
+  --surface-3: #34343a;
+  --header: #141416;
+  --header-2: #141416;
+  --header-linea: #414146;
+  --on-header: #f5f3ef;
+  --on-header-muted: #cbc5c2;
+  --text: #f5f3ef;
+  --text-muted: #cbc5c2;
+  --text-subtle: #cbc5c2;
+  --primary: #ef7565; /* enlace: solo sobre panel o fondo, nunca sobre --surface-3 (4,36:1) */
+  --on-primary: #141416;
+  --accion-bg: #b72e44; /* botón principal */
+  --accion-hover: #9e2436;
+  --accion-fg: #ffffff;
+  --accent-text: #ef7565;
+  --border: #414146;
+  --border-strong: #818189;
+  --border-panel: #818189;
+  --focus: #f5f3ef;
+  --focus-halo: #141416;
+  --error-fg: #ffaca3;
+  --error-bg: #3b1512;
+  --aviso-fg: #f2ae2e;
+  --aviso-bg: #3a2a07;
+  --hover-bg: #34343a;
+  --sel-bg: #522631;
+  --sel-borde: #ef7565;
+  --pulsado-bg: #34343a;
+  --tab-activa: #ef7565;
+  --divisor: #414146;
+  --divisor-activo: #ef7565;
+  --tooltip-bg: #f5f3ef;
+  --tooltip-fg: #141416;
+  --tooltip-borde: #818189;
+  --zebra: #222225;
+  --deshabilitado-fg: #818189;
+  --lienzo: #262a30;
+  --lienzo-escena: #262a30;
+  /* distribución v5 (ADR 0052): superficies de docks y flotantes, ejes (siempre con letra) y escena */
+  --sup-pozo: #17171a; /* campos */
+  --sup-dock: #1e1e22; /* riel, barra, guía */
+  --sup-flot: #2b2b30; /* submenú, ficha */
+  --eje-x: #ff7a70;
+  --eje-y: #7bd88f;
+  --eje-z: #6fb4ff;
+  --escena-centro: #343a44;
+  --escena-medio: #272c34;
+  --escena-borde: #16181c;
+  --escena-rejilla: #a8bddb;
+  --escena-trazo: #0b0d10; /* borde oscuro de líneas y puntos sobre la escena */
+  --escena-miniatura: #1d1c1c; /* fondo liso de la miniatura: el medio del fondo de las pantallas (E59 B1) */
+  --elev-dock: inset 0 1px 0 rgb(255 255 255 / 9%), 0 2px 4px rgb(0 0 0 / 45%), 0 12px 28px rgb(0 0 0 / 42%);
+  --elev-flot: inset 0 1px 0 rgb(255 255 255 / 10%), 0 4px 8px rgb(0 0 0 / 50%), 0 20px 44px rgb(0 0 0 / 55%);
+  --rampa-1: #7a8cf0;
+  --rampa-2: #3fa7e0;
+  --rampa-3: #3cc2a4;
+  --rampa-4: #b5cf4a;
+  --rampa-5: #f6d94c;
+  --escena-resalte: #ff8a00;
+  --escena-medicion: #ffd166;
+  --escena-corte: #f08cc8;
+  --font-ui: "Inter", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-marca: "Inter", system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+}

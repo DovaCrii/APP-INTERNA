@@ -1,0 +1,35 @@
+{% extends "portal/base_publica.html" %}
+{% block titulo %}Crear cuenta{% endblock %}
+{% block contenido %}
+<h1>Crear cuenta</h1>
+{% if aviso %}{% include "viewer/_error.html" with titulo=aviso detalle="" %}{% elif errores %}{% include "viewer/_error.html" with titulo="No se creó la cuenta." detalle="Revise los campos marcados." %}{% endif %}
+<form method="post" action="{% url 'portal:crear_cuenta' %}" novalidate data-una-vez>
+  {% csrf_token %}
+  <div class="campo{% if errores.nombre %} mal{% endif %}"><label for="nombre">Nombre y apellido</label>
+    <div class="caja-campo"><input id="nombre" name="nombre" type="text" autocomplete="name" value="{{ datos.nombre }}"{% if foco == "nombre" %} autofocus{% endif %}{% if errores.nombre %} aria-invalid="true" aria-describedby="nombre-error"{% endif %}></div>
+    {% if errores.nombre %}<p class="campo-error" id="nombre-error">{{ errores.nombre|join:" " }}</p>{% endif %}
+  </div>
+  <div class="campo{% if errores.correo %} mal{% endif %}"><label for="correo">Correo de la oficina</label>
+    <div class="caja-campo"><input id="correo" name="correo" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" value="{{ datos.correo }}"{% if foco == "correo" %} autofocus{% endif %}{% if errores.correo %} aria-invalid="true" aria-describedby="correo-ayuda correo-error"{% else %} aria-describedby="correo-ayuda"{% endif %}></div>
+    <p class="nota" id="correo-ayuda">Solo correos @{{ dominio }}</p>
+    {% if errores.correo %}<p class="campo-error" id="correo-error">{{ errores.correo|join:" " }}</p>{% endif %}
+  </div>
+  <div class="campo{% if errores.usuario %} mal{% endif %}"><label for="usuario">Usuario</label>
+    <div class="caja-campo"><input id="usuario" name="usuario" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" value="{{ datos.usuario }}"{% if foco == "usuario" %} autofocus{% endif %}{% if errores.usuario %} aria-invalid="true" aria-describedby="usuario-error"{% endif %}></div>
+    {% if errores.usuario %}<p class="campo-error" id="usuario-error">{{ errores.usuario|join:" " }}</p>{% endif %}
+  </div>
+  <div class="campo{% if errores.password %} mal{% endif %}"><label for="password">Contraseña</label>
+    <div class="caja-campo"><input id="password" name="password" type="password" autocomplete="new-password"{% if foco == "password" %} autofocus{% endif %}{% if errores.password %} aria-invalid="true" aria-describedby="ayuda password-error"{% else %} aria-describedby="ayuda"{% endif %}></div>
+    <p class="nota" id="ayuda">Al menos 15 caracteres. Puede ser una frase.</p>
+    {% if errores.password %}<p class="campo-error" id="password-error">{{ errores.password|join:" " }}</p>{% endif %}
+  </div>
+  <div class="campo{% if errores.repetir %} mal{% endif %}"><label for="repetir">Repita la contraseña</label>
+    <div class="caja-campo"><input id="repetir" name="repetir" type="password" autocomplete="new-password"{% if foco == "repetir" %} autofocus{% endif %}{% if errores.repetir %} aria-invalid="true" aria-describedby="repetir-error"{% endif %}></div>
+    {% if errores.repetir %}<p class="campo-error" id="repetir-error">{{ errores.repetir|join:" " }}</p>{% endif %}
+  </div>
+  <button type="button" class="boton texto" data-mostrar="password repetir" aria-label="Mostrar contraseñas" hidden>Mostrar</button>
+  <button type="submit" class="principal ancho-total">Crear cuenta</button>
+</form>
+<p class="nota"><a href="{% url 'portal:ingresar' %}">Ya tengo cuenta</a></p>
+<p class="nota">Un Administrador le escribirá a su correo de la oficina antes de darle acceso. Podrá ver archivos cuando le asigne un proyecto.</p>
+{% endblock %}
