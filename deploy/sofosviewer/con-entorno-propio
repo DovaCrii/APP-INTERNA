@@ -1,0 +1,39 @@
+#!/bin/sh
+# Barrera de SOFOS Viewer (ADR 0054): antes de ejecutar nada comprueba que las variables cargadas son las PROPIAS.
+# Con la base, las carpetas o los ajustes de otra aplicación no arranca (código 78). La usan las unidades y
+# `sofosviewer-manage`. También exige la marca del disco de datos (`comprobar-montaje`). Uso: con-entorno-propio <programa> [argumentos]
+set -eu
+
+fallar() {
+    echo "SOFOS Viewer no arranca: $*" >&2
+    exit 78
+}
+
+[ "${DJANGO_SETTINGS_MODULE:-}" = config.settings.viewer_prod ] || fallar "DJANGO_SETTINGS_MODULE debe ser config.settings.viewer_prod"
+case "${JEJ_DB_NAME:-}" in
+    sofosviewer | sofosviewer_ensayo) ;;
+    *) fallar "JEJ_DB_NAME debe ser sofosviewer o sofosviewer_ensayo" ;;
+esac
+[ "${JEJ_DB_USER:-}" = sofosviewer ] || fallar "JEJ_DB_USER debe ser sofosviewer"
+[ "${JEJ_DB_HOST:-}" = 127.0.0.1 ] || fallar "JEJ_DB_HOST debe ser 127.0.0.1"
+# vacío equivale a 5432, el puerto del clúster del sistema
+case "${JEJ_DB_PORT:-}" in
+    '' | *[!0-9]* | 5432) fallar "JEJ_DB_PORT debe ser el puerto del clúster propio (no 5432)" ;;
+esac
+
+propia() {
+    case "$2" in
+        *..*) fallar "$1 no admite «..»" ;;
+        /srv/sofosviewer/?*) ;;
+        *) fallar "$1 debe estar dentro de /srv/sofosviewer/" ;;
+    esac
+}
+propia JEJ_STATIC_ROOT "${JEJ_STATIC_ROOT:-}"
+propia JEJ_ALMACEN_DIR "${JEJ_ALMACEN_DIR:-}"
+propia JEJ_PAQUETES_DIR "${JEJ_PAQUETES_DIR:-}"
+
+# con la marca ausente sale 78 (disco de datos sin montar)
+sh "$(dirname -- "$0")/comprobar-montaje"
+
+[ $# -ge 1 ] || fallar "falta el programa a ejecutar"
+exec "$@"

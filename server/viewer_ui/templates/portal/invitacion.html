@@ -1,0 +1,34 @@
+{% extends "portal/base_publica.html" %}
+{% load viewer %}
+{% block titulo %}Invitación{% endblock %}
+{% block contenido %}
+{% if modo == "invalido" %}
+  <h1>Este enlace no sirve</h1>
+  <p class="bajada">Pida uno nuevo a quien lo invitó.</p>
+  <a class="boton principal ancho-total" href="{% url 'portal:ingresar' %}">Ir a Ingresar</a>
+{% elif modo == "con_sesion" %}
+  <h1>Crear su cuenta</h1>
+  <p class="bajada">Cierre la sesión actual para aceptar esta invitación.</p>
+  <p class="bajada">Después vuelva a abrir el enlace.</p>
+  <form method="post" action="{% url 'portal:salir' %}">{% csrf_token %}<button type="submit" class="principal ancho-total">Cerrar sesión</button></form>
+{% else %}
+  <h1>Crear su cuenta</h1>
+  <p class="bajada">Lo invitaron al proyecto <strong>{{ inv.project.nombre }}</strong> como <strong>{{ inv.rol|rol_viewer }}</strong>.<br>Usuario: <span class="mono">{{ inv.usuario }}</span></p>
+  {% if errores %}{% include "viewer/_error.html" with titulo="No se creó la cuenta." detalle="Revise los campos marcados." %}{% endif %}
+  <form method="post" action="{% url 'portal:invitacion' %}" novalidate data-una-vez>
+    {% csrf_token %}
+    <div class="campo{% if errores.password %} mal{% endif %}"><label for="password">Contraseña</label>
+      <div class="caja-campo"><input id="password" name="password" type="password" autocomplete="new-password"{% if foco == "password" %} autofocus{% endif %}{% if errores.password %} aria-invalid="true" aria-describedby="ayuda password-error"{% else %} aria-describedby="ayuda"{% endif %}></div>
+      <p class="nota" id="ayuda">Al menos 15 caracteres. Puede ser una frase.</p>
+      {% if errores.password %}<p class="campo-error" id="password-error">{{ errores.password|join:" " }}</p>{% endif %}
+    </div>
+    <div class="campo{% if errores.repetir %} mal{% endif %}"><label for="repetir">Repita la contraseña</label>
+      <div class="caja-campo"><input id="repetir" name="repetir" type="password" autocomplete="new-password"{% if foco == "repetir" %} autofocus{% endif %}{% if errores.repetir %} aria-invalid="true" aria-describedby="repetir-error"{% endif %}></div>
+      {% if errores.repetir %}<p class="campo-error" id="repetir-error">{{ errores.repetir|join:" " }}</p>{% endif %}
+    </div>
+    <button type="button" class="boton texto" data-mostrar="password repetir" aria-label="Mostrar contraseñas" hidden>Mostrar</button>
+    <button type="submit" class="principal ancho-total">Crear cuenta</button>
+  </form>
+  <p class="nota">Después activará el segundo factor con su teléfono.</p>
+{% endif %}
+{% endblock %}

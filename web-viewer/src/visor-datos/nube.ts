@@ -5,10 +5,12 @@ import { TilesRenderer } from "3d-tiles-renderer/three";
 // @ts-expect-error 0.5.5 exporta PotreePlugin en tiempo de ejecución pero no en sus tipos
 import { PotreePlugin } from "3d-tiles-renderer/three/plugins";
 import { dentroDeCaja } from "../corte/caja";
+import { siguientePaso } from "./calidad";
 import type { Escena } from "../scene/escena";
-import { BLOQUE_DETALLE_PX, TAMANOS_PUNTO, type TamanoPunto } from "./config";
+import { BLOQUE_DETALLE_PX, DETALLE_FACTOR_PASO, RELIEVE_RADIO_PX, RELIEVES, TAMANOS_PUNTO, TOPE_PUNTOS, type Relieve, type TamanoPunto } from "./config";
 import type { Fuente } from "./fuente";
 import type { Manifiesto } from "./manifiesto";
+import { controlarPase, prepararMaterial, type Efectos } from "./material-nube";
 import type { Modelo, Toque } from "./modelo";
 import { colorAltura, colorArchivo, coloresRampa, colorIntensidad, factorColor, type ModoColor } from "./rampa";
 
@@ -31,7 +33,14 @@ export class Nube implements Modelo {
   private modo: ModoColor;
   private tamano: TamanoPunto = "normal";
   private pendiente = false;
-  private efectos: { pointScale: number; minPointSize: number };
+  private tope = TOPE_PUNTOS;
+  private paso = 0;
+  private camaraVista = "";
+  private efectos: Efectos & { pointScale: number; minPointSize: number };
+  private relieveElegido: Relieve = "suave";
+  readonly relieveDisponible: boolean;
+  /** El relieve se dibuja solo con la cámara quieta (calidad adaptable). */
+  relieveSoloQuieto = false;
   private readonly factorRgb: number;
   private readonly rangoI: [number, number];
   private rampa = coloresRampa();
@@ -55,9 +64,17 @@ export class Nube implements Modelo {
       fetchData: (url: string, opciones: RequestInit) => (/\.potree$/.test(url) ? null : fuente.pedir(url, opciones)),
     } as never);
     // la biblioteca mide el tamaño del punto en las unidades del archivo (m); la escena está en mm
-    const potree = new PotreePlugin({ url: new URL(m.entrada, fuente.base).href, pointScale: 1000, minPointSize: TAMANOS_PUNTO.normal.minimoPx });
+    this.relieveDisponible = esc.renderer.extensions.has("EXT_color_buffer_float"); // el relieve dibuja en coma flotante
+    const potree = new PotreePlugin({
+      url: new URL(m.entrada, fuente.base).href,
+      pointScale: 1000,
+      minPointSize: TAMANOS_PUNTO.normal.minimoPx,
+      edlStrength: this.relieveDisponible ? RELIEVES[this.relieveElegido] : 0,
+      edlRadius: RELIEVE_RADIO_PX,
+    });
     this.tiles.registerPlugin(potree);
     this.efectos = potree;
+    controlarPase(this.efectos, () => this.relieveSoloQuieto, () => esc.pedirRender());
 
     // conservar los enteros originales de cada nodo para medir en float64
     const lector = (potree as { loader: { parsePointData: (...a: unknown[]) => { geometry: THREE.BufferGeometry } } }).loader;
@@ -103,15 +120,44 @@ export class Nube implements Modelo {
       this.pendiente = false;
       const cam = this.esc.camara;
       // en proyección paralela la biblioteca no descuenta la escala del grupo (m -> mm)
-      this.tiles.errorTarget = cam instanceof THREE.OrthographicCamera ? BLOQUE_DETALLE_PX / 1000 : BLOQUE_DETALLE_PX;
+      const base = cam instanceof THREE.OrthographicCamera ? BLOQUE_DETALLE_PX / 1000 : BLOQUE_DETALLE_PX;
+      this.tiles.errorTarget = base * this.factorDetalle;
       this.tiles.setCamera(cam);
       for (const otra of [this.esc.persp, this.esc.orto]) if (otra !== cam) this.tiles.deleteCamera(otra);
       this.tiles.setResolutionFromRenderer(cam, this.esc.renderer);
       this.contenedor.updateMatrixWorld(true);
       this.tiles.update();
+      this.ajustarDetalle(cam);
       this.esc.pedirRender();
       this.alCambiar();
     });
+  }
+
+  /** Recalcula el paso con lo que quedó a la vista; si cambia, se vuelve a pedir el detalle. */
+  private ajustarDetalle(cam: THREE.Camera): void {
+    const vista = [...cam.matrixWorld.elements, ...cam.projectionMatrix.elements].join();
+    const movio = vista !== this.camaraVista;
+    this.camaraVista = vista;
+    const paso = siguientePaso(this.paso, this.puntosCargados, this.tope, movio);
+    if (paso === this.paso) return;
+    this.paso = paso;
+    this.actualizar();
+  }
+
+  /** Cuánto se agrandó el error objetivo para respetar el tope (1 = sin reducción). */
+  get factorDetalle(): number {
+    return DETALLE_FACTOR_PASO ** this.paso;
+  }
+
+  get topePuntos(): number {
+    return this.tope;
+  }
+
+  /** Cambiar el tope es otra cosa que mover la cámara: el detalle se calcula de nuevo desde el completo. */
+  fijarTope(puntos: number): void {
+    this.tope = puntos;
+    this.paso = 0;
+    this.actualizar();
   }
 
   get cargando(): boolean {
@@ -147,6 +193,7 @@ export class Nube implements Modelo {
       for (let i = 0; i < z.length; i++) z[i] = local[i * 3 + 2];
       colores = colorAltura(z, this.m.caja_local_m.min[2], this.m.caja_local_m.max[2], this.rampa);
     }
+    prepararMaterial(material);
     g.setAttribute("color", new THREE.BufferAttribute(colores, 3));
     material.vertexColors = true;
     material.clippingPlanes = this.planos.length ? this.planos : null;
@@ -165,6 +212,17 @@ export class Nube implements Modelo {
   colorear(modo: ModoColor): void {
     this.modo = modo;
     this.vestirTodo();
+  }
+
+  get relieve(): Relieve {
+    return this.relieveDisponible ? this.relieveElegido : "no";
+  }
+
+  realzar(r: Relieve): void {
+    if (!this.relieveDisponible) return;
+    this.relieveElegido = r;
+    this.efectos.edlStrength = RELIEVES[r];
+    this.esc.pedirRender();
   }
 
   get tamanoPunto(): TamanoPunto {

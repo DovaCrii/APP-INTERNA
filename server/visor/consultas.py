@@ -2,28 +2,29 @@
 
 from __future__ import annotations
 
+from accounts.models import Membership
 from core import formato
 from django.db.models import OuterRef, Subquery
 from django.urls import reverse
 
+from visor import visibilidad
 from visor.models import ArchivoVisor, PaqueteVisor
 
 #: El mismo rótulo que muestra la cabecera del visor.
 TIPOS = {"NUBE": "Nube", "IFC": "Modelo"}
 
 
-def publicados_recientemente(ids_proyecto: list[int], limite: int) -> list[dict]:
-    """Archivos con una versión sin retirar, del publicado más nuevo al más antiguo.
+def publicados_recientemente(ids_proyecto: list[int], limite: int, usuario=None) -> list[dict]:
+    """Archivos con una versión que se ve, del publicado más nuevo al más antiguo.
 
-    Quien llama entrega solo los proyectos cuyo rol tiene `visor.ver`.
+    Quien llama entrega solo los proyectos cuyo rol tiene `visor.ver`. Con emisiones, sin `usuario` no hay filas.
     """
     if not ids_proyecto:
         return []
-    vigente = (
-        PaqueteVisor.objects.filter(archivo=OuterRef("pk"))
-        .exclude(estado=PaqueteVisor.RETIRADO)
-        .order_by("-version")
-    )
+    membresias = Membership.objects.filter(user=usuario, project_id__in=ids_proyecto)
+    vigente = visibilidad.visibles(
+        PaqueteVisor.objects.filter(archivo=OuterRef("pk")), membresias
+    ).order_by("-version")
     archivos = list(
         ArchivoVisor.objects.filter(project_id__in=ids_proyecto)
         .annotate(

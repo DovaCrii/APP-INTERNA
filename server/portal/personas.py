@@ -5,6 +5,7 @@ from __future__ import annotations
 from accounts import invitaciones, roles, servicios
 from accounts.models import Invitacion, Membership, User
 from core import modulos
+from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.http import Http404
@@ -16,8 +17,6 @@ from django.views.decorators.http import require_http_methods, require_POST
 from portal.acceso import vista_proyecto
 from portal.formularios import FormularioInvitar, FormularioPersona, FormularioRol
 
-ROLES = [(r, modulos.ETIQUETA_ROL[r]) for r in invitaciones.ROLES_OFRECIDOS]
-
 _con_permiso = vista_proyecto(invitaciones.PERMISO)
 
 
@@ -25,7 +24,7 @@ def _contexto(project, rol: str, es_lista: bool = False, **extra) -> dict:
     visibles = modulos.modulos_visibles(rol, project.codigo)
     return {
         "project": project,
-        "roles": ROLES,
+        "roles": [(r, modulos.ETIQUETA_ROL[r]) for r in invitaciones.roles_ofrecidos()],
         "barra": {
             "proyecto": project,
             "rol": rol,
@@ -45,7 +44,8 @@ def _estado(user: User) -> tuple[str, str]:
     if not user.is_active:
         return "sin-dato", "Desactivada"
     factor = getattr(user, "segundo_factor", None)
-    if user.tipo == User.INTERNO and (factor is None or factor.activado_en is None):
+    sin_factor = factor is None or factor.activado_en is None
+    if settings.SEGUNDO_FACTOR_OBLIGATORIO and user.tipo == User.INTERNO and sin_factor:
         return "advertencia", "Falta segundo factor"
     return "correcto", "Activa"
 
@@ -66,6 +66,7 @@ def _filas(project) -> list[dict]:
                 "nombre": m.user.get_full_name() or m.user.username,
                 "usuario": m.user.username,
                 "rol": modulos.ETIQUETA_ROL.get(m.rol, m.rol),
+                "rol_codigo": m.rol,
                 "nivel": nivel,
                 "estado": palabra,
                 "admin": es_admin,
@@ -84,6 +85,7 @@ def lista(request, project, rol):
             "nombre": i.nombre,
             "usuario": i.usuario,
             "rol": modulos.ETIQUETA_ROL.get(i.rol, i.rol),
+            "rol_codigo": i.rol,
             "vence": i.vence,
             "vencida": i.vence <= ahora,
         }
@@ -110,7 +112,7 @@ def _enlace(request, project, rol, inv, token):
 
 def _formulario(request, project, rol, plantilla, clase, accion):
     """Invitar y agregar: GET muestra, POST ejecuta `accion(datos)`; un rechazo vuelve con 422."""
-    error, datos, estado = "", {}, 200
+    error, datos, estado, campos = "", {}, 200, {}
     if request.method == "POST":
         formulario = clase(request.POST)
         datos = request.POST
@@ -118,11 +120,14 @@ def _formulario(request, project, rol, plantilla, clase, accion):
             if "tipo" in request.POST:  # el tipo lo fija el servidor
                 raise ValidationError("El tipo de cuenta no se elige.")
             if not formulario.is_valid():
+                campos = {c: " ".join(e) for c, e in formulario.errors.items()}
                 raise ValidationError(_errores_de(formulario))
             return accion(formulario.cleaned_data)
         except ValidationError as e:
             error, estado = " ".join(e.messages), 422
-    contexto = _contexto(project, rol, error=error, datos=datos)
+    # un rechazo del servicio es del usuario pedido: la pantalla de SOFOS Viewer lo muestra junto a ese campo
+    campos = campos or ({"usuario": error} if error else {})
+    contexto = _contexto(project, rol, error=error, datos=datos, campos=campos)
     return render(request, plantilla, contexto, status=estado)
 
 
@@ -172,7 +177,7 @@ def cambiar_rol(request, project, rol, mid: int):
     if request.method == "POST":
         formulario = FormularioRol(request.POST)
         nuevo = formulario.cleaned_data.get("rol") if formulario.is_valid() else None
-        if nuevo not in invitaciones.ROLES_OFRECIDOS:
+        if nuevo not in invitaciones.roles_ofrecidos():
             error, estado = "Ese rol no se puede ofrecer desde aquí.", 422
         elif nuevo == m.rol:
             messages.info(request, "El rol no cambió.")

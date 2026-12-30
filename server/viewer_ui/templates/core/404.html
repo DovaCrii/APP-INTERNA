@@ -1,0 +1,8 @@
+{% extends "viewer/centrado.html" %}
+{% load viewer %}
+{% block titulo %}Página no encontrada{% endblock %}
+{% block cuadro %}
+<p class="rotulo">404</p>
+<div class="error" role="alert">{% icono_v "aviso" %}<div><h1>Página no encontrada.</h1><span>La dirección no existe o no tiene acceso a ella.</span></div></div>
+<div class="franja"><a class="boton principal" href="{% url 'portal:inicio' %}">Ir a Inicio</a></div>
+{% endblock %}

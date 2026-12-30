@@ -1,0 +1,159 @@
+# Funciones comunes de los guiones de instalación de SOFOS Viewer. Se carga con «.»; no se ejecuta solo.
+# Quien la carga define antes `aqui` (la carpeta de estos guiones).
+
+INSTALACION=/etc/sofosviewer-instalacion.env
+AJUSTES=/etc/sofosviewer.env
+VERSIONES=/opt/sofosviewer-versiones
+ENLACE=/opt/sofosviewer
+DATOS_DIR=/srv/sofosviewer
+
+fallar() { echo "ERROR: $*" >&2; exit 1; }
+uso() { echo "$*" >&2; exit 2; }
+exigir_root() { [ "$(id -u)" = 0 ] || fallar "ejecútelo con sudo"; }
+montaje() { sh "$aqui/../comprobar-montaje"; }
+
+es_entero() { case "$1" in '' | *[!0-9]*) return 1 ;; esac; }
+
+# valor <archivo> <CLAVE>: último valor literal; vacío si falta. El archivo nunca se ejecuta.
+valor() {
+    v=$(sed -n "s/^$2=//p" "$1" | tr -d '\r' | tail -n 1)
+    case "$v" in '""' | "''") v= ;; esac
+    printf '%s' "$v"
+}
+
+parametro_malo() { uso "Parámetro «$1» ausente o no válido en $2 (ver instalacion.env.ejemplo)"; }
+
+# cargar_parametros <archivo>: deja las variables de instalacion.env comprobadas; sin valores por defecto
+cargar_parametros() {
+    [ -f "$1" ] || uso "No existe el archivo de parámetros $1"
+    for _c in HOST PG_VERSION PG_PUERTO DB_POOL_MIN DB_POOL_MAX RESERVA_GB OPERADOR PIXI RESPALDOS_AJENOS \
+        MEMORIA_MAX CPU_MAX DATOS; do
+        _v=$(valor "$1" "$_c")
+        [ -n "$_v" ] || parametro_malo "$_c" "$1"
+        eval "$_c=\$_v"
+    done
+    case "$HOST" in *[!A-Za-z0-9.-]* | -* | .*) parametro_malo HOST "$1" ;; esac
+    for _c in PG_VERSION PG_PUERTO DB_POOL_MIN DB_POOL_MAX RESERVA_GB; do
+        eval "_v=\$$_c"
+        es_entero "$_v" || parametro_malo "$_c" "$1"
+    done
+    [ "$PG_VERSION" -ge 15 ] || uso "PG_VERSION debe ser 15 o superior"
+    [ "$PG_PUERTO" != 5432 ] || uso "PG_PUERTO no puede ser 5432 (el clúster del sistema)"
+    [ "$DB_POOL_MIN" -ge 1 ] && [ "$DB_POOL_MAX" -ge "$DB_POOL_MIN" ] || parametro_malo DB_POOL_MAX "$1"
+    case "$OPERADOR" in *[!a-z0-9_-]* | -* | root | sofosviewer) parametro_malo OPERADOR "$1" ;; esac
+    case "$PIXI" in *..* | *[!A-Za-z0-9._/-]*) parametro_malo PIXI "$1" ;; /*) ;; *) parametro_malo PIXI "$1" ;; esac
+    case "$RESPALDOS_AJENOS" in
+        -) ;;
+        *..* | *[!A-Za-z0-9._/-]*) parametro_malo RESPALDOS_AJENOS "$1" ;;
+        /?*) ;;
+        *) parametro_malo RESPALDOS_AJENOS "$1" ;;
+    esac
+    _n=${MEMORIA_MAX%[KMGT]}
+    [ "$_n" != "$MEMORIA_MAX" ] && es_entero "$_n" || parametro_malo MEMORIA_MAX "$1"
+    _n=${CPU_MAX%\%}
+    [ "$_n" != "$CPU_MAX" ] && es_entero "$_n" || parametro_malo CPU_MAX "$1"
+    case "$DATOS" in disco | sistema) ;; *) parametro_malo DATOS "$1" ;; esac
+}
+
+# Verdadero (0) si el 8443 está abierto a internet. Falla la orden si no se puede saber.
+ocho443_publico() {
+    estado=$(tailscale serve status --json) || fallar "no se pudo leer «tailscale serve status --json»"
+    texto=$(tailscale serve status) || fallar "no se pudo leer «tailscale serve status»"
+    printf '%s\n' "$estado" | grep -Eq ':8443"[[:space:]]*:[[:space:]]*true' && return 0
+    printf '%s\n' "$texto" | grep ':8443' | grep -q 'Funnel on'
+}
+
+# verificar_paquete <tar> <sha256>: deja COMMIT
+verificar_paquete() {
+    [ -f "$1" ] || fallar "no existe $1"
+    [ "${#2}" -eq 64 ] || uso "el SHA-256 debe tener 64 caracteres"
+    real=$(sha256sum "$1" | awk '{print $1}')
+    [ "$real" = "$2" ] || fallar "el SHA-256 de $1 no coincide: no se usa"
+    nombre=$(basename -- "$1")
+    COMMIT=${nombre#sofosviewer-}
+    COMMIT=${COMMIT%.tar.gz}
+    case "$COMMIT" in *[!0-9a-f]*) uso "el archivo debe llamarse sofosviewer-<commit>.tar.gz" ;; esac
+    [ "${#COMMIT}" -eq 40 ] && [ "$nombre" = "sofosviewer-$COMMIT.tar.gz" ] ||
+        uso "el archivo debe llamarse sofosviewer-<commit>.tar.gz"
+}
+
+limites_del_conjunto() {
+    install -d /etc/systemd/system/sofosviewer.slice.d
+    printf '[Slice]\nMemoryMax=%s\nCPUQuota=%s\n' "$MEMORIA_MAX" "$CPU_MAX" \
+        >/etc/systemd/system/sofosviewer.slice.d/limites.conf
+}
+
+# compilar <tar>: deja la versión COMMIT en su carpeta, compilada sin privilegios y a nombre de root
+compilar() {
+    destino=$VERSIONES/$COMMIT
+    if [ -f "$destino/.sofosviewer-compilado" ]; then
+        echo "La versión $COMMIT ya está compilada."
+        return 0
+    fi
+    [ ! -e "$destino" ] || fallar "$destino quedó a medias: muévala (sudo mv $destino $destino.fallida) y repita"
+    [ -x "$PIXI" ] || fallar "no se puede ejecutar pixi en $PIXI"
+    install -d -o root -g root -m 755 "$VERSIONES"
+    install -d -m 755 "$destino"
+    tar -xzf "$1" -C "$destino"
+    install -m 644 "$destino/deploy/sofosviewer/systemd/sofosviewer.slice" /etc/systemd/system/
+    limites_del_conjunto
+    systemctl daemon-reload
+    chown -R "$OPERADOR" "$destino"
+    echo "Compilando (descarga paquetes de conda-forge, PyPI y npm); puede tardar varios minutos."
+    systemd-run --quiet --pipe --wait --collect --slice=sofosviewer.slice --uid="$OPERADOR" \
+        --property=NoNewPrivileges=true --property=WorkingDirectory="$destino" \
+        --setenv=HOME="$destino/.hogar" --setenv=PIXI_CACHE_DIR="$destino/.cache/pixi" \
+        --setenv=npm_config_cache="$destino/.cache/npm" \
+        /bin/sh "$destino/deploy/sofosviewer/instalacion/compilar" "$PIXI"
+    chown -R root:root "$destino"
+    # del programa y de sus dependencias (Django y otras también migran la base)
+    (cd "$destino" && find server .pixi/envs/servidor -path '*/migrations/[0-9]*.py' | LC_ALL=C sort) \
+        >"$destino/.sofosviewer-migraciones"
+    : >"$destino/.sofosviewer-compilado"
+}
+
+cambiar_enlace() {
+    ln -sfn "$1" "$ENLACE.nuevo"
+    mv -T "$ENLACE.nuevo" "$ENLACE"
+}
+
+# Unidades, límites, nginx y logrotate de la versión a la que apunta el enlace
+instalar_unidades() {
+    d=$ENLACE/deploy/sofosviewer
+    install -m 644 "$d"/systemd/* /etc/systemd/system/
+    limites_del_conjunto
+    if [ "$RESPALDOS_AJENOS" != - ]; then
+        for u in web nginx respaldo verificar disco; do
+            install -d "/etc/systemd/system/sofosviewer-$u.service.d"
+            printf '[Service]\nInaccessiblePaths=-%s\n' "$RESPALDOS_AJENOS" \
+                >"/etc/systemd/system/sofosviewer-$u.service.d/aislamiento.conf"
+        done
+    fi
+    sed -e "s#@HOST@#$HOST#g" -e "s#@ESTATICOS@#$DATOS_DIR/estaticos#g" -e "s#@PAQUETES@#$DATOS_DIR/paquetes#g" \
+        "$d/nginx/sofosviewer.conf.plantilla" >/etc/sofosviewer-nginx.conf
+    install -m 644 "$d/logrotate/sofosviewer" /etc/logrotate.d/sofosviewer
+    systemctl daemon-reload
+}
+
+# Comprueba /etc/sofosviewer.env sin mostrar ningún valor
+validar_ajustes() {
+    [ -f "$AJUSTES" ] || fallar "no existe $AJUSTES (instalar ajustes)"
+    ! grep -v '^[[:space:]]*#' "$AJUSTES" | grep -q '@HOST@' || fallar "$AJUSTES todavía tiene «@HOST@»"
+    faltan=
+    for clave in JEJ_SECRET_KEY JEJ_DB_PASSWORD JEJ_HSTS_SECONDS JEJ_HSTS_INCLUDE_SUBDOMAINS JEJ_HSTS_PRELOAD \
+        JEJ_DB_PORT JEJ_DB_POOL_MIN JEJ_DB_POOL_MAX JEJ_DISCO_RESERVA_GB; do
+        [ -n "$(valor "$AJUSTES" "$clave")" ] || faltan="$faltan $clave"
+    done
+    if [ "$(valor "$AJUSTES" JEJ_REGISTRO_LIBRE)" = 1 ] && [ -z "$(valor "$AJUSTES" JEJ_REGISTRO_DOMINIO)" ]; then
+        faltan="$faltan JEJ_REGISTRO_DOMINIO"
+    fi
+    [ -z "$faltan" ] || fallar "complete en $AJUSTES (sudoedit $AJUSTES):$faltan"
+    [ "$(valor "$AJUSTES" JEJ_DB_PORT)" != 5432 ] || fallar "JEJ_DB_PORT no puede ser 5432"
+}
+
+manage() { sh "$ENLACE/deploy/sofosviewer/sofosviewer-manage" "$@"; }
+
+salud() {
+    curl -fsS -o /dev/null --retry 15 --retry-delay 2 --retry-connrefused -H "Host: $HOST" \
+        http://127.0.0.1:8020/health/
+}

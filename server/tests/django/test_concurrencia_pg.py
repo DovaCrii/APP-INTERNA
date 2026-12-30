@@ -13,10 +13,11 @@ import threading
 import time
 
 import pytest
-from accounts import bloqueo
+from accounts import bloqueo, registro_libre
 from accounts.models import IntentoLogin
 from design import services as svc
 from design.models import ChangeSet, DesignVersion
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection, connections
 from jej_kernel import contratos
 from projects.models import ProjectParameters
@@ -313,3 +314,40 @@ def test_reservar_intento_reintenta_si_le_borran_la_fila(monkeypatch):
 def test_control_negativo_sin_reintento_se_pierde_el_intento(monkeypatch):
     monkeypatch.setattr(bloqueo, "_INTENTOS_DE_FILA", 1)
     assert _ingreso_cruzado(monkeypatch) is False
+
+
+# --- encargo 62: dos registros a la vez con un solo cupo -----------------------------------------
+
+
+def test_un_solo_cupo_de_registro_crea_una_cuenta(settings):
+    settings.REGISTRO_LIBRE = True
+    settings.REGISTRO_DOMINIO = "oficina.invalid"
+    settings.REGISTRO_MAX_PENDIENTES = 1
+    clave = "frase FIXTURE de registro 62"
+    r = _en_paralelo(
+        *[
+            lambda n=n: registro_libre.registrar(
+                "Persona FIXTURE", f"fx-pg{n}@oficina.invalid", f"fx-pg{n}", clave, f"203.0.113.{n}"
+            )
+            for n in (1, 2)
+        ]
+    )
+    assert sum(isinstance(x, registro_libre.NoDisponible) for x in r) == 1, r
+    assert registro_libre.pendientes().count() == 1, r
+
+
+def test_el_mismo_correo_a_la_vez_crea_una_cuenta(settings):
+    settings.REGISTRO_LIBRE = True
+    settings.REGISTRO_DOMINIO = "oficina.invalid"
+    settings.REGISTRO_MAX_PENDIENTES = 20
+    clave = "frase FIXTURE de registro 62"
+    r = _en_paralelo(
+        *[
+            lambda n=n: registro_libre.registrar(
+                "Persona FIXTURE", "ana@oficina.invalid", f"fx-co{n}", clave, f"203.0.113.{n}"
+            )
+            for n in (1, 2)
+        ]
+    )
+    assert sum(isinstance(x, ValidationError) for x in r) == 1, r
+    assert registro_libre.pendientes().count() == 1, r

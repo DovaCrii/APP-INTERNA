@@ -12,6 +12,7 @@ import secrets
 from datetime import timedelta
 
 from core import audit
+from django.apps import apps
 from django.conf import settings
 from django.contrib.sessions.models import Session
 from django.core.exceptions import ValidationError
@@ -229,6 +230,15 @@ def _exigir_autoridad_admin(actor) -> None:
         raise SinAutoridad("administracion.admin: solo Dirección global")
 
 
+def _quitar_lo_compartido(m: Membership) -> None:
+    """SOFOS Viewer (ADR 0054): quien deja de ser Revisor pierde lo emitido; volver a serlo no lo devuelve.
+
+    Sus respuestas se conservan. La plataforma no usa emisiones: ahí no hace nada.
+    """
+    if settings.VISOR_EMISIONES:
+        m.emisiones_recibidas.all().delete()
+
+
 @transaction.atomic
 def asignar(user, project, rol, *, actor=None, usuario_so=None) -> tuple[Membership, bool]:
     """(membresía, creada). Cambia el rol si ya era miembro."""
@@ -254,6 +264,8 @@ def asignar(user, project, rol, *, actor=None, usuario_so=None) -> tuple[Members
     else:
         m.rol = rol
         m.save(update_fields=["rol"])
+        if antes == roles.REVISOR and rol != roles.REVISOR:
+            _quitar_lo_compartido(m)
     _auditar(
         "MEMBRESIA_ASIGNADA", "Membership", m.pk, actor, usuario_so, proyecto=project,
         antes=None if creada else {"usuario": user.username, "rol": antes},
@@ -263,6 +275,8 @@ def asignar(user, project, rol, *, actor=None, usuario_so=None) -> tuple[Members
 
 
 def incidencias_abiertas(user, project) -> int:
+    if not apps.is_installed("seguimiento"):  # SOFOS Viewer no lo instala (ADR 0054)
+        return 0
     from seguimiento.models import Incidencia  # `seguimiento` importa `accounts`: aquí sin ciclo
 
     return (

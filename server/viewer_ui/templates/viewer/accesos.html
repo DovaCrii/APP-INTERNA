@@ -1,0 +1,30 @@
+{% extends "viewer/base.html" %}
+{% load viewer %}
+{% block titulo %}Accesos de {{ nombre }}{% endblock %}
+{% block contenido %}
+<h1 class="titulo-pag t-pers">Accesos</h1>
+<a class="volver-p" href="{% url 'portal:personas' project.codigo %}">‹ Personas</a>
+<div class="rejilla-pers">
+  <section class="cuadro c-acc">
+    <p class="rotulo">Accesos por proyecto</p>
+    <div class="quien"><span class="persona">{% hexa nombre %}<span><b>{{ nombre }}</b><small class="mono">{{ m.user.username }}</small></span></span></div>
+    {% for msg in messages %}<p class="aviso-ok" role="status">{{ msg }}</p>{% endfor %}
+    {% if error %}{% include "viewer/_error.html" with titulo="No se guardó ningún cambio. Revise la fila marcada." detalle=error %}{% endif %}
+    {% if filas %}
+    <form method="post" data-una-vez data-accesos>
+      {% csrf_token %}
+      <ul>{% for f in filas %}
+        <li class="acc{% if f.marcada %} marcada{% endif %}"{% if not f.fijo %} data-actual="{{ f.actual }}"{% endif %}>
+          <span class="f-txt"><b>{{ f.project.nombre }}</b><small class="mono">{{ f.project.codigo }}</small></span>
+          <span class="cambiado"><span{% if not f.cambiado %} hidden{% endif %} data-cambiado><i></i>Cambiado</span></span>
+          {% if f.fijo %}<span class="fijo">{{ f.fijo }}</span>{% else %}
+          <fieldset class="segmentos"><legend class="oculto">Acceso a {{ f.project.nombre }}</legend>{% for valor, etiqueta in f.opciones %}<label><input type="radio" name="p_{{ f.project.pk }}" value="{{ valor }}"{% if valor == f.elegido %} checked{% endif %}><span>{{ etiqueta }}</span></label>{% endfor %}</fieldset>
+          <p class="pierde" data-pierde{% if not f.cambiado %} hidden{% elif f.elegido != "SIN" and f.actual != "REVISOR" %} hidden{% endif %}>Perderá también los archivos emitidos.</p>{% endif %}
+        </li>{% endfor %}
+      </ul>
+      <div class="franja barra-guardar"><span class="cuenta-c" data-pendientes aria-live="polite">{% if cambios == 0 %}Sin cambios{% elif cambios == 1 %}1 cambio sin guardar{% else %}{{ cambios }} cambios sin guardar{% endif %}</span><a class="boton borde" href="{% url 'portal:personas_accesos' project.codigo m.pk %}" data-descartar>Descartar</a><button type="submit" class="principal" data-guardar>Guardar</button></div>
+    </form>
+    {% else %}<p class="vacio">Todavía no tiene proyectos asignados.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

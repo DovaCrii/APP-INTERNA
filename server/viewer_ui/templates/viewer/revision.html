@@ -1,0 +1,57 @@
+{% extends "viewer/base.html" %}
+{% load viewer %}
+{% block titulo %}{% if perdida %}Revisión cerrada{% else %}{{ archivo.nombre }}{% endif %}{% endblock %}
+{% block contenido %}
+{% if perdida %}
+<div class="rev-cerrada">
+  <section class="cuadro c480">
+    <div class="rot-linea"><p class="rotulo">Su respuesta</p><a href="{{ lista }}">‹ Archivos 3D</a></div>
+    <h1 class="oculto">Revisión cerrada</h1>
+    {% include "viewer/_error.html" with titulo="La revisión se cerró y su respuesta no se guardó. Copie su texto si lo necesita." detalle="" %}
+    <div class="campo"><label for="texto">Comentario</label><textarea id="texto" readonly>
+{{ texto }}</textarea></div>
+  </section>
+</div>
+{% else %}
+<div class="rejilla-rev">
+  {% with alt="Vista de "|add:archivo.nombre %}{% if estado == "nodisp" %}{% include "viewer/_vista.html" with url=miniatura alt=alt clase="v-detalle apagada" icono=icono glifo="nodisp" %}{% else %}{% include "viewer/_vista.html" with url=miniatura alt=alt clase="v-detalle" icono=icono glifo=estado %}{% endif %}{% endwith %}
+  <div class="col-rev">
+    <section class="dock ficha-rev">
+      <div class="rot-linea"><p class="rotulo">Versión {{ p.version }}</p><a href="{{ lista }}?carpeta={{ archivo.carpeta_id }}">‹ Archivos 3D</a></div>
+      <h1 class="destacado">{{ archivo.nombre }}</h1>
+      {% estado_v estado %}
+      {% if mensaje %}<p class="mensaje-todo">{{ mensaje }}</p>{% endif %}
+      <dl>
+        <dt>Emitido por</dt><dd>{{ autor }}</dd>
+        <dt>Tipo</dt><dd>{{ tipo }}</dd>
+        <dt>Fecha</dt><dd class="cifra">{{ fecha }}</dd>
+      </dl>
+      {% if abrir %}<div class="acciones"><a class="boton {% if solo_lectura %}principal{% else %}borde{% endif %}" href="{{ abrir }}">Abrir<span class="oculto"> {{ archivo.nombre }}</span></a></div>{% endif %}
+    </section>
+    <section class="cuadro resp" aria-labelledby="su-respuesta">
+      <h2 class="seccion" id="su-respuesta">Su respuesta</h2>
+      {% if confirmacion %}<p class="aviso-ok" role="status">{{ confirmacion }}</p>{% endif %}
+      {% if solo_lectura %}
+        {% if mia %}
+          <p class="resultado">{% if con_observaciones %}{% icono_v "aviso" %}{% endif %}<b>{{ mia.get_resultado_display }}</b></p>
+          <p class="meta">Enviada el {{ enviada }}.</p>
+          {% if mia.texto %}<p class="mensaje-todo">{{ mia.texto }}</p>{% endif %}
+        {% endif %}
+        {% include "viewer/_error.html" with titulo=solo_lectura detalle="" %}
+      {% else %}
+        {% if mia %}<p class="meta">Enviada el {{ enviada }}. Puede corregirla mientras la revisión siga abierta.</p>{% endif %}
+        <form method="post" novalidate data-una-vez>
+          {% csrf_token %}
+          <fieldset class="segmentos"><legend class="oculto">Resultado</legend>{% for valor, etiqueta in resultados %}<label><input type="radio" name="resultado" value="{{ valor }}"{% if valor == elegido %} checked{% endif %}{% if error_resultado %} aria-invalid="true" aria-describedby="resp-error"{% if forloop.first %} autofocus{% endif %}{% endif %}><span>{{ etiqueta }}</span></label>{% endfor %}</fieldset>
+          {% if error_resultado %}<p class="campo-error" id="resp-error" role="alert">{{ error_resultado }}</p>{% endif %}
+          <div class="campo{% if error_texto %} mal{% endif %}"><label for="texto">Comentario</label><textarea id="texto" name="texto" maxlength="{{ mensaje_max }}" aria-describedby="texto-nota{% if error_texto %} texto-error{% endif %}"{% if error_texto %} aria-invalid="true" autofocus{% endif %}>
+{{ texto }}</textarea><p class="nota" id="texto-nota">Obligatorio si hay observaciones.</p><p class="nota contador"><span data-cuenta="texto">{{ texto|length }}</span> de {{ mensaje_max }} caracteres</p></div>
+          {% if error_texto %}<p class="campo-error" id="texto-error" role="alert">{{ error_texto }}</p>{% endif %}
+          <div class="franja"><button type="submit" class="principal">{% if mia %}Guardar corrección{% else %}Enviar respuesta{% endif %}<span class="oculto"> de {{ archivo.nombre }}</span></button></div>
+        </form>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

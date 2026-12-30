@@ -1,10 +1,11 @@
 {% load static %}<!doctype html>
-<html lang="es-CL">
+<html lang="es-CL" data-producto="sofos-viewer">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ nombre }} · Levantamiento Digital</title>
-  <link rel="icon" type="image/svg+xml" href="{% static 'ui/marca/LD_icono_claro.svg' %}">
+  <title>{{ nombre }} · SOFOS Viewer</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'ui/marca/sofos_atlas_16px_claro.svg' %}" media="(prefers-color-scheme: light)">
+  <link rel="icon" type="image/svg+xml" href="{% static 'ui/marca/sofos_atlas_16px_oscuro.svg' %}" media="(prefers-color-scheme: dark)">
   <script src="{% static 'ui/tema.js' %}"></script>
   {% if recursos %}{% for e in recursos.estilos %}<link rel="stylesheet" href="{% static e %}">
   {% endfor %}<script type="module" src="{% static recursos.codigo_js %}"></script>
@@ -13,7 +14,7 @@
   {% endif %}
 </head>
 <body>
-  {% if recursos %}<div id="visor" data-base="{{ base }}" data-volver="{{ volver }}" data-carpeta="{{ carpeta }}" data-ruta="{{ ruta }}" data-nombre="{{ nombre }}" data-version="{{ version }}" data-publicado="{{ publicado }}" data-ultima="{{ ultima }}" data-tipo="{{ tipo }}" data-fixture="{{ fixture }}" data-logo="{% static 'ui/marca/LD_icono_oscuro.svg' %}" data-usuario="{{ usuario }}" data-ingreso="{{ ingreso }}"></div>
+  {% if recursos %}<div id="visor" data-base="{{ base }}" data-volver="{{ volver }}" data-carpeta="{{ carpeta }}" data-ruta="{{ ruta }}"{% if raiz %} data-raiz="{{ raiz }}"{% endif %} data-nombre="{{ nombre }}" data-version="{{ version }}" data-publicado="{{ publicado }}" data-ultima="{{ ultima }}" data-tipo="{{ tipo }}" data-fixture="{{ fixture }}" data-logo="{% static 'ui/marca/sofos_atlas_horizontal_oscuro.svg' %}" data-simbolo="{% static 'ui/marca/sofos_atlas_16px_oscuro.svg' %}" data-usuario="{{ usuario }}" data-ingreso="{{ ingreso }}"{% if marca_agua %} data-marca-agua="{{ marca_agua }}"{% endif %}{% if miniatura %} data-miniatura="{{ miniatura }}"{% if miniatura_falta %} data-miniatura-falta="true"{% endif %}{% endif %}{% if responder %} data-responder="{{ responder }}"{% endif %}></div>
   <template id="plantilla-usuario">{% include "core/_menu_usuario.html" %}</template>
   {% else %}<main><p>El visor no está instalado.</p><p><a href="{{ volver }}">Volver a {{ carpeta }}</a></p></main>
   {% endif %}

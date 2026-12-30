@@ -303,3 +303,36 @@ describe("visor v4: cabecera (encargo 46)", () => {
     });
   }
 });
+
+// SOFOS Viewer (ADR 0050): el bloque de la página del visor de datos, sobre el claro que hereda.
+describe("contraste SOFOS Viewer", () => {
+  const t: Tokens = { ...bloqueClaro, ...declaraciones(cuerpo(tokensCss, ':root[data-producto="sofos-viewer"]')) };
+  const c = (a: string, b: string) => contraste(valor(t, a), valor(t, b));
+  it("texto de 4,5:1 o más", () => {
+    const pares: Array<[string, string]> = [
+      ...["bg", "surface", "surface-3"].flatMap((s): Array<[string, string]> => [["text", s], ["text-muted", s]]),
+      ["on-header", "header"], ["on-header-muted", "header"], ["text", "sel-bg"], ["text", "hover-bg"],
+      ["aviso-fg", "surface"], ["aviso-fg", "bg"], ["primary", "surface"], ["primary", "bg"],
+    ];
+    for (const [a, b] of pares) expect(c(a, b), `${a} sobre ${b}`).toBeGreaterThanOrEqual(4.5);
+  });
+  it("botón principal: texto de 4,5:1 o más en reposo y con el puntero encima", () => {
+    expect(c("accion-fg", "accion-bg")).toBeGreaterThanOrEqual(4.5);
+    expect(c("accion-fg", "accion-hover")).toBeGreaterThanOrEqual(4.5);
+  });
+  it("controles, línea activa, foco, escena y rampa de 3:1 o más", () => {
+    const pares: Array<[string, string]> = [
+      ["border-strong", "surface"], ["border-strong", "surface-3"], ["sel-borde", "surface"], ["focus", "surface"], ["focus", "surface-3"], ["focus", "lienzo"],
+      ...["escena-resalte", "escena-medicion", "escena-corte", "rampa-1", "rampa-2", "rampa-3", "rampa-4", "rampa-5"].map((k): [string, string] => [k, "lienzo-escena"]),
+    ];
+    for (const [a, b] of pares) expect(c(a, b), `${a} sobre ${b}`).toBeGreaterThanOrEqual(3);
+  });
+  it("control negativo: el rojo de marca no sirve como texto, ni el enlace sobre la superficie elevada", () => {
+    expect(contraste("#d44959", valor(t, "surface"))).toBeLessThan(4.5);
+    expect(c("primary", "surface-3")).toBeLessThan(4.5);
+  });
+  it("control negativo: sin data-producto rige la paleta D2", () => {
+    expect(bloqueClaro["lienzo-escena"]).toBe("#d5dbe1");
+    expect(bloqueOscuroManual["surface"]).toBe("#1a222b");
+  });
+});

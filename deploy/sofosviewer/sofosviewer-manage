@@ -1,0 +1,15 @@
+#!/bin/sh
+# `manage.py` de SOFOS Viewer en el servidor, como el usuario `sofosviewer` y con /etc/sofosviewer.env. Con sudo.
+# Uso: sudo /opt/sofosviewer/deploy/sofosviewer/sofosviewer-manage <comando> [argumentos]
+# Otro archivo de variables (ensayo de restauración): sudo SOFOSVIEWER_ENV=/etc/sofosviewer-ensayo.env ...
+# Con --pty y --pipe juntos hay terminal si la llamada la tiene (`cuenta` exige una para mostrar la clave temporal).
+exec systemd-run --quiet --pty --pipe --wait --collect --slice=sofosviewer.slice \
+  --uid=sofosviewer --gid=sofosviewer \
+  --property=EnvironmentFile="${SOFOSVIEWER_ENV:-/etc/sofosviewer.env}" \
+  --property=WorkingDirectory=/opt/sofosviewer/server \
+  --property=ProtectHome=true --property=PrivateTmp=true --property=NoNewPrivileges=true \
+  --property=InaccessiblePaths="-/srv/plataforma -/etc/plataforma.env -/etc/plataforma-ensayo.env" \
+  --setenv=PYTHONPATH=/opt/sofosviewer/server:/opt/sofosviewer/worker \
+  --setenv=PYTHONUTF8=1 --setenv=PYTHONNOUSERSITE=1 --setenv=PYTHONDONTWRITEBYTECODE=1 \
+  /bin/sh /opt/sofosviewer/deploy/sofosviewer/con-entorno-propio \
+  /opt/sofosviewer/.pixi/envs/servidor/bin/python manage.py "$@"

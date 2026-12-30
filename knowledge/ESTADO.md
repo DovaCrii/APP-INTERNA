@@ -1,6 +1,6 @@
-# Estado del proyecto (actualizado 2026-12-24, rama `encargo-34-robustez`)
+# Estado del proyecto (actualizado 2026-12-30, rama `encargo-60-seguridad-viewer`)
 
-`main` en `12c70cb` incluye hasta el PR 44 (encargos 23, 24, 27, 28, 30 a 33, API 404 y documentación de la API cerrada); sin PR abiertos [H: `gh pr list`, 2026-12-24].
+`origin/main` en `d82d2c3` (merge del PR 52, 2026-12-29) [H: `git log origin/main` local, 2026-12-30; sin consultar GitHub]. Los PR abiertos y la CI de esa punta son NV. Las ramas de los encargos 56 a 60 están solo en local.
 
 ## Línea base vigente
 Última CI verde de `main`: run `51598696552` sobre `eb36765` (PR 42, 2026-12-24), 4 jobs verdes; conteos copiados de los logs de esos jobs [H]. **No incluye los PR 43 y 44**: la CI de `2290fa3` y `12c70cb` estaba en curso al escribir esto. Es UNA corrida, no una garantía de estabilidad.
@@ -18,17 +18,35 @@
 
 - La causa de cada prueba omitida es NV (los logs no traen `-rs`).
 
+## Encargos 64 y 65 (templo integrado y correo de la oficina): rama local, sin push ni PR (2026-12-30)
+Rama `encargo-64-viewer-emision`: el templo de fondo (E61) y el registro libre (E62) juntos, y el registro pide un correo del dominio de `JEJ_REGISTRO_DOMINIO` (declarado, sin verificar; sin la variable la aplicación no inicia con el registro encendido). Pruebas `pg` y CI no ejecutadas; falta la revisión de Opus de las capturas. Detalle: `docs/INFORME_ENCARGO65.md`. En esa rama está además integrado el encargo 63, con las correcciones de la revisión de diseño; informe del templo en `docs/INFORME_ENCARGO61.md`.
+
+## Encargo 63 (despliegue de SOFOS Viewer): rama local, sin push ni PR (2026-12-30)
+Rama `encargo-63-despliegue`: guiones para crear el disco de datos, instalar, publicar, actualizar y quitar el visor, y lista de pasos (`docs/operacion/INSTALAR_VIEWER_PASOS.md`). **Nada ejecutado en el servidor.** Local: 232 pruebas de `tests/docs` con dobles; `ruff`, suites completas y CI no ejecutados. Antes de instalar falta decidir HSTS. Detalle: `docs/INFORME_ENCARGO63.md`.
+
+## Encargo 62 (registro libre en SOFOS Viewer): rama local, sin push ni PR (2026-12-30)
+Rama `encargo-62-registro-libre`: con `JEJ_REGISTRO_LIBRE=1` una persona crea su cuenta, que no ve nada hasta que un Administrador la asigna o la rechaza. Local: viewer 149 pasadas; pytest completo, e2e, Vitest, Playwright, `pg` y CI no ejecutados. Falta la revisión de Opus de las capturas. Detalle: `docs/INFORME_ENCARGO62.md`.
+
+## Encargo 60 (seguridad y reparaciones de SOFOS Viewer): rama local, sin push ni PR (2026-12-30)
+Rama `encargo-60-seguridad-viewer`: servicio web en solo lectura, clave secreta mínima, comprobación al entregar y suma SHA-256 en el visor, espacio antes de copiar, plazos opcionales, registro de datos pedidos sin abrir, publicación sin depender del worker y tipos del manifiesto generados. En el viewer el segundo factor se puede apagar con `JEJ_SEGUNDO_FACTOR=0` (temporal, así viene el archivo de ejemplo; volver a `1` antes de datos reales o de publicar). Quedan dos pruebas de `e2e-prod` desactualizadas. Sin CI; pruebas `pg`, Linux, systemd y nginx no ejecutadas. Detalle y medidas locales: `docs/INFORME_ENCARGO60.md`.
+
+## Encargo 59 (SOFOS Viewer integrado y correcciones): rama local, sin push ni PR (2026-12-30)
+Rama `encargo-59-viewer-integrado`: reúne visor con relieve (51), aplicación independiente (56), comando de preparación (57) y despliegue (58), con las correcciones de la revisión visual y de la revisión independiente. Demostración con datos FIXTURE y recorrido en navegador: `docs/operacion/RECORRIDO_VIEWER.md`. Segunda revisión de Opus aplicada (C1 a C4, I1 a I4). Local: 2902 pytest, 889 Vitest, gestión 311 de 313 (2 por tiempo agotado); Playwright del visor completo incompleto y últimas dos corridas del recorrido fallidas con el equipo cargado (una pasada anterior). Sin CI; pruebas `pg` y guía de instalación no ejecutadas. Pendiente: repetir esas corridas y revisión de Opus de las capturas. Detalle y medidas locales: `docs/INFORME_ENCARGO59.md`.
+
+## Encargo 56 (SOFOS Viewer independiente): implementado en rama local, sin push ni PR (2026-12-30)
+Rama `encargo-56-viewer-independiente`: aplicación propia del visor (ADR 0054), emisiones a revisores, ver sin bajar, pantallas propias, respuesta del revisor (migración `visor/0004`) y sus correcciones de diseño. No cubre visor, preparación ni despliegue. Sin CI; `e2e-visor` y pruebas `pg` no ejecutadas. Pendiente: revisión de Opus de las capturas. Detalle y medidas locales: `docs/INFORME_ENCARGO56.md`.
+
 ## Encargo 35 (cuentas, membresías e invitaciones): implementado en rama local, sin push ni PR (2026-12-28)
 Rama `encargo-35-cuentas` (sobre el 41): tipo de cuenta, clave temporal, segundo factor, revocación, invitaciones de un solo uso, «Personas», comandos `cuenta`, `membresia`, `proyecto` y `linea`, y correcciones de las revisiones de seguridad y de diseño. Local: 2581 pytest (7 fallas previas de `test_hook_reviewer.py`, también en `56246ad`), 813 Vitest, 294 E2E de gestión; pruebas `pg`, `e2e-visor` y CI no ejecutadas. **Condición para publicar (encargo 36):** los registros de acceso no deben guardar la query (código de invitación). Detalle: `docs/INFORME_ENCARGO35.md`.
 
 ## Encargo 34 (robustez y verdad documental): implementado en rama local, sin push ni PR (2026-12-24)
-Siembras con `SIEMBRA_FX`, entradas hostiles, carreras, ajustes de producción y este documento. Las pruebas `pg` nuevas no se ejecutaron. Detalle y medidas locales: `docs/INFORME_ENCARGO34.md`. Fuera de alcance y pendientes de decisión del usuario: cuentas y membresías, `clasificacion_max`, operación (respaldo y despliegue) y la corrección de `CLAUDE.md` sobre el siguiente ADR libre (0047).
+Siembras con `SIEMBRA_FX`, entradas hostiles, carreras, ajustes de producción y este documento. Las pruebas `pg` nuevas no se ejecutaron. Detalle y medidas locales: `docs/INFORME_ENCARGO34.md`. Fuera de alcance y pendientes de decisión del usuario: cuentas y membresías, `clasificacion_max`, operación (respaldo y despliegue) y la corrección de `CLAUDE.md` sobre el siguiente ADR libre (0055, según `docs/adr/README.md`).
 
 ## Encargo 41 (auditoría, E41, E41b y E41c): implementado en rama local, sin push ni PR (2026-12-28)
 Registro de seguridad, `no-store`, páginas 400 y 500, textos acotados, consultas, CI, `DESIGN.md`, correcciones visuales V-01 a V-19 y ficha E41c (C1 a C7, R1 y R2). Pruebas `pg`, `e2e-visor` y CI no ejecutadas. Detalle y medidas: `docs/INFORME_ENCARGO41.md`.
 
 ## Encargo 42 (visor en línea y carpetas): implementado en rama local, sin push ni PR (2026-12-28)
-Rama `encargo-42-visor-en-linea`, con el PR 46 (encargo 41) integrado. Paquetes de nube e IFC, visor de datos, pantalla «Archivos 3D» y entrega con permiso. El usuario aprobó en el chat los contratos `viewer-package-1` y `viewer-ifc-elements-1` («Sí, aprobar», transmitido por la sesión coordinadora). Detalle, medidas y límites: `docs/INFORME_ENCARGO42.md`; ficha: `docs/ux/FICHA_E42_VISOR.md`; ADR 0048 (propuesto).
+Rama `encargo-42-visor-en-linea`, con el PR 46 (encargo 41) integrado. Paquetes de nube e IFC, visor de datos, pantalla «Archivos 3D» y entrega con permiso. El usuario aprobó en el chat los contratos `viewer-package-1` y `viewer-ifc-elements-1` («Sí, aprobar», transmitido por la sesión coordinadora). Detalle, medidas y límites: `docs/INFORME_ENCARGO42.md`; ficha: `docs/ux/FICHA_E42_VISOR.md`; ADR 0048 (aceptado el 2026-12-29).
 - Decisión pendiente: caché de los datos del visor (`private, no-cache` hoy, o `no-store`).
 - Condición previa a la carga web: límites de tiempo, memoria y tamaño para los conversores.
 - Condición del encargo 36: proxy con `/_paquetes/` `internal`, `nosniff`, sin compresión y conservando el `ETag`.

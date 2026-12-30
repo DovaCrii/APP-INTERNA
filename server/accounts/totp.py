@@ -27,7 +27,6 @@ PASO = 30  # RFC 6238 §5.2: paso por defecto
 DIGITOS = 6
 VENTANA = 1  # RFC 6238 §5.2: a lo más un paso de desfase hacia cada lado
 BYTES_SECRETO = 20  # RFC 4226 §4: 160 bits
-EMISOR = "Levantamiento Digital"
 
 #: clave de sesión que acredita que ESTA sesión pasó el segundo factor
 SESION_VERIFICADA = "jej_segundo_factor"
@@ -67,7 +66,7 @@ def paso_que_coincide(secreto: str, codigo: str, instante: float, usado: int | N
 
 
 def uri(secreto: str, usuario: str) -> str:
-    emisor = quote(EMISOR)
+    emisor = quote(settings.TOTP_EMISOR)
     return f"otpauth://totp/{emisor}:{quote(usuario)}?secret={secreto}&issuer={emisor}"
 
 

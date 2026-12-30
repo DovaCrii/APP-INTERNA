@@ -1,0 +1,759 @@
+"""Instalación de SOFOS Viewer (encargo 63). Guiones `sh` con DOBLES de los programas del sistema y rutas
+reescritas a una carpeta temporal; guiones PowerShell analizados y, el que crea el disco, con dobles de Hyper-V.
+
+No prueba Hyper-V, mkfs, systemd, nginx, PostgreSQL, Tailscale ni scp: todo eso es del servidor.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+RAIZ = Path(__file__).resolve().parents[3]
+VIEWER = RAIZ / "deploy" / "sofosviewer"
+INSTALACION = VIEWER / "instalacion"
+PASOS = RAIZ / "docs" / "operacion" / "INSTALAR_VIEWER_PASOS.md"
+
+GUIONES_SH = [
+    VIEWER / "comprobar-montaje",
+    VIEWER / "con-entorno-propio",
+    VIEWER / "sofosviewer-manage",
+    VIEWER / "comprobar-disco",
+    *sorted(p for p in INSTALACION.iterdir() if p.suffix == ""),
+]
+GUIONES_PS = sorted([*VIEWER.glob("anfitrion/*.ps1"), *VIEWER.glob("oficina/*.ps1")])
+
+
+def _buscar_sh() -> str | None:
+    if sys.platform != "win32":
+        return shutil.which("sh")
+    git = shutil.which("git")
+    if git:
+        for relativa in ("usr/bin/sh.exe", "bin/sh.exe"):
+            for base in list(Path(git).resolve().parents)[:3]:
+                if (base / relativa).is_file():
+                    return str(base / relativa)
+    return shutil.which("sh")
+
+
+SH = _buscar_sh()
+PS = shutil.which("powershell") or shutil.which("pwsh")
+con_sh = pytest.mark.skipif(SH is None, reason="sin sh")
+
+
+def _codigo(ruta: Path) -> str:
+    """Líneas ejecutables (sin comentarios de línea)."""
+    lineas = ruta.read_text(encoding="utf-8").splitlines()
+    return "\n".join(x for x in lineas if not x.lstrip().startswith("#"))
+
+
+# --- Estáticas ---
+
+
+def test_estan_todos_los_guiones():
+    assert {p.name for p in INSTALACION.iterdir()} == {
+        "actualizar", "compilar", "comun", "desinstalar", "instalacion.env.ejemplo", "instalar",
+        "preflight", "preparar-disco", "publicar", "revertir",
+    }  # fmt: skip
+    assert [p.name for p in GUIONES_PS] == [
+        "1-mirar.ps1", "2-crear-disco.ps1", "empaquetar.ps1", "enviar.ps1",
+    ]  # fmt: skip
+
+
+@pytest.mark.parametrize("guion", [*GUIONES_SH, *GUIONES_PS], ids=lambda p: p.name)
+def test_fin_de_linea_lf(guion):
+    assert b"\r" not in guion.read_bytes()
+
+
+@pytest.mark.parametrize("guion", GUIONES_PS, ids=lambda p: p.name)
+def test_powershell_en_ascii(guion):
+    guion.read_bytes().decode("ascii")  # PowerShell 5.1 lee sin BOM como ANSI
+
+
+@con_sh
+@pytest.mark.parametrize("guion", GUIONES_SH, ids=lambda p: p.name)
+def test_sintaxis_sh(guion):
+    if guion.name != "comun":
+        assert guion.read_text(encoding="utf-8").startswith("#!/bin/sh\n")
+        if guion.name != "sofosviewer-manage":
+            assert "\nset -eu\n" in guion.read_text(encoding="utf-8")
+    r = subprocess.run([SH, "-n", guion.as_posix()], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+
+
+@pytest.mark.skipif(PS is None, reason="sin PowerShell")
+def test_powershell_se_analiza():
+    lista = ",".join(f"'{p}'" for p in GUIONES_PS)
+    orden = (
+        f"foreach ($f in @({lista})) {{ $e = $null; "
+        "[void][System.Management.Automation.Language.Parser]::ParseFile($f, [ref]$null, [ref]$e); "
+        'foreach ($x in $e) { Write-Output "$f $($x.Message)" } }'
+    )
+    r = subprocess.run([PS, "-NoProfile", "-Command", orden], capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout.strip() == "", r.stdout + r.stderr
+
+
+def test_los_guiones_del_anfitrion_no_apagan_borran_ni_formatean():
+    prohibido = re.compile(
+        r"\b(Stop-VM|Restart-VM|Stop-Computer|Restart-Computer|Remove-\w+|Format-\w+|Clear-Disk|"
+        r"Initialize-Disk)\b"
+    )
+    for guion in GUIONES_PS:
+        assert prohibido.findall(_codigo(guion)) == [], guion.name
+    mirar = _codigo(VIEWER / "anfitrion" / "1-mirar.ps1")
+    cambia = r"\b(New|Set|Add|Start|Enable|Disable|Mount|Dismount|Checkpoint|Resize|Move)-\w+"
+    assert re.findall(cambia, mirar) == []
+    assert prohibido.search("Stop-VM x") and re.search(cambia, "New-VHD")  # control negativo
+
+
+def test_prohibiciones_en_los_guiones_del_servidor():
+    for guion in GUIONES_SH:
+        codigo = _codigo(guion)
+        assert not re.search(
+            r"\bpg_dropcluster\b|\bdropdb\b|\buserdel\b|mkfs[^\n]* -F\b", codigo
+        ), guion
+        assert not re.search(r"(^|[;&|]\s*)mount\s+-a\b", codigo, re.M), guion
+        assert not re.search(r"tailscale\s+funnel", codigo), guion
+        if guion.name != "preparar-disco":
+            assert "mkfs" not in codigo, guion
+    quitar = _codigo(INSTALACION / "desinstalar")
+    for linea in quitar.splitlines():
+        if re.search(r"^\s*rm\b", linea):
+            assert "/srv/" not in linea and "$DATOS_DIR" not in linea, linea
+            assert "sofosviewer.env" not in linea and "versiones" not in linea, linea
+
+
+def test_nada_abre_tailscale_solo_se_imprime_la_orden():
+    for guion in GUIONES_SH:
+        for linea in _codigo(guion).splitlines():
+            if "tailscale serve --bg" in linea:
+                assert linea.lstrip().startswith("echo "), linea
+    assert "tailscale serve --bg --https=8443" in _codigo(INSTALACION / "instalar")
+
+
+def test_la_lista_de_pasos_no_publica_en_internet_ni_toca_lo_ajeno():
+    texto = PASOS.read_text(encoding="utf-8")
+    bloques = "\n".join(re.findall(r"^```\w*\n(.*?)^```", texto, re.M | re.S))
+    assert "preflight" in bloques and "--https=8443" in bloques
+    assert not re.search(
+        r"funnel|serve\s+reset|--https=443\b|\breboot\b|\bapt(-get)?\s|tailscale\s+(up|set)\b",
+        bloques,
+    )
+
+
+def test_actualizar_detiene_la_web_antes_de_respaldar():
+    codigo = _codigo(INSTALACION / "actualizar")
+    detener = codigo.index("systemctl stop sofosviewer-web")
+    respaldar = codigo.index("systemctl start sofosviewer-respaldo;")
+    assert detener < respaldar < codigo.index("manage migrate")
+    fallo = codigo[respaldar : codigo.index("\nfi\n", respaldar)]
+    assert "systemctl start sofosviewer-web" in fallo and "fallar" in fallo
+
+
+# --- Banco de pruebas: rutas reescritas y dobles ---
+
+
+def _posix(ruta: Path) -> str:
+    texto = ruta.resolve().as_posix()
+    if sys.platform == "win32":
+        texto = "/" + texto[0].lower() + texto[2:]
+    return texto
+
+
+DOBLES = {
+    "id": "echo 0",
+    "install": """
+d= ; destino=
+args=
+while [ $# -gt 0 ]; do
+    case "$1" in -d) d=1 ;; -o | -g | -m) shift ;; *) args="$args $1" ;; esac
+    shift
+done
+set -- $args
+if [ -n "$d" ]; then mkdir -p "$@"; else cp "$1" "$2"; fi""",
+    "chown": ":",
+    "chattr": ":",
+    "chmod": ":",
+    "getent": "exit 0",
+    "useradd": ":",
+    "systemctl": '[ "$1" != is-active ] || exit ${ACTIVO_FX:-3}',
+    "systemd-run": ":",
+    "mount": "exit ${MONTAR_FX:-0}",
+    "mountpoint": "exit ${MONTAJE_FX:-0}",
+    "tailscale": """
+case "$*" in
+    *--json*) printf '{"AllowFunnel": {"fx.invalid:%s": true}}\\n' "${FUNNEL_FX:-443}" ;;
+    *) echo "https://fx.invalid (Funnel on)"; echo "|-- / proxy http://127.0.0.1:${PUERTO_FX:-8020}" ;;
+esac""",
+    "lsblk": """
+case "$*" in
+    "-dno TYPE "*) echo "${TIPO_FX:-disk}" ;;
+    "-bdno SIZE "*) echo "${BYTES_FX:-1073741824}" ;;
+    "-dno HCTL "*) echo "2:0:0:${LUN_FX:-1}" ;;
+    "-nro NAME "*) echo sdb; [ -z "${PARTICION_FX:-}" ] || echo sdb1 ;;
+    "-nro MOUNTPOINT "*) echo "${MONTADO_FX:-}" ;;
+    "-dnbo NAME,SIZE,TYPE") echo "sda 375809638400 disk" ;;
+    *) exit 1 ;;
+esac""",
+    "swapon": 'echo "${SWAP_FX:-/swap.img}"',
+    "wipefs": 'echo "${FIRMA_FX:-}"',
+    "blkid": '[ "$1" = -p ] && exit ${BLKID_FX:-2}; echo 00000000-fixt-fixt-fixt-000000000000',
+    "cmp": "exit ${CEROS_FX:-0}",
+    "mkfs.ext4": ":",
+    "findmnt": """
+[ -z "${ROMPE_FX:-}" ] || ! grep -q nofail "$FSTAB_FX" || { echo "   [E] fixture"; exit 1; }
+exit 0""",
+    "curl": ":",
+}
+
+
+class Banco:
+    """Copia de `deploy/sofosviewer` con /etc, /opt, /srv, /root y /sys dentro de una carpeta temporal."""
+
+    def __init__(self, base: Path):
+        self.base = base
+        self.raiz = base / "r"
+        self.bin = base / "bin"
+        self.registro = base / "llamadas"
+        for carpeta in (
+            "etc",
+            "opt",
+            "srv",
+            "root",
+            "sys/block/sdb/holders",
+            "guiones/instalacion",
+        ):
+            (self.raiz / carpeta).mkdir(parents=True, exist_ok=True)
+        self.bin.mkdir()
+        for nombre, cuerpo in DOBLES.items():
+            anota = f'echo "{nombre} $*" >>"{_posix(self.registro)}"\n'
+            doble = self.bin / nombre
+            doble.write_text(f"#!/bin/sh\n{anota}{cuerpo}\n", encoding="utf-8", newline="\n")
+            doble.chmod(0o755)
+        for origen in GUIONES_SH:
+            relativa = origen.relative_to(VIEWER)
+            texto = self.reescribir(origen.read_text("utf-8"))
+            self.escribir(self.raiz / "guiones" / relativa, texto)
+
+    def reescribir(self, texto: str) -> str:
+        return re.sub(r"(?<![\w.$}])/(?=(etc|opt|srv|root|sys)/)", _posix(self.raiz) + "/", texto)
+
+    @staticmethod
+    def escribir(ruta: Path, texto: str) -> Path:
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        ruta.write_text(texto, encoding="utf-8", newline="\n")
+        return ruta
+
+    def correr(self, guion: str, *args: str, entrada: str = "", **fx: str):
+        rutas = [str(self.bin), str(Path(SH).parent), os.environ["PATH"]]
+        entorno = {**os.environ, "PATH": os.pathsep.join(rutas), **fx}
+        entorno["FSTAB_FX"] = _posix(self.raiz / "etc" / "fstab")
+        orden = [SH, _posix(self.raiz / "guiones" / guion), *args]
+        return subprocess.run(
+            orden, env=entorno, input=entrada.encode(), capture_output=True, timeout=120
+        )
+
+    def llamadas(self, programa: str) -> list[str]:
+        if not self.registro.exists():
+            return []
+        lineas = self.registro.read_text(encoding="utf-8").splitlines()
+        return [x for x in lineas if x.split(" ", 1)[0] == programa]
+
+    def marcar(self) -> None:
+        self.escribir(self.raiz / "srv/sofosviewer/.sofosviewer-disco", "sofosviewer-datos-1\n")
+
+
+@pytest.fixture
+def banco(tmp_path):
+    if SH is None:
+        pytest.skip("sin sh")
+    return Banco(tmp_path)
+
+
+def _todo(r) -> str:
+    return (r.stdout + r.stderr).decode("utf-8", "replace")
+
+
+# --- comprobar-montaje ---
+
+
+def test_sin_marca_sale_78(banco):
+    assert banco.correr("comprobar-montaje").returncode == 78
+    banco.escribir(banco.raiz / "srv/sofosviewer/.sofosviewer-disco", "otra-cosa\n")
+    assert banco.correr("comprobar-montaje").returncode == 78
+    banco.marcar()
+    assert banco.correr("comprobar-montaje", MONTAJE_FX="1").returncode == 0
+
+
+# --- preparar-disco ---
+
+FORMATEAR = (
+    "instalacion/preparar-disco",
+    "formatear",
+    "/dev/sdb",
+    "--bytes",
+    "1073741824",
+    "--lun",
+    "1",
+)
+CONFIRMA = "FORMATEAR /dev/sdb 1073741824\n"
+FSTAB = "UUID=fixture / ext4 defaults 0 1\n"
+
+
+def _listo(banco: Banco) -> Path:
+    banco.escribir(banco.raiz / "etc/fstab", FSTAB)
+    banco.escribir(banco.raiz / "root/sofosviewer-antes/discos", "sda 375809638400 disk\n")
+    return banco.raiz / "etc" / "fstab"
+
+
+def test_formatear_un_disco_nuevo_y_vacio(banco):
+    fstab = _listo(banco)
+    r = banco.correr(*FORMATEAR, entrada=CONFIRMA)
+    assert r.returncode == 0, _todo(r)
+    assert banco.llamadas("mkfs.ext4") == ["mkfs.ext4 -L sofosviewer -m 0 /dev/sdb"]
+    assert len(banco.llamadas("chattr")) == 1
+    lineas = fstab.read_text(encoding="utf-8").splitlines()
+    assert lineas[0] == FSTAB.strip() and len(lineas) == 2
+    assert lineas[1].endswith("/srv/sofosviewer ext4 defaults,nofail,nosuid,nodev,noexec 0 2")
+    montar = banco.llamadas("mount")
+    assert len(montar) == 1 and montar[0].endswith("/srv/sofosviewer")
+    assert banco.correr("comprobar-montaje").returncode == 0
+
+
+@pytest.mark.parametrize(
+    "fx",
+    [
+        {"TIPO_FX": "part"},
+        {"BYTES_FX": "999"},
+        {"LUN_FX": "2"},
+        {"PARTICION_FX": "1"},
+        {"MONTADO_FX": "/mnt"},
+        {"SWAP_FX": "/dev/sdb"},
+        {"FIRMA_FX": "sdb 0x438 ext4"},
+        {"BLKID_FX": "0"},
+        {"BLKID_FX": "4"},
+        {"CEROS_FX": "1"},
+    ],
+    ids=lambda f: "-".join(f"{k}{v}" for k, v in f.items()).replace("/", "_").replace(" ", "_"),
+)
+def test_no_formatea_si_el_disco_no_cumple(banco, fx):
+    fstab = _listo(banco)
+    r = banco.correr(*FORMATEAR, entrada=CONFIRMA, **fx)
+    assert r.returncode != 0, _todo(r)
+    assert banco.llamadas("mkfs.ext4") == [] and banco.llamadas("mount") == []
+    assert fstab.read_text(encoding="utf-8") == FSTAB
+
+
+def _sin_foto(b):
+    (b.raiz / "root/sofosviewer-antes/discos").unlink()
+
+
+def _ya_existia(b):
+    b.escribir(b.raiz / "root/sofosviewer-antes/discos", "sda 1 disk\nsdb 1073741824 disk\n")
+
+
+def _con_dependientes(b):
+    b.escribir(b.raiz / "sys/block/sdb/holders/dm-0", "")
+
+
+def _carpeta_existe(b):
+    (b.raiz / "srv/sofosviewer").mkdir(parents=True)
+
+
+def _ya_en_fstab(b):
+    linea = f"UUID=x {_posix(b.raiz)}/srv/sofosviewer ext4 defaults 0 2\n"
+    b.escribir(b.raiz / "etc/fstab", FSTAB + linea)
+
+
+@pytest.mark.parametrize(
+    "romper", [_sin_foto, _ya_existia, _con_dependientes, _carpeta_existe, _ya_en_fstab]
+)
+def test_no_formatea_si_el_estado_no_cumple(banco, romper):
+    fstab = _listo(banco)
+    romper(banco)
+    antes = fstab.read_text(encoding="utf-8")
+    r = banco.correr(*FORMATEAR, entrada=CONFIRMA)
+    assert r.returncode != 0, _todo(r)
+    assert banco.llamadas("mkfs.ext4") == []
+    assert fstab.read_text(encoding="utf-8") == antes
+
+
+@pytest.mark.parametrize(
+    "respuesta", ["", "si\n", "FORMATEAR /dev/sdb\n", "formatear /dev/sdb 1073741824\n"]
+)
+def test_no_formatea_sin_la_confirmacion_exacta(banco, respuesta):
+    _listo(banco)
+    r = banco.correr(*FORMATEAR, entrada=respuesta)
+    assert r.returncode != 0 and banco.llamadas("mkfs.ext4") == []
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        (),
+        ("formatear", "/dev/sdb"),
+        ("formatear", "/dev/sdb1", "--bytes", "1", "--lun", "1"),
+        ("formatear", "/dev/sdb", "--bytes", "x", "--lun", "1"),
+    ],
+)
+def test_preparar_disco_sin_parametros_sale_2(banco, args):
+    _listo(banco)
+    assert banco.correr("instalacion/preparar-disco", *args).returncode == 2
+    assert banco.llamadas("mkfs.ext4") == []
+
+
+def test_fstab_se_restaura_si_la_verificacion_empeora(banco):
+    fstab = _listo(banco)
+    r = banco.correr(*FORMATEAR, entrada=CONFIRMA, ROMPE_FX="1")
+    assert r.returncode != 0 and "restaurado" in _todo(r)
+    assert fstab.read_text(encoding="utf-8") == FSTAB and banco.llamadas("mount") == []
+
+
+def test_sin_montaje_no_se_escribe_la_marca(banco):
+    _listo(banco)
+    r = banco.correr(*FORMATEAR, entrada=CONFIRMA, MONTAR_FX="1")
+    assert r.returncode != 0
+    assert not (banco.raiz / "srv/sofosviewer/.sofosviewer-disco").exists()
+
+
+def test_la_foto_no_se_pisa(banco):
+    assert banco.correr("instalacion/preparar-disco", "foto").returncode == 0
+    assert banco.correr("instalacion/preparar-disco", "foto").returncode != 0
+
+
+# --- instalar ---
+
+PARAMETROS = {  # FIXTURE
+    "HOST": "fx.invalid",
+    "PG_VERSION": "18",
+    "PG_PUERTO": "5499",
+    "DB_POOL_MIN": "4",
+    "DB_POOL_MAX": "8",
+    "RESERVA_GB": "10",
+    "OPERADOR": "operadorfx",
+    "PIXI": "/usr/bin/true",
+    "RESPALDOS_AJENOS": "-",
+    "MEMORIA_MAX": "4G",
+    "CPU_MAX": "200%",
+    "DATOS": "sistema",
+}
+
+
+def _env(valores: dict[str, str]) -> str:
+    return "".join(f"{k}={v}\n" for k, v in valores.items())
+
+
+def _parametros(banco: Banco, **cambios: str) -> str:
+    ruta = banco.escribir(
+        banco.raiz / "etc/sofosviewer-instalacion.env", _env(PARAMETROS | cambios)
+    )
+    return _posix(ruta)
+
+
+def test_el_ejemplo_de_parametros_no_trae_valores():
+    lineas = _codigo(INSTALACION / "instalacion.env.ejemplo").split()
+    assert lineas == [f"{k}=" for k in PARAMETROS]
+
+
+def test_instalar_carpetas_en_el_disco_del_sistema(banco):
+    archivo = banco.escribir(banco.base / "instalacion.env", _env(PARAMETROS))
+    r = banco.correr("instalacion/instalar", "carpetas", _posix(archivo), MONTAJE_FX="1")
+    assert r.returncode == 0, _todo(r)
+    assert "disco del SISTEMA" in _todo(r)
+    datos = banco.raiz / "srv/sofosviewer"
+    assert (datos / ".sofosviewer-disco").read_text() == "sofosviewer-datos-1\n"
+    assert {p.name for p in datos.iterdir() if p.is_dir()} == {
+        "recepcion", "entrada", "estaticos", "almacen", "paquetes", "respaldos", "fuentes", "apartado",
+    }  # fmt: skip
+
+
+def test_instalar_carpetas_con_disco_exige_montaje_y_marca(banco):
+    archivo = _posix(banco.escribir(banco.base / "i.env", _env(PARAMETROS | {"DATOS": "disco"})))
+    orden = ("instalacion/instalar", "carpetas", archivo)
+    assert banco.correr(*orden, MONTAJE_FX="1").returncode != 0  # sin montar
+    assert banco.correr(*orden).returncode == 78  # montado y sin marca
+    assert not (banco.raiz / "srv/sofosviewer/entrada").exists()
+    banco.marcar()
+    r = banco.correr(*orden)
+    assert r.returncode == 0, _todo(r)
+
+
+@pytest.mark.parametrize(
+    "cambio",
+    [
+        {"MEMORIA_MAX": ""},
+        {"CPU_MAX": ""},
+        {"MEMORIA_MAX": "4"},
+        {"PG_PUERTO": "5432"},
+        {"PG_VERSION": "14"},
+        {"HOST": "@HOST@"},
+        {"DATOS": ""},
+        {"DATOS": "otro"},
+        {"OPERADOR": "root"},
+        {"PIXI": "pixi"},
+        {"RESPALDOS_AJENOS": ""},
+        {"HOST": "$(touch x)"},
+    ],
+    ids=lambda c: "-".join(c) + "-" + str(abs(hash(str(c))) % 1000),
+)
+def test_instalar_sin_un_parametro_valido_sale_2(banco, cambio):
+    banco.marcar()
+    archivo = _posix(banco.escribir(banco.base / "i.env", _env(PARAMETROS | cambio)))
+    r = banco.correr("instalacion/instalar", "carpetas", archivo, MONTAJE_FX="1")
+    assert r.returncode == 2, _todo(r)
+    assert banco.llamadas("useradd") == []
+
+
+def test_instalar_programa_rechaza_un_sha_alterado(banco):
+    banco.marcar()
+    _parametros(banco)
+    tar = banco.escribir(banco.base / f"sofosviewer-{'a' * 40}.tar.gz", "fixture")
+    r = banco.correr("instalacion/instalar", "programa", _posix(tar), "0" * 64)
+    assert r.returncode == 1 and "no coincide" in _todo(r), _todo(r)
+    assert banco.llamadas("systemd-run") == []
+    assert not (banco.raiz / "opt/sofosviewer-versiones").exists()
+
+
+@pytest.mark.parametrize("fase", ["programa", "base", "ajustes", "encender"])
+def test_instalar_sin_marca_sale_78(banco, fase):
+    _parametros(banco)
+    args = ("x", "0" * 64) if fase == "programa" else ()
+    assert banco.correr("instalacion/instalar", fase, *args).returncode == 78
+
+
+AJUSTES = {  # FIXTURE
+    "JEJ_SECRET_KEY": "fixture",
+    "JEJ_DB_PASSWORD": "fixture",
+    "JEJ_ALLOWED_HOSTS": "fx.invalid",
+    "JEJ_HSTS_SECONDS": "1",
+    "JEJ_HSTS_INCLUDE_SUBDOMAINS": "0",
+    "JEJ_HSTS_PRELOAD": "0",
+    "JEJ_DB_PORT": "5499",
+    "JEJ_DB_POOL_MIN": "4",
+    "JEJ_DB_POOL_MAX": "8",
+    "JEJ_DISCO_RESERVA_GB": "10",
+    "JEJ_REGISTRO_LIBRE": "1",
+    "JEJ_REGISTRO_DOMINIO": "fx.invalid",
+}
+
+
+def _encender(banco: Banco, cambios: dict[str, str], **fx: str):
+    banco.marcar()
+    _parametros(banco)
+    banco.escribir(banco.raiz / "etc/sofosviewer.env", _env(AJUSTES | cambios))
+    nginx = banco.raiz / "opt/sofosviewer/.pixi/envs/servidor/bin/nginx"
+    banco.escribir(nginx, "#!/bin/sh\necho --with-http_realip_module\n").chmod(0o755)
+    deploy = banco.raiz / "opt/sofosviewer/deploy/sofosviewer"
+    shutil.copytree(VIEWER / "systemd", deploy / "systemd", dirs_exist_ok=True)
+    shutil.copytree(VIEWER / "nginx", deploy / "nginx", dirs_exist_ok=True)
+    shutil.copytree(VIEWER / "logrotate", deploy / "logrotate", dirs_exist_ok=True)
+    for carpeta in ("systemd/system", "logrotate.d"):
+        (banco.raiz / "etc" / carpeta).mkdir(parents=True, exist_ok=True)
+    return banco.correr("instalacion/instalar", "encender", **fx)
+
+
+@pytest.mark.parametrize(
+    ("cambio", "nombra"),
+    [
+        ({"JEJ_ALLOWED_HOSTS": "@HOST@"}, "@HOST@"),
+        ({"JEJ_SECRET_KEY": ""}, "JEJ_SECRET_KEY"),
+        ({"JEJ_DB_PASSWORD": '""'}, "JEJ_DB_PASSWORD"),
+        ({"JEJ_HSTS_SECONDS": ""}, "JEJ_HSTS_SECONDS"),
+        ({"JEJ_DB_PORT": "5432"}, "5432"),
+        ({"JEJ_REGISTRO_DOMINIO": ""}, "JEJ_REGISTRO_DOMINIO"),
+    ],
+)
+def test_no_enciende_con_ajustes_incompletos(banco, cambio, nombra):
+    r = _encender(banco, cambio)
+    assert r.returncode == 1 and nombra in _todo(r), _todo(r)
+    assert banco.llamadas("systemctl") == []
+
+
+def test_no_enciende_con_el_8443_abierto_a_internet(banco):
+    r = _encender(banco, {}, FUNNEL_FX="8443")
+    assert r.returncode == 1 and "Funnel" in _todo(r), _todo(r)
+    assert banco.llamadas("systemctl") == []
+
+
+def test_enciende_con_limites_y_solo_imprime_la_orden_de_tailscale(banco):
+    r = _encender(banco, {"JEJ_REGISTRO_LIBRE": "0", "JEJ_REGISTRO_DOMINIO": ""})
+    assert r.returncode == 0, _todo(r)
+    assert "tailscale serve --bg --https=8443 http://127.0.0.1:8020" in _todo(r)
+    assert all("--bg" not in x for x in banco.llamadas("tailscale"))
+    limites = banco.raiz / "etc/systemd/system/sofosviewer.slice.d/limites.conf"
+    assert limites.read_text() == "[Slice]\nMemoryMax=4G\nCPUQuota=200%\n"
+    conf = (banco.raiz / "etc/sofosviewer-nginx.conf").read_text(encoding="utf-8")
+    assert "@HOST@" not in _sin_comentarios_nginx(conf) and "server_name fx.invalid;" in conf
+
+
+def _sin_comentarios_nginx(texto: str) -> str:
+    return "\n".join(x for x in texto.splitlines() if not x.lstrip().startswith("#"))
+
+
+# --- publicar ---
+
+UUID = "01234567-89ab-cdef-0123-456789abcdef"
+PUBLICAR = ("instalacion/publicar", "p1", "--proyecto", "FX", "--carpeta", "a", "--nombre", "Uno Dos",
+            "--usuario", "u")  # fmt: skip
+
+
+def _recibido(banco: Banco, codigo: int = 0) -> Path:
+    banco.marcar()
+    _parametros(banco)
+    datos = banco.raiz / "srv/sofosviewer"
+    for carpeta in ("recepcion", "entrada", "fuentes"):
+        (datos / carpeta).mkdir()
+    banco.escribir(datos / "recepcion/p1/paquete.json", "{}")
+    banco.escribir(
+        banco.raiz / "opt/sofosviewer/deploy/sofosviewer/sofosviewer-manage",
+        f'echo "manage $*" >>"{_posix(banco.registro)}"\necho "Publicado: {UUID}"\nexit {codigo}\n',
+    )
+    return datos
+
+
+def test_publicar_borra_solo_la_copia_de_entrada(banco):
+    datos = _recibido(banco)
+    banco.escribir(datos / "recepcion/p1.fuente/original.laz", "fixture")
+    r = banco.correr(*PUBLICAR, "--guardar-fuente")
+    assert r.returncode == 0, _todo(r)
+    assert not (datos / "entrada/p1").exists() and not (datos / "recepcion/p1").exists()
+    assert (datos / "fuentes/p1/original.laz").is_file()
+    anotado = (datos / "publicaciones.tsv").read_text(encoding="utf-8").split("\t")
+    assert anotado[1:6] == ["p1", "FX", "a", "Uno Dos", UUID]
+    assert "--nombre Uno Dos" in banco.llamadas("manage")[0]
+
+
+def test_publicar_devuelve_el_paquete_si_falla(banco):
+    datos = _recibido(banco, codigo=1)
+    r = banco.correr(*PUBLICAR)
+    assert r.returncode == 1
+    assert (datos / "recepcion/p1/paquete.json").is_file() and not (datos / "entrada/p1").exists()
+    assert not (datos / "publicaciones.tsv").exists()
+
+
+@pytest.mark.parametrize(
+    "nombre", ["../p1", "a/b", "p1.parcial", "p1.fuente", ".oculto", "-x", "a b"]
+)
+def test_publicar_rechaza_nombres(banco, nombre):
+    _recibido(banco)
+    r = banco.correr(PUBLICAR[0], nombre, *PUBLICAR[2:])
+    assert r.returncode == 2 and banco.llamadas("manage") == [], _todo(r)
+
+
+def test_publicar_no_sobrescribe_un_original(banco):
+    datos = _recibido(banco)
+    banco.escribir(datos / "recepcion/p1.fuente/o.laz", "nuevo")
+    banco.escribir(datos / "fuentes/p1/o.laz", "anterior")
+    r = banco.correr(*PUBLICAR, "--guardar-fuente")
+    assert r.returncode == 1 and banco.llamadas("manage") == []
+    assert (datos / "fuentes/p1/o.laz").read_text() == "anterior"
+
+
+# --- desinstalar ---
+
+
+def test_desinstalar_exige_confirmacion_y_conserva_los_datos(banco):
+    conservar = [
+        banco.escribir(banco.raiz / relativa, "fixture")
+        for relativa in (
+            "srv/sofosviewer/almacen/a",
+            "etc/sofosviewer.env",
+            "etc/sofosviewer-instalacion.env",
+            "etc/fstab",
+            "opt/sofosviewer-versiones/v/x",
+        )  # fmt: skip
+    ]
+    unidad = banco.escribir(banco.raiz / "etc/systemd/system/sofosviewer-web.service", "x")
+    r = banco.correr("instalacion/desinstalar", entrada="quitar sofosviewer\n")
+    assert r.returncode != 0 and unidad.exists() and banco.llamadas("systemctl") == []
+    r = banco.correr("instalacion/desinstalar", entrada="QUITAR SOFOSVIEWER\n")
+    assert r.returncode == 0, _todo(r)
+    assert not unidad.exists() and all(p.read_text() == "fixture" for p in conservar)
+    assert banco.llamadas("tailscale")[-1] == "tailscale serve --https=8443 off"
+
+
+@pytest.mark.parametrize(
+    ("fx", "codigo"), [({"PUERTO_FX": "9999"}, 0), ({"ACTIVO_FX": "0"}, 1)], ids=["ajeno", "activo"]
+)
+def test_desinstalar_no_toca_lo_ajeno_ni_lo_que_sigue_en_marcha(banco, fx, codigo):
+    unidad = banco.escribir(banco.raiz / "etc/systemd/system/sofosviewer-web.service", "x")
+    r = banco.correr("instalacion/desinstalar", entrada="QUITAR SOFOSVIEWER\n", **fx)
+    assert r.returncode == codigo, _todo(r)
+    apagados = [x for x in banco.llamadas("tailscale") if x.endswith(" off")]
+    assert apagados == ([] if "PUERTO_FX" in fx else ["tailscale serve --https=8443 off"])
+    assert unidad.exists() == ("ACTIVO_FX" in fx)
+
+
+# --- anfitrión: 2-crear-disco.ps1 con dobles de Hyper-V ---
+
+DOBLES_HYPERV = """
+$ErrorActionPreference = 'Stop'
+function Get-VM { param($Name) if ($env:SIN_VM) { throw 'no' }; $r = 'Disabled'; if ($env:REPLICA) { $r = 'Replicating' }
+    [pscustomobject]@{ Name = $Name; ReplicationState = $r } }
+function Get-VMScsiController { param($VMName) if ($env:SIN_SCSI) { return }
+    [pscustomobject]@{ ControllerNumber = 0; Drives = @([pscustomobject]@{ ControllerLocation = 0 }) } }
+function Get-VMSnapshot { param($VMName) if ($env:CHECKPOINT) { 'punto' } }
+function Get-Volume { param($DriveLetter) [pscustomobject]@{ SizeRemaining = 100GB } }
+function New-VHD { param($Path, $SizeBytes, [switch]$Fixed) Write-Host "LLAMADA New-VHD $SizeBytes $Fixed" }
+function Add-VMHardDiskDrive { param($VMName, $ControllerType, $ControllerNumber, $ControllerLocation, $Path, $MaximumIOPS)
+    Write-Host "LLAMADA Add $ControllerType $ControllerNumber $ControllerLocation $MaximumIOPS" }
+function Get-VHD { param($Path) [pscustomobject]@{ Size = 10GB } }
+function Read-Host { param($Prompt) $env:RESPUESTA }
+"""
+RUTA_FX = r"D:\sofosviewer-fixture-inexistente-63.vhdx"
+
+
+def _crear_disco(tmp_path: Path, args: str, **fx: str):
+    guion = VIEWER / "anfitrion" / "2-crear-disco.ps1"
+    conductor = tmp_path / "conductor.ps1"
+    conductor.write_text(
+        f"{DOBLES_HYPERV}\n& '{guion}' {args}\nexit $LASTEXITCODE\n", encoding="utf-8-sig"
+    )
+    return subprocess.run(
+        [PS, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(conductor)],
+        env={**os.environ, **fx}, capture_output=True, text=True, errors="replace", timeout=120,
+    )  # fmt: skip
+
+
+hyperv = pytest.mark.skipif(sys.platform != "win32" or PS is None, reason="rutas de Windows")
+ARGS = f"-VM fx -Ruta {RUTA_FX} -TamanoGB 10 -ReservaAnfitrionGB 20"
+
+
+@hyperv
+@pytest.mark.parametrize(
+    ("args", "fx", "codigo"),
+    [
+        ("", {}, 2),
+        ("-VM fx", {}, 2),
+        (ARGS.replace("-TamanoGB 10", "-TamanoGB 0"), {}, 2),
+        (ARGS.replace("D:", "C:"), {}, 1),
+        (ARGS.replace(".vhdx", ".vhd"), {}, 1),
+        (ARGS.replace("-TamanoGB 10", "-TamanoGB 90"), {}, 1),
+        (ARGS, {"SIN_VM": "1"}, 1),
+        (ARGS, {"SIN_SCSI": "1"}, 1),
+        (ARGS, {"CHECKPOINT": "1"}, 1),
+        (ARGS, {"REPLICA": "1"}, 1),
+        (ARGS, {"RESPUESTA": "crear fx"}, 1),
+        (ARGS, {"RESPUESTA": ""}, 1),
+        (ARGS + " -WhatIf", {"RESPUESTA": "CREAR fx"}, 0),
+    ],
+)
+def test_crear_disco_se_niega_o_no_hace_nada(tmp_path, args, fx, codigo):
+    r = _crear_disco(tmp_path, args, **fx)
+    assert r.returncode == codigo, r.stdout + r.stderr
+    assert "LLAMADA" not in r.stdout
+
+
+@hyperv
+def test_crear_disco_fijo_en_scsi_con_confirmacion(tmp_path):
+    r = _crear_disco(tmp_path, ARGS + " -MaximoIOPS 500", RESPUESTA="CREAR fx")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "LLAMADA New-VHD 10737418240 True" in r.stdout
+    assert "LLAMADA Add SCSI 0 1 500" in r.stdout
+    assert "--bytes 10737418240 --lun 1" in r.stdout

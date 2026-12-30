@@ -1,0 +1,25 @@
+{% load static viewer %}{% url "portal:inicio" as inicio %}<!doctype html>
+{# autónoma (sin base, usuario ni consultas): se dibuja cuando algo ya falló #}
+<html lang="es-CL" data-producto="sofos-viewer">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Error del servidor · SOFOS Viewer</title>
+  <link rel="stylesheet" href="{% static 'viewer/viewer.css' %}">
+</head>
+<body>
+<div id="app">
+  <header id="cab"><a class="logo" href="{{ inicio }}" aria-label="SOFOS Viewer, inicio"><img class="ancho" src="{% static 'ui/marca/sofos_atlas_horizontal_oscuro.svg' %}" alt=""><img class="corto" src="{% static 'ui/marca/sofos_atlas_16px_oscuro.svg' %}" alt=""><b><span class="corto">SOFOS </span>Viewer</b></a></header>
+  <main id="mundo">
+    <div class="centro">
+      <div class="arte-c">{% figura %}</div>
+      <section class="cuadro c480">
+        <p class="rotulo">500</p>
+        <div class="error" role="alert">{% icono_v "aviso" %}<div><h1>No se pudo completar la solicitud.</h1><span>Inténtelo de nuevo. Si continúa, avise al administrador.</span></div></div>
+        <div class="franja"><a class="boton principal" href="{{ inicio }}">Ir a Inicio</a></div>
+      </section>
+    </div>
+  </main>
+</div>
+</body>
+</html>

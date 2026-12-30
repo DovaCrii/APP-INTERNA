@@ -134,8 +134,19 @@ INVITACION_SEGUNDOS = 72 * 3600
 SEGUNDO_FACTOR_ESPERA_SEGUNDOS = 300
 # Segundo factor obligatorio para cuentas INTERNO; opcional para el resto (decisión U3).
 SEGUNDO_FACTOR_OBLIGATORIO = True
+# Crear la propia cuenta desde la web: solo SOFOS Viewer lo puede activar (ADR 0054). La plataforma no lee variable.
+REGISTRO_LIBRE = False
+# Dominio de correo que admite ese registro (sin @). Solo el viewer lo lee, con el registro encendido.
+REGISTRO_DOMINIO = ""
 # El superusuario puede usar la web en desarrollo; `prod` lo apaga (decisión U2).
 INGRESO_SUPERUSUARIO = True
+
+# --- SOFOS Viewer (ADR 0054). En la plataforma quedan apagados; los prende `config.settings._viewer_comun`.
+SOFOS_VIEWER = False
+VISOR_ADMIN_PUBLICA = False  # ADMIN también carga y organiza Archivos 3D
+INVITACION_ROLES: tuple[str, ...] | None = None  # None: los de `accounts.invitaciones`
+VISOR_EMISIONES = False  # apagado: lo publicado lo ve todo miembro con `visor.ver`
+VISOR_SIN_BAJAR = False  # apagado: los datos se revalidan y `octree.bin` se entrega entero
 
 # --- Sesión (encargo 31, T1). 12 h y cierre al cerrar el navegador: decisión D-E7 de
 # `docs/ux/FICHA_ENTRADA_NAVEGACION_V2.md` (ADR 0040 §8), «política aprobada (FIXTURE operativo)»; K1 = A la extiende
@@ -143,7 +154,9 @@ INGRESO_SUPERUSUARIO = True
 SESSION_COOKIE_AGE = int(os.environ.get("JEJ_SESION_SEGUNDOS", "43200"))
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 LOGIN_URL = "portal:ingresar"
-CSRF_FAILURE_VIEW = "portal.vistas.fallo_csrf"
+CSRF_FAILURE_VIEW = "portal.ingreso.fallo_csrf"
+#: nombre con que la cuenta queda en la aplicación de autenticación
+TOTP_EMISOR = "Levantamiento Digital"
 
 # Entorno declarado: mientras sea PRUEBA las páginas lo anuncian. Obligatorio en producción (ver `prod.py`).
 ENTORNO = os.environ.get("JEJ_ENTORNO", "PRUEBA")
@@ -170,6 +183,19 @@ REGISTRO_TAMANO_MAX_BYTES = int(
 PAQUETES_DIR = Path(os.environ.get("JEJ_PAQUETES_DIR") or (LOCAL_DIR / "paquetes"))
 # Con un valor (ubicación `internal` del proxy), los datos se entregan con `X-Accel-Redirect`; sin él, los sirve Django.
 PAQUETES_ACCEL = os.environ.get("JEJ_PAQUETES_ACCEL") or None
+# GB (1 GB = 1024^3, como `deploy/sofosviewer/comprobar-disco`) que deben quedar libres tras publicar un paquete.
+# Sin valor por defecto: sin ella solo se exige que el paquete quepa. SOFOS Viewer en producción la exige.
+_RESERVA_GB = os.environ.get("JEJ_DISCO_RESERVA_GB", "").strip()
+if _RESERVA_GB and not (_RESERVA_GB.isascii() and _RESERVA_GB.isdigit()):
+    raise ImproperlyConfigured("JEJ_DISCO_RESERVA_GB debe ser un número entero de GB")
+DISCO_RESERVA_GB = int(_RESERVA_GB) if _RESERVA_GB else None
+# Segundos que puede tardar cada `pg_dump`/`pg_restore`. Sin valor por defecto: sin ella no hay plazo y se avisa.
+_PLAZO_S = os.environ.get("JEJ_RESPALDO_PLAZO_S", "").strip()
+if _PLAZO_S and not (_PLAZO_S.isascii() and _PLAZO_S.isdigit() and int(_PLAZO_S) > 0):
+    raise ImproperlyConfigured(
+        "JEJ_RESPALDO_PLAZO_S debe ser un número entero de segundos mayor que 0"
+    )
+RESPALDO_PLAZO_S = int(_PLAZO_S) if _PLAZO_S else None
 # Visor compilado que copia `scripts/sync_estaticos.py`; se sirve como estático bajo `visor/`.
 VISOR_DIR = BASE_DIR / "static_gen" / "visor"
 

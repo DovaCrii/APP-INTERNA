@@ -14,12 +14,14 @@ import pytest
 
 pdal = pytest.importorskip("pdal")
 from jej_kernel import contratos  # noqa: E402
+from jej_paquete import carpeta  # noqa: E402
 from jej_worker.preparar import nube  # noqa: E402
+from visor import publicacion  # noqa: E402
 
 UNIDAD_M = {"nombre": "metre", "factor_a_m": 1.0, "fuente": "FIXTURE"}
 
 
-def _laz(ruta, enteros, paso, desp, *, color=True):
+def _laz(ruta, enteros, paso, desp, *, color=True, intensidad=True):
     """LAZ con coordenadas = desp + enteros * paso."""
     campos = [("X", "f8"), ("Y", "f8"), ("Z", "f8"), ("Intensity", "u2")]
     campos += [("Red", "u2"), ("Green", "u2"), ("Blue", "u2")] if color else []
@@ -27,7 +29,8 @@ def _laz(ruta, enteros, paso, desp, *, color=True):
     a = np.zeros(len(enteros), dtype=campos)
     for i, e in enumerate("XYZ"):
         a[e] = desp[i] + enteros[:, i] * paso
-    a["Intensity"] = g.integers(1, 60_000, len(a))
+    if intensidad:
+        a["Intensity"] = g.integers(1, 60_000, len(a))
     if color:
         for c in ("Red", "Green", "Blue"):
             a[c] = g.integers(0, 256, len(a)) * 257
@@ -81,7 +84,12 @@ def falso_convertidor(alterar=None, escala=None):
             "hierarchy": {"firstChunkSize": 22},
             "attributes": [{"name": n, "size": np.dtype(t).itemsize * k} for n, t, k in campos],
         }
-        (salida / "metadata.json").write_text(json.dumps(meta))
+        texto = json.dumps(meta)
+        if "position" in atributos:
+            # como PotreeConverter 2.1.5: repite la posición, con extremos `inf` que no son JSON
+            meta["attributes"].append({"name": "position", "size": 12, "min": None})
+            texto = json.dumps(meta).replace("null", "[inf, inf, inf]")
+        (salida / "metadata.json").write_text(texto)
         (salida / "log.txt").write_text("no debe entrar al paquete")
 
     return convertir
@@ -132,6 +140,30 @@ def test_desplazamiento_no_entero_coordenadas_negativas_y_sin_color(tmp_path):
     m = _preparar(tmp_path, origen)
     assert m["nube"]["atributos"] == ["intensidad"]
     assert all(isinstance(v, int) for v in m["origen_local_m"])
+
+
+def _espiar(convertir, pedidos, forzar=None):
+    def correr(laz, salida, atributos):
+        pedidos.append(atributos)
+        convertir(laz, salida, forzar or atributos)
+
+    return correr
+
+
+def test_sin_color_ni_intensidad_publica_sin_declarar_atributos(tmp_path):
+    pedidos = []
+    origen = _nube(tmp_path, color=False, intensidad=False)
+    m = _preparar(tmp_path, origen, convertir=_espiar(falso_convertidor(), pedidos))
+    assert pedidos == [["intensity"]]
+    assert m["nube"]["atributos"] == [] and m["nube"]["puntos_publicados_adim"] == 5000
+
+
+def test_control_pedir_la_posicion_no_publica_nada(tmp_path):
+    origen = _nube(tmp_path, color=False, intensidad=False)
+    convertir = _espiar(falso_convertidor(), [], forzar=["position"])
+    with pytest.raises(json.JSONDecodeError):
+        _preparar(tmp_path, origen, convertir=convertir)
+    assert _sin_salida(tmp_path)
 
 
 def test_unidad_declarada_en_pies_se_convierte_a_metros(tmp_path):
@@ -239,6 +271,31 @@ def test_con_el_convertidor_real(tmp_path, color, lados):
     assert m["nube"]["puntos_publicados_adim"] == 5000
 
 
+@pytest.mark.skipif(
+    not os.environ.get("JEJ_POTREECONVERTER"), reason="sin PotreeConverter (JEJ_POTREECONVERTER)"
+)
+@pytest.mark.parametrize("forzar", [None, ["position"]], ids=["corregido", "control_position"])
+def test_sin_color_ni_intensidad_con_el_convertidor_real(tmp_path, forzar):
+    exe = os.environ["JEJ_POTREECONVERTER"]
+    origen = _nube(tmp_path, color=False, intensidad=False)
+    convertir = _espiar(nube._potreeconverter(Path(exe)), [], forzar=forzar)
+    args = {"convertidor": exe, "version_convertidor": "2.1.5", "convertir": convertir}
+    if forzar:
+        with pytest.raises(json.JSONDecodeError):
+            _preparar(tmp_path, origen, **args)
+        assert _sin_salida(tmp_path)
+        return
+    m = _preparar(tmp_path, origen, **args)
+    assert m["nube"]["atributos"] == [] and m["nube"]["puntos_publicados_adim"] == 5000
+    carpeta = tmp_path / "salida" / "paq"
+    meta = json.loads((carpeta / "metadata.json").read_text("utf-8"))
+    assert [a["name"] for a in meta["attributes"]] == ["position", "intensity"]
+    # lo que comprueba el servidor antes de registrar el paquete
+    leido, _ = publicacion._leer_origen(carpeta)
+    publicacion._comprobar_contenido(leido, carpeta)
+    assert publicacion._diferencias(leido, carpeta) == []
+
+
 def _laz_marcado(ruta, formato, version, clases, retenidos):
     a = np.zeros(
         len(clases),
@@ -332,7 +389,7 @@ def _renombrar_con_fallos(monkeypatch, errores):
         return original(self, destino)
 
     monkeypatch.setattr(Path, "rename", rename)
-    monkeypatch.setattr(nube.time, "sleep", esperas.append)
+    monkeypatch.setattr(carpeta.time, "sleep", esperas.append)
     return llamadas, esperas
 
 
@@ -384,7 +441,23 @@ def test_publicar_otro_error_no_reintenta(tmp_path, monkeypatch, error):
 def test_publicar_no_pisa_un_destino_que_aparece_entre_intentos(tmp_path, monkeypatch):
     paquete, destino = _carpeta(tmp_path)
     llamadas, _ = _renombrar_con_fallos(monkeypatch, [_bloqueo(5)])
-    monkeypatch.setattr(nube.time, "sleep", lambda _: destino.mkdir())
+    monkeypatch.setattr(carpeta.time, "sleep", lambda _: destino.mkdir())
     with pytest.raises(nube.EntradaInvalida, match="ya existe"):
         nube.publicar(paquete, destino)
     assert len(llamadas) == 1 and list(destino.iterdir()) == []
+
+
+def test_al_vencer_el_plazo_no_queda_salida(tmp_path, monkeypatch):
+    pedidos = []
+
+    def vence(args, **kwargs):
+        pedidos.append(kwargs["timeout"])
+        raise nube.subprocess.TimeoutExpired(args, kwargs["timeout"])
+
+    origen = _nube(tmp_path)
+    exe = tmp_path / "convertidor_fx.exe"
+    exe.write_bytes(b"FIXTURE")
+    monkeypatch.setattr(nube.subprocess, "run", vence)
+    with pytest.raises(nube.ErrorConversion, match="plazo de 7 s"):
+        _preparar(tmp_path, origen, convertidor=exe, convertir=None, plazo_s=7)
+    assert pedidos == [7] and _sin_salida(tmp_path)

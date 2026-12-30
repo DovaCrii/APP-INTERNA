@@ -1,15 +1,17 @@
 <!doctype html>
-<html lang="es-CL">
+<html lang="es-CL" data-producto="sofos-viewer">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Levantamiento Digital</title>
-    <link rel="icon" type="image/svg+xml" href="/marca/LD_icono_claro.svg" />
+    <title>SOFOS Viewer</title>
+    <link rel="icon" type="image/svg+xml" href="/marca/sofos_atlas_16px_claro.svg" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/svg+xml" href="/marca/sofos_atlas_16px_oscuro.svg" media="(prefers-color-scheme: dark)" />
   </head>
   <body>
     <!-- El servidor completa: data-base, data-volver, data-carpeta, data-ruta, data-nombre, data-version,
-         data-publicado, data-ultima, data-tipo, data-fixture, data-logo, data-usuario, data-ingreso. -->
-    <div id="visor" data-logo="/marca/LD_icono_oscuro.svg"></div>
+         data-publicado, data-ultima, data-tipo, data-fixture, data-logo, data-simbolo, data-usuario, data-ingreso, y solo
+         para quien revisa data-marca-agua (usuario y fecha); solo para quien publica, data-miniatura (dirección del POST). -->
+    <div id="visor" data-logo="/marca/sofos_atlas_horizontal_oscuro.svg" data-simbolo="/marca/sofos_atlas_16px_oscuro.svg"></div>
     <script type="module" src="/src/visor-datos/main.ts"></script>
   </body>
 </html>

@@ -1,0 +1,14 @@
+{% extends "portal/base_publica.html" %}
+{% block titulo %}Segundo factor{% endblock %}
+{% block contenido %}
+<h1>Segundo factor</h1>
+<p class="bajada">Escriba el código de 6 dígitos de su aplicación de autenticación.</p>
+{% if error %}{% include "viewer/_error.html" with titulo=error detalle="" %}{% endif %}
+<form method="post" action="{% url 'portal:codigo' %}" novalidate data-una-vez>
+  {% csrf_token %}
+  <div class="campo{% if error %} mal{% endif %}"><label for="codigo">Código de 6 dígitos</label>
+    <div class="caja-campo codigo"><input id="codigo" name="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" autofocus{% if error %} aria-invalid="true"{% endif %}></div></div>
+  <button type="submit" class="principal ancho-total">Ingresar</button>
+</form>
+<a class="volver" href="{% url 'portal:ingresar' %}">Volver</a>
+{% endblock %}

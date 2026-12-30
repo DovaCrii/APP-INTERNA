@@ -13,6 +13,13 @@ export class ErrorDatos extends Error {
   }
 }
 
+/** El tramo recibido no es el pedido (cabecera o largo del cuerpo): se reintenta una vez sin caché. */
+class ErrorRango extends ErrorDatos {
+  constructor(detalle: string) {
+    super("lectura", `rango distinto del pedido: ${detalle}`);
+  }
+}
+
 /** Espera `ms`; se corta si `senal` aborta. */
 function esperar(ms: number, senal: AbortSignal): Promise<void> {
   return new Promise((listo, cortada) => {
@@ -54,7 +61,7 @@ function comprobarCabeceras(r: Response, rango: string | null, total: number | u
   if (r.status !== 206) throw new ErrorDatos("lectura", `rango ignorado (HTTP ${r.status})`);
   const m = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(r.headers.get("Content-Range") ?? "");
   if (!m || (total !== undefined && Number(m[3]) !== total)) throw new ErrorDatos("lectura", "tamaño total distinto");
-  if (`bytes=${m[1]}-${m[2]}` !== rango) throw new ErrorDatos("lectura", "rango distinto del pedido");
+  if (`bytes=${m[1]}-${m[2]}` !== rango) throw new ErrorRango(`pedido ${rango}, Content-Range ${m[0]}`);
   return Number(m[2]) - Number(m[1]) + 1;
 }
 
@@ -74,17 +81,28 @@ async function leerHasta(r: Response, limite: number | undefined): Promise<Array
   return new Blob(trozos).arrayBuffer();
 }
 
+/** El archivo leído entero tiene la suma del manifiesto. Sin `crypto.subtle` no se puede saber: se rechaza. */
+async function comprobarSuma(cuerpo: ArrayBuffer, sha256: string): Promise<void> {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) throw new ErrorDatos("verificacion", "no hay cómo comprobar la suma SHA-256");
+  const suma = Array.from(new Uint8Array(await subtle.digest("SHA-256", cuerpo)), (b) => b.toString(16).padStart(2, "0")).join("");
+  if (suma !== sha256) throw new ErrorDatos("verificacion", "suma SHA-256 distinta de la declarada");
+}
+
 /**
  * Lectura vigilada: exige 206 con el total declarado cuando pide un rango, y el tamaño del manifiesto
- * cuando pide el archivo entero. Cualquier falla se avisa una vez por `alFallar`. Las de conexión (red o 5xx)
+ * y la suma SHA-256 cuando pide el archivo entero (por rangos no se comprueba la suma). Cualquier falla se avisa una vez por `alFallar`. Las de conexión (red o 5xx)
  * se reintentan con espera creciente; cuando ya no queda ninguna pendiente se avisa por `alRecuperar`.
  */
 export class Fuente {
   private tamanos = new Map<string, number>();
+  private sumas = new Map<string, string>();
   private detenida = new AbortController();
   private fallando = 0; // pedidos que fallaron por conexión y siguen reintentando
   private avisada = false; // hay un aviso de conexión a la vista
   private agotada = false; // algún pedido se rindió: ya no se quita el aviso
+  /** Rangos releídos sin caché (lo muestra `?diagnostico=1`). */
+  reintentosRango = 0;
 
   constructor(
     readonly base: string,
@@ -93,8 +111,12 @@ export class Fuente {
     private esperas: readonly number[] = REINTENTO_MS,
   ) {}
 
-  declarar(archivos: ReadonlyArray<{ ruta: string; tamano_bytes: number }>): void {
-    for (const a of archivos) this.tamanos.set(new URL(a.ruta, this.base).href, a.tamano_bytes);
+  declarar(archivos: ReadonlyArray<{ ruta: string; tamano_bytes: number; sha256: string }>): void {
+    for (const a of archivos) {
+      const url = new URL(a.ruta, this.base).href;
+      this.tamanos.set(url, a.tamano_bytes);
+      this.sumas.set(url, a.sha256);
+    }
   }
 
   detener(): void {
@@ -144,7 +166,19 @@ export class Fuente {
     this.alRecuperar();
   }
 
+  /** Un rango distinto del pedido se relee una sola vez, sin caché y sin avisar; si se repite, falla. */
   private async leer(url: string, opciones: RequestInit): Promise<Response> {
+    try {
+      return await this.leerUna(url, opciones);
+    } catch (e) {
+      if (!(e instanceof ErrorRango) || opciones.signal?.aborted) throw e;
+      this.reintentosRango++;
+      console.warn(`Datos del paquete: ${e.message}. Se relee sin caché.`); // sin nombres ni rutas
+      return this.leerUna(url, { ...opciones, cache: "no-store" });
+    }
+  }
+
+  private async leerUna(url: string, opciones: RequestInit): Promise<Response> {
     if (!url.startsWith(this.base)) throw new ErrorDatos("lectura", "dirección fuera del paquete");
     // quien pide puede pasar un objeto, un `Headers` o pares, con cualquier mayúscula
     const rango = new Headers(opciones.headers).get("Range");
@@ -159,8 +193,14 @@ export class Fuente {
       throw e;
     }
     const cuerpo = await leerHasta(r, largo);
-    if (largo !== undefined && cuerpo.byteLength !== largo)
-      throw new ErrorDatos("lectura", rango ? "rango distinto del pedido" : "tamaño distinto del declarado");
+    if (largo !== undefined && cuerpo.byteLength !== largo) {
+      // si sobran bytes la descarga se corta: el total recibido es «al menos» ese
+      const recibido = `${cuerpo.byteLength > largo ? "al menos " : ""}${cuerpo.byteLength} bytes`;
+      if (rango) throw new ErrorRango(`pedido ${rango}, cuerpo de ${recibido} y se esperaban ${largo}`);
+      throw new ErrorDatos("lectura", "tamaño distinto del declarado");
+    }
+    const suma = this.sumas.get(url);
+    if (!rango && suma !== undefined) await comprobarSuma(cuerpo, suma);
     return new Response(cuerpo, { status: r.status, headers: r.headers });
   }
 

@@ -5,7 +5,7 @@ import { defineConfig } from "@playwright/test";
 
 // E2E de CSP con ajustes de PRODUCCIÓN (encargo 36, T9 del E42). Servidor FIXTURE `scripts/prod_local.py`.
 // Antes: `npm run build` y `python scripts/sync_estaticos.py`. Todo lo de abajo son valores FIXTURE de prueba.
-const azar = () => randomBytes(36).toString("base64url");
+const azar = () => randomBytes(48).toString("base64url"); // 64 caracteres; la clave de Django exige 50
 const trabajo = join(tmpdir(), "jej-e2e-prod");
 const raiz = resolve(import.meta.dirname, "..");
 

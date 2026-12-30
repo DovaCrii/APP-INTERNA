@@ -1,0 +1,8 @@
+{% extends "viewer/base.html" %}
+{% load viewer %}
+{% block contenido %}
+<div class="centro">
+  <div class="arte-c">{% figura %}</div>
+  <section class="cuadro c480">{% block cuadro %}{% endblock %}</section>
+</div>
+{% endblock %}

@@ -15,6 +15,8 @@ export class Escena {
   private sucio = true;
   /** Cuenta de renders (para pruebas y diagnóstico). */
   renders = 0;
+  /** Cuenta de ciclos de animación, dibujen o no (para saber si dos dibujos fueron seguidos). */
+  cuadros = 0;
   /** Se invoca tras cada render real (p. ej. para reubicar rótulos DOM sobre el lienzo). */
   alRender: (() => void) | null = null;
   /** Se invoca al cambiar el tamaño del lienzo: la cámara ortográfica debe recalcular su frustum con el aspecto nuevo (v3 T5). */
@@ -37,6 +39,7 @@ export class Escena {
     ro.observe(canvas);
     if (canvas.parentElement) ro.observe(canvas.parentElement);
     const bucle = () => {
+      this.cuadros++;
       if (this.sucio) {
         this.sucio = false;
         this.renderer.render(this.scene, this.camara);
@@ -57,8 +60,9 @@ export class Escena {
     this.renderer.render(this.scene, this.camara);
   }
 
-  /** Miniatura PNG (data URL) del lienzo actual, recortada «cover» a ancho×alto. Se renderiza y se copia en la misma tarea. */
-  capturarMiniatura(ancho: number, alto: number): string {
+  /** Miniatura PNG (data URL) del lienzo actual, recortada «cover» a ancho×alto. Se renderiza y se copia en la misma tarea.
+   *  `centroX` (0 a 1) es dónde va el centro del recorte a lo ancho, sin salirse del lienzo. */
+  capturarMiniatura(ancho: number, alto: number, centroX = 0.5): string {
     this.renderAhora();
     const src = this.canvas;
     const c = document.createElement("canvas");
@@ -69,7 +73,8 @@ export class Escena {
     const k = Math.max(ancho / src.width, alto / src.height);
     const w = ancho / k;
     const h = alto / k;
-    g.drawImage(src, (src.width - w) / 2, (src.height - h) / 2, w, h, 0, 0, ancho, alto);
+    const x = Math.min(Math.max(centroX * src.width - w / 2, 0), src.width - w);
+    g.drawImage(src, x, (src.height - h) / 2, w, h, 0, 0, ancho, alto);
     return c.toDataURL("image/png");
   }
 

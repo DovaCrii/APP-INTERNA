@@ -15,6 +15,8 @@ aún el estado «publicado» que permita mostrarle solo lo emitido (decisión de
 
 from __future__ import annotations
 
+from django.conf import settings
+
 ADMIN = "ADMIN"
 DIRECCION = "DIRECCION"
 COORDINADOR = "COORDINADOR"
@@ -95,6 +97,8 @@ ACCIONES: dict[str, frozenset[str]] = {
     "seguimiento.ver_avance": frozenset({COORDINADOR, DIRECCION, REVISOR} | _PROYECTISTAS),
     # Archivos 3D (encargo 42): ven los mismos roles de `topo.ver`; el Mandante no.
     "visor.ver": frozenset({ADMIN, COORDINADOR, DIRECCION, REVISOR} | _PROYECTISTAS),
+    # Cargar, organizar, retirar y fijar miniatura en Archivos 3D (ADR 0054). En SOFOS Viewer se suma ADMIN.
+    "visor.publicar": frozenset({COORDINADOR, DIRECCION, TOPOGRAFO}),
     # Topografía y georreferencia (ficha UI Topo/G1, D-U2/D-U3). ADMIN solo lee (como `diseno.*`).
     # CLIENTE_OBSERVADOR (Mandante) no figura: lo compartido lo proyecta la vista (T13), no la matriz.
     # `georref.validar` exige además validador != declarante (regla de servicio, `mismo_actor`).
@@ -117,9 +121,12 @@ class AccionDesconocida(KeyError):
 
 def roles_con(accion: str) -> frozenset[str]:
     try:
-        return ACCIONES[accion]
+        permitidos = ACCIONES[accion]
     except KeyError:
         raise AccionDesconocida(accion) from None
+    if accion == "visor.publicar" and settings.VISOR_ADMIN_PUBLICA:
+        permitidos = permitidos | {ADMIN}
+    return permitidos
 
 
 def puede(rol: str | None, accion: str) -> bool:

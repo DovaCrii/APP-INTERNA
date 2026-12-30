@@ -17,7 +17,7 @@
         <td class="col-ancha">{{ f.tipo }}</td>
         <td class="col-ancha">{{ f.version }}</td>
         <td class="mono col-ancha">{{ f.publicado }}</td>
-        <td>{% if f.danado %}{% estado "error" texto="No disponible: falló la verificación." %}{% else %}<a class="boton boton--compacto" href="{{ f.url }}">Abrir<span class="solo-lectores"> {{ f.nombre }}</span></a>{% endif %}</td>
+        <td>{% if f.danado %}{% estado "error" texto="No disponible: falló la verificación." %}{% else %}<a class="boton boton--compacto" href="{{ f.url }}">Abrir en SOFOS Viewer<span class="solo-lectores"> {{ f.nombre }}</span></a>{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>

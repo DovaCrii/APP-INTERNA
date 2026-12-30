@@ -1,0 +1,9 @@
+[Unit]
+Description=SOFOS Viewer: comprobación diaria de paquetes
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target

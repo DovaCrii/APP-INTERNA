@@ -1,6 +1,6 @@
 """`manage.py visor carpeta|publicar|retirar|verificar` (encargo 42, T6).
 
-Las tres primeras acciones exigen una persona (`--usuario`) con `topo.subir` en el proyecto.
+Las tres primeras acciones exigen una persona (`--usuario`) con `visor.publicar` en el proyecto.
 """
 
 from __future__ import annotations

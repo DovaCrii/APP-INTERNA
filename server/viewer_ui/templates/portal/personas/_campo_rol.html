@@ -1,0 +1,5 @@
+{% load viewer %}<div class="campo{% if error_rol %} mal{% endif %}">
+  <label for="rol">Rol</label>
+  <select id="rol" name="rol">{% for valor, etiqueta in roles %}<option value="{{ valor }}"{% if valor == elegido %} selected{% endif %}>{{ valor|rol_viewer }}</option>{% endfor %}</select>
+  {% if error_rol %}<p class="campo-error" role="alert">{{ error_rol }}</p>{% endif %}
+</div>

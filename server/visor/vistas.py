@@ -8,22 +8,34 @@ import json
 from pathlib import Path
 
 from accounts import roles
+from accounts.models import Membership
 from core import audit, formato, modulos
+from django.apps import apps
 from django.conf import settings
 from django.db.models import Prefetch
 from django.http import Http404
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_safe
 from portal.acceso import vista_proyecto
-from topografia import presentacion
 
-from visor import publicacion
+from visor import entrega, publicacion, visibilidad
 from visor.consultas import TIPOS
-from visor.models import NIVELES_MAX, ArchivoVisor, Carpeta, PaqueteVisor
+from visor.models import (
+    NIVELES_MAX,
+    ArchivoVisor,
+    Carpeta,
+    Destinatario,
+    MiniaturaPaquete,
+    PaqueteVisor,
+)
+from visor.servicios import proyecto_cerrado
 
 #: Lo genera Vite; ver `scripts/sync_estaticos.py`.
 MANIFIESTO_VITE = "manifiesto-vite.json"
+#: Ícono del sprite cuando el archivo no tiene miniatura.
+ICONOS_TIPO = {"NUBE": "mountain", "IFC": "cube"}
 
 
 def _tamano(n: int) -> str:
@@ -52,10 +64,14 @@ def _arbol(carpetas: list[Carpeta]) -> list[Carpeta]:
     return orden
 
 
-def _vigentes(project) -> list[ArchivoVisor]:
-    """Archivos con alguna versión sin retirar, con `vigente`: la mayor de ellas."""
+def _membresias(request, project):
+    return Membership.objects.filter(user=request.user, project=project)
+
+
+def _vigentes(project, membresias) -> list[ArchivoVisor]:
+    """Archivos con alguna versión que la persona ve, con `vigente`: la mayor de ellas."""
     sin_retirar = (
-        PaqueteVisor.objects.exclude(estado=PaqueteVisor.RETIRADO)
+        visibilidad.visibles(PaqueteVisor.objects.all(), membresias)
         .select_related("autor")
         .order_by("-version")
     )
@@ -72,6 +88,12 @@ def _vigentes(project) -> list[ArchivoVisor]:
 
 def _barra(project, rol: str) -> dict:
     visibles = modulos.modulos_visibles(rol, project.codigo)
+    levantamientos = None
+    # SOFOS Viewer no instala Topografía (ADR 0054)
+    if apps.is_installed("topografia") and roles.puede(rol, "topo.ver"):
+        from topografia import presentacion
+
+        levantamientos = presentacion.levantamientos_por_georreferencia(project)
     return {
         "proyecto": project,
         "rol": rol,
@@ -80,9 +102,7 @@ def _barra(project, rol: str) -> dict:
         "secciones": [m for m in visibles if m["zona"] == modulos.SECCIONES],
         "seccion": "visor",
         "seccion_es_pagina": True,
-        "levantamientos": presentacion.levantamientos_por_georreferencia(project)
-        if roles.puede(rol, "topo.ver")
-        else None,
+        "levantamientos": levantamientos,
     }
 
 
@@ -95,6 +115,23 @@ def _ruta(project, carpeta: Carpeta) -> str:
     return " / ".join([project.codigo, *camino])
 
 
+def _responder(request, project, rol: str, paquete: PaqueteVisor) -> str:
+    """Dirección para responder, solo a quien puede hacerlo ahora (D3); "" en otro caso."""
+    if (
+        not settings.VISOR_EMISIONES
+        or not visibilidad.restringe(rol)
+        or paquete.estado != PaqueteVisor.PUBLICADO
+        or proyecto_cerrado(project)
+        or not Destinatario.objects.filter(
+            emision__paquete=paquete,
+            emision__cerrada_en__isnull=True,
+            membresia__user=request.user,
+        ).exists()
+    ):
+        return ""
+    return reverse("visor:revision", args=[project.codigo, paquete.archivo_id, paquete.version])
+
+
 def _entero(texto: str) -> int:
     if not (texto.isascii() and texto.isdigit() and len(texto) <= 12):
         raise Http404
@@ -105,7 +142,14 @@ def _entero(texto: str) -> int:
 @vista_proyecto("visor.ver")
 def lista(request, project, rol):
     carpetas = _arbol(list(Carpeta.objects.filter(project=project)))
-    archivos = _vigentes(project)
+    archivos = _vigentes(project, _membresias(request, project))
+    if visibilidad.restringe(rol):  # sus carpetas y las superiores; las demás no se nombran
+        utiles: set[int] = set()
+        con_archivos = {a.carpeta_id for a in archivos}
+        for c in carpetas:
+            if c.pk in con_archivos:
+                utiles.update(s.pk for s in c.camino)
+        carpetas = [c for c in carpetas if c.pk in utiles]
     pedida = request.GET.get("carpeta")
     if pedida is not None:
         pk = _entero(pedida)
@@ -116,6 +160,14 @@ def lista(request, project, rol):
         con_archivos = {a.carpeta_id for a in archivos}
         actual = next((c for c in carpetas if c.pk in con_archivos), None)
         actual = actual or (carpetas[0] if carpetas else None)
+    visibles = [a for a in archivos if actual and a.carpeta_id == actual.pk]
+    # una consulta y sin traer las imágenes; un paquete dañado no muestra la suya
+    con_miniatura = set(
+        MiniaturaPaquete.objects.filter(
+            paquete__in=[a.vigente.pk for a in visibles],
+            paquete__estado=PaqueteVisor.PUBLICADO,
+        ).values_list("paquete_id", flat=True)
+    )
     filas = [
         {
             "id": a.pk,
@@ -128,9 +180,12 @@ def lista(request, project, rol):
             "fixture": a.vigente.manifiesto["es_fixture"],
             "danado": a.vigente.estado == PaqueteVisor.DANADO,
             "url": reverse("visor:abrir", args=[project.codigo, a.pk]),
+            "icono": ICONOS_TIPO[a.tipo],
+            "miniatura": reverse("visor:miniatura", args=[project.codigo, a.vigente.uuid])
+            if a.vigente.pk in con_miniatura
+            else None,
         }
-        for a in archivos
-        if actual and a.carpeta_id == actual.pk
+        for a in visibles
     ]
     contexto = {
         "project": project,
@@ -167,7 +222,7 @@ def abrir(request, project, rol, archivo: int):
     a = ArchivoVisor.objects.select_related(padres).filter(pk=archivo, project=project).first()
     if a is None:
         raise Http404
-    versiones = a.paquetes.exclude(estado=PaqueteVisor.RETIRADO)
+    versiones = visibilidad.visibles(a.paquetes.all(), _membresias(request, project))
     ultima = versiones.order_by("-version").values_list("version", flat=True).first()
     pedida = request.GET.get("version")
     if pedida is not None:
@@ -188,17 +243,38 @@ def abrir(request, project, rol, archivo: int):
             proyecto=project,
             despues={"version": paquete.version},
         )
+        if settings.SOFOS_VIEWER:  # sus datos ya no son «sin abrir» en esta sesión
+            entrega.marcar_abierto(request, paquete)
+    # miniatura: la fija quien publica, en proyecto abierto (R8); la primera se guarda sola (D1)
+    miniatura = ""
+    if (
+        settings.VISOR_EMISIONES
+        and roles.puede(rol, "visor.publicar")
+        and paquete.estado == PaqueteVisor.PUBLICADO
+        and not proyecto_cerrado(project)
+    ):
+        miniatura = reverse("visor:miniatura", args=[project.codigo, paquete.uuid])
     contexto = {
         "nombre": a.nombre,
         "version": paquete.version,
         "carpeta": a.carpeta.nombre,
         "ruta": _ruta(project, a.carpeta),
+        # primer tramo de la ruta superior; vacío en la plataforma, que conserva el suyo
+        "raiz": "Archivos 3D" if settings.VISOR_EMISIONES else "",
         "publicado": formato.fecha_hora_cl(paquete.fecha)[:10],  # solo la fecha
         # del paquete que se abre, no del vigente: se pintan antes de leer el manifiesto
         "tipo": f"{TIPOS[a.tipo]} {paquete.manifiesto['origen']['formato']}",
         "fixture": "true" if paquete.manifiesto["es_fixture"] else "false",
         "ultima": "true" if paquete.version == ultima else "false",
         "usuario": request.user.get_username(),
+        # solo en SOFOS Viewer: marca de agua para quien revisa y «Usar como miniatura» para quien publica
+        "marca_agua": f"{request.user.get_username()} · {formato.fecha_hora_cl(timezone.now())[:10]}"
+        if visibilidad.restringe(rol)
+        else "",
+        "miniatura": miniatura,
+        "miniatura_falta": bool(miniatura)
+        and not MiniaturaPaquete.objects.filter(paquete=paquete).exists(),
+        "responder": _responder(request, project, rol, paquete),
         "base": base.removesuffix(publicacion.MANIFIESTO),
         "volver": f"{lista_url}?carpeta={a.carpeta_id}#archivo-{a.pk}",
         "ingreso": reverse("portal:ingresar"),

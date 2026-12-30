@@ -1,0 +1,14 @@
+{% extends "viewer/centrado.html" %}
+{% load viewer %}
+{% block titulo %}Quitar acceso · {{ project.codigo }}{% endblock %}
+{% block cuadro %}
+<div class="rot-linea"><p class="rotulo">Confirmar</p><a href="{% url 'portal:personas' project.codigo %}">‹ Volver</a></div>
+<h1 class="destacado">Quitar acceso</h1>
+<p><b>{{ m.user.get_full_name|default:m.user.username }}</b> <span class="mono">{{ m.user.username }}</span></p>
+<p>Dejará de ver este proyecto de inmediato. Su cuenta y su historial se conservan. Si la agrega de nuevo, no recupera los archivos emitidos.</p>
+{% if aviso %}<p class="advierte">{% glifo "nodisp" %}{{ aviso }}</p>{% endif %}
+<form method="post" action="{% url 'portal:personas_quitar' project.codigo m.pk %}" data-una-vez>
+  {% csrf_token %}
+  <div class="franja"><button type="submit" class="principal">Quitar acceso</button><a class="boton borde" href="{% url 'portal:personas' project.codigo %}">Cancelar</a></div>
+</form>
+{% endblock %}

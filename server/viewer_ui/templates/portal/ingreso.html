@@ -1,0 +1,25 @@
+{% extends "portal/base_publica.html" %}
+{% block titulo %}Ingresar{% endblock %}
+{% block contenido %}
+<h1>Ingresar</h1>
+{% for a in avisos %}<p class="bajada" role="status">{{ a }}</p>{% endfor %}
+{% if error %}{% include "viewer/_error.html" with titulo=error detalle="" %}{% endif %}
+<form method="post" action="{% url 'portal:ingresar' %}" novalidate data-ingreso>
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ destino }}">
+  <div class="campo{% if errores.username or error %} mal{% endif %}">
+    <label for="us">Usuario</label>
+    <div class="caja-campo"><input id="us" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" value="{{ usuario }}"{% if errores.username %} aria-invalid="true" aria-describedby="us-error"{% endif %}></div>
+    {% if errores.username %}<p class="campo-error" id="us-error">{{ errores.username }}</p>{% endif %}
+  </div>
+  <div class="campo{% if errores.password or error %} mal{% endif %}">
+    <label for="cl">Contraseña</label>
+    <div class="caja-campo"><input id="cl" name="password" type="password" autocomplete="current-password"{% if enfocar %} autofocus{% endif %}{% if errores.password %} aria-invalid="true" aria-describedby="cl-error"{% endif %}><button type="button" class="ver" data-clave="cl" aria-label="Mostrar contraseña" hidden>Mostrar</button></div>
+    <p class="nota" data-mayusculas role="status"></p>
+    {% if errores.password %}<p class="campo-error" id="cl-error">{{ errores.password }}</p>{% endif %}
+  </div>
+  <button type="submit" class="principal ancho-total">Ingresar</button>
+</form>
+<p class="nota">Tras varios intentos fallidos la cuenta se bloquea por un tiempo.</p>
+{% if registro %}<p class="nota">¿No tiene cuenta? <a href="{% url 'portal:crear_cuenta' %}">Crear cuenta</a></p>{% endif %}
+{% endblock %}

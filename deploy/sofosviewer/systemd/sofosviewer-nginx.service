@@ -1,0 +1,35 @@
+[Unit]
+Description=SOFOS Viewer: nginx propio (127.0.0.1:8020)
+RequiresMountsFor=/srv/sofosviewer
+After=network.target sofosviewer-web.service
+
+[Service]
+Slice=sofosviewer.slice
+User=sofosviewer
+Group=sofosviewer
+RuntimeDirectory=sofosviewer-nginx
+LogsDirectory=sofosviewer-nginx
+# Registros solo para `sofosviewer` (y root): carpeta 0750 y archivos 0640.
+LogsDirectoryMode=0750
+UMask=0027
+CacheDirectory=sofosviewer-nginx
+ExecStartPre=/bin/sh /opt/sofosviewer/deploy/sofosviewer/comprobar-montaje
+ExecStartPre=/opt/sofosviewer/.pixi/envs/servidor/bin/nginx -t -c /etc/sofosviewer-nginx.conf -e /var/log/sofosviewer-nginx/error.log
+ExecStart=/opt/sofosviewer/.pixi/envs/servidor/bin/nginx -c /etc/sofosviewer-nginx.conf -e /var/log/sofosviewer-nginx/error.log -g "daemon off;"
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+ProtectSystem=strict
+ProtectHome=true
+InaccessiblePaths=/srv/sofosviewer/respaldos /srv/sofosviewer/almacen /srv/sofosviewer/entrada
+# originales, recepción y apartados: ningún servicio los lee
+InaccessiblePaths=-/srv/sofosviewer/fuentes -/srv/sofosviewer/recepcion -/srv/sofosviewer/apartado
+# nada de la otra aplicación
+InaccessiblePaths=-/srv/plataforma -/etc/plataforma.env -/etc/plataforma-ensayo.env
+NoNewPrivileges=true
+PrivateTmp=true
+# Límites: POR DEFINIR tras medir la capacidad y el consumo en el servidor (guía, paso 8). Sin ellos no se publica.
+# MemoryMax=
+# CPUQuota=
+
+[Install]
+WantedBy=multi-user.target

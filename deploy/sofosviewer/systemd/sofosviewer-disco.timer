@@ -1,0 +1,9 @@
+[Unit]
+Description=SOFOS Viewer: control diario del espacio libre
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target

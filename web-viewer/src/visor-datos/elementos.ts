@@ -2,6 +2,7 @@
 import { MAX_RESULTADOS } from "./config";
 import type { Fuente } from "./fuente";
 
+// Pendiente: `Elemento` y `Conjunto` se mantienen a mano; aún no se generan desde `viewer-ifc-elements-1`.
 export interface Elemento {
   numero: number;
   global_id: string;

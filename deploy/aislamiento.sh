@@ -1,16 +1,30 @@
 #!/bin/sh
-# Comprobaciones de aislamiento (encargo 36): la plataforma no debe afectar a nada de lo que ya corre en el servidor.
+# Comprobaciones de aislamiento (encargo 36): lo nuestro no debe afectar a nada de lo que ya corre en el servidor.
 # SOLO LECTURA: no crea, cambia, detiene ni reinicia nada; escribe solo en su salida.
 #   aislamiento.sh choques <puerto_postgres> <reserva_GB>   aborta (1) si algo nuestro ya está ocupado o falta disco
 #   aislamiento.sh foto [URL ...]                           puertos, servicios, publicaciones y respuestas HTTP
 #   aislamiento.sh comparar <antes> <despues>               aborta (1) si algo de <antes> ya no está
+# Con `--sofosviewer` como primer argumento revisa SOFOS Viewer (ADR 0054); sin él, la plataforma.
 # Las fotos traen nombres del servidor: guárdelas fuera del repositorio.
 set -eu
 export LC_ALL=C
 
+APP=plataforma
 PUERTOS="8010 8011 8443"
-UNIDADES="plataforma-web.service plataforma-worker.service plataforma-nginx.service plataforma-respaldo.service plataforma-respaldo.timer"
-RUTAS="/opt/plataforma /srv/plataforma /etc/plataforma.env /etc/plataforma-ensayo.env /etc/plataforma-nginx.conf /etc/logrotate.d/plataforma /var/log/plataforma-nginx /var/cache/plataforma-nginx"
+if [ "${1:-}" = "--sofosviewer" ]; then
+    APP=sofosviewer
+    PUERTOS="8020 8021 8443"
+    shift
+fi
+UNIDADES="$APP-web.service $APP-nginx.service $APP-respaldo.service $APP-respaldo.timer"
+if [ "$APP" = plataforma ]; then
+    UNIDADES="$UNIDADES $APP-worker.service"
+else
+    UNIDADES="$UNIDADES $APP-verificar.service $APP-verificar.timer $APP-disco.service $APP-disco.timer $APP-aviso@.service $APP.slice"
+fi
+RUTAS="/opt/$APP /srv/$APP /etc/$APP.env /etc/$APP-ensayo.env /etc/$APP-nginx.conf /etc/logrotate.d/$APP /var/log/$APP-nginx /var/cache/$APP-nginx"
+# versiones por enlace y parámetros de instalación (encargo 63)
+if [ "$APP" = sofosviewer ]; then RUTAS="$RUTAS /opt/$APP-versiones /etc/$APP-instalacion.env"; fi
 
 exigir() {
     for programa in "$@"; do
@@ -29,7 +43,7 @@ choque() {
 }
 
 choques() {
-    [ $# -eq 2 ] || { echo "Uso: aislamiento.sh choques <puerto_postgres> <reserva_GB>" >&2; exit 2; }
+    [ $# -eq 2 ] || { echo "Uso: aislamiento.sh [--sofosviewer] choques <puerto_postgres> <reserva_GB>" >&2; exit 2; }
     entero "$1"
     entero "$2"
     exigir ss systemctl tailscale getent pg_lsclusters df awk
@@ -43,8 +57,8 @@ choques() {
     publicaciones=$(tailscale serve status)
     if printf '%s\n' "$publicaciones" | grep -q ':8443'; then choque "Tailscale ya publica en 8443"; fi
 
-    if getent passwd plataforma >/dev/null; then choque "ya existe el usuario plataforma"; fi
-    if getent group plataforma >/dev/null; then choque "ya existe el grupo plataforma"; fi
+    if getent passwd "$APP" >/dev/null; then choque "ya existe el usuario $APP"; fi
+    if getent group "$APP" >/dev/null; then choque "ya existe el grupo $APP"; fi
     for unidad in $UNIDADES; do
         if systemctl cat "$unidad" >/dev/null 2>&1; then choque "ya existe la unidad $unidad"; fi
     done
@@ -57,8 +71,8 @@ choques() {
     for puerto in $PUERTOS "$1"; do
         if printf '%s\n' "$asignados" | grep -qx "$puerto"; then choque "puerto $puerto asignado a un clúster PostgreSQL"; fi
     done
-    if printf '%s\n' "$clusteres" | awk '{print $2}' | grep -qx plataforma; then
-        choque "ya existe un clúster PostgreSQL llamado plataforma"
+    if printf '%s\n' "$clusteres" | awk '{print $2}' | grep -qx "$APP"; then
+        choque "ya existe un clúster PostgreSQL llamado $APP"
     fi
 
     # en /var quedan el clúster de base y los registros
@@ -106,7 +120,7 @@ comparar() {
     comm -13 "$1" "$2"
 }
 
-[ $# -ge 1 ] || { echo "Uso: aislamiento.sh choques|foto|comparar ..." >&2; exit 2; }
+[ $# -ge 1 ] || { echo "Uso: aislamiento.sh [--sofosviewer] choques|foto|comparar ..." >&2; exit 2; }
 accion=$1
 shift
 case "$accion" in

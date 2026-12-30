@@ -5,7 +5,7 @@ Tabla única de variables (las opcionales usan el valor de `base.py`, con su fue
 | Variable | Obligatoria | Qué es |
 |---|---|---|
 | `DJANGO_SETTINGS_MODULE` | sí | `config.settings.prod` (`asgi.py` no tiene valor por defecto) |
-| `JEJ_SECRET_KEY` | sí | Clave de Django; en producción nunca se lee ni se crea un archivo |
+| `JEJ_SECRET_KEY` | sí | Clave de Django (50+ caracteres, 5+ distintos); en producción nunca se lee ni se crea un archivo |
 | `JEJ_ENTORNO` | sí | `PRUEBA` o `PRODUCCION` |
 | `JEJ_ALLOWED_HOSTS` | sí | Nombres de host separados por coma; no admite `*` |
 | `JEJ_CSRF_TRUSTED_ORIGINS` | sí | Orígenes `https://…` separados por coma (vacía solo escribiendo `-`) |
@@ -14,7 +14,7 @@ Tabla única de variables (las opcionales usan el valor de `base.py`, con su fue
 | `JEJ_HSTS_PRELOAD` | sí | `0` o `1` |
 | `JEJ_STATIC_ROOT` | sí | Destino de `collectstatic`; lo sirve el proxy |
 | `JEJ_ALMACEN_DIR` | sí | Archivos de documentos, fuera del código |
-| `JEJ_PAQUETES_DIR` | sí | Paquetes de Archivos 3D, fuera del código; se respalda |
+| `JEJ_PAQUETES_DIR` | sí | Paquetes de Archivos 3D, fuera del código; NO entra en el respaldo |
 | `JEJ_PAQUETES_ACCEL` | sí | Prefijo de la ubicación `internal` del proxy hacia esa carpeta, p. ej. `/_paquetes/` |
 | `JEJ_DB_ENGINE` | sí | `postgresql` (ADR 0002) |
 | `JEJ_DB_NAME`, `JEJ_DB_USER`, `JEJ_DB_HOST` | sí | Base, usuario y servidor (`db.py`) |
@@ -22,6 +22,7 @@ Tabla única de variables (las opcionales usan el valor de `base.py`, con su fue
 | `JEJ_DB_SSLMODE` | sí | `require`, `verify-ca` o `verify-full` |
 | `JEJ_DB_POOL_MIN`, `JEJ_DB_POOL_MAX` | sí | Tamaño del pool |
 | `JEJ_DB_PORT` | no | Puerto |
+| `JEJ_RESPALDO_PLAZO_S` | no, pero avisa | Plazo en segundos de cada `pg_dump`/`pg_restore` (entero > 0) |
 | `JEJ_CLAVE_SEUDONIMO` | no, pero avisa | 32 caracteres o más; sin ella la vista del Mandante no existe |
 | `JEJ_ADMIN_DJANGO` | no | Prohibida: con `1` no inicia |
 | `JEJ_LOGIN_MAX_FALLOS`, `JEJ_LOGIN_BLOQUEO_SEGUNDOS`, `JEJ_SESION_SEGUNDOS` | no | Ingreso y sesión |
@@ -73,7 +74,18 @@ def _entero_positivo(clave: str) -> int:
     return v
 
 
-SECRET_KEY = _exigir("JEJ_SECRET_KEY")
+def _clave_secreta() -> str:
+    """Umbrales de la comprobación `security.W009` de Django. El error nunca muestra la clave."""
+    valor = _exigir("JEJ_SECRET_KEY")
+    if len(valor) < 50 or len(set(valor)) < 5 or valor.startswith("django-insecure-"):
+        raise ImproperlyConfigured(
+            "JEJ_SECRET_KEY es débil: exige 50 caracteres o más, 5 distintos o más y sin el "
+            "prefijo django-insecure-"
+        )
+    return valor
+
+
+SECRET_KEY = _clave_secreta()
 STATIC_ROOT = _exigir("JEJ_STATIC_ROOT")
 # Archivos 3D: el proxy entrega los datos desde su ubicación `internal` hacia PAQUETES_DIR (encargo 36).
 # Obligatorio en producción: sin proxy, Django tendría que cargar archivos completos en memoria.
