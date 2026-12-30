@@ -465,7 +465,10 @@ def preparar(
 
         atributos = [a for a, hay in (("rgb", m["color"]), ("intensity", m["intensidad"])) if hay]
         octree = trabajo / "octree"
-        (convertir or _potreeconverter(convertidor))(grilla_laz, octree, atributos or ["position"])
+        # La posición va implícita: pedirla la duplica y deja `inf` en metadata.json (PotreeConverter 2.1.5).
+        # Sin color ni intensidad se pide la intensidad (toda cero, la comprueba la huella); el
+        # manifiesto no la declara.
+        (convertir or _potreeconverter(convertidor))(grilla_laz, octree, atributos or ["intensity"])
         o = _leer_octree(octree, entero, m["color"])
         if o["n"] != c["n"]:
             raise ErrorConversion(f"puntos publicados {o['n']} distintos de los válidos {c['n']}")
