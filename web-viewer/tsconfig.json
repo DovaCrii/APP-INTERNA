@@ -10,5 +10,5 @@
     "esModuleInterop": true,
     "types": ["node"]
   },
-  "include": ["src", "test", "e2e", "e2e-gestion", "e2e-prod", "vitest.config.ts", "playwright.config.ts", "playwright.gestion.config.ts", "playwright.prod.config.ts", "vite.config.ts"]
+  "include": ["src", "test", "e2e", "e2e-gestion", "e2e-prod", "e2e-viewer", "vitest.config.ts", "playwright.config.ts", "playwright.gestion.config.ts", "playwright.prod.config.ts", "playwright.viewer.config.ts", "vite.config.ts"]
 }

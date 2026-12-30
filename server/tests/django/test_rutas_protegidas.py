@@ -20,13 +20,14 @@ from seguimiento.management.commands.sembrar_seguimiento_fx import _linea, _para
 from topografia.models import Levantamiento
 from visor import publicacion
 from visor import servicios as visor_servicios
+from visor.models import MiniaturaPaquete
 
 from tests.django.test_visor_publicar import _armar as paquete_fx
 
 #: Fuera de la matriz: API, admin, salud y el ingreso de prueba del E2E (con sus propias pruebas).
 EXCLUIDAS = ("admin/", "api/", "health/", "_e2e/")
 #: Rutas de datos: sin sesión responden 401 y nunca redirigen (encargo 42).
-DATOS = {"visor:datos"}
+DATOS = {"visor:datos", "visor:miniatura"}
 #: Se abren sin sesión (ADR 0040 §2).
 #: `codigo` es parte del ingreso: sin una contraseña ya aceptada solo devuelve a Ingresar.
 PUBLICAS = {
@@ -56,6 +57,7 @@ TABLA = {
     "visor:visor": _por_rol(INTERNOS),
     "visor:abrir": _por_rol(INTERNOS, ok=503),  # sin visor compilado; con él, `test_visor_acceso`
     "visor:datos": _por_rol(INTERNOS),
+    "visor:miniatura": _por_rol(INTERNOS),
     "seg:incidencias": _por_rol(INTERNOS),
     "seg:incidencia": _por_rol(INTERNOS),
     "seg:crear": _por_rol(INTERNOS - {roles.ADMIN}),
@@ -140,6 +142,9 @@ def _paquete(project, actores, tmp_path, settings) -> dict:
     origen = paquete_fx(tmp_path / "origen")
     carpeta = visor_servicios.crear_carpeta(project, actores["COORDINADOR"], "FX carpeta")
     p = publicacion.publicar(project, actores["COORDINADOR"], origen, carpeta, "FX archivo")
+    MiniaturaPaquete.objects.create(  # la ruta solo entrega; el PNG se comprueba en sus pruebas
+        paquete=p, png=b"FIXTURE", sha256="b" * 64, autor=actores["COORDINADOR"]
+    )
     return {"archivo": p.archivo_id, "uuid": p.uuid, "ruta": "metadata.json"}
 
 

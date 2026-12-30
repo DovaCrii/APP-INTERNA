@@ -108,6 +108,7 @@ def test_licencias_y_marca_se_copian(tmp_path):
     sync.copiar_licencias(destino, nm)
     sync.copiar_marca(destino)
     assert sorted(p.name for p in (destino / "licencias").iterdir()) == [
+        "OFL-Inter.txt",  # Inter local del visor (ADR 0050): su licencia viaja con los estáticos
         "ibm-plex-mono-LICENSE.txt",
         "ibm-plex-sans-LICENSE.txt",
     ]
@@ -154,6 +155,7 @@ def test_sincronizar_real_deja_los_estaticos(tmp_path):
         *(f"fonts/{sync.nombre_fuente(p, w)}" for p, w in sync.FUENTES),
         *(f"licencias/{sync.nombre_licencia(p)}" for p, _ in sync.FUENTES),
         *(f"marca/{n}" for n in sync.MARCA),
+        *(f"licencias/{p.name}" for p in sync.LICENCIAS_PROPIAS),
     }
     assert len(sync.FUENTES) == 5
     assert huellas["tokens.css"] == sync.sha256(sync.TOKENS)

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Barrera del disco de datos de SOFOS Viewer (ADR 0054 §15). SOLO LECTURA. Sale 78 si /srv/sofosviewer no lleva la
+# marca: con el disco sin montar la carpeta queda vacía y nada debe escribir en el disco del sistema.
+# Uso: comprobar-montaje. Sin parámetros ni variables que la salten.
+set -eu
+
+marca=/srv/sofosviewer/.sofosviewer-disco
+if [ ! -f "$marca" ] || [ "$(cat "$marca")" != sofosviewer-datos-1 ]; then
+    echo "SOFOS Viewer no arranca: falta la marca $marca (¿el disco de datos no está montado?)" >&2
+    exit 78
+fi

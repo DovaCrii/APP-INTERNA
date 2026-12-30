@@ -183,3 +183,46 @@ def test_pg_no_pone_la_contrasena_en_los_argumentos(monkeypatch, settings):
     respaldo._pg("pg_dump", "fx")
     assert visto["args"] == ["pg_dump", "fx"]
     assert visto["env"]["PGPASSWORD"] == "FIXTURE-clave" and "PGPORT" not in visto["env"]
+
+
+_DORMIR = ("-c", "import time; time.sleep(60)")
+
+
+def _base_pg_fx(settings) -> None:
+    settings.DATABASES = {
+        "default": {
+            "HOST": "db.fixture.invalid", "PORT": "", "USER": "fx", "PASSWORD": "FIXTURE-clave",
+            "NAME": "fx", "OPTIONS": {"sslmode": "require"},
+        }
+    }  # fmt: skip
+
+
+def test_al_vencer_el_plazo_no_queda_respaldo_parcial(monkeypatch, settings, tmp_path):
+    _base_pg_fx(settings)
+    settings.RESPALDO_PLAZO_S = 1  # FIXTURE
+
+    def volcar(destino):
+        destino.write_bytes(b"a medias")
+        respaldo._pg(sys.executable, *_DORMIR)
+
+    monkeypatch.setattr(respaldo, "_volcar_base", volcar)
+    with pytest.raises(respaldo.ErrorRespaldo, match="superó el plazo de 1 s"):
+        respaldo.respaldar(tmp_path / "destino")
+    assert list((tmp_path / "destino").iterdir()) == []
+
+
+def test_sin_plazo_se_avisa(settings, caplog):
+    _base_pg_fx(settings)
+    settings.RESPALDO_PLAZO_S = None
+    respaldo._pg(sys.executable, "-c", "")
+    assert "sin plazo declarado" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "valor,bien", [("", True), ("600", True), ("0", False), ("-1", False), ("x", False)]
+)
+def test_el_plazo_declarado_es_un_entero_positivo(tmp_path, valor, bien):
+    env = {**_ajustes(tmp_path), "JEJ_RESPALDO_PLAZO_S": valor}
+    r = _manage(env, "check")
+    assert (r.returncode == 0) is bien, r.stdout + r.stderr
+    assert bien or "JEJ_RESPALDO_PLAZO_S" in r.stderr

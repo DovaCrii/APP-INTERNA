@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import shutil
@@ -21,8 +22,11 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
+from django.apps import apps
 from django.conf import settings
 from django.db import connection, transaction
+
+log = logging.getLogger(__name__)
 
 MANIFIESTO = "manifiesto.json"
 FORMATO = 1
@@ -70,7 +74,13 @@ def _archivos_del_almacen(raiz: Path) -> list[str]:
     return sorted(salida)
 
 
+def _con_diseno() -> bool:
+    return apps.is_installed("design")  # SOFOS Viewer no lo instala (ADR 0054)
+
+
 def _rutas_sha256() -> dict[str, str]:
+    if not _con_diseno():
+        return {}
     from design.models import DesignVersion
 
     return {str(pk): sha for pk, sha in DesignVersion.objects.values_list("pk", "route_sha256")}
@@ -102,8 +112,15 @@ def _pg(programa: str, *args: str) -> None:
     }
     if not env["PGPORT"]:
         del env["PGPORT"]
+    plazo = settings.RESPALDO_PLAZO_S
+    if plazo is None:
+        log.warning("%s sin plazo declarado (JEJ_RESPALDO_PLAZO_S)", programa)
     try:
-        r = subprocess.run([programa, *args], env=env, capture_output=True, text=True)
+        r = subprocess.run(
+            [programa, *args], env=env, capture_output=True, text=True, timeout=plazo
+        )
+    except subprocess.TimeoutExpired as e:
+        raise ErrorRespaldo(f"{programa} superó el plazo de {plazo} s y se detuvo") from e
     except FileNotFoundError as e:
         raise ErrorRespaldo(f"No se encontró {programa} en el PATH") from e
     if r.returncode:
@@ -127,8 +144,10 @@ def _volcar_base(destino: Path) -> tuple[dict[str, int], dict[str, str]]:
         c = copia.cursor()
         c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
         filas = _contar(c, [n for (n,) in c.fetchall()])
-        c.execute("SELECT id, route_sha256 FROM design_designversion")
-        rutas = {str(pk): sha for pk, sha in c.fetchall()}
+        rutas = {}
+        if _con_diseno():
+            c.execute("SELECT id, route_sha256 FROM design_designversion")
+            rutas = {str(pk): sha for pk, sha in c.fetchall()}
     return filas, rutas
 
 

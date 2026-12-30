@@ -1,12 +1,14 @@
-"""Organizar y publicar en «Archivos 3D» (encargo 42). Solo una persona con `topo.subir` escribe."""
+"""Organizar y publicar en «Archivos 3D» (encargo 42). Solo una persona con `visor.publicar` escribe."""
 
 from __future__ import annotations
 
 from accounts import roles
 from accounts.acceso import rol_de
 from core import audit
+from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from projects.models import Project
 
 from visor.models import Carpeta, clave_nombre
 
@@ -16,7 +18,7 @@ class ErrorVisor(Exception):
 
 
 def exigir_publicador(usuario, project) -> None:
-    """Publican y organizan Coordinador, Dirección y Topógrafo (acción `topo.subir`)."""
+    """Publican y organizan Coordinador, Dirección y Topógrafo (acción `visor.publicar`; en SOFOS Viewer, además ADMIN)."""
     if (
         usuario is None
         or not getattr(usuario, "is_authenticated", False)
@@ -24,8 +26,27 @@ def exigir_publicador(usuario, project) -> None:
     ):
         raise PermissionDenied("solo una persona con rol puede publicar")
     rol = rol_de(usuario, project)
-    if not roles.puede(rol, "topo.subir"):
-        raise PermissionDenied(f"topo.subir: rol {rol or 'sin membresía'}")
+    if not roles.puede(rol, "visor.publicar"):
+        raise PermissionDenied(f"visor.publicar: rol {rol or 'sin membresía'}")
+
+
+MSJ_CERRADO = "El proyecto está cerrado."
+
+
+def proyecto_cerrado(project) -> bool:
+    """SOFOS Viewer: un proyecto cerrado es de solo lectura (no se carga, emite, comparte ni reabre).
+
+    Se lee de la base: el objeto recibido puede ser anterior al cierre. En la plataforma la regla no rige.
+    """
+    return (
+        settings.VISOR_EMISIONES
+        and Project.objects.filter(pk=project.pk, estado="CERRADO").exists()
+    )
+
+
+def exigir_abierto(project) -> None:
+    if proyecto_cerrado(project):
+        raise ErrorVisor(MSJ_CERRADO)
 
 
 def partes_de_ruta(ruta: str) -> list[str]:

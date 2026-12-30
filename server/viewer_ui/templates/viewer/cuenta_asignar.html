@@ -1,0 +1,26 @@
+{% extends "viewer/centrado.html" %}
+{% load viewer formato %}
+{% block titulo %}Asignar cuenta{% endblock %}
+{% block cuadro %}
+<div class="rot-linea"><p class="rotulo">Cuentas por asignar</p><a href="{% url 'portal:inicio' %}">‹ Inicio</a></div>
+<h1 class="destacado">Asignar cuenta</h1>
+<p><b>{{ nombre }}</b> · <span class="mono">{{ cuenta.username }}</span></p>
+<p class="meta">Creada el {{ cuenta.date_joined|fecha_cl }}</p>
+<p class="advierte">{% icono_v "aviso" %}El nombre lo escribió la persona. Confirme quién es antes de asignar.</p>
+{% if cuenta.email %}<p>Correo declarado, sin verificar: <b>{{ cuenta.email }}</b></p>
+<p class="advierte">{% icono_v "aviso" %}<span>Escriba a ese correo y pida que le confirmen el usuario <span class="mono">{{ cuenta.username }}</span>. Si no responde o no lo reconoce, no asigne.</span></p>
+{% else %}<p class="meta">Sin correo declarado</p>{% endif %}
+{% if error %}{% include "viewer/_error.html" with titulo="No se asignó la cuenta." detalle=error %}{% endif %}
+<form method="post" action="{% url 'portal:cuenta_asignar' cuenta.pk %}" novalidate data-una-vez>
+  {% csrf_token %}
+  <div class="campo{% if errores.proyecto %} mal{% endif %}"><label for="proyecto">Proyecto</label>
+    <select id="proyecto" name="proyecto"{% if errores.proyecto %} aria-invalid="true" aria-describedby="proyecto-error" autofocus{% endif %}>{% if proyectos|length > 1 %}<option value="">Elija un proyecto</option>{% endif %}{% for p in proyectos %}<option value="{{ p.pk }}"{% if p.pk|stringformat:"d" == elegido_p %} selected{% endif %}>{{ p.codigo }} · {{ p.nombre }}</option>{% endfor %}</select>
+    {% if errores.proyecto %}<p class="campo-error" id="proyecto-error" role="alert">{{ errores.proyecto }}</p>{% endif %}
+  </div>
+  <div class="campo{% if errores.rol %} mal{% endif %}"><label for="rol">Rol</label>
+    <select id="rol" name="rol">{% for valor, etiqueta in roles %}<option value="{{ valor }}"{% if valor == elegido_r %} selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select>
+    {% if errores.rol %}<p class="campo-error" role="alert">{{ errores.rol }}</p>{% endif %}
+  </div>
+  <div class="franja"><button type="submit" class="principal">Asignar</button><a class="boton borde" href="{% url 'portal:cuenta_rechazar' cuenta.pk %}">Rechazar cuenta</a><a class="boton texto" href="{% url 'portal:inicio' %}">Cancelar</a></div>
+</form>
+{% endblock %}

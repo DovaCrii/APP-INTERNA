@@ -1,0 +1,18 @@
+{% extends "viewer/centrado.html" %}
+{% block titulo %}Invitar persona · {{ project.codigo }}{% endblock %}
+{% block cuadro %}
+<div class="rot-linea"><p class="rotulo">Personas</p><a href="{% url 'portal:personas' project.codigo %}">‹ Personas</a></div>
+<h1 class="destacado">Invitar persona</h1>
+<form method="post" action="{% url 'portal:personas_invitar' project.codigo %}" novalidate data-una-vez>
+  {% csrf_token %}
+  <div class="campo{% if campos.nombre %} mal{% endif %}"><label for="nombre">Nombre</label>
+    <div class="caja-campo"><input id="nombre" name="nombre" type="text" autocomplete="off" value="{{ datos.nombre }}"{% if campos.nombre %} aria-invalid="true" autofocus{% endif %}></div>
+    {% if campos.nombre %}<p class="campo-error" role="alert">{{ campos.nombre }}</p>{% endif %}</div>
+  <div class="campo{% if campos.usuario %} mal{% endif %}"><label for="usuario">Usuario</label>
+    <div class="caja-campo"><input id="usuario" name="usuario" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" value="{{ datos.usuario }}" aria-describedby="usuario-ayuda"{% if campos.usuario %} aria-invalid="true" autofocus{% endif %}></div>
+    <p class="nota" id="usuario-ayuda">Letras, números, punto o guion. No use el RUT.</p>
+    {% if campos.usuario %}<p class="campo-error" role="alert">{{ campos.usuario }}</p>{% endif %}</div>
+  {% include "portal/personas/_campo_rol.html" with elegido=datos.rol error_rol=campos.rol %}
+  <div class="franja"><button type="submit" class="principal">Crear enlace</button><a class="boton borde" href="{% url 'portal:personas' project.codigo %}">Cancelar</a></div>
+</form>
+{% endblock %}

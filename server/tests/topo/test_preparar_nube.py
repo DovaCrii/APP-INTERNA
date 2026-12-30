@@ -14,6 +14,7 @@ import pytest
 
 pdal = pytest.importorskip("pdal")
 from jej_kernel import contratos  # noqa: E402
+from jej_paquete import carpeta  # noqa: E402
 from jej_worker.preparar import nube  # noqa: E402
 from visor import publicacion  # noqa: E402
 
@@ -388,7 +389,7 @@ def _renombrar_con_fallos(monkeypatch, errores):
         return original(self, destino)
 
     monkeypatch.setattr(Path, "rename", rename)
-    monkeypatch.setattr(nube.time, "sleep", esperas.append)
+    monkeypatch.setattr(carpeta.time, "sleep", esperas.append)
     return llamadas, esperas
 
 
@@ -440,7 +441,23 @@ def test_publicar_otro_error_no_reintenta(tmp_path, monkeypatch, error):
 def test_publicar_no_pisa_un_destino_que_aparece_entre_intentos(tmp_path, monkeypatch):
     paquete, destino = _carpeta(tmp_path)
     llamadas, _ = _renombrar_con_fallos(monkeypatch, [_bloqueo(5)])
-    monkeypatch.setattr(nube.time, "sleep", lambda _: destino.mkdir())
+    monkeypatch.setattr(carpeta.time, "sleep", lambda _: destino.mkdir())
     with pytest.raises(nube.EntradaInvalida, match="ya existe"):
         nube.publicar(paquete, destino)
     assert len(llamadas) == 1 and list(destino.iterdir()) == []
+
+
+def test_al_vencer_el_plazo_no_queda_salida(tmp_path, monkeypatch):
+    pedidos = []
+
+    def vence(args, **kwargs):
+        pedidos.append(kwargs["timeout"])
+        raise nube.subprocess.TimeoutExpired(args, kwargs["timeout"])
+
+    origen = _nube(tmp_path)
+    exe = tmp_path / "convertidor_fx.exe"
+    exe.write_bytes(b"FIXTURE")
+    monkeypatch.setattr(nube.subprocess, "run", vence)
+    with pytest.raises(nube.ErrorConversion, match="plazo de 7 s"):
+        _preparar(tmp_path, origen, convertidor=exe, convertir=None, plazo_s=7)
+    assert pedidos == [7] and _sin_salida(tmp_path)

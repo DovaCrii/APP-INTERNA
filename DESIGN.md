@@ -1,6 +1,7 @@
 # DESIGN.md: Levantamiento Digital (J.E.J. Ingeniería)
 
-Resumen operativo del diseño aprobado. Si hay diferencias, mandan los ADR 0040 y 0046.
+Resumen operativo del diseño aprobado. Si hay diferencias, mandan los ADR 0040 y 0046 y, para el
+visor en línea, el 0050.
 Los colores y medidas viven solo en `web-viewer/src/ui/tokens.css`; aquí se citan por nombre.
 
 ## 1. Carácter
@@ -67,10 +68,18 @@ ocurridos mientras el contenido fue interno. Antes de compartir se ve exactament
 Degradados ornamentales, vidrio esmerilado, sombras difusas, emojis, tarjetas sin función,
 métricas inventadas, texto de relleno, tooltips con `title`, colores fuera de `tokens.css`, CDN.
 
-## 13. Antes de aprobar una pantalla
+## 13. Excepción: SOFOS Viewer (visor en línea, ADR 0050; decidido, no implementado)
+- Identidad SOFOS solo en la página del visor; portal y visor de diseño no cambian.
+- Siempre oscuro, sin «Tema»; íconos marfil y carmesí al activarse; `--primary` azul no rige aquí.
+- Inter y DejaVu Sans Mono (IBM Plex Mono si no se completa la licencia de DejaVu).
+- Distribución v4: riel y panel a la izquierda, barra abajo, línea de marco.
+- El rojo de marca solo en el logo. Marca, archivo y FIXTURE siempre visibles.
+- En el §14, el visor en línea no se revisa en claro.
+
+## 14. Antes de aprobar una pantalla
 - [ ] Estados vacío, error, sin permiso, deshabilitado y con textos largos.
 - [ ] Claro, oscuro, 1280 px, 360 px, zoom 200 % y teclado.
 - [ ] Sin dato, FIXTURE y no verificado se reconocen sin depender del color.
 - [ ] Capturas revisadas por Opus.
 
-Fuentes: `docs/adr/` (0040, 0046), `docs/ux/DISENO_D_2026-12-22.md`, `docs/ux/GLOSARIO_UI.md`.
+Fuentes: `docs/adr/` (0040, 0046, 0050), `docs/ux/DISENO_D_2026-12-22.md`, `docs/ux/GLOSARIO_UI.md`.

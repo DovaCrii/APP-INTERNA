@@ -1,0 +1,44 @@
+{% extends "viewer/base.html" %}
+{% load viewer %}
+{% block titulo %}{% if compartir %}Compartir{% else %}Emitir{% endif %} {{ archivo.nombre }}{% endblock %}
+{% block contenido %}
+<div class="rejilla-emitir">
+  <div class="col-vista">
+    {% with alt="Vista de "|add:archivo.nombre %}{% include "viewer/_vista.html" with url=miniatura alt=alt icono=icono glifo="emitir" %}{% endwith %}
+    <p class="pie-vista"><b>{{ archivo.nombre }}</b> · Versión {{ p.version }}</p>
+    {% if revisores and not compartir %}<div class="dock al-emitir" id="al-emitir" data-version="{{ p.version }}">
+      <h2 class="seccion">Al emitir</h2>
+      {% if cierra %}<p>La versión {{ cierra|join:", " }} se cerrará como reemplazada. Las respuestas se conservan.</p>{% endif %}
+      <p data-veran aria-live="polite">{% if n == 0 %}Aún no elige quién la verá.{% elif n == 1 %}1 persona verá la versión {{ p.version }}.{% else %}{{ n }} personas verán la versión {{ p.version }}.{% endif %}</p>
+    </div>{% endif %}
+  </div>
+  <section class="cuadro emitir">
+    <div class="rot-linea"><p class="rotulo">Revisores</p><a href="{{ detalle }}">‹ Detalle</a></div>
+    <h1 class="titulo-pag">{% if compartir %}Compartir{% else %}Emitir{% endif %} {{ archivo.nombre }}</h1>
+    {% if revisores %}
+      {% if compartir and ya %}<p class="ya">Ya la ven: {{ ya }}.</p>{% endif %}
+      <div class="campo buscar" data-buscar hidden><label class="oculto" for="bus">Buscar por nombre</label><div class="caja-campo">{% icono_v "buscar" %}<input id="bus" type="search" form="sin-formulario" placeholder="Buscar por nombre" autocomplete="off"></div></div>
+      {% if error %}{% include "viewer/_error.html" with titulo=error detalle="" %}{% endif %}
+      <form method="post" data-una-vez data-seleccion data-verbo="{% if compartir %}Compartir con{% else %}Emitir a{% endif %}">
+        {% csrf_token %}
+        <ul class="personas-sel">{% for r in revisores %}
+          <li{% if r.marcado %} class="elegida"{% endif %} data-persona="{{ r.nombre }} {{ r.usuario }}"><label><input type="checkbox" name="revisor" value="{{ r.id }}"{% if r.marcado %} checked{% endif %}><span class="persona">{% hexa r.nombre %}<span><b>{{ r.nombre }}</b></span></span><span class="mono">{{ r.usuario }}</span></label></li>{% endfor %}
+          <li class="vacio" data-sin-coincidencias hidden>Nadie coincide con esa búsqueda.</li>
+        </ul>
+        {% if not compartir %}<div class="campo"><label for="msg">Mensaje <span class="nota">opcional</span></label><textarea id="msg" name="mensaje" maxlength="{{ mensaje_max }}">{{ mensaje }}</textarea><p class="nota contador"><span data-cuenta="msg">{{ mensaje|length }}</span> de {{ mensaje_max }} caracteres</p></div>{% endif %}
+        <p class="advertencia">Podrán verlo en pantalla. No habrá botón de descarga.</p>
+        <div class="franja"><button type="submit" class="principal" data-emitir>{% if compartir %}{% if n == 0 %}Compartir{% elif n == 1 %}Compartir con 1 persona{% else %}Compartir con {{ n }} personas{% endif %}{% else %}{% if n == 0 %}Emitir{% elif n == 1 %}Emitir a 1 persona{% else %}Emitir a {{ n }} personas{% endif %}{% endif %}</button><a class="boton borde" href="{{ detalle }}">Cancelar</a></div>
+      </form>
+    {% else %}
+      {% if error %}{% include "viewer/_error.html" with titulo=error detalle="" %}{% endif %}
+      {% if not hay_revisores %}
+        <p class="grande">{% if es_admin %}No hay revisores en este proyecto.{% else %}Pida al administrador que agregue revisores.{% endif %}</p>
+        <div class="franja">{% if es_admin %}<a class="boton principal" href="{% url 'portal:personas' project.codigo %}">Ir a Personas</a>{% endif %}<a class="boton borde" href="{{ detalle }}">Cancelar</a></div>
+      {% else %}
+        <p class="grande">Todos los revisores ya tienen acceso.</p>
+        <div class="franja"><a class="boton borde" href="{{ detalle }}">Volver</a></div>
+      {% endif %}
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "portal/base_publica.html" %}
+{% block titulo %}Segundo factor{% endblock %}
+{% block contenido %}
+<h1>{% if activo %}Segundo factor{% else %}Activar segundo factor{% endif %}</h1>
+{% if activo %}
+  <p class="bajada" role="status">Segundo factor activo. La clave no se vuelve a mostrar.</p>
+  <a class="boton principal ancho-total" href="{% url 'portal:inicio' %}">Ir a Inicio</a>
+{% else %}
+  <ol>
+    <li>Abra su aplicación de autenticación y agregue una cuenta.</li>
+    <li>Escriba esta clave:
+      <p class="clave mono" id="clave">{{ clave }}</p>
+      <button type="button" class="boton borde" data-copia="{{ secreto }}" data-copia-nombre="clave" data-copia-de="clave" hidden>Copiar</button>
+      <span data-copia-aviso></span>
+      <a class="volver" href="{{ uri }}">Abrir en la aplicación del teléfono</a>
+    </li>
+    <li>Escriba el código de 6 dígitos.</li>
+  </ol>
+  {% if error %}{% include "viewer/_error.html" with titulo=error detalle="" %}{% endif %}
+  <form method="post" action="{% url 'portal:segundo_factor' %}" novalidate data-una-vez>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ destino }}">
+    <div class="campo{% if error %} mal{% endif %}"><label for="codigo">Código de 6 dígitos</label>
+      <div class="caja-campo codigo"><input id="codigo" name="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6"{% if error %} autofocus aria-invalid="true"{% endif %}></div></div>
+    <button type="submit" class="principal ancho-total">Activar</button>
+  </form>
+  {% if not obligado %}<a class="volver" href="{% url 'portal:inicio' %}">Cancelar</a>{% endif %}
+{% endif %}
+{% if obligado %}<form method="post" action="{% url 'portal:salir' %}">{% csrf_token %}<button type="submit" class="boton texto">Cerrar sesión</button></form>{% endif %}
+{% endblock %}

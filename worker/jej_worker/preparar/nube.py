@@ -20,11 +20,11 @@ import shutil
 import struct
 import subprocess
 import tempfile
-import time
 from collections.abc import Callable
 from pathlib import Path
 
 from jej_kernel import contratos
+from jej_paquete.carpeta import EntradaInvalida, publicar
 from jej_topo import cabecera
 
 from jej_worker.preparar import e57
@@ -37,8 +37,6 @@ ERROR_MAX_MM = 0.01
 ARCHIVOS_POTREE = ("metadata.json", "hierarchy.bin", "octree.bin")
 MANIFIESTO = "paquete.json"
 CLASES_RUIDO = (7, 18)  # ruido bajo y ruido alto (tabla de clases de la especificación LAS)
-ESPERAS_PUBLICAR_S = (0.2, 0.4, 0.8, 1.6)  # 5 intentos en total
-WINERROR_TRANSITORIO = (5, 32)  # acceso denegado y archivo en uso
 PUNTOS_POR_BLOQUE = 1_000_000  # solo acota la memoria; no afecta el resultado
 QUE_NO_DEMUESTRA = (
     "No demuestra exactitud absoluta del levantamiento ni georreferencia.",
@@ -46,45 +44,26 @@ QUE_NO_DEMUESTRA = (
 )
 
 
-class EntradaInvalida(ValueError):
-    """El origen o lo declarado sobre él no permite preparar el paquete."""
-
-
 class ErrorConversion(RuntimeError):
     """El resultado del convertidor no coincide con el origen: no se publica nada."""
-
-
-def publicar(paquete: Path, destino: Path) -> None:
-    """Renombra la carpeta terminada a su destino; reintenta si Windows la tiene tomada un momento.
-
-    Solo renombra: nunca copia ni borra, así el destino queda completo o no existe.
-    """
-    for intento, espera in enumerate((*ESPERAS_PUBLICAR_S, None), start=1):
-        if destino.exists():
-            raise EntradaInvalida(f"el destino ya existe: {destino}")
-        try:
-            paquete.rename(destino)
-            return
-        except PermissionError as e:
-            codigo = getattr(e, "winerror", None)
-            if codigo not in WINERROR_TRANSITORIO or espera is None:
-                raise
-            log.warning(
-                "reintento de publicación %d (winerror %s), espera %.1f s", intento, codigo, espera
-            )
-            time.sleep(espera)
 
 
 Convertir = Callable[[Path, Path, list[str]], None]
 
 
-def _potreeconverter(exe: Path) -> Convertir:
+def _potreeconverter(exe: Path, plazo_s: int | None = None) -> Convertir:
     def correr(laz: Path, salida: Path, atributos: list[str]) -> None:
-        r = subprocess.run(
-            [str(exe), str(laz), "-o", str(salida), "--attributes", *atributos],
-            capture_output=True,
-            check=False,
-        )
+        if plazo_s is None:
+            log.warning("PotreeConverter sin plazo declarado (--plazo-s)")
+        try:
+            r = subprocess.run(
+                [str(exe), str(laz), "-o", str(salida), "--attributes", *atributos],
+                capture_output=True,
+                check=False,
+                timeout=plazo_s,
+            )
+        except subprocess.TimeoutExpired as e:
+            raise ErrorConversion(f"PotreeConverter superó el plazo de {plazo_s} s") from e
         if r.returncode != 0:
             raise ErrorConversion(f"PotreeConverter terminó con código {r.returncode}")
 
@@ -411,10 +390,12 @@ def preparar(
     convertidor: Path | str,
     version_convertidor: str,
     convertir: Convertir | None = None,
+    plazo_s: int | None = None,
 ) -> dict:
     """Crea la carpeta `destino` (no debe existir) con el paquete completo, o nada. Devuelve el manifiesto.
 
     `unidad_lineal` = {nombre, factor_a_m, fuente}: unidad de las coordenadas del archivo original.
+    `plazo_s`: segundos que puede tardar el convertidor; sin él no hay plazo y se avisa.
     """
     import numpy as np
     import pdal
@@ -434,6 +415,8 @@ def preparar(
         raise EntradaInvalida("falta la versión del convertidor")
     if not convertidor.is_file():
         raise EntradaInvalida(f"no existe el convertidor: {convertidor}")
+    if plazo_s is not None and not (isinstance(plazo_s, int) and plazo_s > 0):
+        raise EntradaInvalida("plazo_s debe ser un entero de segundos mayor que cero")
 
     try:
         fuente = (_fuente_e57 if e57.es_e57(origen) else _fuente_las)(origen, factor)
@@ -468,7 +451,8 @@ def preparar(
         # La posición va implícita: pedirla la duplica y deja `inf` en metadata.json (PotreeConverter 2.1.5).
         # Sin color ni intensidad se pide la intensidad (toda cero, la comprueba la huella); el
         # manifiesto no la declara.
-        (convertir or _potreeconverter(convertidor))(grilla_laz, octree, atributos or ["intensity"])
+        convertidor_de = convertir or _potreeconverter(convertidor, plazo_s)
+        convertidor_de(grilla_laz, octree, atributos or ["intensity"])
         o = _leer_octree(octree, entero, m["color"])
         if o["n"] != c["n"]:
             raise ErrorConversion(f"puntos publicados {o['n']} distintos de los válidos {c['n']}")

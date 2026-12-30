@@ -209,8 +209,10 @@ def test_lo_que_no_se_abre_no_queda_como_apertura(mundo, settings):
     assert _aperturas() == []
 
 
+@pytest.mark.parametrize("accel", [None, "/_paquetes/"], ids=["directo", "x-accel"])
 @pytest.mark.parametrize("dano", ["marcado", "tamano", "falta", "manifiesto"])
-def test_danado_es_409(dano, mundo):
+def test_danado_es_409(dano, accel, mundo, settings):
+    settings.PAQUETES_ACCEL = accel
     carpeta = publicacion.carpeta_de(mundo["paquete"])
     ruta = "octree.bin"
     if dano == "marcado":
@@ -224,7 +226,19 @@ def test_danado_es_409(dano, mundo):
     else:
         ruta = "paquete.json"
         (carpeta / ruta).write_text("{}")
-    assert _cliente(mundo["topo"]).get(_datos(mundo, ruta)).status_code == 409
+    r = _cliente(mundo["topo"]).get(_datos(mundo, ruta))
+    assert r.status_code == 409 and "X-Accel-Redirect" not in r
+
+
+def test_limite_un_cambio_de_igual_tamano_no_se_detecta_al_entregar(mundo):
+    """Por rangos no se calcula la suma del archivo en cada pedido: lo detecta `verificar`."""
+    octree = publicacion.carpeta_de(mundo["paquete"]) / "octree.bin"
+    original = octree.read_bytes()
+    octree.write_bytes(bytes(b ^ 0xFF for b in original))
+    r = _cliente(mundo["topo"]).get(_datos(mundo), HTTP_RANGE="bytes=0-6")
+    assert r.status_code == 206
+    assert b"".join(r.streaming_content) == bytes(b ^ 0xFF for b in original[:7])
+    assert publicacion.problemas_de(mundo["paquete"])
 
 
 def test_produccion_entrega_por_x_accel(mundo, settings):
@@ -267,7 +281,15 @@ def test_lista_por_carpeta(mundo):
     html = r.content.decode()
     assert r.status_code == 200 and "Patio norte" in html
     fila = f'id="archivo-{mundo["paquete"].archivo_id}"'
-    for texto in [fila, "Sin declarar", "02 Nubes", "FIXTURE", "Abrir", "29,2 MB", "LAZ"]:
+    for texto in [
+        fila,
+        "Sin declarar",
+        "02 Nubes",
+        "FIXTURE",
+        ">Abrir en SOFOS Viewer<",
+        "29,2 MB",
+        "LAZ",
+    ]:
         assert texto in html, texto
     vacia = servicios.buscar_carpeta(mundo["project"], "02 Nubes")
     assert (
@@ -298,10 +320,13 @@ def test_retirado_no_aparece_y_su_enlace_da_404(mundo):
 
 def test_danado_se_informa_sin_abrir(mundo):
     p = mundo["paquete"]
+    enlace = f'href="{reverse("visor:abrir", args=["FX-ACC", p.archivo_id])}"'
+    assert enlace in _lista(mundo).content.decode()  # control: antes del daño se puede abrir
     p.estado = PaqueteVisor.DANADO
     p.save()
     html = _lista(mundo).content.decode()
-    assert "No disponible: falló la verificación." in html and ">Abrir<" not in html
+    assert "No disponible: falló la verificación." in html
+    assert enlace not in html and "Abrir en SOFOS Viewer" not in html
 
 
 def _instalar_visor(carpeta):
@@ -345,7 +370,10 @@ def test_pagina_entrega_los_datos_del_visor(mundo, settings):
         "ultima": "true",
         "tipo": f"Nube {ultimo.manifiesto['origen']['formato']}",
         "fixture": "true",
-        "logo": "/static/ui/marca/LD_icono_oscuro.svg",
+        "logo": "/static/ui/marca/sofos_atlas_horizontal_oscuro.svg",
+        # SOFOS Viewer (ADR 0050): marca del visor y símbolo para teléfono
+        "simbolo": "/static/ui/marca/sofos_atlas_16px_oscuro.svg",
+        "producto": "sofos-viewer",
     }
     for recurso in ["/static/visor/assets/a.js", "/static/visor/assets/a.css", "f.css"]:
         assert recurso in html
@@ -379,7 +407,14 @@ def _inicio(usuario) -> str:
 def test_inicio_lista_lo_publicado_con_abrir(mundo):
     html = _inicio(mundo["topo"])
     url = reverse("visor:abrir", args=["FX-ACC", mundo["paquete"].archivo_id])
-    for texto in [SECCION, "Patio norte", f'href="{url}"', "Abrir", "Nube LAZ", "FIXTURE"]:
+    for texto in [
+        SECCION,
+        "Patio norte",
+        f'href="{url}"',
+        ">Abrir en SOFOS Viewer<",
+        "Nube LAZ",
+        "FIXTURE",
+    ]:
         assert texto in html, texto
 
 

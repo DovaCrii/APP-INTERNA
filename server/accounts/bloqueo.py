@@ -28,6 +28,7 @@ from core.models import AuditEvent
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 
 from accounts.models import IntentoLogin
 
@@ -47,6 +48,33 @@ PREFIJO_CAMBIO = "CAMBIO:"
 def clave_de_cambio(user_id: int) -> str:
     """Contador de la contraseña actual en «Cambiar contraseña», aparte del de ingreso."""
     return f"{PREFIJO_CAMBIO}{user_id}"
+
+
+#: registro libre (encargo 62): un contador por origen
+PREFIJO_REGISTRO = "REGISTRO:"
+
+
+def clave_de_registro(ip: str) -> str:
+    """Huella de la IP con la clave secreta: la IP no se guarda."""
+    return PREFIJO_REGISTRO + salted_hmac("jej.registro", ip, algorithm="sha256").hexdigest()[:32]
+
+
+@transaction.atomic
+def reservar_registro(ip: str) -> bool:
+    """Cuenta un envío de registro: `LOGIN_MAX_FALLOS` por origen en `LOGIN_BLOQUEO_SEGUNDOS`.
+
+    No hay «ingreso correcto» que borre el contador: parte de cero si el último envío es anterior a la ventana.
+    """
+    k = clave_de_registro(ip)
+    desde = _ahora() - timedelta(seconds=settings.LOGIN_BLOQUEO_SEGUNDOS)
+    IntentoLogin.objects.filter(
+        clave=k, bloqueado_hasta__isnull=True, ultimo_fallo__lte=desde
+    ).update(fallos=0)
+    return _reservar(k)
+
+
+def minutos_de_registro(ip: str) -> int:
+    return _minutos(clave_de_registro(ip))
 
 
 def esta_bloqueado(username: str | None) -> bool:
@@ -79,9 +107,14 @@ def _bloquear(fila: IntentoLogin, ahora) -> None:
     )
     # el nombre tecleado llega a 150 y `objeto_id` admite menos: si no cabe, se referencia la fila
     cabe = len(fila.clave) <= AuditEvent._meta.get_field("objeto_id").max_length
-    de_cambio = fila.clave.startswith(PREFIJO_CAMBIO)
+    if fila.clave.startswith(PREFIJO_REGISTRO):
+        accion = "REGISTRO_BLOQUEADO"
+    elif fila.clave.startswith(PREFIJO_CAMBIO):
+        accion = "CLAVE_ACTUAL_BLOQUEADA"
+    else:
+        accion = "LOGIN_BLOQUEADO"
     audit.registrar(
-        "CLAVE_ACTUAL_BLOQUEADA" if de_cambio else "LOGIN_BLOQUEADO",
+        accion,
         "User",
         fila.clave if cabe else f"IntentoLogin:{fila.pk}",
         origen="SISTEMA",

@@ -1,0 +1,91 @@
+#!/bin/sh
+# Publica un paquete que `enviar.ps1` dejó en recepcion/. La versión queda «Por emitir».
+# Uso: sudo sh publicar <n> --proyecto <CODIGO> --carpeta <ruta> --nombre <nombre> --usuario <usuario>
+#      [--nueva-version] [--guardar-fuente]
+set -eu
+aqui=$(dirname -- "$0")
+. "$aqui/comun"
+
+USO="Uso: publicar <n> --proyecto <c> --carpeta <r> --nombre <n> --usuario <u> [--nueva-version] [--guardar-fuente]"
+
+[ $# -ge 1 ] || uso "$USO"
+n=$1
+shift
+proyecto= carpeta= nombre= usuario= nueva= guardar=
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --proyecto | --carpeta | --nombre | --usuario)
+            [ $# -ge 2 ] && [ -n "$2" ] || uso "$USO"
+            case "$1" in
+                --proyecto) proyecto=$2 ;;
+                --carpeta) carpeta=$2 ;;
+                --nombre) nombre=$2 ;;
+                --usuario) usuario=$2 ;;
+            esac
+            shift 2
+            ;;
+        --nueva-version) nueva=1; shift ;;
+        --guardar-fuente) guardar=1; shift ;;
+        *) uso "$USO" ;;
+    esac
+done
+[ -n "$proyecto" ] && [ -n "$carpeta" ] && [ -n "$nombre" ] && [ -n "$usuario" ] || uso "$USO"
+case "$n" in
+    '' | .* | -* | *..* | *.parcial | *.fuente | *[!A-Za-z0-9._-]*)
+        uso "nombre de paquete no admitido (sin «/», «..», «.parcial» ni espacios)" ;;
+esac
+exigir_root
+cargar_parametros "$INSTALACION"
+montaje
+
+origen=$DATOS_DIR/recepcion/$n
+entrada=$DATOS_DIR/entrada/$n
+fuente=$DATOS_DIR/recepcion/$n.fuente
+[ -d "$origen" ] && [ ! -L "$origen" ] || fallar "no está el paquete $origen"
+[ -f "$origen/paquete.json" ] || fallar "$origen no tiene paquete.json"
+[ ! -e "$entrada" ] || fallar "ya existe $entrada (publicación interrumpida: revísela)"
+if [ -n "$guardar" ]; then
+    [ -d "$fuente" ] && [ ! -L "$fuente" ] || fallar "no está el original en $fuente (enviar.ps1 -Fuente)"
+    [ -z "$(find "$fuente" ! -type f ! -type d)" ] || fallar "el original trae enlaces o archivos especiales"
+    [ ! -e "$DATOS_DIR/fuentes/$n" ] || fallar "ya hay un original guardado con el nombre $n: no se sobrescribe"
+fi
+
+devolver() {
+    [ ! -e "$origen" ] || fallar "no se publicó y ya hay otro $origen: el paquete queda en $entrada"
+    chown -R "$OPERADOR:sofosviewer" "$entrada"
+    mv "$entrada" "$origen"
+}
+
+# primero se mueve y se le quita la escritura a la cuenta operadora; recién entonces se revisa
+mv "$origen" "$entrada"
+chown -R root:sofosviewer "$entrada"
+chmod -R u=rwX,g=rX,o= "$entrada"
+if [ -n "$(find "$entrada" ! -type f ! -type d)" ]; then
+    devolver
+    fallar "el paquete trae enlaces o archivos especiales: devuelto a recepcion/"
+fi
+huella=$(sha256sum "$entrada/paquete.json" | awk '{print $1}')
+
+set -- visor publicar "$entrada" --proyecto "$proyecto" --carpeta "$carpeta" --nombre "$nombre" --usuario "$usuario"
+[ -z "$nueva" ] || set -- "$@" --nueva-version
+if salida=$(manage "$@" 2>&1); then
+    printf '%s\n' "$salida"
+else
+    printf '%s\n' "$salida" >&2
+    devolver
+    fallar "no se publicó: el paquete volvió a recepcion/"
+fi
+uuid=$(printf '%s\n' "$salida" | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | tail -n 1)
+[ -n "$uuid" ] || uuid=sin-uuid
+limpio() { printf '%s' "$1" | tr '\t\r\n' '   '; }
+anota=$DATOS_DIR/publicaciones.tsv
+(umask 077 && printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$n" "$(limpio "$proyecto")" \
+    "$(limpio "$carpeta")" "$(limpio "$nombre")" "$uuid" "$huella" >>"$anota")
+rm -rf "$DATOS_DIR/entrada/${n:?}" # solo la copia de la entrada: la publicada está en paquetes/
+if [ -n "$guardar" ]; then
+    mv "$fuente" "$DATOS_DIR/fuentes/$n"
+    chown -R root:root "$DATOS_DIR/fuentes/$n"
+    chmod -R u=rwX,go= "$DATOS_DIR/fuentes/$n"
+    echo "Original guardado en $DATOS_DIR/fuentes/$n"
+fi
+echo "Publicado y «Por emitir». UUID $uuid, SHA-256 del manifiesto $huella (anotado en $anota)."

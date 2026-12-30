@@ -14,6 +14,10 @@ import pytest
 
 RAIZ = Path(__file__).resolve().parents[3]
 ADR_REAL = RAIZ / "docs" / "adr"
+# Se toma del índice real: un número fijo quedaría ocupado al redactar el siguiente ADR.
+LIBRE = re.search(
+    r"Siguiente número libre:\s*(\d{4})", (ADR_REAL / "README.md").read_text(encoding="utf-8")
+)[1]
 
 _ESTADOS = ("propuesto", "aceptado", "reemplazado")
 _ARCHIVO = re.compile(r"^(\d{4})-.+\.md$")
@@ -146,10 +150,12 @@ def test_control_negativo_reservado_con_archivo(tmp_path):
 
 def test_control_negativo_adr_fuera_del_indice_y_numero_repetido(tmp_path):
     copia = _copia(tmp_path / "adr")
-    (copia / "0050-nuevo.md").write_text("# ADR 0050\n\n- Estado: propuesto\n", encoding="utf-8")
+    (copia / f"{LIBRE}-nuevo.md").write_text(
+        f"# ADR {LIBRE}\n\n- Estado: propuesto\n", encoding="utf-8"
+    )
     (copia / "0042-otro.md").write_text("# ADR 0042\n\n- Estado: propuesto\n", encoding="utf-8")
     errores = comprobar_indice(copia)
-    assert any("0050" in e and "no figura" in e for e in errores)
+    assert any(LIBRE in e and "no figura" in e for e in errores)
     assert any("repetido 0042" in e for e in errores)
 
 
@@ -195,14 +201,14 @@ def test_control_negativo_estado_ausente_en_archivo(tmp_path):
 
 def test_control_negativo_siguiente_numero_libre_incorrecto(tmp_path):
     copia = _copia(tmp_path / "adr")
-    _editar(_readme(copia), "Siguiente número libre: 0050", "Siguiente número libre: 0040")
+    _editar(_readme(copia), f"Siguiente número libre: {LIBRE}", "Siguiente número libre: 0040")
     errores = comprobar_indice(copia)
-    assert any("dice 0040" in e and "debería ser 0050" in e for e in errores)
+    assert any("dice 0040" in e and f"debería ser {LIBRE}" in e for e in errores)
 
 
 def test_control_negativo_siguiente_numero_libre_ausente(tmp_path):
     copia = _copia(tmp_path / "adr")
-    _editar(_readme(copia), "Siguiente número libre: 0050.", "")
+    _editar(_readme(copia), f"Siguiente número libre: {LIBRE}.", "")
     errores = comprobar_indice(copia)
     assert any("falta la línea «Siguiente número libre»" in e for e in errores)
 

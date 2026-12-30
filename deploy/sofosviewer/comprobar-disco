@@ -1,0 +1,22 @@
+#!/bin/sh
+# Espacio libre para SOFOS Viewer. SOLO LECTURA. Falla (1) si queda menos que JEJ_DISCO_RESERVA_GB en la carpeta del
+# viewer o en /var (base y registros). La reserva la fija quien despliega: sin ella también falla (78).
+set -eu
+export LC_ALL=C
+
+case "${JEJ_DISCO_RESERVA_GB:-}" in
+    '' | *[!0-9]*) echo "JEJ_DISCO_RESERVA_GB es obligatoria (GB enteros)" >&2; exit 78 ;;
+esac
+
+falta=0
+for punto in /srv/sofosviewer /var; do
+    uso=$(df -Pk "$punto")
+    libre=$(printf '%s\n' "$uso" | awk 'NR==2 {print int($4 / 1048576)}')
+    case "$libre" in '' | *[!0-9]*) echo "No se pudo leer el espacio de $punto" >&2; exit 2 ;; esac
+    if [ "$libre" -lt "$JEJ_DISCO_RESERVA_GB" ]; then
+        echo "ESPACIO INSUFICIENTE en $punto: quedan $libre GB; la reserva es $JEJ_DISCO_RESERVA_GB GB" >&2
+        falta=1
+    fi
+done
+[ "$falta" -eq 0 ] || exit 1
+echo "Espacio suficiente."

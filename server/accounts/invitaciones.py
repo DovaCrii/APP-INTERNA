@@ -35,6 +35,12 @@ ROLES_OFRECIDOS = (
     "REVISOR",
 )
 
+
+def roles_ofrecidos() -> tuple[str, ...]:
+    """SOFOS Viewer ofrece menos roles (ajuste `INVITACION_ROLES`, ADR 0054)."""
+    return settings.INVITACION_ROLES or ROLES_OFRECIDOS
+
+
 _USUARIO = re.compile(r"[A-Za-z0-9.-]+")
 
 MSJ_USUARIO = "Use solo letras, números, punto o guion."
@@ -52,7 +58,7 @@ def huella(token: str) -> str:
 
 
 def _exigir_rol(rol: str) -> None:
-    if rol not in ROLES_OFRECIDOS:
+    if rol not in roles_ofrecidos():
         raise ValidationError("Ese rol no se puede ofrecer desde aquí.")
 
 
@@ -191,3 +197,37 @@ def agregar_existente(project, actor, *, usuario: str, rol: str) -> Membership:
     if Membership.objects.filter(user=user, project=project).exists():
         raise ValidationError("Esa persona ya es parte del proyecto.")
     return servicios.asignar(user, project, rol, actor=actor)[0]
+
+
+MSJ_POR_COMANDO = "Ese acceso se administra por comando."
+
+
+@transaction.atomic
+def aplicar_accesos(actor, user: User, cambios: list[tuple]) -> None:
+    """Pantalla «Accesos» de SOFOS Viewer: `cambios` son (proyecto, rol o None = sin acceso). Todo o nada.
+
+    En cada proyecto el actor administra, está activo y el acceso actual es uno de los que se ofrecen; ADMIN y
+    los demás roles se administran por comando. El error lleva el proyecto que falló en `proyecto`.
+    """
+    servicios._bloquear_proyectos([p.pk for p, _ in cambios])
+    for project, rol in cambios:
+        try:
+            acceso.exigir(actor, project, PERMISO)
+            _exigir_abierto(project)
+            m = Membership.objects.filter(user=user, project=project).first()
+            if m is not None and m.rol not in roles_ofrecidos():
+                raise ValidationError(MSJ_POR_COMANDO)
+            if rol is None:
+                if m is not None:
+                    servicios.revocar(user, project, actor=actor)
+            else:
+                _exigir_rol(rol)
+                if m is None or m.rol != rol:
+                    servicios.asignar(user, project, rol, actor=actor)
+        except acceso.SinPermiso:
+            error = ValidationError(MSJ_POR_COMANDO)
+            error.proyecto = project.pk
+            raise error from None
+        except ValidationError as error:
+            error.proyecto = project.pk
+            raise

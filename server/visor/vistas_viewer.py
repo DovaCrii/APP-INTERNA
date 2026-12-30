@@ -1,0 +1,614 @@
+"""Pantallas de Archivos 3D de SOFOS Viewer (ADR 0054): lista, detalle, emitir, compartir, cerrar, reabrir,
+retirar, quitar acceso y la revisión de quien responde.
+
+Toda ruta exige membresía del proyecto (ajeno: 404) y, salvo la lista y la revisión, `visor.publicar` (403 si
+falta). La revisión es solo de los destinatarios (404 a los demás). Todo
+se busca dentro del proyecto pedido. Los cambios son POST con CSRF y pasan por `visor.emisiones` y
+`visor.publicacion`, que vuelven a comprobar permiso y reglas.
+"""
+
+from __future__ import annotations
+
+from accounts.models import Membership
+from core import formato
+from core.entradas import tiene_caracter_no_permitido
+from django.db.models import Prefetch
+from django.http import Http404
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_http_methods, require_safe
+from portal.acceso import pagina_403, vista_proyecto
+
+from visor import emisiones, publicacion, visibilidad
+from visor import lecturas_viewer as lecturas
+from visor.models import MENSAJE_MAX, ArchivoVisor, Carpeta, PaqueteVisor, Respuesta
+from visor.servicios import MSJ_CERRADO, ErrorVisor, proyecto_cerrado
+from visor.vistas import _arbol, _entero, _membresias, _tamano, _vigentes
+
+
+def _barra(project, rol: str) -> dict:
+    return {"proyecto": project, "rol": rol, "seccion": "visor"}
+
+
+def _publica(rol: str) -> bool:
+    return not visibilidad.restringe(rol)
+
+
+@require_safe
+@vista_proyecto("visor.ver")
+def lista(request, project, rol):
+    carpetas = _arbol(list(Carpeta.objects.filter(project=project)))
+    archivos = _vigentes(project, _membresias(request, project))
+    if not _publica(rol):  # sus carpetas y las superiores; las demás no se nombran
+        utiles: set[int] = set()
+        for c in carpetas:
+            if c.pk in {a.carpeta_id for a in archivos}:
+                utiles.update(s.pk for s in c.camino)
+        carpetas = [c for c in carpetas if c.pk in utiles]
+    retirados = _retirados(project) if _publica(rol) else []
+    archivos = [*archivos, *retirados]  # los retirados, al final de su carpeta
+    for c in carpetas:
+        c.cuantos = sum(1 for a in archivos if a.carpeta_id == c.pk)
+    pedida = request.GET.get("carpeta")
+    if pedida is not None:
+        pk = _entero(pedida)
+        actual = next((c for c in carpetas if c.pk == pk), None)
+        if actual is None:
+            raise Http404
+    else:  # la primera con archivos vigentes; si no hay, la primera con alguno
+        vigentes_en = {a.carpeta_id for a in archivos if a not in retirados}
+        actual = next(
+            (c for c in carpetas if c.pk in vigentes_en),
+            next((c for c in carpetas if c.cuantos), carpetas[0] if carpetas else None),
+        )
+    de_carpeta = [a for a in archivos if actual and a.carpeta_id == actual.pk]
+    vigentes = {
+        p.pk: p
+        for p in lecturas.paquetes_de(
+            PaqueteVisor.objects.filter(pk__in=[a.vigente.pk for a in de_carpeta])
+        )
+    }
+    con = lecturas.con_miniatura(vigentes.values())
+    activo = not proyecto_cerrado(project)
+    filas = []
+    for a in de_carpeta:
+        p = vigentes[a.vigente.pk]
+        estado = lecturas.estado_de(p)
+        retirada = estado == lecturas.RETIRADA
+        mia = None if _publica(rol) else lecturas.respuesta_de(p, request.user)
+        falta = not _publica(rol) and not mia and estado == lecturas.REVISION and activo
+        filas.append(
+            {
+                "id": a.pk,
+                "nombre": a.nombre,
+                "version": p.version,
+                "tipo": lecturas.tipo_de(p),
+                "icono": lecturas.icono_de(a.tipo),
+                "estado": estado,
+                "publicado": lecturas.fecha(p.fecha),
+                "autor": lecturas.nombre_de(p.autor),
+                "tamano": _tamano(p.manifiesto["origen"]["tamano_bytes"]),
+                "miniatura": lecturas.url_miniatura(p, con),
+                "abrir": None
+                if estado == lecturas.NODISP or retirada
+                else reverse("visor:abrir", args=[project.codigo, a.pk]),
+                "detalle": lecturas.url_detalle(p) if _publica(rol) else None,
+                "respuestas": lecturas.conteo_respuestas(p)
+                if _publica(rol) and estado in (lecturas.REVISION, lecturas.CERRADA)
+                else "",
+                "mia": mia.get_resultado_display()
+                if mia
+                else ("Falta su respuesta" if falta else ""),
+                "con_observaciones": bool(mia) and mia.resultado == Respuesta.OBSERVACIONES,
+                "respondida": bool(mia),
+                "revision": lecturas.url_revision(p) if mia or falta else None,
+            }
+        )
+    contexto = {
+        "barra": _barra(project, rol),
+        "project": project,
+        "carpetas": carpetas,
+        "actual": actual,
+        "filas": filas,
+        "vacio": not archivos,
+    }
+    return render(request, "viewer/archivos.html", contexto)
+
+
+def _retirados(project) -> list[ArchivoVisor]:
+    """Archivos con todas sus versiones retiradas, con `vigente`: la mayor. Solo para quien publica."""
+    versiones = PaqueteVisor.objects.order_by("-version")
+    archivos = (
+        ArchivoVisor.objects.filter(project=project, paquetes__isnull=False)
+        .exclude(
+            pk__in=PaqueteVisor.objects.exclude(estado=PaqueteVisor.RETIRADO).values("archivo_id")
+        )
+        .distinct()
+        .prefetch_related(Prefetch("paquetes", queryset=versiones, to_attr="todas"))
+        .order_by("clave")
+    )
+    salida = list(archivos)
+    for a in salida:
+        a.vigente = a.todas[0]
+    return salida
+
+
+def _enumerar(nombres: list[str]) -> str:
+    """«A», «A y B», «A, B y C»."""
+    if len(nombres) < 2:
+        return "".join(nombres)
+    return f"{', '.join(nombres[:-1])} y {nombres[-1]}"
+
+
+def _archivo(project, pk: int) -> ArchivoVisor:
+    a = ArchivoVisor.objects.filter(pk=pk, project=project).select_related("project").first()
+    if a is None:
+        raise Http404
+    return a
+
+
+def _versiones(archivo: ArchivoVisor) -> list[PaqueteVisor]:
+    return list(lecturas.paquetes_de(archivo.paquetes.all()))
+
+
+def _version(project, archivo: int, version: int):
+    """(archivo, versiones, la pedida) de este proyecto y sin retirar; 404 en otro caso."""
+    a = _archivo(project, archivo)
+    versiones = _versiones(a)
+    paquete = next((p for p in versiones if p.version == version), None)
+    if paquete is None or paquete.estado == PaqueteVisor.RETIRADO:
+        raise Http404
+    return a, versiones, paquete
+
+
+def _volver(project, paquete, **extra):
+    url = lecturas.url_detalle(paquete)
+    return redirect(url + "".join(f"&{k}={v}" for k, v in extra.items()))
+
+
+def _historia(versiones, actual) -> list[dict]:
+    salida = []
+    for p in versiones:
+        estado = lecturas.estado_de(p)
+        emision = lecturas.emision_de(p)
+        if estado == lecturas.RETIRADA:
+            texto = lecturas.retiro(p)["motivo"]
+        elif estado == lecturas.CERRADA:
+            texto = emision.motivo_cierre or f"Cerrada el {lecturas.fecha(emision.cerrada_en)}"
+        elif estado == lecturas.REVISION and p.version < versiones[0].version:
+            texto = "La ven sus revisores"
+        else:
+            autor = emision.autor if emision else p.autor
+            texto = f"{lecturas.fecha(emision.fecha if emision else p.fecha)} · {lecturas.nombre_de(autor)}"
+        enlaza = p.pk != actual.pk and estado != lecturas.RETIRADA
+        salida.append(
+            {
+                "version": p.version,
+                "estado": estado,
+                "texto": texto,
+                "url": lecturas.url_detalle(p) if enlaza else None,
+                "actual": p.pk == actual.pk,
+            }
+        )
+    return salida
+
+
+def _revision_cerrada(request, project, rol, texto: str):
+    """La versión dejó de verse mientras se escribía: solo se devuelve lo escrito, sin datos del archivo."""
+    contexto = {
+        "barra": _barra(project, rol),
+        "perdida": True,
+        "texto": texto,
+        "lista": reverse("visor:visor", args=[project.codigo]),
+    }
+    return render(request, "viewer/revision.html", contexto, status=422)
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@vista_proyecto("visor.ver")
+def revision(request, project, rol, archivo: int, version: int):
+    """La versión y el formulario de respuesta de un destinatario. Quien publica responde en Detalle: no aquí."""
+    if _publica(rol):
+        if request.method == "POST":
+            return pagina_403(request)
+        return redirect(lecturas.url_detalle(_version(project, archivo, version)[2]))
+    a, _, paquete = _version(project, archivo, version)
+    if not any(d.membresia.user_id == request.user.pk for d in lecturas.destinatarios_de(paquete)):
+        raise Http404
+    emision = lecturas.emision_de(paquete)
+    enviado = request.method == "POST"
+    texto = emisiones.normalizar_texto(request.POST.get("texto", ""))
+    elegido = request.POST.get("resultado", "")
+    estado = lecturas.estado_de(paquete)
+    if emision.cerrada_en is not None:  # también si además está dañada
+        if not enviado:
+            raise Http404
+        return _revision_cerrada(request, project, rol, texto)
+    mia = lecturas.respuesta_de(paquete, request.user)
+    errores: dict = {}
+    codigo = 200
+    if enviado:
+        try:
+            emisiones.responder(paquete, request.user, elegido, texto)
+        except ErrorVisor as e:
+            emision.refresh_from_db(fields=["cerrada_en"])
+            if emision.cerrada_en is not None:
+                return _revision_cerrada(request, project, rol, texto)
+            campo = "resultado" if str(e) == emisiones.MSJ_ELEGIR_RESPUESTA else "texto"
+            errores, codigo = {f"error_{campo}": str(e)}, 422
+        else:
+            ok = "corregida" if mia else "enviada"
+            return redirect(f"{lecturas.url_revision(paquete)}?ok={ok}")
+    elif mia:
+        texto, elegido = mia.texto, mia.resultado
+    solo_lectura = ""
+    if proyecto_cerrado(project):
+        solo_lectura = MSJ_CERRADO
+    elif estado == lecturas.NODISP:
+        solo_lectura = "No disponible: falló la verificación."
+    contexto = {
+        "barra": _barra(project, rol),
+        "archivo": a,
+        "p": paquete,
+        "estado": estado,
+        "mensaje": emision.mensaje,
+        "autor": lecturas.nombre_de(emision.autor),
+        "fecha": lecturas.fecha(emision.fecha),
+        "tipo": lecturas.tipo_de(paquete),
+        "miniatura": lecturas.url_miniatura(paquete, lecturas.con_miniatura([paquete])),
+        "icono": lecturas.icono_de(a.tipo),
+        "abrir": None if estado == lecturas.NODISP else lecturas.url_abrir(paquete),
+        "lista": reverse("visor:visor", args=[project.codigo]),
+        "solo_lectura": solo_lectura,
+        "mia": mia,
+        "enviada": formato.fecha_hora_cl(mia.fecha) if mia else "",
+        "con_observaciones": bool(mia) and mia.resultado == Respuesta.OBSERVACIONES,
+        "confirmacion": {"enviada": "Respuesta enviada.", "corregida": "Corrección guardada."}.get(
+            request.GET.get("ok") if mia else None, ""
+        ),
+        "resultados": Respuesta.RESULTADOS,
+        "elegido": elegido,
+        "texto": texto,
+        "mensaje_max": MENSAJE_MAX,
+        **errores,
+    }
+    return render(request, "viewer/revision.html", contexto, status=codigo)
+
+
+@require_safe
+@vista_proyecto("visor.publicar")
+def detalle(request, project, rol, archivo: int):
+    a = _archivo(project, archivo)
+    versiones = _versiones(a)
+    pedida = request.GET.get("version")
+    if pedida is not None:
+        numero = _entero(pedida)
+        paquete = next((p for p in versiones if p.version == numero), None)
+    else:
+        paquete = next(
+            (p for p in versiones if p.estado != PaqueteVisor.RETIRADO),
+            versiones[0] if versiones else None,
+        )
+    if paquete is None:
+        raise Http404
+    estado = lecturas.estado_de(paquete)
+    contexto = {
+        "barra": _barra(project, rol),
+        "project": project,
+        "archivo": a,
+        "p": paquete,
+        "estado": estado,
+        "lista": reverse("visor:visor", args=[project.codigo]),
+    }
+    if estado == lecturas.RETIRADA:  # solo la ficha: motivo, fecha y autor; sin abrir ni vista
+        contexto["retiro"] = lecturas.retiro(paquete)
+        return render(request, "viewer/detalle_retirada.html", contexto)
+
+    emision = lecturas.emision_de(paquete)
+    posterior = lecturas.posterior_emitida(versiones, paquete)
+    abiertos = lecturas.aperturas([a.pk])
+    vistos = abiertos.get((a.pk, paquete.version), {})
+    reemplazada = posterior is not None and estado == lecturas.CERRADA
+    personas = _personas(paquete, vistos)
+    if reemplazada:  # solo quienes respondieron
+        personas = [q for q in personas if q["respuesta"]]
+    n, m = lecturas.abiertas(paquete, abiertos)
+    autor = emision.autor if emision else paquete.autor
+    ruta = [project.codigo, a.pk, paquete.version]
+    contexto.update(
+        {
+            "emitida": emision is not None,
+            "mensaje": emision.mensaje if emision else "",
+            "autor": lecturas.nombre_de(autor),
+            "fecha": lecturas.fecha(emision.fecha if emision else paquete.fecha),
+            "tipo": lecturas.tipo_de(paquete),
+            "tamano": _tamano(paquete.manifiesto["origen"]["tamano_bytes"]),
+            "miniatura": lecturas.url_miniatura(paquete, lecturas.con_miniatura([paquete])),
+            "icono": lecturas.icono_de(a.tipo),
+            "aperturas": "Sin emitir"
+            if emision is None
+            else (f"{n} de {m} la abrieron" if m else "Sin personas"),
+            "respuestas": "Sin emitir"
+            if emision is None
+            else (lecturas.conteo_respuestas(paquete) or "Sin personas"),
+            "personas": personas,
+            "con_acceso": m > 0,
+            "reemplazada": reemplazada,
+            "posterior": posterior,
+            "ver_posterior": next(
+                (lecturas.url_detalle(p) for p in versiones if p.version == posterior), None
+            ),
+            "cerrado": proyecto_cerrado(project),
+            "puede_quitar": estado in (lecturas.REVISION, lecturas.NODISP),
+            "abrir": lecturas.url_abrir(paquete),
+            "emitir": reverse("visor:emitir", args=ruta),
+            "compartir": reverse("visor:compartir", args=ruta),
+            "cerrar": reverse("visor:cerrar", args=ruta),
+            "reabrir": reverse("visor:reabrir", args=ruta),
+            "retirar": reverse("visor:retirar", args=ruta),
+            "ruta": ruta,
+            "historia": _historia(versiones, paquete),
+            "emitido": request.GET.get("emitido") == "1" and estado == lecturas.REVISION,
+        }
+    )
+    return render(request, "viewer/detalle.html", contexto)
+
+
+def _vista_respuesta(r: Respuesta) -> dict:
+    return {
+        "resultado": r.get_resultado_display(),
+        "con_observaciones": r.resultado == Respuesta.OBSERVACIONES,
+        "fecha": formato.fecha_hora_cl(r.fecha),
+        "texto": r.texto,
+    }
+
+
+def _personas(paquete, vistos: dict) -> list[dict]:
+    """Quienes tienen acceso y, después, quienes respondieron y ya no lo tienen."""
+    respuestas = lecturas.respuestas_de(paquete)
+    con_acceso = {d.membresia.user_id: d for d in lecturas.destinatarios_de(paquete)}
+    quienes = [(d.membresia_id, d.membresia.user) for d in con_acceso.values()]
+    quienes += [(None, rs[-1].autor) for u, rs in respuestas.items() if u not in con_acceso]
+    salida = []
+    for mid, u in quienes:
+        primera, ultima = vistos.get(u.pk, (None, None))
+        propias = [_vista_respuesta(r) for r in respuestas.get(u.pk, [])]
+        salida.append(
+            {
+                "mid": mid,
+                "sin_acceso": mid is None,
+                "nombre": lecturas.nombre_de(u),
+                "usuario": u.username,
+                "primera": formato.fecha_hora_cl(primera) if primera else "",
+                "ultima": formato.fecha_hora_cl(ultima) if ultima else "",
+                "respuesta": propias[-1] if propias else None,
+                "anteriores": propias[:-1][::-1],
+            }
+        )
+    return salida
+
+
+def _resumen(nombres: list[str]) -> str:
+    if not nombres:
+        return "nadie"
+    if len(nombres) > 2:
+        return f"{nombres[0]}, {nombres[1]} y {len(nombres) - 2} más"
+    return " y ".join(nombres)
+
+
+def _nombres_con_acceso(paquete) -> list[str]:
+    return [lecturas.nombre_de(d.membresia.user) for d in lecturas.destinatarios_de(paquete)]
+
+
+def _elegidos(request, project) -> list[Membership]:
+    """Las membresías marcadas; una que no es de este proyecto rechaza todo el envío."""
+    ids = {_entero(x) for x in request.POST.getlist("revisor")}
+    membresias = list(Membership.objects.filter(pk__in=ids, project=project))
+    if len(membresias) != len(ids):
+        raise ErrorVisor(emisiones.MSJ_NO_REVISOR)
+    return membresias
+
+
+def _formulario_emision(request, project, rol, a, versiones, paquete, compartir: bool):
+    revisores = list(emisiones.revisores(project))
+    con_acceso = (
+        {d.membresia_id for d in lecturas.destinatarios_de(paquete)} if compartir else set()
+    )
+    candidatos = [m for m in revisores if m.pk not in con_acceso]
+    error, estado = "", 200
+    mensaje = request.POST.get("mensaje", "")
+    if request.method == "POST":
+        marcados = {int(x) for x in request.POST.getlist("revisor") if x.isascii() and x.isdigit()}
+        try:
+            elegidos = _elegidos(request, project)
+            if compartir:
+                emisiones.compartir(lecturas.emision_de(paquete), request.user, elegidos)
+                return _volver(project, paquete)
+            emisiones.emitir(paquete, request.user, elegidos, mensaje)
+            return _volver(project, paquete, emitido=1)
+        except ErrorVisor as e:
+            error, estado = str(e), 422
+    elif compartir:
+        marcados = set()
+    else:  # una versión nueva trae marcados los revisores de la anterior emitida
+        anterior = next(
+            (
+                p
+                for p in versiones
+                if p.version < paquete.version and lecturas.emision_de(p) is not None
+            ),
+            None,
+        )
+        marcados = (
+            {d.membresia_id for d in lecturas.destinatarios_de(anterior)} if anterior else set()
+        )
+    cierra = [
+        p.version
+        for p in versiones
+        if p.version < paquete.version
+        and lecturas.emision_de(p) is not None
+        and lecturas.emision_de(p).cerrada_en is None
+    ]
+    filas = [
+        {
+            "id": m.pk,
+            "nombre": lecturas.nombre_de(m.user),
+            "usuario": m.user.username,
+            "marcado": m.pk in marcados,
+        }
+        for m in candidatos
+    ]
+    contexto = {
+        "barra": _barra(project, rol),
+        "project": project,
+        "archivo": a,
+        "p": paquete,
+        "compartir": compartir,
+        "revisores": filas,
+        "hay_revisores": bool(revisores),
+        "ya": _enumerar(_nombres_con_acceso(paquete)) if compartir else "",
+        "n": sum(1 for f in filas if f["marcado"]),
+        "mensaje": mensaje,
+        "mensaje_max": MENSAJE_MAX,
+        "error": error,
+        "cierra": sorted(cierra),
+        "es_admin": rol == "ADMIN",
+        "miniatura": lecturas.url_miniatura(paquete, lecturas.con_miniatura([paquete])),
+        "icono": lecturas.icono_de(a.tipo),
+        "detalle": lecturas.url_detalle(paquete),
+    }
+    return render(request, "viewer/emitir.html", contexto, status=estado)
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@vista_proyecto("visor.publicar")
+def emitir(request, project, rol, archivo: int, version: int):
+    a, versiones, paquete = _version(project, archivo, version)
+    if request.method != "POST" and (
+        proyecto_cerrado(project)
+        or lecturas.estado_de(paquete) != lecturas.EMITIR
+        or lecturas.posterior_emitida(versiones, paquete) is not None
+    ):
+        return redirect(lecturas.url_detalle(paquete))
+    return _formulario_emision(request, project, rol, a, versiones, paquete, False)
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@vista_proyecto("visor.publicar")
+def compartir(request, project, rol, archivo: int, version: int):
+    a, versiones, paquete = _version(project, archivo, version)
+    if lecturas.emision_de(paquete) is None:
+        raise Http404
+    if lecturas.estado_de(paquete) != lecturas.REVISION or proyecto_cerrado(project):
+        return redirect(lecturas.url_detalle(paquete))  # nada que compartir
+    return _formulario_emision(request, project, rol, a, versiones, paquete, True)
+
+
+def _confirmacion(request, project, rol, paquete, datos: dict, estado: int = 200):
+    contexto = {
+        "barra": _barra(project, rol),
+        "p": paquete,
+        "archivo": paquete.archivo,
+        "miniatura": lecturas.url_miniatura(paquete, lecturas.con_miniatura([paquete])),
+        "icono": lecturas.icono_de(paquete.archivo.tipo),
+        "detalle": lecturas.url_detalle(paquete),
+        **datos,
+    }
+    return render(request, "viewer/confirmar.html", contexto, status=estado)
+
+
+def _accion(request, project, rol, paquete, datos: dict, hacer):
+    """GET pide confirmación; POST ejecuta `hacer()`. Un rechazo vuelve con el motivo y 422."""
+    if request.method == "POST":
+        try:
+            hacer()
+        except ErrorVisor as e:
+            return _confirmacion(request, project, rol, paquete, {**datos, "error": str(e)}, 422)
+        return _volver(project, paquete)
+    return _confirmacion(request, project, rol, paquete, datos)
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@vista_proyecto("visor.publicar")
+def cerrar(request, project, rol, archivo: int, version: int):
+    _, _, paquete = _version(project, archivo, version)
+    emision = lecturas.emision_de(paquete)
+    if emision is None:
+        raise Http404
+    datos = {
+        "que": "cerrar",
+        "titulo": "Cerrar revisión",
+        "verbo": "Cerrar revisión",
+        "nombres": _resumen(_nombres_con_acceso(paquete)),
+    }
+    return _accion(
+        request, project, rol, paquete, datos, lambda: emisiones.cerrar(emision, request.user)
+    )
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@vista_proyecto("visor.publicar")
+def reabrir(request, project, rol, archivo: int, version: int):
+    _, _, paquete = _version(project, archivo, version)
+    emision = lecturas.emision_de(paquete)
+    if emision is None:
+        raise Http404
+    if request.method != "POST" and proyecto_cerrado(project):
+        return redirect(lecturas.url_detalle(paquete))
+    datos = {
+        "que": "reabrir",
+        "titulo": "Reabrir revisión",
+        "verbo": "Reabrir",
+        "nombres": _resumen(_nombres_con_acceso(paquete)),
+    }
+    return _accion(
+        request, project, rol, paquete, datos, lambda: emisiones.reabrir(emision, request.user)
+    )
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@vista_proyecto("visor.publicar")
+def retirar(request, project, rol, archivo: int, version: int):
+    a, _, paquete = _version(project, archivo, version)
+    datos = {"que": "retirar", "titulo": "Retirar versión", "verbo": "Retirar versión"}
+    if request.method != "POST":
+        return _confirmacion(request, project, rol, paquete, datos)
+    motivo = request.POST.get("motivo", "").strip()
+    datos["motivo"] = motivo
+    if not motivo or tiene_caracter_no_permitido(motivo):
+        datos["error_motivo"] = "Escriba el motivo."
+        return _confirmacion(request, project, rol, paquete, datos, 422)
+    return _accion(
+        request,
+        project,
+        rol,
+        paquete,
+        datos,
+        lambda: publicacion.retirar(a, paquete.version, request.user, motivo),
+    )
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@vista_proyecto("visor.publicar")
+def quitar(request, project, rol, archivo: int, version: int, mid: int):
+    _, _, paquete = _version(project, archivo, version)
+    emision = lecturas.emision_de(paquete)
+    membresia = next(
+        (d.membresia for d in lecturas.destinatarios_de(paquete) if d.membresia_id == mid), None
+    )
+    if membresia is None or membresia.project_id != project.pk:
+        raise Http404
+    datos = {
+        "que": "quitar",
+        "titulo": "Quitar acceso",
+        "verbo": "Quitar acceso",
+        "persona": lecturas.nombre_de(membresia.user),
+    }
+    return _accion(
+        request,
+        project,
+        rol,
+        paquete,
+        datos,
+        lambda: emisiones.quitar_acceso(emision, request.user, membresia),
+    )

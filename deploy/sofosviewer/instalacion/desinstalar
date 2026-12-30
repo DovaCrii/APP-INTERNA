@@ -1,0 +1,32 @@
+#!/bin/sh
+# Quita SOFOS Viewer de la red y de systemd. CONSERVA la base, /srv/sofosviewer, los archivos de variables, fstab,
+# las versiones y el disco (VHDX). No borra ningún dato. Uso: sudo sh desinstalar
+set -eu
+aqui=$(dirname -- "$0")
+. "$aqui/comun"
+
+[ $# -eq 0 ] || uso "Uso: desinstalar"
+exigir_root
+printf 'Escriba exactamente «QUITAR SOFOSVIEWER»: '
+IFS= read -r respuesta || respuesta=
+[ "$respuesta" = "QUITAR SOFOSVIEWER" ] || fallar "no confirmado: no se hizo nada"
+
+publicado=$(tailscale serve status) || fallar "no se pudo leer «tailscale serve status»"
+if printf '%s\n' "$publicado" | grep -q '127\.0\.0\.1:8020'; then
+    tailscale serve --https=8443 off
+else
+    echo "Nota: el visor no está publicado; el 8443 no se toca."
+fi
+systemctl disable --now sofosviewer-respaldo.timer sofosviewer-verificar.timer sofosviewer-disco.timer || true
+systemctl disable --now sofosviewer-nginx.service sofosviewer-web.service || true
+! systemctl is-active --quiet sofosviewer-web.service sofosviewer-nginx.service ||
+    fallar "los servicios siguen en marcha: no se quitan sus unidades"
+for u in web.service nginx.service respaldo.service respaldo.timer verificar.service verificar.timer disco.service disco.timer aviso@.service; do
+    rm -f "/etc/systemd/system/sofosviewer-$u"
+    rm -rf "/etc/systemd/system/sofosviewer-$u.d"
+done
+rm -f /etc/systemd/system/sofosviewer.slice
+rm -rf /etc/systemd/system/sofosviewer.slice.d
+rm -f /etc/logrotate.d/sofosviewer /etc/sofosviewer-nginx.conf
+systemctl daemon-reload
+echo "Quitado. Se conservan: la base, $DATOS_DIR, $AJUSTES, $INSTALACION, fstab, $VERSIONES y el disco."

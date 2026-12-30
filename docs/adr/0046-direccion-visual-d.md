@@ -4,6 +4,8 @@
 - Fecha: 2026-12-22
 - Origen: `docs/ux/DISENO_D_2026-12-22.md`; el usuario aprobó la dirección D (solo apariencia)
 
+> Nota 2026-12-29: el ADR 0050 reemplaza, solo en el visor en línea, el §1, el §2 y el «visor sigue en D2» de la enmienda 2026-12-23 (identidad SOFOS, siempre oscuro). Gestión y el visor de diseño no cambian. Decidido, no implementado.
+
 ## Contexto
 Gestión y visor comparten `tokens.css`, con paleta Blue Marble, Inter,
 Space Grotesk y JetBrains Mono. La georreferencia se muestra de formas

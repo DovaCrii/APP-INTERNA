@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -181,10 +182,23 @@ def test_el_ejemplo_trae_toda_variable_obligatoria():
 GUIA = (DEPLOY.parent / "docs" / "operacion" / "DESPLIEGUE.md").read_text(encoding="utf-8")
 
 
-def _ordenes() -> list[str]:
-    """Líneas ejecutables: bloques `bash` de la guía y archivos de `deploy/`, sin comentarios."""
-    bloques = re.findall(r"^```bash\n(.*?)^```", GUIA, re.M | re.S)
-    archivos = [p.read_text(encoding="utf-8") for p in DEPLOY.rglob("*") if p.is_file()]
+VIEWER = DEPLOY / "sofosviewer"
+GUIA_VIEWER = (DEPLOY.parent / "docs" / "operacion" / "DESPLIEGUE_VIEWER.md").read_text(
+    encoding="utf-8"
+)
+
+
+def _ordenes(guia: str = GUIA, viewer: bool = False) -> list[str]:
+    """Líneas ejecutables: bloques `bash` de una guía y sus archivos de `deploy/`, sin comentarios.
+
+    Cada aplicación se revisa por separado; `aislamiento.sh` (solo lectura) cuenta para las dos.
+    """
+    bloques = re.findall(r"^```bash\n(.*?)^```", guia, re.M | re.S)
+    archivos = [
+        p.read_text(encoding="utf-8")
+        for p in DEPLOY.rglob("*")
+        if p.is_file() and (p.is_relative_to(VIEWER) == viewer or p.name == "aislamiento.sh")
+    ]
     lineas = [x for t in (*bloques, *archivos) for x in _sin_comentarios(t).splitlines()]
     return [re.sub(r"\s#.*$", "", x) for x in lineas]
 
@@ -194,15 +208,20 @@ def test_nada_global_ni_sobre_servicios_ajenos():
         r"\bapt(-get)?\s+\w|\breboot\b|\bshutdown\b|tailscale\s+(serve|funnel)\s+reset|"
         r"tailscale\s+(up|down|set|reset)\b|--https=443|\bdocker\s|\bpkill\b|\bkillall\b"
     )
-    assert [x for x in _ordenes() if prohibido.search(x)] == []
+    ordenes = [*_ordenes(), *_ordenes(GUIA_VIEWER, viewer=True)]
+    assert [x for x in ordenes if prohibido.search(x)] == []
+
+
+def _solo_unidades(ordenes: list[str], prefijo: str) -> None:
+    verbos = r"systemctl\s+(?:start|stop|restart|reload|enable|disable|kill|mask)\b"
+    for linea in ordenes:
+        for resto in re.split(verbos, re.sub(r"\s-s\s+\w+", "", linea))[1:]:
+            nombres = [x for x in re.split(r"&&|\|\||;", resto)[0].split() if not x.startswith("-")]
+            assert nombres and all(x.startswith(prefijo) for x in nombres), linea
 
 
 def test_systemctl_solo_actua_sobre_nuestras_unidades():
-    verbos = r"systemctl\s+(?:start|stop|restart|reload|enable|disable|kill|mask)\b"
-    for linea in _ordenes():
-        for resto in re.split(verbos, re.sub(r"\s-s\s+\w+", "", linea))[1:]:
-            nombres = [x for x in re.split(r"&&|\|\||;", resto)[0].split() if not x.startswith("-")]
-            assert nombres and all(x.startswith("plataforma-") for x in nombres), linea
+    _solo_unidades(_ordenes(), "plataforma-")
 
 
 @pytest.mark.parametrize("unidad", UNIDADES, ids=lambda p: p.name)
@@ -234,6 +253,18 @@ def test_aislamiento_aborta_ante_un_choque(tmp_path):
         orden = [shutil.which("sh"), str(DEPLOY / "aislamiento.sh"), *args]
         return subprocess.run(orden, env=entorno, capture_output=True, text=True, encoding="utf-8")
 
+    viewer = ("--sofosviewer", "choques", "5433", "10")
+    assert correr(*viewer, PUERTOS_FX="22 8010 8011").returncode == 0  # la plataforma no choca
+    for fx in (
+        {"PUERTOS_FX": "8020"},
+        {"PUERTOS_FX": "8021"},
+        {"SERVE_FX": "https://fx.invalid:8443"},
+        {"UNIDAD_FX": "sofosviewer-web.service"},
+        {"CLUSTER_FX": "18 sofosviewer 5440 online"},
+    ):
+        r = correr(*viewer, **fx)
+        assert r.returncode == 1 and "ABORTAR" in r.stdout, (fx, r.stdout, r.stderr)
+
     limpio = correr("choques", "5433", "10")
     assert limpio.returncode == 0, limpio.stdout + limpio.stderr
     for fx in (
@@ -258,3 +289,239 @@ def test_aislamiento_aborta_ante_un_choque(tmp_path):
     assert correr("comparar", str(antes), str(antes)).returncode == 0
     r = correr("comparar", str(antes), str(despues))
     assert r.returncode == 1 and "a.service" in r.stdout
+
+
+# --- SOFOS Viewer (ADR 0054, encargo 58): mismo endurecimiento, nada compartido con la plataforma ---
+
+UNIDADES_VIEWER = sorted((VIEWER / "systemd").glob("*.service"))
+
+
+def _viewer(relativa: str) -> str:
+    return (VIEWER / relativa).read_text(encoding="utf-8")
+
+
+def _como_viewer(texto: str) -> str:
+    """Lo que debe quedar de un archivo de la plataforma al pasarlo al viewer."""
+    for antes, despues in (
+        ("plataforma", "sofosviewer"), ("8010", "8020"), ("8011", "8021"),
+        # única diferencia de rutas: el viewer no tiene API de ingreso y sí registro libre (encargo 62)
+        ("|api/auth/login)$", "|crear-cuenta/)$"),
+    ):  # fmt: skip
+        texto = texto.replace(antes, despues)
+    return texto
+
+
+@pytest.mark.parametrize(
+    ("plataforma", "viewer"),
+    [
+        ("nginx/plataforma.conf.plantilla", "nginx/sofosviewer.conf.plantilla"),
+        ("logrotate/plataforma", "logrotate/sofosviewer"),
+    ],
+)
+def test_viewer_nginx_y_logrotate_solo_cambian_nombres_y_puertos(plataforma, viewer):
+    # así heredan las comprobaciones de arriba (bucle local, paquetes internos, registros sin consulta)
+    esperado = _como_viewer(_sin_comentarios(_leer(plataforma)))
+    assert _sin_comentarios(_viewer(viewer)).split() == esperado.split()
+
+
+@pytest.mark.parametrize("ruta", [r for r in RUTAS_DE_INGRESO if r != "/api/auth/login"])
+def test_viewer_toda_ruta_que_autentica_tiene_limite(ruta):
+    from django.urls import resolve
+
+    resolve(ruta, urlconf="config.urls_viewer")
+    assert _con_limite(ruta, _sin_comentarios(_viewer("nginx/sofosviewer.conf.plantilla")))
+
+
+def test_viewer_crear_cuenta_tiene_limite():
+    from django.urls import resolve
+
+    resolve("/crear-cuenta/", urlconf="config.urls_viewer")
+    texto = _sin_comentarios(_viewer("nginx/sofosviewer.conf.plantilla"))
+    assert _con_limite("/crear-cuenta/", texto)
+    # control negativo: sin declararla en la ubicación limitada, queda sin límite
+    sin_ella = texto.replace("|crear-cuenta/)$", ")$")
+    assert sin_ella != texto and not _con_limite("/crear-cuenta/", sin_ella)
+
+
+@pytest.mark.parametrize("unidad", UNIDADES_VIEWER, ids=lambda p: p.name)
+def test_viewer_unidades_endurecidas_y_sin_acceso_a_la_plataforma(unidad):
+    texto = _sin_comentarios(unidad.read_text(encoding="utf-8"))
+    for clave in (
+        "User=sofosviewer", "ProtectSystem=strict", "NoNewPrivileges=true", "PrivateTmp=true",
+    ):  # fmt: skip
+        assert clave in texto
+    assert "pixi run" not in texto
+    assert "InaccessiblePaths=-/srv/plataforma -/etc/plataforma.env " in texto
+    if (
+        "EnvironmentFile=" in texto
+    ):  # todo lo que lee las variables pasa por la barrera del entorno propio
+        orden = re.search(r"^ExecStart=(.*)$", texto, re.M)[1]
+        assert orden.startswith("/bin/sh /opt/sofosviewer/deploy/sofosviewer/con-entorno-propio ")
+    completo = unidad.read_text(encoding="utf-8")
+    assert "POR DEFINIR" in completo and "\n# MemoryMax=\n# CPUQuota=\n" in completo
+
+
+def test_viewer_unidades_sin_worker_y_uvicorn_en_8021():
+    assert sorted(p.name for p in (VIEWER / "systemd").iterdir()) == [
+        "sofosviewer-aviso@.service",
+        "sofosviewer-disco.service",
+        "sofosviewer-disco.timer",
+        "sofosviewer-nginx.service",
+        "sofosviewer-respaldo.service",
+        "sofosviewer-respaldo.timer",
+        "sofosviewer-verificar.service",
+        "sofosviewer-verificar.timer",
+        "sofosviewer-web.service",
+        "sofosviewer.slice",
+    ]
+    orden = re.search(r"^ExecStart=(.*)$", _viewer("systemd/sofosviewer-web.service"), re.M)[1]
+    assert "--host 127.0.0.1 --port 8021" in orden and "--no-access-log" in orden
+    # `aislamiento.sh` revisa que ninguna de ellas exista antes de instalar
+    guion = _leer("aislamiento.sh")
+    for nombre in (
+        "verificar.service",
+        "verificar.timer",
+        "disco.service",
+        "disco.timer",
+        "aviso@.service",
+    ):
+        assert f"$APP-{nombre}" in guion
+    for nombre in ("$APP.slice", "/opt/$APP-versiones", "/etc/$APP-instalacion.env"):
+        assert nombre in guion
+
+
+def _escrituras(texto: str) -> list[str]:
+    limpio = _sin_comentarios(texto)
+    return [r for x in re.findall(r"^ReadWritePaths=(.*)$", limpio, re.M) for r in x.split()]
+
+
+def _web_de_solo_lectura(texto: str) -> None:
+    assert _escrituras(texto) == []
+    assert "\nReadOnlyPaths=/srv/sofosviewer\n" in _sin_comentarios(texto)
+
+
+def test_viewer_solo_el_respaldo_escribe_y_el_web_es_de_solo_lectura():
+    for unidad in UNIDADES_VIEWER:
+        esperadas = ["/srv/sofosviewer/respaldos"] if "respaldo" in unidad.name else []
+        assert _escrituras(unidad.read_text(encoding="utf-8")) == esperadas, unidad.name
+    web = _viewer("systemd/sofosviewer-web.service")
+    _web_de_solo_lectura(web)
+    # control negativo: la misma comprobación rechaza el texto con los paquetes escribibles o sin solo lectura
+    for alterado in (
+        web + "\nReadWritePaths=/srv/sofosviewer/paquetes\n",
+        web.replace("ReadOnlyPaths=/srv/sofosviewer", ""),
+    ):
+        with pytest.raises(AssertionError):
+            _web_de_solo_lectura(alterado)
+
+
+@pytest.mark.parametrize("nombre", ["respaldo", "verificar", "disco"])
+def test_viewer_las_tareas_avisan_si_fallan(nombre):
+    texto = _sin_comentarios(_viewer(f"systemd/sofosviewer-{nombre}.service"))
+    assert "\nOnFailure=sofosviewer-aviso@%n.service\n" in texto
+    assert 'ExecStart=/bin/echo "<3>' in _viewer("systemd/sofosviewer-aviso@.service")
+
+
+@pytest.mark.skipif(sys.platform == "win32" or not shutil.which("sh"), reason="guion POSIX")
+def test_viewer_control_de_espacio(tmp_path):
+    doble = tmp_path / "df"
+    doble.write_text(f"#!/bin/sh\n{DOBLES['df']}\n", encoding="utf-8", newline="\n")
+    doble.chmod(0o755)
+
+    def correr(**fx):
+        orden = [shutil.which("sh"), str(VIEWER / "comprobar-disco")]
+        entorno = {"PATH": f"{tmp_path}:/usr/bin:/bin", **fx}
+        return subprocess.run(orden, env=entorno, capture_output=True, text=True, encoding="utf-8")
+
+    libre = {"LIBRE_KB_FX": str(20 * 1024 * 1024)}  # FIXTURE: 20 GB libres
+    assert correr(JEJ_DISCO_RESERVA_GB="10", **libre).returncode == 0
+    assert correr(JEJ_DISCO_RESERVA_GB="30", **libre).returncode == 1
+    for sin_valor in ({}, {"JEJ_DISCO_RESERVA_GB": ""}, {"JEJ_DISCO_RESERVA_GB": "x"}):
+        assert correr(**sin_valor, **libre).returncode == 78
+
+
+def test_viewer_no_comparte_nombres_rutas_ni_puertos_internos():
+    ajenos = [
+        x
+        for x in _ordenes(GUIA_VIEWER, viewer=True)
+        if re.search(r"plataforma|\b801[01]\b", x) and "InaccessiblePaths=" not in x
+    ]
+    # `aislamiento.sh` sirve a las dos aplicaciones: nombra a ambas
+    compartido = _sin_comentarios(_leer("aislamiento.sh")).splitlines()
+    assert [x for x in ajenos if x not in compartido] == []
+
+
+def test_viewer_systemctl_solo_actua_sobre_sus_unidades():
+    _solo_unidades(_ordenes(GUIA_VIEWER, viewer=True), "sofosviewer-")
+
+
+def test_viewer_la_guia_no_publica_en_internet():
+    assert [x for x in _ordenes(GUIA_VIEWER, viewer=True) if "funnel" in x] == []
+
+
+def _variables(texto: str) -> dict[str, str]:
+    return dict(x.split("=", 1) for x in _sin_comentarios(texto).split() if x)
+
+
+def test_viewer_ejemplo_de_variables():
+    from tests.django.test_seguridad_config import ENV_PROD
+
+    valores = _variables(_viewer("sofosviewer.env.ejemplo"))
+    assert [k for k in ENV_PROD if k not in valores] == []
+    assert valores["DJANGO_SETTINGS_MODULE"] == "config.settings.viewer_prod"
+    assert valores["JEJ_SECRET_KEY"] == valores["JEJ_DB_PASSWORD"] == ""
+    assert valores["JEJ_DB_PORT"] == ""
+    assert valores["JEJ_DISCO_RESERVA_GB"] == ""  # obligatoria, sin umbral inventado
+    assert [valores[k] for k in valores if k.startswith("JEJ_HSTS_")] == ["", "", ""]
+    propias = {"JEJ_DB_NAME": "sofosviewer", "JEJ_DB_USER": "sofosviewer"}
+    assert {k: valores[k] for k in propias} == propias
+
+
+def _barrera_con_doble(carpeta: Path, codigo: int) -> str:
+    """Copia de la barrera junto a un doble de `comprobar-montaje` (la real exige el disco del servidor)."""
+    copia = carpeta / "con-entorno-propio"
+    copia.write_bytes((VIEWER / "con-entorno-propio").read_bytes())
+    doble = carpeta / "comprobar-montaje"
+    doble.write_text(f"#!/bin/sh\nexit {codigo}\n", encoding="utf-8", newline="\n")
+    return copia.as_posix()
+
+
+@pytest.mark.skipif(not shutil.which("sh"), reason="guion POSIX")
+def test_viewer_no_arranca_sin_la_marca_del_disco(tmp_path):
+    entorno = _variables(_viewer("sofosviewer.env.ejemplo")) | {"JEJ_DB_PORT": "5499"}  # FIXTURE
+    r = subprocess.run(
+        [shutil.which("sh"), _barrera_con_doble(tmp_path, 78), "echo", "ARRANCA"],
+        env={**os.environ, **entorno}, capture_output=True, text=True, encoding="utf-8",
+    )  # fmt: skip
+    assert r.returncode == 78 and "ARRANCA" not in r.stdout
+
+
+@pytest.mark.skipif(not shutil.which("sh"), reason="guion POSIX")
+@pytest.mark.parametrize(
+    "cambio",
+    [
+        {},
+        {"DJANGO_SETTINGS_MODULE": "config.settings.prod"},
+        {"JEJ_DB_NAME": "plataforma"},
+        {"JEJ_DB_USER": "plataforma"},
+        {"JEJ_DB_HOST": "db.fixture.invalid"},
+        {"JEJ_DB_PORT": ""},
+        {"JEJ_DB_PORT": "5432"},
+        {"JEJ_ALMACEN_DIR": "/srv/plataforma/almacen"},
+        {"JEJ_PAQUETES_DIR": "/srv/sofosviewer/../plataforma/paquetes"},
+        {"JEJ_STATIC_ROOT": "/srv/plataforma/estaticos"},
+    ],
+    ids=lambda c: "-".join(c) or "propio",
+)
+def test_viewer_no_arranca_con_la_base_ni_las_carpetas_de_la_plataforma(tmp_path, cambio):
+    barrera = _barrera_con_doble(tmp_path, 0)
+    entorno = _variables(_viewer("sofosviewer.env.ejemplo"))
+    entorno |= {"JEJ_DB_PORT": "5499", **cambio}  # puerto FIXTURE
+    r = subprocess.run(
+        [shutil.which("sh"), barrera, "echo", "ARRANCA"],
+        env={**os.environ, **entorno}, capture_output=True, text=True, encoding="utf-8",
+    )  # fmt: skip
+    if cambio:
+        assert r.returncode == 78 and "ARRANCA" not in r.stdout, r.stderr
+    else:
+        assert r.returncode == 0 and r.stdout.strip() == "ARRANCA", r.stderr

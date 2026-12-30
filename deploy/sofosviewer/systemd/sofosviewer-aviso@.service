@@ -1,0 +1,22 @@
+[Unit]
+Description=SOFOS Viewer: aviso de falla de %i
+
+[Service]
+Slice=sofosviewer.slice
+Type=oneshot
+User=sofosviewer
+Group=sofosviewer
+# Deja una línea con prioridad de error en el registro. No envía nada fuera del servidor (guía, paso 12).
+ExecStart=/bin/echo "<3>SOFOS Viewer: FALLO %i. Revise: journalctl -u %i"
+ProtectSystem=strict
+ProtectHome=true
+InaccessiblePaths=-/srv/sofosviewer/respaldos -/srv/sofosviewer/almacen -/srv/sofosviewer/entrada
+# originales, recepción y apartados: ningún servicio los lee
+InaccessiblePaths=-/srv/sofosviewer/fuentes -/srv/sofosviewer/recepcion -/srv/sofosviewer/apartado
+# nada de la otra aplicación
+InaccessiblePaths=-/srv/plataforma -/etc/plataforma.env -/etc/plataforma-ensayo.env
+NoNewPrivileges=true
+PrivateTmp=true
+# Límites: POR DEFINIR tras medir la capacidad y el consumo en el servidor (guía, paso 8). Sin ellos no se publica.
+# MemoryMax=
+# CPUQuota=

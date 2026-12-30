@@ -1,11 +1,11 @@
-# Continuidad del proceso (2026-12-24)
+# Continuidad del proceso (2026-12-30)
 
-Registro vivo para retomar el trabajo; lo mantiene la skill `continuidad-de-proceso`. Estado del producto y línea base: `knowledge/ESTADO.md`. Marcas: [H] verificado, [E] estimación, NV no verificado. Al reanudar, contrasta con `git` y `gh` antes de confiar en esta tabla.
+Registro vivo para retomar el trabajo; lo mantiene la skill `continuidad-de-proceso`. Estado del producto y línea base: `knowledge/ESTADO.md`. Marcas: [H] verificado, [E] estimación, NV no verificado. Al reanudar, contrasta con `git` y `gh` antes de confiar en este registro.
 
 ## Ahora
-- `main` en `12c70cb` (PR 44); sin PR abiertos [H: `gh`, 2026-12-24].
-- Rama local `encargo-34-robustez` (sobre `main` con los PR 43 y 44), sin push ni PR: `docs/INFORME_ENCARGO34.md`. Publicarla requiere autorización del usuario.
-- Después: encargo 35 (cuentas y membresías; requiere ficha de Opus y las decisiones A2 a A4) y encargo 36 (operación; A5 y A6).
+- `origin/main` en `d82d2c3` (merge del PR 52) [H: `git log` local, 2026-12-30]; PR abiertos y CI: NV.
+- SOFOS Viewer: ramas locales `encargo-56-viewer-independiente`, `encargo-57-preparar-comando`, `encargo-58-despliegue-viewer`, reunidas en `encargo-59-viewer-integrado`, y sobre ella `encargo-60-seguridad-viewer` [H: `git branch --no-merged origin/main`, 2026-12-30]. Ninguna publicada desde esta sesión; publicarlas requiere autorización del usuario.
+- Las secciones «Bloques» y «Ramas y worktrees» son el registro del plan GNSS y del 2026-12-24; no se revisaron (NV).
 
 ## Bloques (plan GNSS: conexión a proveedores y rescate de AeroGeo; registro del 2026-12-21)
 | Bloque | Estado | Dónde | Verificación |
@@ -39,7 +39,7 @@ Registro vivo para retomar el trabajo; lo mantiene la skill `continuidad-de-proc
 - C-15 (EPSG, datum vertical, UTM contra plano local): solo el usuario.
 
 ## Próximo paso
-Que el usuario decida publicar `encargo-34-robustez`; luego verificar en la CI el job `linux-pg` (pruebas `pg` nuevas). Siguen sin decidir A2 a A8 de la auditoría del 2026-12-24, C-15 y el ADR 0044. Del registro del 2026-12-21, sin verificar si siguen abiertos (NV): D1 a D7 de `docs/CLAUDE_CODE_CONFIG.md`; D-6 (rotar las credenciales de descarga), D-7 y D-9; Git o ZIP para AeroGeo.
+Revisión de Opus de las capturas del viewer integrado (`docs/INFORME_ENCARGO60.md`) y decisión del usuario sobre publicar las ramas. Retomar el segundo factor del viewer (`JEJ_SEGUNDO_FACTOR=0` es temporal) antes de cargar datos reales. En el servidor quedan por probar `pg`, systemd y nginx (`docs/operacion/DESPLIEGUE_VIEWER.md`). Del registro del 2026-12-24, sin verificar si siguen abiertos (NV): A2 a A8 de la auditoría, C-15, ADR 0044, D1 a D7 de `docs/CLAUDE_CODE_CONFIG.md`, D-6, D-7, D-9, y Git o ZIP para AeroGeo.
 
 ## No afirmar
 Precisión PPK/RTK/PPP validada (fase 4 de AeroGeo abierta); aptitud para entregables; C-15 resuelta; que los términos de GEOCOM o CDDIS permitan uso automatizado; que los patrones heredados de proveedores sigan vigentes; «sin regresiones» (visor reconstruido, ADR 0023); «E2E estable» (la falla de `v2-corte.spec.ts:113` sigue sin diagnóstico).

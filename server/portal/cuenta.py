@@ -60,7 +60,7 @@ def _mensaje_fallo(usuario, resultado: str) -> str:
 
 
 def _destino(request, bruto: str) -> str | None:
-    from portal.vistas import destino_valido  # `vistas` importa este módulo
+    from portal.ingreso import destino_valido  # `ingreso` importa este módulo
 
     return destino_valido(request, bruto)
 
@@ -170,7 +170,7 @@ def contrasena(request):
 
 
 def _barra() -> dict:
-    from portal.vistas import barra_de_plataforma
+    from portal.ingreso import barra_de_plataforma
 
     return barra_de_plataforma("cuenta")
 

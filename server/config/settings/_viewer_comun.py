@@ -1,0 +1,79 @@
+"""Ajustes de SOFOS Viewer comunes a desarrollo, pruebas y producción (ADR 0054).
+
+Se importan DESPUÉS de los de la plataforma y solo cambian lo que distingue a la aplicación.
+No instala Topografía, Seguimiento, Registro, Diseño, el worker ni `/admin/`.
+"""
+
+import mimetypes
+import os
+import re
+from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
+
+from .base import TEMPLATES as _PLANTILLAS
+
+_SERVIDOR = Path(__file__).resolve().parents[2]
+
+# Windows no siempre lo trae registrado y el fondo de Inicio usa WebP
+mimetypes.add_type("image/webp", ".webp")
+
+SOFOS_VIEWER = True
+TOTP_EMISOR = "SOFOS Viewer"
+#: Pantallas propias (ADR 0054): las plantillas del viewer tapan a las de la plataforma del mismo nombre.
+TEMPLATES = [{**_PLANTILLAS[0], "DIRS": [_SERVIDOR / "viewer_ui" / "templates"]}]
+STATICFILES_DIRS = [
+    _SERVIDOR / "static_gen",
+    _SERVIDOR / "viewer_ui" / "static",
+    # Inter (OFL-1.1), la misma letra que usa el visor
+    ("viewer-fuentes", _SERVIDOR.parent / "web-viewer" / "src" / "visor-datos" / "fuentes"),
+]
+INSTALLED_APPS = [
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "core",
+    "accounts",
+    "projects",
+    "visor",
+    "portal",
+]
+ROOT_URLCONF = "config.urls_viewer"
+ADMIN_DJANGO = False
+TASKS = {"default": {"BACKEND": "django.tasks.backends.immediate.ImmediateBackend"}}
+
+# Las cookies no se separan por puerto: nombres propios (la clave secreta también es propia, por entorno).
+SESSION_COOKIE_NAME = "sofosviewer_sesion"
+CSRF_COOKIE_NAME = "sofosviewer_csrf"
+
+VISOR_ADMIN_PUBLICA = True
+#: Publicador y Revisor; ADMIN se otorga por comando (ADR 0043). El primero queda elegido: el de menos permisos.
+INVITACION_ROLES = ("REVISOR", "COORDINADOR")
+#: Cargar no es emitir: el revisor ve solo lo que le emitieron (ADR 0054).
+VISOR_EMISIONES = True
+#: Ver sin bajar: `octree.bin` solo por rango y desde el visor, y datos sin copia en el navegador (ADR 0054).
+VISOR_SIN_BAJAR = True
+
+# --- Registro libre (encargo 62, ADR 0054): apagado salvo `JEJ_REGISTRO_LIBRE=1`.
+_libre = os.environ.get("JEJ_REGISTRO_LIBRE", "")
+if _libre not in ("", "0", "1"):
+    raise ImproperlyConfigured("JEJ_REGISTRO_LIBRE debe ser 0 o 1.")
+REGISTRO_LIBRE = _libre == "1"
+#: con el registro encendido, el correo declarado debe ser de este dominio (encargo 65); apagado se ignora. El
+#: dominio real vive solo en el archivo de entorno del servidor, nunca en el repositorio.
+REGISTRO_DOMINIO = ""
+if REGISTRO_LIBRE:
+    _dominio = os.environ.get("JEJ_REGISTRO_DOMINIO", "")
+    _etiqueta = r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?"
+    if not re.fullmatch(rf"{_etiqueta}(?:\.{_etiqueta})+", _dominio, re.ASCII | re.IGNORECASE):
+        raise ImproperlyConfigured(
+            "JEJ_REGISTRO_DOMINIO es obligatoria con el registro libre: un solo dominio, sin @ ni espacios."
+        )
+    REGISTRO_DOMINIO = _dominio.lower()
+#: tope de cuentas creadas y aún sin asignar (FIXTURE: 20, sin norma)
+_tope = os.environ.get("JEJ_REGISTRO_MAX_PENDIENTES", "") or "20"
+if not (_tope.isascii() and _tope.isdigit() and int(_tope) > 0):
+    raise ImproperlyConfigured("JEJ_REGISTRO_MAX_PENDIENTES debe ser un entero mayor que 0.")
+REGISTRO_MAX_PENDIENTES = int(_tope)

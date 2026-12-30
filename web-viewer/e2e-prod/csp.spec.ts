@@ -150,41 +150,64 @@ async function ver(page: Page, ruta: string, estado = 200): Promise<void> {
   await page.waitForLoadState("networkidle");
 }
 
-/** Mide dos puntos de la nube: prueba posiciones cerca del centro, sin depender de ganchos de prueba. */
-async function medirDistancia(page: Page): Promise<void> {
+/** Mide dos puntos de la nube: prueba posiciones cerca del centro, sin ganchos de prueba. Devuelve el valor de la guía. */
+async function medirDistancia(page: Page): Promise<string> {
   const caja = (await page.locator("main canvas").boundingBox())!;
   const [x, y] = [caja.x + caja.width / 2, caja.y + caja.height / 2];
-  const medida = page.getByText(/^M1 · /);
+  const medida = page.locator("#guia .res-guia");
   for (const [dx, dy] of [[0, 0], [60, 0], [0, 60], [-60, 0], [0, -60], [40, 40], [-40, -40]]) {
     await page.mouse.click(x + dx, y + dy);
     if (await medida.isVisible()) break;
   }
   await expect(medida).toBeVisible();
+  return (await medida.textContent())!;
 }
 
-/** Cortar, medir, color y «Copiar» en la nube; elegir un elemento en el IFC. Solo a 1280 px. */
+/** Medir, «Copiar», color y cortar en la nube; elegir un elemento en el IFC. Solo a 1280 px. */
 async function usarVisor(page: Page, tipo: string): Promise<void> {
+  const riel = (nombre: string) => page.getByRole("button", { name: nombre, exact: true });
   if (tipo === "NUBE") {
     await page.getByRole("button", { name: "Planta" }).click();
     await expect(page.locator("#visor")).toHaveAttribute("data-cargando", "false");
-    await page.getByRole("button", { name: /^Medir/ }).first().click(); // ya estaba activo: se apaga y se enciende
-    await page.getByRole("button", { name: /^Medir/ }).first().click();
-    await medirDistancia(page);
-    // «Copiar» de las medidas; la cabecera tiene además «Copiar enlace»
-    await page.getByRole("button", { name: "Copiar", exact: true }).click();
-    await expect(page.getByText("Copiado.")).toBeVisible();
-    await page.getByRole("tab", { name: "Vista" }).click();
-    await page.getByLabel("Altura").check();
+    // las herramientas son excluyentes (ADR 0052): «Cortar» quedó en la mano y «Medir» lo releva
+    await riel("Medir").click();
+    await expect(riel("Medir")).toHaveAttribute("aria-pressed", "true");
+    const valor = await medirDistancia(page);
+    await expect(page.locator("#rotulos .rotulo")).toHaveText(`M1 · ${valor}`);
+
+    await riel("Resultados").click();
+    const resultados = page.locator("#sec-1");
+    await expect(resultados.locator("li")).toContainText([`M1 · ${valor}`, "C1 · Caja de corte"]);
+    await resultados.getByRole("button", { name: "Copiar", exact: true }).click();
+    await expect(resultados.getByText("Copiado.")).toBeVisible();
+    // resultado comprobado: lo copiado es lo que se ve y las componentes dan esa distancia
+    const fila = (await page.evaluate(() => navigator.clipboard.readText())).split(/\r?\n/)[1].split("\t");
+    const [distancia, , dx, dy, dz] = fila.slice(1).map(Number);
+    expect(fila[0]).toBe("M1");
+    expect(distancia).toBeGreaterThan(0);
+    expect(distancia).toBeCloseTo(Number(valor.replace(" m", "").replaceAll(".", "").replace(",", ".")), 3);
+    expect(Math.abs(Math.hypot(dx, dy, dz) - distancia)).toBeLessThan(0.002);
+    // el corte se oculta para comprobar después que «Aplicar» lo vuelve a activar
+    await resultados.getByRole("button", { name: "Ocultar C1" }).click();
+    await expect(page.locator("#btn-cortar")).not.toHaveAttribute("data-activo");
+
+    await riel("Nube").click();
+    await page.locator("#sec-0").getByLabel("Altura", { exact: true }).check();
     await expect(page.getByText("Altura local:")).toBeVisible();
-    await page.getByRole("tab", { name: "Corte" }).click();
-    await page.getByLabel("Z máximo").fill("5,000");
-    await page.getByRole("button", { name: "Aplicar" }).click();
+
+    await page.getByRole("button", { name: /^Cortar/ }).click();
+    const corte = page.getByRole("dialog", { name: "Valores del corte" });
+    await corte.getByLabel("Z máximo").fill("5,000");
+    await expect(page.locator("#btn-cortar")).not.toHaveAttribute("data-activo");
+    await corte.getByRole("button", { name: "Aplicar" }).click();
     await expect(page.locator("#btn-cortar")).toHaveAttribute("data-activo", "");
+    await expect(corte.getByText("Corte activo")).toBeVisible();
+    await expect(corte.getByRole("alert")).toHaveCount(0);
   } else {
-    await page.getByRole("tab", { name: "Elemento" }).click();
+    await riel("Elementos").click();
     await page.getByLabel("Buscar elemento").fill("C-01");
     await page.getByRole("button", { name: /Columna C-01/ }).click();
-    await expect(page.locator("#sec-0")).toContainText("FIXTURE000000000000001");
+    await expect(page.locator("#ficha")).toContainText("FIXTURE000000000000001");
   }
 }
 
@@ -261,6 +284,43 @@ for (const [ancho, alto] of [[1280, 800], [360, 800]] as const) {
     expect(fallas).toEqual([]);
   });
 }
+
+// En la plataforma no hay pantalla que la fije (`VISOR_EMISIONES` apagado): la manda quien publica con el mismo POST del visor.
+test("miniatura de Archivos 3D: se guarda, se ve en la lista y su ruta responde", async ({ page }) => {
+  const fallas = await vigilar(page);
+  await ingresar(page, RUTA);
+  await page.getByRole("navigation", { name: "Carpetas" }).getByRole("link", { name: CARPETA }).click();
+  const fila = page.getByRole("row").filter({ hasText: NOMBRES.NUBE });
+  await expect(fila.getByText("Sin miniatura")).toBeVisible();
+  await fila.getByRole("link", { name: "Abrir" }).click();
+  await expect(page.locator("#visor")).toHaveAttribute("data-cargando", "false", { timeout: 30_000 });
+  const uuid = (await page.locator("#visor").getAttribute("data-base"))!.match(/\/datos\/([0-9a-f-]{36})\//)![1];
+  const ruta = `${RUTA}miniatura/${uuid}/`;
+  const csrf = (await page.context().cookies()).find((c) => c.name === "__Host-plataforma_csrf")!.value;
+  const estado = await page.evaluate(
+    async ([destino, token]) => {
+      const lienzo = Object.assign(document.createElement("canvas"), { width: 80, height: 60 });
+      lienzo.getContext("2d")!.fillRect(0, 0, 40, 30);
+      const png = await new Promise<Blob>((ok) => lienzo.toBlob((b) => ok(b!), "image/png"));
+      return (await fetch(destino, { method: "POST", body: png, headers: { "Content-Type": "image/png", "X-CSRFToken": token } })).status;
+    },
+    [ruta, csrf],
+  );
+  expect(estado).toBe(200);
+
+  // la ruta se cuenta por la imagen que pide la lista: abrir el PNG como documento metería los estilos del visor de Chrome
+  const respuesta = page.waitForResponse((x) => new URL(x.url()).pathname === ruta && x.request().method() === "GET");
+  await page.locator("#volver").click();
+  const r = await respuesta;
+  expect(r.status()).toBe(200);
+  expect(r.headers()["content-type"]).toBe("image/png");
+  visitadas.add(new URL(r.url()).pathname);
+  const imagen = page.getByRole("img", { name: `Miniatura de ${NOMBRES.NUBE}` });
+  await expect(imagen).toHaveAttribute("src", ruta);
+  await expect.poll(() => imagen.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(80);
+  await revisar(page, "lista-con-miniatura");
+  expect(fallas).toEqual([]);
+});
 
 test("portada, inicio, resumen y Archivos 3D", async ({ page }) => {
   const fallas = await vigilar(page);

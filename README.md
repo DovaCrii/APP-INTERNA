@@ -4,9 +4,7 @@ Plataforma web interna (ingeniería, BIM, geomática, 4D), software abierto, on-
 Rector: `CLAUDE.md`. Plan: plan v2 aprobado (2026-12-09). Estado vivo: `knowledge/ESTADO.md`.
 
 ## Encargos
-- **Encargo 1** — contratos JSON, kernel Python puro y Django: `docs/INFORME_ENCARGO1.md`.
-- **Encargo 2** — visor mínimo reconstruido por contrato (ADR 0023): `docs/INFORME_ENCARGO2.md`.
-- **Encargo 3** — tokens de diseño, tema claro/oscuro, marca, fuentes y accesibilidad del visor: `docs/INFORME_ENCARGO3.md`.
+Qué entregó cada encargo y sus límites: `knowledge/INDEX.md` (informes `docs/INFORME_*.md` y guías de `docs/operacion/`).
 
 ## Instalar y probar (PowerShell, raíz del repo)
 ```powershell

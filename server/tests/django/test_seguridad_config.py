@@ -97,6 +97,27 @@ def test_prod_con_valores_inseguros_falla(cambio):
     assert r.returncode != 0 and "ImproperlyConfigured" in r.stderr
 
 
+#: FIXTURE: cada una está apenas por fuera de un umbral de `security.W009`
+CLAVES_DEBILES = {
+    "49": ("Aa1-Bb2_" * 7)[:49],
+    "50-iguales": "a" * 50,
+    "prefijo": "django-insecure-" + "Aa1-Bb2_" * 7,
+}
+
+
+@pytest.mark.parametrize("clave", CLAVES_DEBILES.values(), ids=CLAVES_DEBILES)
+def test_prod_no_inicia_con_una_clave_debil_y_no_la_muestra(clave):
+    r = _manage({**ENV_PROD, "JEJ_SECRET_KEY": clave}, "check")
+    assert r.returncode != 0 and "ImproperlyConfigured" in r.stderr and "JEJ_SECRET_KEY" in r.stderr
+    assert clave not in r.stdout + r.stderr
+
+
+def test_prod_inicia_en_el_umbral_exacto(tmp_path):
+    env = {**_ajustes_sin_psycopg(tmp_path), "JEJ_SECRET_KEY": "abcde" * 10}  # 50 y 5 distintos
+    r = _manage(env, "check")
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
 def test_prod_nunca_crea_archivo_de_clave():
     fuente = (SERVER / "config" / "settings" / "prod.py").read_text(encoding="utf-8")
     assert "secret_key" not in fuente and "write_text" not in fuente and "open(" not in fuente

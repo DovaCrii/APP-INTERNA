@@ -1,0 +1,35 @@
+{% extends "viewer/base.html" %}
+{% load viewer formato %}
+{% block titulo %}Personas · {{ project.codigo }}{% endblock %}
+{% block contenido %}
+<h1 class="titulo-pag t-pers">Personas</h1>
+<div class="rejilla-pers">
+  <section class="cuadro c-pers">
+    <p class="rotulo">Personas del proyecto</p>
+    {% cuentas_por_asignar request.user as cuentas %}{% if cuentas %}<p class="aviso-ok"><a href="{% url 'portal:inicio' %}#cuentas">Cuentas por asignar ({{ cuentas|length }})</a></p>{% endif %}
+    {% for m in messages %}{% if m.level_tag == "error" %}{% include "viewer/_error.html" with titulo="No se hizo el cambio." detalle=m %}{% else %}<p class="aviso-ok" role="status">{{ m }}</p>{% endif %}{% endfor %}
+    <ul>{% for f in filas %}
+      <li class="pers">
+        <span class="persona">{% hexa f.nombre %}<span><b>{{ f.nombre }}</b><small class="mono">{{ f.usuario }}</small></span></span>
+        <span>{{ f.rol_codigo|rol_viewer }}</span>
+        <span class="est-p{% if f.nivel != "correcto" %} aviso-t{% endif %}">{{ f.estado }}</span>
+        <span class="a-acc">{% if f.admin %}<span class="nota">Se administra por comando</span>{% elif f.usuario == request.user.username %}<span class="nota">Su cuenta</span>{% else %}{% if f.cambia_rol %}<a class="boton borde" href="{% url 'portal:personas_accesos' project.codigo f.id %}">Accesos<span class="oculto"> de {{ f.nombre }}</span></a>{% endif %}<a class="boton borde" href="{% url 'portal:personas_quitar' project.codigo f.id %}">Quitar acceso<span class="oculto"> a {{ f.nombre }}</span></a>{% endif %}</span>
+      </li>{% endfor %}
+    </ul>
+    <div class="franja"><a class="boton principal" href="{% url 'portal:personas_invitar' project.codigo %}">Invitar persona</a><a class="boton borde" href="{% url 'portal:personas_agregar' project.codigo %}">Agregar con cuenta</a></div>
+  </section>
+  <aside class="dock invit">
+    <h2 class="seccion">Invitaciones pendientes</h2>
+    {% if pendientes %}<ul>{% for i in pendientes %}
+      <li>
+        <span class="persona">{% hexa i.nombre %}<span><b>{{ i.nombre }}</b><small class="mono">{{ i.usuario }}</small></span></span>
+        <small class="cifra{% if i.vencida %} aviso-t{% endif %}">{{ i.rol_codigo|rol_viewer }} · {% if i.vencida %}Venció{% else %}vence el{% endif %} {{ i.vence|fecha_cl }}</small>
+        <span class="a-acc">
+          <form method="post" action="{% url 'portal:personas_otro_enlace' project.codigo i.id %}" data-una-vez>{% csrf_token %}<button type="submit" class="borde">Crear otro enlace<span class="oculto"> para {{ i.usuario }}</span></button></form>
+          <form method="post" action="{% url 'portal:personas_anular' project.codigo i.id %}" data-una-vez>{% csrf_token %}<button type="submit" class="borde">Anular<span class="oculto"> la invitación de {{ i.usuario }}</span></button></form>
+        </span>
+      </li>{% endfor %}
+    </ul>{% else %}<p class="vacio">No hay invitaciones pendientes.</p>{% endif %}
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% load static viewer %}<!doctype html>
+<html lang="es-CL" data-producto="sofos-viewer">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}SOFOS Viewer{% endblock %} · SOFOS Viewer</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'ui/marca/sofos_atlas_16px_oscuro.svg' %}">
+  <link rel="stylesheet" href="{% static 'viewer/viewer.css' %}">
+  <script src="{% static 'ui/gestion.js' %}" defer></script>
+  <script src="{% static 'viewer/viewer.js' %}" defer></script>
+  {% block cabeza %}{% endblock %}
+</head>
+<body>
+{% block marco %}
+<div id="app" data-ruta="{{ barra.seccion }}">
+  <a class="saltar" href="#mundo">Saltar al contenido</a>
+  <header id="cab">
+    <a class="logo" href="{% url 'portal:inicio' %}" aria-label="SOFOS Viewer, inicio"><img class="ancho" src="{% static 'ui/marca/sofos_atlas_horizontal_oscuro.svg' %}" alt=""><img class="corto" src="{% static 'ui/marca/sofos_atlas_16px_oscuro.svg' %}" alt=""><b><span class="corto">SOFOS </span>Viewer</b></a>
+    <div class="ruta">{% if barra.proyecto %}<span>{{ barra.proyecto.nombre }}</span>{% endif %}</div>
+    {% if request.user.is_authenticated and not sin_nav %}<nav class="arriba" aria-label="Principal">{% include "viewer/_nav.html" %}</nav>{% endif %}
+    {% if entorno_prueba %}<span class="fx-tel fixture">FIXTURE</span>{% endif %}
+    {% if request.user.is_authenticated %}{% firstof request.user.get_full_name request.user.username as yo %}
+    <details class="cuenta">
+      <summary class="usuario" aria-label="Cuenta de {{ yo }}">{% hexa yo %}<span>{{ yo }}</span></summary>
+      <div class="dock menu-u">
+        <a class="boton" href="{% url 'portal:contrasena' %}">Contraseña</a>
+        <a class="boton" href="{% url 'portal:segundo_factor' %}">Segundo factor</a>
+        <form method="post" action="{% url 'portal:salir' %}">{% csrf_token %}<button type="submit">Salir</button></form>
+      </div>
+    </details>{% endif %}
+  </header>
+  {% block fondo %}{% endblock %}
+  <main id="mundo" tabindex="-1">{% block contenido %}{% endblock %}</main>
+  <footer id="pie">{% if barra.proyecto and barra.rol %}<span>Proyecto {{ barra.proyecto.codigo }} <i>|</i> Su rol: {{ barra.rol|rol_viewer }}</span>{% endif %}{% if entorno_prueba %}<span class="fin">Datos sintéticos · sin validez métrica</span>{% endif %}</footer>
+  {% if request.user.is_authenticated and not sin_nav %}<nav id="abajo" aria-label="Principal">{% include "viewer/_nav.html" %}</nav>{% endif %}
+</div>
+{% endblock %}
+</body>
+</html>

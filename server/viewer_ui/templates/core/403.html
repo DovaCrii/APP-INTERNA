@@ -1,0 +1,8 @@
+{% extends "viewer/centrado.html" %}
+{% load viewer %}
+{% block titulo %}Sin permiso{% endblock %}
+{% block cuadro %}
+<p class="rotulo">403</p>
+<div class="error" role="alert">{% icono_v "aviso" %}<div><h1>Su rol no permite abrir esta página.</h1><span>Pida acceso al administrador.</span></div></div>
+<div class="franja"><a class="boton principal" href="{% url 'portal:inicio' %}">Ir a Inicio</a></div>
+{% endblock %}

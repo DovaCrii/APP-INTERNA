@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import pytest
+from accounts import totp
 from accounts.models import Invitacion, Membership
 from django.db import connection
-from django.test import Client
+from django.test import Client, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from projects.models import Project
@@ -34,7 +35,13 @@ def _miembro(proyecto, usuario, rol="REVISOR", **extra):
     return u, Membership.objects.get(user=u, project=proyecto)
 
 
+@override_settings(SEGUNDO_FACTOR_OBLIGATORIO=True)
 def test_la_lista_muestra_estados_y_la_fila_admin_sin_acciones(c, proyecto, jefe):
+    # con el factor obligatorio, quien mira necesita el suyo y la sesión verificada
+    factor = con_factor(jefe)
+    sesion = c.session
+    sesion[totp.SESION_VERIFICADA] = totp._sello(factor)
+    sesion.save()
     u, _ = _miembro(proyecto, "fx-uno")
     con_factor(u)
     _miembro(proyecto, "fx-dos")
@@ -45,6 +52,13 @@ def test_la_lista_muestra_estados_y_la_fila_admin_sin_acciones(c, proyecto, jefe
     admin = Membership.objects.get(user=jefe)
     assert _url("personas_quitar", proyecto, admin.pk) not in html
     assert _url("personas_quitar", proyecto, apagada.pk) in html
+
+
+@override_settings(SEGUNDO_FACTOR_OBLIGATORIO=False)
+def test_sin_segundo_factor_obligatorio_no_se_marca_la_falta(c, proyecto):
+    _miembro(proyecto, "fx-dos")
+    html = c.get(_url("personas", proyecto)).content.decode()
+    assert "Activa" in html and "Falta segundo factor" not in html
 
 
 def test_mismo_numero_de_consultas_con_1_y_50_personas(c, proyecto):

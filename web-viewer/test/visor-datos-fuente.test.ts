@@ -1,15 +1,20 @@
 // E42: la lectura vigilada decide con el estado y las cabeceras antes de leer, y no lee más de lo pedido.
+import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { REINTENTO_MS } from "../src/visor-datos/config";
 import { ErrorDatos, Fuente } from "../src/visor-datos/fuente";
 
 const BASE = "https://interno.example/datos/";
 const TOTAL = 100;
+/** FIXTURE: la suma de los 100 bytes de valor 7 que entrega `flujo`. */
+const SUMA = createHash("sha256").update(new Uint8Array(TOTAL).fill(7)).digest("hex");
 
 interface Flujo {
   respuesta: Response;
   cancelado: () => boolean;
   entregados: () => number;
+  /** La misma respuesta sin consumir, para el reintento. */
+  copia: () => Flujo;
 }
 
 /** Respuesta con cuerpo en trozos de 10 bytes, que anota cuánto se le pidió y si se canceló. */
@@ -30,15 +35,19 @@ function flujo(estado: number, bytes: number, cabeceras: Record<string, string> 
     },
     { highWaterMark: 0 },
   );
-  return { respuesta: new Response(cuerpo, { status: estado, headers: cabeceras }), cancelado: () => cancelado, entregados: () => entregados };
+  return { respuesta: new Response(cuerpo, { status: estado, headers: cabeceras }), cancelado: () => cancelado, entregados: () => entregados, copia: () => flujo(estado, bytes, cabeceras) };
 }
 
-function armar(f: Flujo) {
-  vi.stubGlobal("fetch", vi.fn(async () => f.respuesta));
+function armar(f: Flujo, ...siguientes: Flujo[]) {
+  // cada pedido consume una respuesta; la última se repite para el reintento sin caché
+  const cola = [f, ...siguientes];
+  let turno = 0;
+  const pedir = vi.fn(async (_url: string, _opciones?: RequestInit) => (cola[turno] ? cola[turno++] : cola.at(-1)!.copia()).respuesta);
+  vi.stubGlobal("fetch", pedir);
   const fallas: ErrorDatos[] = [];
   const fuente = new Fuente(BASE, (e) => fallas.push(e));
-  fuente.declarar([{ ruta: "octree.bin", tamano_bytes: TOTAL }]);
-  return { fuente, fallas };
+  fuente.declarar([{ ruta: "octree.bin", tamano_bytes: TOTAL, sha256: SUMA }]);
+  return { fuente, fallas, pedir };
 }
 
 const contenido = (rango: string) => ({ "Content-Range": rango });
@@ -98,6 +107,37 @@ describe("lectura por rangos", () => {
     await expect(fuente.pedir("octree.bin", { headers: { Range: "bytes=0-19" } })).rejects.toThrow("rango distinto");
     expect(f.entregados()).toBeLessThanOrEqual(30);
     expect(f.cancelado()).toBe(true);
+  });
+});
+
+describe("reintento único de un rango distinto", () => {
+  const RANGO = { headers: { Range: "bytes=0-19" } };
+  const otro = () => flujo(206, 20, contenido(`bytes 20-39/${TOTAL}`));
+  const corto = () => flujo(206, 10, contenido(`bytes 0-19/${TOTAL}`));
+  const bueno = () => flujo(206, 20, contenido(`bytes 0-19/${TOTAL}`));
+
+  it.each([["otra cabecera", otro], ["cuerpo corto", corto]])("falla una vez (%s) y se lee bien, sin aviso", async (_, malo) => {
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { fuente, fallas, pedir } = armar(malo(), bueno());
+    expect((await (await fuente.pedir("octree.bin", RANGO)).arrayBuffer()).byteLength).toBe(20);
+    expect([pedir.mock.calls.length, fallas.length, fuente.reintentosRango]).toEqual([2, 0, 1]);
+    expect(pedir.mock.calls.map((c) => c[1]?.cache)).toEqual([undefined, "no-store"]);
+    expect(aviso.mock.calls[0][0]).toContain("pedido bytes=0-19");
+    aviso.mockRestore();
+  });
+
+  it("falla dos veces: bloquea tras exactamente dos pedidos y dice qué llegó", async () => {
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { fuente, fallas, pedir } = armar(otro());
+    await expect(fuente.pedir("octree.bin", RANGO)).rejects.toThrow(`Content-Range bytes 20-39/${TOTAL}`);
+    expect([pedir.mock.calls.length, fallas.map((e) => e.falla)]).toEqual([2, ["lectura"]]);
+    aviso.mockRestore();
+  });
+
+  it.each([401, 404, 409])("control negativo: un %i no usa este reintento", async (estado) => {
+    const { fuente, pedir } = armar(flujo(estado, 5));
+    await expect(fuente.pedir("octree.bin", RANGO)).rejects.toThrow(`HTTP ${estado}`);
+    expect([pedir.mock.calls.length, fuente.reintentosRango]).toEqual([1, 0]);
   });
 });
 
@@ -198,5 +238,36 @@ describe("reintento ante fallas de conexión", () => {
     setTimeout(() => corte.abort(), 5);
     await expect(pedido).rejects.toThrow();
     expect(g.pedir).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("suma SHA-256 del archivo entero", () => {
+  const otra = (fuente: Fuente) => fuente.declarar([{ ruta: "octree.bin", tamano_bytes: TOTAL, sha256: "0".repeat(64) }]);
+
+  it("la declarada se acepta", async () => {
+    const { fuente, fallas } = armar(flujo(200, TOTAL));
+    expect((await (await fuente.pedir("octree.bin")).arrayBuffer()).byteLength).toBe(TOTAL);
+    expect(fallas).toEqual([]);
+  });
+
+  it("otra suma es falla de verificación, sin reintento", async () => {
+    const { fuente, fallas, pedir } = armar(flujo(200, TOTAL));
+    otra(fuente);
+    await expect(fuente.pedir("octree.bin")).rejects.toThrow("suma SHA-256 distinta");
+    expect([pedir.mock.calls.length, fallas.map((e) => e.falla)]).toEqual([1, ["verificacion"]]);
+  });
+
+  it("sin crypto.subtle falla cerrado", async () => {
+    const { fuente, fallas, pedir } = armar(flujo(200, TOTAL));
+    vi.stubGlobal("crypto", {});
+    await expect(fuente.pedir("octree.bin")).rejects.toThrow("no hay cómo comprobar");
+    expect([pedir.mock.calls.length, fallas.map((e) => e.falla)]).toEqual([1, ["verificacion"]]);
+  });
+
+  it("límite: por rangos no se comprueba la suma", async () => {
+    const { fuente, fallas } = armar(flujo(206, 20, contenido(`bytes 0-19/${TOTAL}`)));
+    otra(fuente);
+    await fuente.pedir("octree.bin", { headers: { Range: "bytes=0-19" } });
+    expect(fallas).toEqual([]);
   });
 });

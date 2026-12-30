@@ -2833,6 +2833,43 @@ main.publica .ingreso__caja {
 .archivos__tabla tr:target > * {
   box-shadow: inset 0 2px 0 var(--border-strong), inset 0 -2px 0 var(--border-strong);
 }
+.archivos__archivo {
+  flex-wrap: wrap; /* sin espacio, el nombre baja bajo la miniatura y «Abrir» sigue a la vista */
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+}
+.archivos__nombre {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-inline-size: 9rem; /* con `overflow-wrap: anywhere` la columna podría quedar de una letra */
+}
+.archivos__version {
+  color: var(--text-muted);
+  font-size: var(--fs-13);
+  font-weight: 400;
+}
+.archivos__miniatura {
+  flex: none;
+  inline-size: 5rem;
+  block-size: 3.75rem;
+  object-fit: contain;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radio-2);
+}
+.archivos__sin-miniatura {
+  flex: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-1);
+  inline-size: 5rem;
+  color: var(--text-muted);
+  font-size: var(--fs-12);
+  font-weight: 400;
+  text-align: center;
+}
 .archivos__fixture {
   display: inline-block;
   border: 1px solid var(--border-strong);

@@ -80,7 +80,9 @@ lint = { depends-on = ["lint-py", "lint-ts"] }
 pytest = "pytest"
 test-py = "pytest -m \"not e2e\""
 test-ts = { cmd = "npm run test", cwd = "web-viewer", depends-on = ["npm-ci"] }
-test = { depends-on = ["test-py", "test-ts"] }
+# SOFOS Viewer (ADR 0054): sus pruebas necesitan sus propios ajustes
+test-viewer = "pytest server/tests/viewer --ds=config.settings.viewer_test"
+test = { depends-on = ["test-py", "test-viewer", "test-ts"] }
 e2e = "pytest -m e2e"
 bench = "python bench/run.py"
 migrate = { cmd = "python manage.py migrate", cwd = "server" }
@@ -90,7 +92,11 @@ dev-fx = { cmd = "python scripts/dev_fx.py", depends-on = ["sync-estaticos"] }
 e2e-gestion = { cmd = "npx playwright test -c playwright.gestion.config.ts", cwd = "web-viewer", depends-on = ["npm-ci"] }
 # CSP y gestión con ajustes de producción (encargo 36): compila, copia estáticos y prueba contra un servidor FIXTURE
 e2e-prod = { cmd = "npm run build && python ../scripts/sync_estaticos.py && npx playwright test -c playwright.prod.config.ts", cwd = "web-viewer", depends-on = ["npm-ci"] }
+# Recorrido de SOFOS Viewer contra el servidor real con datos FIXTURE (docs/operacion/RECORRIDO_VIEWER.md)
+e2e-viewer = { cmd = "npx playwright test -c playwright.viewer.config.ts", cwd = "web-viewer", depends-on = ["npm-ci", "build-visor"] }
 gen-visor-fx = "python scripts/gen_visor_fx.py"
+# tipos TypeScript del manifiesto, desde contracts/ (sin npm)
+gen-tipos-visor = "python scripts/gen_tipos_visor.py"
 test-visor = { cmd = "npm run test", cwd = "web-viewer" }
 build-visor = { cmd = "npm run build", cwd = "web-viewer" }
 e2e-visor = { cmd = "npx playwright test", cwd = "web-viewer", depends-on = ["npm-ci", "gen-visor-fx"] }

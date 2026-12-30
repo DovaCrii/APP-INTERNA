@@ -1,0 +1,12 @@
+{% extends "viewer/base.html" %}
+{% load static %}
+{% block marco %}
+<main id="ingreso" class="con-imagen">
+  <div class="arte filosofos"><img src="{% static 'viewer/inicio_sofos_v04.png' %}" alt="Filósofos reunidos en torno a una mesa, con planos de ingeniería antigua y un modelo de cañerías" width="1464" height="1074"></div>
+  <section class="cuadro tarjeta" aria-label="Ingreso">
+    <p class="rotulo">SOFOS Viewer</p>
+    {% block contenido %}{% endblock %}
+  </section>
+  {% if entorno_prueba %}<p class="pie-ingreso">Entorno de prueba · datos sintéticos</p>{% endif %}
+</main>
+{% endblock %}

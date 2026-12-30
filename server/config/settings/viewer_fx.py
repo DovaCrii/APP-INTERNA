@@ -1,0 +1,23 @@
+"""SOFOS Viewer local con datos FIXTURE (`scripts/viewer_fx.py`).
+
+Son los ajustes de desarrollo del viewer con base, almacén y paquetes propios, que el script borra en cada
+arranque: nunca toca los de `config.settings.viewer`. El segundo factor es obligatorio; solo para esta
+demostración se puede apagar con `JEJ_FX_SIN_FACTOR=1` (pedido del usuario el 2026-12-30, a retomar).
+"""
+
+import os
+
+from django.core.exceptions import ImproperlyConfigured
+
+from .viewer import *  # noqa: F403
+from .viewer import DATABASES, LOCAL_DIR
+
+if DATABASES["default"]["ENGINE"] != "django.db.backends.sqlite3":
+    raise ImproperlyConfigured("viewer_fx solo usa SQLite propio, nunca una base compartida")
+
+FX_DIR = LOCAL_DIR / "sofosviewer_fx"
+ALMACEN_DIR = FX_DIR / "almacen"
+PAQUETES_DIR = FX_DIR / "paquetes"
+FX_DIR.mkdir(parents=True, exist_ok=True)
+DATABASES["default"]["NAME"] = FX_DIR / "db.sqlite3"
+SEGUNDO_FACTOR_OBLIGATORIO = os.environ.get("JEJ_FX_SIN_FACTOR") != "1"

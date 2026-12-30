@@ -1,0 +1,1 @@
+{% load viewer %}{% if url %}<img class="mini {{ clase }}" src="{{ url }}" alt="{{ alt }}" loading="lazy">{% else %}<span class="mini sin-vista {{ clase }}" role="img" aria-label="Sin miniatura">{% if estado == "retirada" or estado == "nodisp" %}{% glifo estado %}{% endif %}{% if icono %}{% icono_v icono %}{% endif %}</span>{% endif %}

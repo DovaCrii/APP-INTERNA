@@ -2,7 +2,7 @@
 import { el, reemplazar } from "../ui/dom";
 import type { Falla } from "./fuente";
 
-export type Estado = Falla | "abriendo" | "sin-webgl";
+export type Estado = Falla | "abriendo" | "sin-webgl" | "gpu";
 
 export interface Salidas {
   volver: () => void;
@@ -21,6 +21,7 @@ const TEXTOS: Record<Exclude<Estado, "abriendo">, { texto: string; botones: Arra
   sesion: { texto: "Su sesión venció.", botones: [["Ingresar", "ingresar"]] },
   conexion: { texto: "Se perdió la conexión.", botones: [["Reintentar", "reintentar"]] },
   "sin-webgl": { texto: "Este navegador no puede mostrar 3D.", botones: [["Volver", "volver"]] },
+  gpu: { texto: "No se pudo recuperar la vista 3D.", botones: [["Reintentar", "reintentar"], ["Volver", "volver"]] },
 };
 
 export function crearEstados(capa: HTMLElement, salidas: Salidas) {
@@ -43,6 +44,13 @@ export function crearEstados(capa: HTMLElement, salidas: Salidas) {
       capa.dataset.estado = "abriendo";
       capa.classList.remove("aviso-parcial");
       reemplazar(capa, el("div", { role: "status" }, el("p", {}, `Abriendo ${nombre}…`), boton(["Volver", "volver"])));
+    },
+    /** Se perdió el contexto WebGL y aún se espera que vuelva. */
+    interrumpido(): void {
+      capa.hidden = false;
+      capa.dataset.estado = "gpu-perdida";
+      capa.classList.remove("aviso-parcial");
+      reemplazar(capa, el("div", { role: "status" }, el("p", {}, "Se interrumpió la vista 3D. Recuperándola…")));
     },
     /** `parcial`: se perdió la conexión con datos ya visibles; se avisa sin taparlos. */
     error(e: Exclude<Estado, "abriendo">, parcial: boolean): void {

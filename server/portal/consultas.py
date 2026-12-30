@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from accounts import roles
 from accounts.models import Membership
 from core import formato
 from core.modulos import ETIQUETA_ROL
-from topografia import plano_svg, presentacion
-from topografia.models import Levantamiento, MarcoLevantamiento
 from visor import consultas as visor
+
+# Topografía se importa dentro de cada función: SOFOS Viewer no la instala (ADR 0054).
+if TYPE_CHECKING:
+    from topografia.models import MarcoLevantamiento
 
 #: máximo de levantamientos recientes (FIXTURE: valor de interfaz, no de ingeniería)
 MAX_RECIENTES = 6
@@ -41,14 +45,18 @@ def con_visor(proyectos: list[dict]) -> list[int]:
     return [p["pk"] for p in proyectos if roles.puede(p["rol"], "visor.ver")]
 
 
-def archivos_recientes(ids_proyecto: list[int], limite: int = MAX_RECIENTES) -> list[dict]:
-    return visor.publicados_recientemente(ids_proyecto, limite)
+def archivos_recientes(
+    ids_proyecto: list[int], limite: int = MAX_RECIENTES, usuario=None
+) -> list[dict]:
+    return visor.publicados_recientemente(ids_proyecto, limite, usuario)
 
 
 def _marcos_vigentes(ids: list[int]) -> dict[int, MarcoLevantamiento]:
     vigentes: dict[int, MarcoLevantamiento] = {}
     if not ids:
         return vigentes
+    from topografia.models import MarcoLevantamiento
+
     marcos = (
         MarcoLevantamiento.objects.filter(levantamiento_id__in=ids)
         .select_related("vinculo", "vinculo__marco_destino")
@@ -63,6 +71,9 @@ def levantamientos_recientes(ids_proyecto: list[int], limite: int = MAX_RECIENTE
     """Levantamientos no archivados de esos proyectos, del más nuevo al más antiguo, con su marco vigente."""
     if not ids_proyecto:
         return []
+    from topografia import presentacion
+    from topografia.models import Levantamiento
+
     levs = list(
         Levantamiento.objects.filter(project_id__in=ids_proyecto, archivado=False)
         .select_related("project")
@@ -87,6 +98,8 @@ def ultimo(recientes: list[dict]) -> dict | None:
     """Cadena de etapas y plano del levantamiento más nuevo de la lista (una consulta: sus derivados)."""
     if not recientes:
         return None
+    from topografia import plano_svg, presentacion
+
     fila = recientes[0]
     lev, marco = fila["lev"], fila["marco"]
     puntos = presentacion.puntos_control(marco)

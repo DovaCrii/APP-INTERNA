@@ -1,40 +1,12 @@
-"""Rutas bajo `proyectos/<codigo>/` y el convertidor `codigo` (ADR 0040 §1).
-
-La expresión es la de `Project.codigo`; lo comprueba `tests/django/test_rutas_protegidas.py`.
-"""
+"""Rutas de la plataforma bajo `proyectos/<codigo>/` (ADR 0040 §1)."""
 
 from __future__ import annotations
 
-from django.urls import path, register_converter
+from django.urls import path
 
-from portal import personas, vistas
+from portal import vistas
+from portal.convertidor import PREFIJO, RUTAS_PERSONAS, CodigoProyecto
 
+__all__ = ["PREFIJO", "CodigoProyecto", "urlpatterns"]
 
-class CodigoProyecto:
-    regex = r"[A-Z0-9][A-Z0-9._-]{0,31}"
-
-    def to_python(self, value: str) -> str:
-        return value
-
-    def to_url(self, value: str) -> str:
-        return value
-
-
-register_converter(CodigoProyecto, "codigo")
-
-PREFIJO = "proyectos/<codigo:codigo>/"
-
-urlpatterns = [
-    path("", vistas.resumen, name="resumen"),
-    path("personas/", personas.lista, name="personas"),
-    path("personas/invitar/", personas.invitar, name="personas_invitar"),
-    path("personas/agregar/", personas.agregar, name="personas_agregar"),
-    path("personas/<int:mid>/rol/", personas.cambiar_rol, name="personas_rol"),
-    path("personas/<int:mid>/quitar/", personas.quitar, name="personas_quitar"),
-    path(
-        "personas/invitaciones/<int:iid>/enlace/",
-        personas.otro_enlace,
-        name="personas_otro_enlace",
-    ),
-    path("personas/invitaciones/<int:iid>/anular/", personas.anular, name="personas_anular"),
-]
+urlpatterns = [path("", vistas.resumen, name="resumen"), *RUTAS_PERSONAS]

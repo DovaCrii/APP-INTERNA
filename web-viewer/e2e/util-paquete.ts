@@ -1,4 +1,5 @@
 // Paquetes FIXTURE del visor de datos, fabricados en memoria y servidos con `page.route` (sin entorno geo).
+import { createHash } from "node:crypto";
 import type { Page, Route } from "@playwright/test";
 
 const PASO = 2 ** -17;
@@ -8,6 +9,8 @@ export const A = [8.123456, 8.25, 6.5] as const;
 export const B = [20.000125, 8.25, 6.5] as const;
 
 export interface Opciones {
+  /** «escalon»: escena para medir el relieve (plano z=1, grada de 1 m y rampa a 45°), toda gris. */
+  escena?: "escalon";
   /** Cambios al manifiesto antes de servirlo. */
   manifiesto?: (m: Record<string, any>) => void;
   /** Respuesta propia para una ruta; devolver false deja la normal. */
@@ -33,17 +36,28 @@ function plano(z: number, paso: number, color: [number, number, number], lado = 
   return r;
 }
 
+/** Metros locales: plano z=1 (32 × 32), sobre él una grada a z=2 en 12<x<20 y una rampa a 45° en 24<x<30. */
+function escalon(): Punto[] {
+  const gris: [number, number, number] = [45_000, 45_000, 45_000];
+  const r = plano(1, 0.125, gris);
+  for (let x = 12.0625; x < 20; x += 0.125) for (let y = 0.0625; y < 32; y += 0.125) r.push([x, y, 2, ...gris, 100]);
+  for (let x = 24.0625; x < 30; x += 0.0625) for (let y = 0.0625; y < 32; y += 0.125) r.push([x, y, 1 + (x - 24), ...gris, 100]);
+  return r;
+}
+
 /** Octree de dos niveles: raíz (rala) y un hijo (octante 0, denso). Plano rojo abajo y verde arriba. */
-function nube(): Record<string, Buffer> {
-  const raiz: Punto[] = [...plano(1, 0.5, [65535, 0, 0]), ...plano(2, 0.25, [0, 65535, 0]), [...A, 0, 0, 65535, 60_000], [...B, 0, 0, 65535, 60_000]];
-  const hijo = plano(2.001, 0.125, [0, 65535, 0], 16);
-  const datos = [registros(raiz), registros(hijo)];
-  const jerarquia = Buffer.alloc(44);
+function nube(escena?: "escalon"): Record<string, Buffer> {
+  const raiz: Punto[] = escena
+    ? escalon()
+    : [...plano(1, 0.5, [65535, 0, 0]), ...plano(2, 0.25, [0, 65535, 0]), [...A, 0, 0, 65535, 60_000], [...B, 0, 0, 65535, 60_000]];
+  const hijo = escena ? [] : plano(2.001, 0.125, [0, 65535, 0], 16);
+  const datos = [registros(raiz), registros(hijo)].filter((d) => d.length);
+  const jerarquia = Buffer.alloc(22 * datos.length);
   let desde = 0;
   datos.forEach((d, i) => {
     const o = i * 22;
     jerarquia.writeUInt8(i ? 1 : 0, o);
-    jerarquia.writeUInt8(i ? 0 : 1, o + 1);
+    jerarquia.writeUInt8(!i && datos.length > 1 ? 1 : 0, o + 1);
     jerarquia.writeUInt32LE(d.length / 20, o + 2);
     jerarquia.writeBigInt64LE(BigInt(desde), o + 6);
     jerarquia.writeBigInt64LE(BigInt(d.length), o + 14);
@@ -56,7 +70,7 @@ function nube(): Record<string, Buffer> {
     scale: [PASO, PASO, PASO],
     offset: ORIGEN,
     boundingBox: { min: ORIGEN, max: ORIGEN.map((v) => v + 32) },
-    hierarchy: { firstChunkSize: 44 },
+    hierarchy: { firstChunkSize: jerarquia.length },
     attributes: [
       { name: "position", size: 12, type: "int32" },
       { name: "rgb", size: 6, type: "uint16", max: [65535, 65535, 65535] },
@@ -168,8 +182,8 @@ function glbRelativo(): Buffer {
 }
 
 /** Manifiesto y archivos de un paquete FIXTURE, sin servirlos. */
-export function armarPaquete(tipo: "NUBE" | "IFC"): { m: Record<string, any>; archivos: Record<string, Buffer> } {
-  const archivos = tipo === "NUBE" ? nube() : modeloIfc();
+export function armarPaquete(tipo: "NUBE" | "IFC", escena?: "escalon"): { m: Record<string, any>; archivos: Record<string, Buffer> } {
+  const archivos = tipo === "NUBE" ? nube(escena) : modeloIfc();
   const m: Record<string, any> = {
     schema: "jej.viewer-package/1",
     id: "FX-PAQ-E2E",
@@ -181,7 +195,7 @@ export function armarPaquete(tipo: "NUBE" | "IFC"): { m: Record<string, any>; ar
     origen: { nombre: tipo === "NUBE" ? "patio_fx.laz" : "nave_fx.ifc", formato: tipo === "NUBE" ? "LAZ" : "IFC", sha256: "0".repeat(64), trae_crs: true },
     parametros: tipo === "IFC" ? [{ nombre: "tolerancia_lineal", valor: 0.001, unidad: "m", fuente: "FIXTURE" }] : [],
     entrada: tipo === "NUBE" ? "metadata.json" : "tileset.json",
-    archivos: Object.entries(archivos).map(([ruta, d]) => ({ ruta, tamano_bytes: d.length, sha256: "0".repeat(64) })),
+    archivos: Object.entries(archivos).map(([ruta, d]) => ({ ruta, tamano_bytes: d.length, sha256: createHash("sha256").update(d).digest("hex") })),
     que_no_demuestra: ["No demuestra exactitud absoluta ni georreferencia."],
   };
   if (tipo === "NUBE")
@@ -192,7 +206,7 @@ export function armarPaquete(tipo: "NUBE" | "IFC"): { m: Record<string, any>; ar
 }
 
 export async function servirPaquete(page: Page, tipo: "NUBE" | "IFC", opciones: Opciones = {}): Promise<void> {
-  const { m, archivos } = armarPaquete(tipo);
+  const { m, archivos } = armarPaquete(tipo, opciones.escena);
   opciones.manifiesto?.(m);
   archivos["paquete.json"] = Buffer.from(JSON.stringify(m));
 

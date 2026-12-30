@@ -1,0 +1,17 @@
+# Registros de nginx de SOFOS Viewer: 30 días (decisión U10). Copiar a /etc/logrotate.d/sofosviewer.
+/var/log/sofosviewer-nginx/*.log {
+    su sofosviewer sofosviewer
+    daily
+    rotate 30
+    maxage 30
+    missingok
+    notifempty
+    compress
+    delaycompress
+    create 0640 sofosviewer sofosviewer
+    postrotate
+        # Con `su`, este guion corre como `sofosviewer`, que no puede usar `systemctl kill`: la señal va directo al
+        # proceso maestro (que es suyo) para que reabra los registros.
+        if [ -s /run/sofosviewer-nginx/nginx.pid ]; then kill -USR1 "$(cat /run/sofosviewer-nginx/nginx.pid)"; fi
+    endscript
+}

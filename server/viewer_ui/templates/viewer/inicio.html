@@ -1,0 +1,62 @@
+{% extends "viewer/base.html" %}
+{% load static viewer formato %}
+{% block titulo %}Inicio{% endblock %}
+{% block cabeza %}<script src="{% static 'viewer/templo.js' %}" defer></script>{% endblock %}
+{% block fondo %}
+  {# Fondo «templo» (FIXTURE, E61): imagen fija siempre; templo.js dibuja encima solo en escritorio #}
+  <div id="templo" data-bin="{% static 'viewer/templo.bin' %}" aria-hidden="true">
+    <div class="templo-caja">
+      <picture>
+        <source media="(max-width: 759px)" srcset="{% static 'viewer/templo_800.webp' %}" width="800" height="500">
+        <img src="{% static 'viewer/templo_1600.webp' %}" srcset="{% static 'viewer/templo_800.webp' %} 800w, {% static 'viewer/templo_1600.webp' %} 1600w" sizes="min(82vw, calc((100vh - 76px) * 1.6))" width="1600" height="1000" alt="">
+      </picture>
+      <canvas></canvas>
+    </div>
+  </div>
+{% endblock %}
+{% block contenido %}
+<h1 class="oculto">Inicio</h1>
+<div class="banda">
+  <section class="cuadro dest">
+  {% for m in messages %}<p class="aviso-ok" role="status">{{ m }}</p>{% endfor %}
+  {% if not proyectos and not request.user.tipo and request.user.email %}
+    <p class="rotulo">Proyectos</p>
+    <p class="grande">Su cuenta está creada. Falta que le asignen un proyecto.</p>
+    <p>Un Administrador le escribirá a {{ request.user.email }}. Confírmele su usuario: <span class="mono">{{ request.user.username }}</span>. Si el correo está mal escrito, avísele.</p>
+  {% elif not proyectos %}
+    <p class="rotulo">Proyectos</p>
+    <p class="grande">Todavía no tiene proyectos asignados. Pida acceso al administrador.</p>
+    <p>Su usuario es <span class="mono">{{ request.user.username }}</span>. Indíqueselo al Administrador.</p>
+  {% elif not d and solo_publica %}
+    <p class="rotulo">Por emitir (0)</p>
+    <p class="grande">No tiene archivos por emitir.</p>
+  {% elif not d %}
+    <p class="rotulo">Por revisar (0)</p>
+    <p class="grande">No tiene archivos por revisar.</p>
+  {% else %}
+    {% with alt="Vista de "|add:d.nombre %}{% include "viewer/_mini.html" with url=d.miniatura alt=alt clase="v-inicio" icono=d.icono estado=d.estado %}{% endwith %}
+    <p class="rotulo">{% if tipo == "revisar" %}Por revisar{% elif tipo == "emitir" %}Por emitir{% else %}En revisión{% endif %} ({{ cuantos }})</p>
+    <h2 class="destacado">{{ d.nombre }}</h2>
+    <p>{{ d.proyecto }} · Versión {{ d.version }}</p>
+    <p class="meta">{{ d.autor }} · {{ d.fecha }}</p>
+    {% if d.mensaje %}<p class="mensaje">{{ d.mensaje }}</p>{% endif %}
+    <p class="estado-l">{% estado_v d.estado %}{% if tipo == "revision" %}<span class="meta">{{ d.abiertas }}</span>{% elif tipo == "revisar" and d.abierta %}<span class="meta">Falta su respuesta</span>{% endif %}</p>
+    {% if tipo == "revision" and d.respuestas %}<p class="meta">{{ d.respuestas }}</p>{% endif %}
+    <div class="pie-cuadro">{% if tipo == "emitir" %}<a class="boton principal" href="{{ d.emitir }}">Emitir</a><a class="boton borde" href="{{ d.abrir }}">Abrir</a>{% elif tipo == "revisar" %}<a class="boton principal" href="{{ d.abrir }}">Abrir<span class="oculto"> {{ d.nombre }}</span></a><a class="boton borde" href="{{ d.revision }}">Responder<span class="oculto"> sobre {{ d.nombre }}</span></a>{% else %}<a class="boton principal" href="{{ d.abrir }}">Abrir</a><a class="boton borde" href="{{ d.detalle }}">Detalle<span class="oculto"> de {{ d.nombre }}</span></a>{% endif %}</div>
+  {% endif %}
+  </section>
+</div>
+<div class="dos">
+  <div class="col">
+    {% cuentas_por_asignar request.user as cuentas %}{% if cuentas %}<section id="cuentas"><h2 class="seccion">Cuentas por asignar ({{ cuentas|length }})</h2><ul class="lista">{% for c in cuentas %}<li class="fila cuenta-n"><span class="f-txt"><b>{{ c.get_full_name|default:c.username }}</b><small><span class="mono">{{ c.username }}</span> · {{ c.date_joined|fecha_cl }}</small><small>{{ c.email|default:"Sin correo declarado" }}</small></span><a class="boton borde" href="{% url 'portal:cuenta_asignar' c.pk %}">Asignar<span class="oculto"> a {{ c.username }}</span></a></li>{% endfor %}</ul></section>{% endif %}
+    {% if resto.revisar %}<section><h2 class="seccion">Otros por revisar ({{ resto.revisar|length }})</h2><ul class="lista">{% for f in resto.revisar %}{% include "viewer/_fila.html" with accion="revisar" %}{% endfor %}</ul></section>{% endif %}
+    {% if respondidas %}<section><h2 class="seccion">Respondidas ({{ respondidas|length }})</h2><ul class="lista">{% for f in respondidas %}{% include "viewer/_fila.html" with accion="respondida" %}{% endfor %}</ul></section>{% endif %}
+    {% if resto.emitir %}<section><h2 class="seccion">{% if tipo == "emitir" %}Otros por emitir{% else %}Por emitir{% endif %} ({{ resto.emitir|length }})</h2><ul class="lista">{% for f in resto.emitir %}{% include "viewer/_fila.html" with accion="emitir" %}{% endfor %}</ul></section>{% endif %}
+    {% if atencion %}<section><h2 class="seccion">Requiere atención ({{ atencion|length }})</h2><ul class="lista">{% for f in atencion %}{% include "viewer/_fila.html" with accion="detalle" %}{% endfor %}</ul></section>{% endif %}
+    {% if no_disponibles %}<section><h2 class="seccion">No disponibles ({{ no_disponibles|length }})</h2><ul class="lista">{% for f in no_disponibles %}{% include "viewer/_fila.html" with aviso=True %}{% endfor %}</ul></section>{% endif %}
+    {% if resto.revision %}<section><h2 class="seccion">En revisión{% if tipo != "revision" %} ({{ resto.revision|length }}){% endif %}</h2><ul class="lista">{% for f in resto.revision %}{% include "viewer/_fila.html" with accion="detalle" conteo=True %}{% endfor %}</ul></section>{% endif %}
+  </div>
+  {% if proyectos %}<section><h2 class="seccion">Proyectos</h2><ul class="lista">{% for p in proyectos %}
+    <li>{% if p.ve %}<a class="proyecto" href="{% url 'visor:visor' p.codigo %}">{% else %}<span class="proyecto">{% endif %}<span class="mono">{{ p.codigo }}</span><span class="f-txt"><b>{{ p.nombre }}</b><small>{{ p.rol|rol_viewer }}</small></span><span class="est-p">{{ p.estado }}</span>{% if p.ve %}</a>{% else %}</span>{% endif %}</li>{% endfor %}</ul></section>{% endif %}
+</div>
+{% endblock %}

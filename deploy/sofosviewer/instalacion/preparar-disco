@@ -1,0 +1,94 @@
+#!/bin/sh
+# Disco de datos de SOFOS Viewer (encargo 63). FORMATEA un disco: solo uno recién agregado, vacío y confirmado.
+# Uso: sudo sh preparar-disco foto                       (ANTES de crear el disco en Hyper-V)
+#      sudo sh preparar-disco formatear /dev/sdX --bytes <n> --lun <n>   (bytes y LUN que imprimió 2-crear-disco.ps1)
+set -eu
+export LC_ALL=C
+aqui=$(dirname -- "$0")
+. "$aqui/comun"
+
+USO="Uso: preparar-disco foto | formatear /dev/sdX --bytes <n> --lun <n>"
+ANTES=/root/sofosviewer-antes
+FSTAB=/etc/fstab
+
+foto() {
+    [ $# -eq 0 ] || uso "$USO"
+    [ ! -e "$ANTES/discos" ] || fallar "ya existe $ANTES/discos: consérvela o muévala antes de sacar otra"
+    install -d -m 700 "$ANTES"
+    discos=$(lsblk -dnbo NAME,SIZE,TYPE)
+    [ -n "$discos" ] || fallar "lsblk no mostró ningún disco"
+    printf '%s\n' "$discos" >"$ANTES/discos"
+    echo "Discos actuales (guardados en $ANTES/discos):"
+    cat "$ANTES/discos"
+}
+
+formatear() {
+    [ $# -eq 5 ] && [ "$2" = --bytes ] && [ "$4" = --lun ] || uso "$USO"
+    dev=$1 bytes=$3 lun=$5
+    case "$dev" in /dev/sd[a-z] | /dev/sd[a-z][a-z]) ;; *) uso "el disco debe ser /dev/sdX (disco completo)" ;; esac
+    es_entero "$bytes" && es_entero "$lun" || uso "--bytes y --lun son números enteros"
+    nombre=${dev#/dev/}
+
+    [ "$(lsblk -dno TYPE "$dev" | tr -d ' ')" = disk ] || fallar "$dev no es un disco"
+    [ -s "$ANTES/discos" ] || fallar "falta la foto previa (preparar-disco foto, antes de crear el disco)"
+    ! awk '{print $1}' "$ANTES/discos" | grep -qx "$nombre" || fallar "$dev ya existía antes: no se toca"
+    real=$(lsblk -bdno SIZE "$dev" | tr -d ' ')
+    [ "$real" = "$bytes" ] || fallar "$dev tiene $real bytes, no $bytes"
+    real=$(lsblk -dno HCTL "$dev" | tr -d ' ')
+    [ "${real##*:}" = "$lun" ] || fallar "$dev tiene LUN ${real##*:}, no $lun"
+    filas=$(lsblk -nro NAME "$dev") || fallar "no se pudo leer $dev"
+    [ "$filas" = "$nombre" ] || fallar "$dev tiene particiones o dispositivos que dependen de él"
+    montado=$(lsblk -nro MOUNTPOINT "$dev") || fallar "no se pudo leer $dev"
+    [ -z "$(printf '%s' "$montado" | tr -d ' \n')" ] || fallar "$dev está montado"
+    swaps=$(swapon --show=NAME --noheadings) || fallar "no se pudo leer el swap"
+    ! printf '%s\n' "$swaps" | grep -qx "$dev" || fallar "$dev es swap"
+    [ -z "$(ls -A "/sys/block/$nombre/holders" 2>/dev/null)" ] || fallar "$dev tiene dependientes"
+    firmas=$(wipefs -n "$dev") || fallar "wipefs no pudo leer $dev"
+    [ -z "$firmas" ] || fallar "$dev ya tiene firmas de datos"
+    rc=0
+    blkid -p "$dev" >/dev/null 2>&1 || rc=$?
+    [ "$rc" -eq 2 ] || fallar "blkid reconoce algo en $dev o no pudo leerlo (código $rc)"
+    cmp -s -n 1048576 "$dev" /dev/zero || fallar "el primer MiB de $dev no está en ceros"
+    [ ! -e "$DATOS_DIR" ] && [ ! -L "$DATOS_DIR" ] || fallar "ya existe $DATOS_DIR: no se monta encima (ver la guía)"
+    ! awk -v p="$DATOS_DIR" '$1 !~ /^#/ && $2 == p' "$FSTAB" | grep -q . || fallar "$FSTAB ya tiene una línea para $DATOS_DIR"
+
+    echo "Se va a FORMATEAR $dev ($bytes bytes, LUN $lun). Todo lo que tenga se pierde."
+    printf 'Escriba exactamente «FORMATEAR %s %s»: ' "$dev" "$bytes"
+    IFS= read -r respuesta || respuesta=
+    [ "$respuesta" = "FORMATEAR $dev $bytes" ] || fallar "no confirmado: no se hizo nada"
+
+    mkfs.ext4 -L sofosviewer -m 0 "$dev"
+    mkdir "$DATOS_DIR"
+    chattr +i "$DATOS_DIR"
+    respaldo=$ANTES/fstab.$(date +%Y%m%dT%H%M%S)
+    cp -p "$FSTAB" "$respaldo"
+    uuid=$(blkid -s UUID -o value "$dev")
+    [ -n "$uuid" ] || fallar "no se obtuvo el UUID de $dev"
+    rc_antes=0
+    verificacion=$(findmnt --verify 2>&1) || rc_antes=$?
+    errores_antes=$(printf '%s\n' "$verificacion" | grep -c '\[E\]' || true)
+    [ -z "$(tail -c 1 "$FSTAB")" ] || printf '\n' >>"$FSTAB"
+    printf 'UUID=%s %s ext4 defaults,nofail,nosuid,nodev,noexec 0 2\n' "$uuid" "$DATOS_DIR" >>"$FSTAB"
+    rc=0
+    verificacion=$(findmnt --verify 2>&1) || rc=$?
+    errores=$(printf '%s\n' "$verificacion" | grep -c '\[E\]' || true)
+    if [ "$errores" -gt "$errores_antes" ] || { [ "$rc" -ne 0 ] && [ "$rc_antes" -eq 0 ]; }; then
+        cp -p "$respaldo" "$FSTAB"
+        printf '%s\n' "$verificacion" >&2
+        fallar "findmnt --verify encontró errores nuevos: $FSTAB restaurado"
+    fi
+    systemctl daemon-reload
+    mount "$DATOS_DIR"
+    mountpoint -q "$DATOS_DIR" || fallar "$DATOS_DIR no quedó montado"
+    printf 'sofosviewer-datos-1\n' >"$DATOS_DIR/.sofosviewer-disco"
+    chmod 644 "$DATOS_DIR/.sofosviewer-disco"
+    echo "Disco listo y montado en $DATOS_DIR. Respaldo de fstab: $respaldo"
+}
+
+[ $# -ge 1 ] || uso "$USO"
+accion=$1
+shift
+case "$accion" in
+    foto | formatear) exigir_root; "$accion" "$@" ;;
+    *) uso "$USO" ;;
+esac
