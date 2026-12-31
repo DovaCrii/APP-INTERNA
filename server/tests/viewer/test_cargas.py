@@ -7,6 +7,7 @@ import json
 
 import pytest
 from accounts.models import Membership
+from core.models import AuditEvent
 from django.contrib.auth import get_user_model
 from django.test import Client
 from django.urls import reverse
@@ -151,6 +152,38 @@ def test_archivo_renombrado_se_rechaza_en_la_primera_parte(mundo, nombre, tipo, 
     fijo = "original" + nombre[nombre.index(".") :]
     r = parte(c, mundo, ident, datos, 0, archivo=fijo)
     assert r.status_code == 422 and not en_disco(mundo, ident, fijo).exists()
+
+
+def test_contenido_falso_queda_cancelada_y_no_cuenta_como_abierta(mundo, settings):
+    settings.CARGA_ABIERTAS_MAX = 1
+    datos = contenido(magia=b"PK\x03\x04")
+    c = cliente(mundo["publicador"])
+    ident = nueva(c, mundo, datos)
+    r = parte(c, mundo, ident, datos, 0)
+    assert r.status_code == 422 and "no corresponde" in r.json()["error"]
+    carga = Carga.objects.get(uuid=ident)
+    assert carga.estado == "CANCELADA" and "no corresponde" in carga.motivo
+    assert not en_disco(mundo, ident).exists()
+    assert crear(c, mundo, pedido(contenido(), nombre="Otra")).status_code == 201
+    assert AuditEvent.objects.filter(accion="CARGA_RECHAZADA").count() == 1
+
+
+def test_solo_el_autor_continua_y_el_administrador_puede_quitar(mundo):
+    datos = contenido()
+    c = cliente(mundo["publicador"])
+    ident = nueva(c, mundo, datos)
+    assert parte(c, mundo, ident, datos, 0).status_code == 200
+    otro = persona("fx-otro-publica")
+    Membership.objects.create(user=otro, project=mundo["project"], rol="COORDINADOR")
+    admin = cliente(mundo["admin"])
+    for quien in (cliente(otro), admin):  # nadie continúa la subida de otra persona
+        assert parte(quien, mundo, ident, datos, PARTE).status_code == 403
+        assert quien.post(url("terminar", mundo, ident)).status_code == 403
+    for accion in ("cancelar", "reintentar"):
+        assert cliente(otro).post(url(accion, mundo, ident)).status_code == 403
+    carga = Carga.objects.get(uuid=ident)
+    assert carga.estado == "SUBIENDO" and en_disco(mundo, ident).read_bytes() == datos[:PARTE]
+    assert admin.post(url("cancelar", mundo, ident)).status_code == 200
 
 
 def test_el_nombre_de_la_persona_no_llega_a_una_ruta(mundo, tmp_path):

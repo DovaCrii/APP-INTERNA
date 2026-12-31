@@ -273,7 +273,8 @@ def test_inicio_ofrece_cargar_solo_a_cuentas_aprobadas(mundo):
 def test_crear_deja_admin_al_creador_y_al_general(mundo):
     c = cliente(mundo["revisor"])
     r = c.post(_url("portal:cargar"), {"codigo": "FX-NUEVO", "nombre": "Nuevo FIXTURE"})
-    assert r.status_code == 302 and r["Location"] == _url("portal:cargar")
+    assert r.status_code == 302 and r["Location"] == _url("portal:cargar_proyecto", "FX-NUEVO")
+    assert "Proyecto FX-NUEVO creado." in c.get(r["Location"]).content.decode()
     p = Project.objects.get(codigo="FX-NUEVO")
     assert _rol(mundo["revisor"], p) == "ADMIN" and _rol(mundo["general"], p) == "ADMIN"
     assert Membership.objects.filter(project=p).count() == 2

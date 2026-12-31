@@ -15,6 +15,8 @@ import shutil
 from datetime import timedelta
 from pathlib import Path
 
+from accounts import roles
+from accounts.acceso import rol_de
 from accounts.models import User
 from core import audit
 from django.conf import settings
@@ -243,13 +245,33 @@ def crear(project, usuario, datos: dict) -> Carga:
     return carga
 
 
-def _comprobar_contenido(carga: Carga, archivo: CargaArchivo, datos: bytes) -> None:
+def _contenido_valido(carga: Carga, archivo: CargaArchivo, datos: bytes) -> bool:
     """Primera parte: el contenido debe ser de lo que dice la extensión."""
     if carga.tipo == Carga.OCTREE:
-        return  # `publicar()` revisa el paquete completo
-    magia = MAGIA[Path(archivo.ruta).suffix]
-    if not datos.startswith(magia):
-        raise ErrorCarga("El contenido no corresponde a ese tipo de archivo.")
+        return True  # `publicar()` revisa el paquete completo
+    return datos.startswith(MAGIA[Path(archivo.ruta).suffix])
+
+
+def es_autor(usuario, carga: Carga) -> bool:
+    return carga.autor_id == usuario.pk
+
+
+def puede_quitar(usuario, carga: Carga) -> bool:
+    """Cancelar, descartar o reintentar: quien subió o un administrador del proyecto."""
+    return es_autor(usuario, carga) or roles.puede(
+        rol_de(usuario, carga.project), "administracion.membresias"
+    )
+
+
+def _exigir_autor(usuario, carga: Carga) -> None:
+    """Continuar la subida: solo quien la inició, porque el archivo queda a su nombre."""
+    if not es_autor(usuario, carga):
+        raise ErrorCarga("Solo quien inició la subida puede continuarla.", 403)
+
+
+def _exigir_quitar(usuario, carga: Carga) -> None:
+    if not puede_quitar(usuario, carga):
+        raise ErrorCarga("Solo quien subió el archivo o un administrador puede hacerlo.", 403)
 
 
 def _bloqueada(carga: Carga) -> Carga:
@@ -261,7 +283,9 @@ def recibir_parte(
 ) -> CargaArchivo:
     """Escribe una parte al final de lo recibido. Cualquier rechazo deja el archivo como estaba."""
     exigir_publicador(usuario, carga.project)
+    _exigir_autor(usuario, carga)
     exigir_abierto(carga.project)
+    rechazo = ""
     with transaction.atomic():
         carga = _bloqueada(carga)
         if carga.estado != Carga.SUBIENDO:
@@ -282,13 +306,22 @@ def recibir_parte(
             raise ErrorCarga(
                 "No es el mismo archivo que se estaba subiendo.", recibido=archivo.recibido
             )
-        if not posicion:
-            _comprobar_contenido(carga, archivo, datos)
-        _escribir(recibiendo(carga) / archivo.ruta, posicion, datos)
-        archivo.ultima_desde, archivo.ultima_sha256 = posicion, sha
-        archivo.recibido = posicion + len(datos)
-        archivo.save(update_fields=["recibido", "ultima_desde", "ultima_sha256"])
-        Carga.objects.filter(pk=carga.pk).update(actualizada=timezone.now())
+        if not posicion and not _contenido_valido(carga, archivo, datos):
+            # la carga queda cancelada (no ocupa una subida abierta): se confirma y después se informa
+            rechazo = "El contenido no corresponde a ese tipo de archivo."
+            _cambiar(carga, (Carga.SUBIENDO,), estado=Carga.CANCELADA, motivo=rechazo)
+            audit.registrar(
+                "CARGA_RECHAZADA", "Carga", carga.pk, actor=usuario, proyecto=carga.project,
+                despues={"motivo": rechazo},
+            )  # fmt: skip
+        else:
+            _escribir(recibiendo(carga) / archivo.ruta, posicion, datos)
+            archivo.ultima_desde, archivo.ultima_sha256 = posicion, sha
+            archivo.recibido = posicion + len(datos)
+            archivo.save(update_fields=["recibido", "ultima_desde", "ultima_sha256"])
+            Carga.objects.filter(pk=carga.pk).update(actualizada=timezone.now())
+    if rechazo:
+        raise ErrorCarga(rechazo)
     return archivo
 
 
@@ -319,6 +352,7 @@ def _cambiar(carga: Carga, desde: tuple, **cambios) -> bool:
 def terminar(carga: Carga, usuario) -> None:
     """Todo recibido: pasa a la cola. Repetirlo no hace nada."""
     exigir_publicador(usuario, carga.project)
+    _exigir_autor(usuario, carga)
     exigir_abierto(carga.project)
     carga = _bloqueada(carga)
     if carga.estado == Carga.EN_COLA:
@@ -332,9 +366,10 @@ def terminar(carga: Carga, usuario) -> None:
 
 @transaction.atomic
 def cancelar(carga: Carga, usuario) -> None:
-    """La cola borra lo recibido y detiene la conversión."""
+    """La cola borra lo recibido y detiene la conversión. Sobre una fallida, la descarta."""
     exigir_publicador(usuario, carga.project)
-    abiertos = (Carga.SUBIENDO, Carga.EN_COLA, Carga.CONVIRTIENDO)
+    _exigir_quitar(usuario, carga)
+    abiertos = (Carga.SUBIENDO, Carga.EN_COLA, Carga.CONVIRTIENDO, Carga.FALLO)
     if not _cambiar(carga, abiertos, estado=Carga.CANCELADA, etapa="", motivo=""):
         raise ErrorCarga("Esta carga ya no se puede cancelar.", 409)
     audit.registrar("CARGA_CANCELADA", "Carga", carga.pk, actor=usuario, proyecto=carga.project)
@@ -344,6 +379,7 @@ def cancelar(carga: Carga, usuario) -> None:
 def reintentar(carga: Carga, usuario) -> None:
     """Vuelve a la cola sin subir de nuevo."""
     exigir_publicador(usuario, carga.project)
+    _exigir_quitar(usuario, carga)
     exigir_abierto(carga.project)
     carga = _bloqueada(carga)
     hay = all(

@@ -4,6 +4,8 @@
 (function () {
   "use strict";
   var CADA_MS = 5000; // FIXTURE de interfaz
+  var ESPERAS_S = [2, 5, 10, 30, 60]; // FIXTURE de interfaz: reintentos de una subida cortada
+  var PASAJEROS = [0, 502, 503, 504];
   var raiz = document.getElementById("cargar-proyecto");
   if (!raiz) return;
   var form = document.getElementById("form-carga");
@@ -76,6 +78,28 @@
     return raiz.querySelector('[data-carga="' + id + '"]');
   }
 
+  function porcentaje(s) {
+    return Math.floor((s.recibido * 100) / s.total);
+  }
+
+  /** La subida terminó o se detuvo: la fila deja de decir que está subiendo. */
+  function detenida(s) {
+    var fila = filaDe(s.id);
+    if (!fila) return;
+    var nota = fila.querySelector("[data-nota-subida]");
+    if (nota) nota.remove();
+    var texto = fila.querySelector("[data-estado]");
+    if (texto && s.total) texto.textContent = "Subida incompleta: " + porcentaje(s) + " %";
+    fila.closest("[data-zona]").dataset.firma = ""; // el refresco vuelve a traer lo que dice el servidor
+  }
+
+  function enfocarFila(id) {
+    var fila = filaDe(id);
+    if (!fila) return;
+    fila.scrollIntoView({ block: "nearest" });
+    fila.focus({ preventScroll: true });
+  }
+
   function pintarAvance() {
     if (!subiendo || !subiendo.total) return;
     var fila = filaDe(subiendo.id);
@@ -83,7 +107,14 @@
     var barra = fila.querySelector("progress");
     var texto = fila.querySelector("[data-estado]");
     if (barra) barra.value = subiendo.recibido;
-    if (texto) texto.textContent = "Subiendo " + Math.floor((subiendo.recibido * 100) / subiendo.total) + " %";
+    if (texto)
+      texto.textContent = subiendo.reintentando ? "Sin conexión, reintentando" : "Subiendo " + porcentaje(subiendo) + " %";
+    if (!fila.querySelector("[data-nota-subida]")) {
+      var nota = document.createElement("small");
+      nota.setAttribute("data-nota-subida", "");
+      nota.textContent = "No cierre esta pestaña ni suspenda el equipo";
+      fila.querySelector(".f-txt").appendChild(nota);
+    }
     todos("[data-accion=reanudar]", fila).forEach(function (b) {
       b.hidden = true;
     });
@@ -113,14 +144,15 @@
     });
     var foco = document.activeElement;
     var accion = foco && foco.dataset.accion;
-    var de = accion && foco.closest("[data-carga]").dataset.carga;
+    var fila = foco && foco.closest("[data-carga]");
+    var de = fila && raiz.contains(fila) && fila.dataset.carga;
     todos("[data-zona]", raiz).forEach(function (zona) {
       var otra = nueva.querySelector('[data-zona="' + zona.dataset.zona + '"]');
       if (otra && otra.dataset.firma !== zona.dataset.firma) zona.replaceWith(otra);
     });
     if (de && filaDe(de) && !document.contains(foco)) {
-      var boton = filaDe(de).querySelector('[data-accion="' + accion + '"]');
-      if (boton) boton.focus();
+      var boton = accion && filaDe(de).querySelector('[data-accion="' + accion + '"]');
+      (boton || filaDe(de)).focus({ preventScroll: true });
     }
     pintarAvance();
     anunciar(antes);
@@ -171,6 +203,39 @@
     }
   }
 
+  function esperar(segundos) {
+    return new Promise(function (seguir) {
+      setTimeout(seguir, segundos * 1000);
+    });
+  }
+
+  function reintentando(si) {
+    subiendo.reintentando = si;
+    pintarAvance();
+    var fila = filaDe(subiendo.id);
+    if (si && anuncio && fila) anuncio.textContent = fila.dataset.nombre + ": Sin conexión, reintentando";
+  }
+
+  /** Repite la llamada ante un corte o un servidor que no responde; otro error sale de inmediato. */
+  async function conReintentos(llamada) {
+    var actual = subiendo;
+    for (var n = 0; ; n++) {
+      try {
+        var respuesta = await llamada();
+        if (actual.reintentando) reintentando(false);
+        return respuesta;
+      } catch (e) {
+        if (PASAJEROS.indexOf(e.estado) < 0 || n === ESPERAS_S.length || actual.cancelada) {
+          actual.reintentando = false;
+          throw e;
+        }
+        reintentando(true);
+        await esperar(ESPERAS_S[n]);
+        if (actual.cancelada) throw e;
+      }
+    }
+  }
+
   async function enviar(carga, porRuta, resincronizado) {
     var base = api + carga.id + "/";
     var estado = carga;
@@ -194,10 +259,12 @@
         var cabeceras = { "Content-Type": "application/octet-stream", "X-Archivo": a.ruta, "X-Posicion": String(pos), "X-SHA256": sha };
         if (anterior) cabeceras["X-SHA256-Anterior"] = anterior;
         try {
-          estado = await pedir(base + "parte/", { method: "POST", headers: cabeceras, body: trozo });
+          estado = await conReintentos(
+            pedir.bind(null, base + "parte/", { method: "POST", headers: cabeceras, body: trozo }),
+          );
         } catch (e) {
           if (e.estado === 409 && e.datos.recibido !== undefined && !resincronizado) {
-            var otra = await pedir(base);
+            var otra = await conReintentos(pedir.bind(null, base));
             await comprobar(otra, porRuta);
             return enviar(otra, porRuta, true);
           }
@@ -209,22 +276,25 @@
         subiendo.recibido += recibido - pos;
         pos = recibido;
         anterior = sha;
+        resincronizado = false; // tras una parte aceptada se puede volver a resincronizar
         pintarAvance();
       }
     }
-    await pedir(base + "terminar/", { method: "POST" });
+    await conReintentos(pedir.bind(null, base + "terminar/", { method: "POST" }));
   }
 
   async function subir(carga, porRuta) {
-    subiendo = { id: carga.id, cancelada: false, total: 0, recibido: 0 };
+    subiendo = { id: carga.id, cancelada: false, reintentando: false, total: 0, recibido: 0 };
     ocupar(true);
     try {
       await enviar(carga, porRuta, false);
     } catch (e) {
       if (!(subiendo && subiendo.cancelada)) {
-        mostrarError(e.message + (e.estado === 401 ? "" : " Pulse «Reanudar» y elija el mismo archivo."));
+        var reanudable = e.estado === 0 || e.estado >= 500;
+        mostrarError(e.message + (reanudable ? " Pulse «Reanudar» y elija el mismo archivo." : ""));
       }
     } finally {
+      detenida(subiendo);
       subiendo = null;
       ocupar(false);
       todos("[data-accion=reanudar]", raiz).forEach(function (b) {
@@ -378,6 +448,7 @@
       form.reset();
       ajustar();
       await refrescar().catch(function () {});
+      enfocarFila(carga.id);
       await subir(carga, porRuta);
     });
 
@@ -422,6 +493,7 @@
       } catch (e) {
         return mostrarError(e.message);
       }
+      enfocarFila(carga.id);
       await subir(carga, porRuta);
     });
 

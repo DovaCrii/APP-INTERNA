@@ -80,7 +80,7 @@ def cargar(request):
             errores, estado = _errores(e), 422
         else:
             messages.success(request, f"Proyecto {project.codigo} creado.")
-            return redirect("portal:cargar")
+            return redirect("portal:cargar_proyecto", project.codigo)
     contexto = {
         "barra": {"proyecto": None, "seccion": "cargar"},
         "datos": datos,
@@ -106,14 +106,14 @@ def _extension(manifiesto: dict) -> str:
     )
 
 
-def _fila_carga(carga: Carga) -> dict:
+def _fila_carga(carga: Carga, usuario, administra: bool) -> dict:
     archivos = list(carga.archivos.all())
     total = sum(a.tamano for a in archivos)
     recibido = sum(a.recibido for a in archivos)
     paquete = carga.paquete
     version = lecturas.estado_de(paquete) if paquete else ""
-    if carga.estado == Carga.SUBIENDO:
-        texto = f"Subiendo {recibido * 100 // total} %"
+    if carga.estado == Carga.SUBIENDO:  # «Subiendo» lo escribe `carga.js` solo mientras sube
+        texto = f"Subida incompleta: {recibido * 100 // total} %"
     else:
         texto = ETIQUETA_CARGA.get(carga.estado, "")
         if carga.estado == Carga.CONVIRTIENDO and carga.etapa in ETAPAS:
@@ -154,6 +154,8 @@ def _fila_carga(carga: Carga) -> dict:
         "original": original,
         "aviso_original": carga.original_estado == Carga.ATENCION,
         "extension": _extension(paquete.manifiesto) if paquete else "",
+        "autor_es_usted": cargas.es_autor(usuario, carga),
+        "puede_quitar": administra or cargas.es_autor(usuario, carga),
     }
 
 
@@ -223,11 +225,12 @@ def _originales_en_espera() -> dict:
 def proyecto(request, project, rol):
     if not servicios.cuenta_aprobada(request.user):
         return pagina_403(request)
+    administra = roles.puede(rol, invitaciones.PERMISO)
     contexto = {
         "barra": {"proyecto": project, "rol": rol, "seccion": "cargar"},
         "project": project,
         "personas": Membership.objects.filter(project=project).count(),
-        "administra": roles.puede(rol, invitaciones.PERMISO),
+        "administra": administra,
         "por_emitir": _por_emitir(project),
         "cerrado": MSJ_CERRADO if proyecto_cerrado(project) else "",
         "habilitada": settings.CARGA_WEB,
@@ -242,7 +245,7 @@ def proyecto(request, project, rol):
         carpetas, archivos = _carpetas_y_archivos(project)
         contexto.update(
             {
-                "cargas": [_fila_carga(c) for c in lista],
+                "cargas": [_fila_carga(c, request.user, administra) for c in lista],
                 "carpetas": carpetas,
                 "archivos": archivos,
                 "unidades": [(k, v[0]) for k, v in cargas.UNIDADES.items()],

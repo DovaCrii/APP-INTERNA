@@ -63,7 +63,8 @@ def test_por_emitir_con_abrir_y_emitir(mundo):
 def test_carga_subiendo_muestra_avance_y_acciones(mundo):
     ident = nueva(cliente(mundo["publicador"]), mundo, contenido(500))
     pagina = html(mundo["publicador"], mundo)
-    assert "Subiendo 0 %" in pagina and f'data-carga="{ident}"' in pagina
+    assert "Subida incompleta: 0 %" in pagina and f'data-carga="{ident}"' in pagina
+    assert "Subiendo" not in pagina  # eso solo lo escribe `carga.js` mientras esa pestaña sube
     assert 'data-accion="reanudar"' in pagina and 'data-accion="cancelar"' in pagina
     assert "Disponible para cargar" in pagina and "de 2 GB" in pagina
     assert "Originales en espera" not in pagina  # solo el administrador general
@@ -73,8 +74,17 @@ def test_falla_con_motivo_y_reintentar(mundo):
     nueva(cliente(mundo["publicador"]), mundo, contenido(500))
     Carga.objects.update(estado=Carga.FALLO, motivo="<b>FIXTURE</b>", actualizada=timezone.now())
     pagina = html(mundo["publicador"], mundo)
-    assert "Falló" in pagina and 'data-accion="reintentar"' in pagina
+    assert "Falló" in pagina and 'data-accion="reintentar"' in pagina and "data-descartar" in pagina
     assert "&lt;b&gt;FIXTURE" in pagina and "se borra el" in pagina
+
+
+def test_otro_publicador_no_ve_las_acciones_y_el_administrador_si_descarta(mundo):
+    nueva(cliente(mundo["publicador"]), mundo, contenido(500))
+    otro = persona("fx-otro-publica")
+    Membership.objects.create(user=otro, project=mundo["project"], rol="COORDINADOR")
+    assert "data-accion=" not in html(otro, mundo)
+    pagina = html(mundo["admin"], mundo)
+    assert 'data-accion="cancelar"' in pagina and 'data-accion="reanudar"' not in pagina
 
 
 def test_publicada_muestra_original_extension_y_estado(mundo, settings):

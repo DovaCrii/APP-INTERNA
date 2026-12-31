@@ -4,14 +4,9 @@
 {% block cabeza %}{% if habilitada %}<script src="{% static 'viewer/carga.js' %}" defer></script>{% endif %}{% endblock %}
 {% block contenido %}
 <h1 class="oculto">Cargar en {{ project.codigo }}</h1>
+{% for m in messages %}<p class="aviso-ok" role="status">{{ m }}</p>{% endfor %}
 <div class="dos" id="cargar-proyecto">
   <div class="col">
-    <section class="cuadro">
-      <p class="rotulo">{{ project.codigo }} · {{ project.nombre }}</p>
-      <h2 class="seccion">Personas</h2>
-      <p>{% if personas == 1 %}1 persona en este proyecto.{% else %}{{ personas }} personas en este proyecto.{% endif %}</p>
-      {% if administra %}<div class="franja"><a class="boton borde" href="{% url 'portal:personas_agregar' project.codigo %}">Agregar<span class="oculto"> persona</span></a><a class="boton borde" href="{% url 'portal:personas' project.codigo %}">Administrar<span class="oculto"> personas</span></a></div>{% endif %}
-    </section>
     <section class="cuadro">
       <h2 class="seccion">Archivos</h2>
       {% if not habilitada %}<p class="vacio">La carga desde la web no está habilitada en este servidor.</p>
@@ -65,35 +60,45 @@
       <input id="reanudar" type="file" hidden>
       <p class="oculto" aria-live="polite" data-anuncio></p>
       {% endif %}
-      <div data-zona="cargas" data-firma="{% for c in cargas %}{{ c.id }}:{{ c.firma }}:{{ c.recibido }};{% endfor %}">
-        {% if cargas %}<h3 class="seccion">Cargas</h3>
-        <ul class="lista">{% for c in cargas %}
-          <li class="fila carga" data-carga="{{ c.id }}" data-nombre="{{ c.nombre }}" data-firma="{{ c.firma }}"{% if c.activo %} data-activo{% endif %}>
-            <span class="f-txt"><b>{{ c.nombre }}</b><small>{{ c.tipo_texto }} · {{ c.carpeta }} · {{ c.fecha }} · {{ c.autor }}{% if c.version_numero %} · Versión {{ c.version_numero }}{% endif %}</small>
-              {% if c.version %}<span class="estado-l">{% estado_v c.version %}</span>{% else %}<span class="estado-l"><b data-estado{% if c.estado == "FALLO" %} class="aviso-t"{% endif %}>{{ c.texto }}</b></span>{% endif %}
-              {% if c.estado == "SUBIENDO" %}<progress max="{{ c.total }}" value="{{ c.recibido }}" aria-label="Avance de {{ c.nombre }}"></progress>{% endif %}
-              {% if c.motivo %}<small class="aviso-t">{{ c.motivo }}</small>{% endif %}
-              {% if c.vence %}<small>Lo recibido se borra el {{ c.vence }} si nadie hace nada.</small>{% endif %}
-              {% if c.original %}<small{% if c.aviso_original %} class="aviso-t"{% endif %}>{{ c.original }}</small>{% endif %}
-              {% if c.extension %}<small>Extensión: {{ c.extension }} m</small>{% endif %}</span>
-            {% if not cerrado %}<span class="a-acc">{% if c.estado == "SUBIENDO" %}<button type="button" class="borde" data-accion="reanudar">Reanudar<span class="oculto"> {{ c.nombre }}</span></button>{% endif %}{% if c.estado == "FALLO" %}<button type="button" class="borde" data-accion="reintentar">Reintentar<span class="oculto"> {{ c.nombre }}</span></button>{% endif %}{% if c.estado == "SUBIENDO" or c.estado == "EN_COLA" or c.estado == "CONVIRTIENDO" %}<button type="button" class="borde" data-accion="cancelar">Cancelar<span class="oculto"> {{ c.nombre }}</span></button>{% endif %}</span>{% endif %}
-          </li>{% endfor %}
-        </ul>{% endif %}
-      </div>
       {% endif %}
     </section>
   </div>
-  <section>
-    <div data-zona="por-emitir" data-firma="{% for f in por_emitir %}{{ f.emitir }};{% endfor %}">
-      <h2 class="seccion">Por emitir ({{ por_emitir|length }})</h2>
-      {% if por_emitir %}<ul class="lista">{% for f in por_emitir %}
-        <li class="fila carga">
-          {% include "viewer/_mini.html" with url=f.miniatura alt="" clase="m128" icono=f.icono estado="emitir" %}
-          <span class="f-txt"><b>{{ f.nombre }}</b><small>Versión {{ f.version }} · {{ f.fecha }} · {{ f.autor }}</small><span class="estado-l">{% estado_v "emitir" %}</span></span>
-          <span class="a-acc"><a class="boton borde" href="{{ f.abrir }}">Abrir<span class="oculto"> {{ f.nombre }}</span></a>{% if not cerrado %}<a class="boton principal" href="{{ f.emitir }}">Emitir<span class="oculto"> {{ f.nombre }}</span></a>{% endif %}</span>
-        </li>{% endfor %}
-      </ul>{% else %}<p class="vacio">No hay archivos por emitir.</p>{% endif %}
-    </div>
-  </section>
+  <div class="col">
+    {% if habilitada %}<section>
+      <div data-zona="cargas" data-firma="{% for c in cargas %}{{ c.id }}:{{ c.firma }}:{{ c.recibido }};{% endfor %}">
+          {% if cargas %}<h2 class="seccion">Cargas</h2>
+          <ul class="lista">{% for c in cargas %}
+            <li class="fila carga" tabindex="-1" data-carga="{{ c.id }}" data-recibido="{{ c.recibido }}" data-nombre="{{ c.nombre }}" data-firma="{{ c.firma }}"{% if c.activo %} data-activo{% endif %}>
+              <span class="f-txt"><b>{{ c.nombre }}</b><small>{{ c.tipo_texto }} · {{ c.carpeta }} · {{ c.fecha }} · {{ c.autor }}{% if c.version_numero %} · Versión {{ c.version_numero }}{% endif %}</small>
+                {% if c.version %}<span class="estado-l">{% estado_v c.version %}</span>{% else %}<span class="estado-l"><b data-estado{% if c.estado == "FALLO" %} class="aviso-t"{% endif %}>{{ c.texto }}</b></span>{% endif %}
+                {% if c.estado == "SUBIENDO" %}<progress max="{{ c.total }}" value="{{ c.recibido }}" aria-label="Avance de {{ c.nombre }}"></progress>{% endif %}
+                {% if c.motivo %}<small class="aviso-t">{{ c.motivo }}</small>{% endif %}
+                {% if c.vence %}<small>Lo recibido se borra el {{ c.vence }} si nadie hace nada.</small>{% endif %}
+                {% if c.original %}<small{% if c.aviso_original %} class="aviso-t"{% endif %}>{{ c.original }}</small>{% endif %}
+                {% if c.extension %}<small>Extensión: {{ c.extension }} m</small>{% endif %}</span>
+              {% if not cerrado %}<span class="a-acc">{% if c.estado == "SUBIENDO" and c.autor_es_usted %}<button type="button" class="borde" data-accion="reanudar">Reanudar<span class="oculto"> {{ c.nombre }}</span></button>{% endif %}{% if c.puede_quitar %}{% if c.estado == "FALLO" %}<button type="button" class="borde" data-accion="reintentar">Reintentar<span class="oculto"> {{ c.nombre }}</span></button><button type="button" class="borde" data-accion="cancelar" data-descartar>Descartar<span class="oculto"> {{ c.nombre }}</span></button>{% endif %}{% if c.estado == "SUBIENDO" or c.estado == "EN_COLA" or c.estado == "CONVIRTIENDO" %}<button type="button" class="borde" data-accion="cancelar">Cancelar<span class="oculto"> {{ c.nombre }}</span></button>{% endif %}{% endif %}</span>{% endif %}
+            </li>{% endfor %}
+          </ul>{% endif %}
+      </div>
+    </section>{% endif %}
+    <section>
+      <div data-zona="por-emitir" data-firma="{% for f in por_emitir %}{{ f.emitir }};{% endfor %}">
+        <h2 class="seccion">Por emitir ({{ por_emitir|length }})</h2>
+        {% if por_emitir %}<ul class="lista">{% for f in por_emitir %}
+          <li class="fila carga">
+            {% include "viewer/_mini.html" with url=f.miniatura alt="" clase="m128" icono=f.icono estado="emitir" %}
+            <span class="f-txt"><b>{{ f.nombre }}</b><small>Versión {{ f.version }} · {{ f.fecha }} · {{ f.autor }}</small><span class="estado-l">{% estado_v "emitir" %}</span></span>
+            <span class="a-acc"><a class="boton borde" href="{{ f.abrir }}">Abrir<span class="oculto"> {{ f.nombre }}</span></a>{% if not cerrado %}<a class="boton principal" href="{{ f.emitir }}">Emitir<span class="oculto"> {{ f.nombre }}</span></a>{% endif %}</span>
+          </li>{% endfor %}
+        </ul>{% else %}<p class="vacio">No hay archivos por emitir.</p>{% endif %}
+      </div>
+    </section>
+    <section class="cuadro">
+      <p class="rotulo">{{ project.codigo }} · {{ project.nombre }}</p>
+      <h2 class="seccion">Personas</h2>
+      <p>{% if personas == 1 %}1 persona en este proyecto.{% else %}{{ personas }} personas en este proyecto.{% endif %}</p>
+      {% if administra %}<div class="franja"><a class="boton borde" href="{% url 'portal:personas_agregar' project.codigo %}">Agregar<span class="oculto"> persona</span></a><a class="boton borde" href="{% url 'portal:personas' project.codigo %}">Administrar<span class="oculto"> personas</span></a></div>{% endif %}
+    </section>
+  </div>
 </div>
 {% endblock %}

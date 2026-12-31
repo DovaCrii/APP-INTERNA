@@ -233,6 +233,22 @@ def test_vence_lo_abandonado_y_lo_fallido(mundo, settings):
     assert Carga.objects.get().estado == "VENCIDA" and not cargas_dir.exists()
 
 
+def test_descartar_una_fallida_libera_la_cuota_y_borra_sus_archivos(mundo, settings):
+    base = cargas.uso_proyecto(mundo["project"])
+    carga = en_cola(mundo)
+    cola.pasada()
+    convertir(carga, settings, resultado={"ok": False, "codigo": "INTERNO", "detalle": ""})
+    cola.pasada()
+    original = cargas.originales(carga)
+    assert Carga.objects.get().estado == "FALLO" and original.is_dir()
+    assert cargas.uso_proyecto(mundo["project"]) > base
+    r = cliente(mundo["publicador"]).post(url("cancelar", mundo, str(carga.uuid)))
+    assert r.status_code == 200 and r.json()["estado"] == "CANCELADA"
+    assert cargas.uso_proyecto(mundo["project"]) == base
+    cola.pasada()
+    assert not original.exists()
+
+
 def test_copia_comprobada_borra_el_original_y_baja_la_cuota(mundo, settings):
     carga = publicada(mundo, settings)
     antes = cargas.uso_proyecto(mundo["project"])

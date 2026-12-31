@@ -154,6 +154,10 @@ textarea{display:block;width:100%;height:96px;resize:none;background:var(--sup-p
 .lista{display:flex;flex-direction:column;gap:8px}
 .fila{display:flex;align-items:center;gap:16px;min-height:88px;padding:0 16px 0 8px;background:var(--sup-dock);border:1px solid var(--borde);border-radius:10px}
 .m128{width:128px;height:72px;flex:none}
+.carga{flex-wrap:wrap;padding-top:8px;padding-bottom:8px;gap:8px 16px}
+.carga .f-txt{flex:1 1 160px}
+.carga .a-acc{display:flex;flex-wrap:wrap;gap:6px}
+.carga progress{width:100%;margin-top:4px;accent-color:#B72E44}
 .f-txt{display:flex;flex-direction:column;min-width:0;flex:1}
 .f-txt b{font-weight:600}
 .fila .estado{margin-top:2px}
