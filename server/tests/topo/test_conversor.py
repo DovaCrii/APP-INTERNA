@@ -177,3 +177,60 @@ def test_archivo_que_no_es_nube_es_error_de_entrada(cfg, tmp_path):
     assert conversor.ejecutar_hijo(ruta, cfg) == 1
     error = json.loads((cfg["conversion"] / datos["id"] / "error.json").read_text("utf-8"))
     assert error["codigo"] == "ENTRADA"
+
+
+def test_de_punta_a_punta_ifc_con_la_cola_y_el_conversor_reales(
+    db, tmp_path, settings, monkeypatch
+):
+    """Subida -> cola -> conversor (proceso hijo real) -> cola -> versión «Por emitir»."""
+    pytest.importorskip("ifcopenshell.geom")
+    import hashlib
+
+    from accounts.models import Membership, User
+    from projects.models import Project
+    from visor import cargas, cola
+
+    from tests.topo.test_preparar_ifc import TOL_M, TOL_RAD, Modelo
+
+    ajustes = {
+        "CARGAS_DIR": tmp_path / "cargas", "CONVERSION_DIR": tmp_path / "conversion",
+        "PAQUETES_DIR": tmp_path / "paquetes", "DISCO_RESERVA_GB": 0, "CARGA_WEB": True,
+        "CARGA_MAX_GB": 1, "CARGA_CUOTA_PROYECTO_GB": 1, "CARGA_ABIERTAS_MAX": 1, "CARGA_VENCE_H": 1,
+        "IFC_TOLERANCIA_LINEAL_M": TOL_M, "IFC_TOLERANCIA_ANGULAR_RAD": TOL_RAD,
+        "IFC_FUENTE_TOLERANCIAS": "FIXTURE", "IFC_ELEMENTOS_POR_BLOQUE": 10,
+    }  # fmt: skip
+    for nombre, valor in ajustes.items():
+        setattr(settings, nombre, valor)
+    for nombre, valor in (
+        ("JEJ_CARGAS_DIR", ajustes["CARGAS_DIR"]),
+        ("JEJ_CONVERSION_DIR", ajustes["CONVERSION_DIR"]),
+        ("JEJ_POTREECONVERTER", tmp_path / "sin-uso"),
+        ("JEJ_POTREECONVERTER_VERSION", "FIXTURE"),
+        ("CONVERSION_PLAZO_S", "300"),
+        ("JEJ_DISCO_RESERVA_GB", "1"),
+    ):
+        monkeypatch.setenv(nombre, str(valor))
+    project = Project.objects.create(codigo="FX-CNV", nombre="Proyecto FIXTURE conversor")
+    persona = User.objects.create_user("fx-carga", password="x")
+    Membership.objects.create(user=persona, project=project, rol="COORDINADOR")
+
+    modelo = Modelo()
+    modelo.columna()
+    modelo.f.write(str(tmp_path / "modelo.ifc"))
+    datos = (tmp_path / "modelo.ifc").read_bytes()
+    carga = cargas.crear(
+        project, persona,
+        {"tipo": "IFC", "carpeta": "Modelos", "nombre": "Columna", "datos_prueba": True,
+         "archivos": [{"nombre": "columna FIXTURE.ifc", "tamano": len(datos)}]},
+    )  # fmt: skip
+    cargas.recibir_parte(
+        carga, persona, "original.ifc", 0, datos, hashlib.sha256(datos).hexdigest(), ""
+    )
+    cargas.terminar(carga, persona)
+    cola.pasada()
+    assert conversor.atender(conversor.configuracion())["codigo"] == "OK"
+    cola.pasada()
+    carga.refresh_from_db()
+    assert carga.estado == "PUBLICADA", carga.motivo
+    assert carga.paquete.manifiesto["origen"]["nombre"] == "columna FIXTURE.ifc"
+    assert carga.paquete.manifiesto["origen"]["sha256"] == carga.original_sha256
