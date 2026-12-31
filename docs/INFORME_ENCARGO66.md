@@ -142,3 +142,16 @@ Sin efecto. No se tocan `contracts/`, `reglas.py`, `geo-core/` ni `web-viewer/`.
 
 ## No probado (T11)
 Instalación real, permisos entre usuarios, `install -m 2750/2770`, sandbox de systemd (`SystemCallFilter`, `AllowedCPUs`, `PrivateNetwork`), compilación dentro de `instalar programa`, conversión con `PROJ_DATA` sin activar pixi, `preflight` completo, entrada SSH de la copia y Tailscale SSH. No hay `shellcheck`.
+
+## T9 (correcciones de Opus) y T10. Guías
+
+- `instalar encender` termina con `restart` de web, nginx y, con carga web, cola y conversor; avisa antes si hay una
+  conversión a medias. Prueba con dobles: cambia la reserva, repite `encender` y el «proceso» del conversor la tiene.
+- `preflight`: `AllowUsers`/`AllowGroups` que excluye la copia es `AVISO`, no `FALTA`.
+- `INSTALAR_VIEWER_PASOS.md` y `DESPLIEGUE_VIEWER.md`: paso 10 con `cuenta administrador` y proyecto en la página;
+  primera instalación con `JEJ_CONVERSION_NUBES=0`; repetir `encender` tras cambios; compilación fallida; PostgreSQL
+  fuera del tope; copia de originales en la sección 16; base nueva para pasar a `PRODUCCION`.
+- Desviaciones: las guías usan `<cuenta>@<servidor>` y `PS C:\Users\<usuario>>` en vez de los nombres reales (regla de
+  `DESPLIEGUE_VIEWER.md` §0: no escribir nombres reales en el repositorio). `ci.yml` y `RECORRIDO_VIEWER.md` no se tocan.
+- NV: nada ejecutado en el servidor ni en el anfitrión; la sección 16 no se ha probado en equipos reales.
+  `JEJ_IFC_ELEMENTOS_POR_BLOQUE` no tiene valor decidido registrado.
