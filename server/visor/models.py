@@ -275,6 +275,22 @@ class Respuesta(models.Model):
         raise ErrorInmutable("las respuestas no se borran")
 
 
+class DeclaracionSistema(models.Model):
+    """Respuesta a «¿Este archivo está en el sistema del proyecto?» de UNA versión (ADR 0056).
+
+    Sin fila: «Sin declarar». Una versión nueva no la hereda. Es una declaración de una persona: no se comprueba
+    contra los datos. El historial de correcciones queda en la auditoría.
+    """
+
+    paquete = models.OneToOneField(
+        PaqueteVisor, on_delete=models.PROTECT, related_name="declaracion_sistema"
+    )
+    en_sistema = models.BooleanField()
+    autor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    fecha = models.DateTimeField(auto_now=True)
+    motivo = models.CharField(max_length=MENSAJE_MAX, blank=True)
+
+
 class Carga(models.Model):
     """Una subida desde la web y su camino hasta quedar «Por emitir» (ADR 0055). La tabla es la cola.
 
@@ -323,6 +339,8 @@ class Carga(models.Model):
         ArchivoVisor, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
     es_fixture = models.BooleanField()
+    #: respuesta sobre el sistema del proyecto (ADR 0056); vacía si el proyecto no lo tenía
+    en_sistema = models.BooleanField(null=True, blank=True)
     unidad_nombre = models.CharField(max_length=40, blank=True)
     unidad_factor_a_m = models.FloatField(null=True, blank=True)
     unidad_fuente = models.CharField(max_length=200, blank=True)
