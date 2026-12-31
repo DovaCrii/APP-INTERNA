@@ -1,0 +1,87 @@
+#!/bin/sh
+# Unica orden que puede ejecutar la clave de copia de originales (encargo 66, T12). La fija authorized_keys
+# (command=), que escribe «instalacion/autorizar-copia». Lo pedido llega en SSH_ORIGINAL_COMMAND y es solo:
+#   listar                      una ficha JSON por linea (copia/pendientes); anota la ultima conexion
+#   leer <uuid> <desde>         el original desde ese byte; la ruta sale de la ficha del servidor
+#   confirmar <uuid> <sha256>   deja copia/confirmadas/<uuid>; el borrado lo decide la cola
+# Nunca borra originales ni ejecuta como orden lo que recibe.
+set -eu
+set -f
+LC_ALL=C
+PATH=/usr/bin:/bin
+export LC_ALL PATH
+umask 022
+
+# JEJ_CARGAS_DIR del servidor: la cuenta de copia no puede leer /etc/sofosviewer.env
+CARGAS=/srv/sofosviewer/cargas
+PENDIENTES=$CARGAS/copia/pendientes
+CONFIRMADAS=$CARGAS/copia/confirmadas
+
+negar() { echo "denegado" >&2; exit 1; }
+
+es_hex() { case "$1" in '' | *[!0-9a-f]*) return 1 ;; esac; }
+
+es_uuid() {
+    [ "${#1}" -eq 36 ] || return 1
+    case "$1" in ????????-????-????-????-????????????) ;; *) return 1 ;; esac
+    _sin=$(printf '%s' "$1" | tr -d '-')
+    [ "${#_sin}" -eq 32 ] && es_hex "$_sin"
+}
+
+regular() { [ -f "$1" ] && [ ! -L "$1" ]; }
+
+# ficha <uuid>: deja FICHA; solo existe para originales publicados y aun sin copiar
+ficha() {
+    es_uuid "$1" || negar
+    FICHA=$PENDIENTES/$1.json
+    regular "$FICHA" || negar
+}
+
+listar() {
+    [ -d "$PENDIENTES" ] || { echo "no existe la carpeta de fichas" >&2; exit 1; }
+    set +f
+    for f in "$PENDIENTES"/*.json; do
+        _id=${f##*/}
+        es_uuid "${_id%.json}" && regular "$f" || continue
+        # la cola puede retirar la ficha mientras se lee
+        linea=$(cat -- "$f" 2>/dev/null) || continue
+        printf '%s\n' "$linea"
+    done
+    set -f
+    touch -- "$CARGAS/copia/conexion/ultima" || echo "aviso: no se pudo anotar la conexion" >&2
+}
+
+leer() {
+    ficha "$1"
+    case "$2" in '' | *[!0-9]* | 0?*) negar ;; esac
+    [ "${#2}" -le 15 ] || negar
+    nombre=$(sed -n "s|.*, \"ruta\": \"originales/$1/\\(original\\.[a-z0-9]*\\)\"}\$|\\1|p" "$FICHA")
+    case "$nombre" in '' | *[!a-z0-9.]*) negar ;; esac
+    carpeta=$CARGAS/originales/$1
+    [ -d "$carpeta" ] && [ ! -L "$carpeta" ] && regular "$carpeta/$nombre" || negar
+    exec tail -c "+$(($2 + 1))" -- "$carpeta/$nombre"
+}
+
+confirmar() {
+    ficha "$1"
+    [ "${#2}" -eq 64 ] && es_hex "$2" || negar
+    # nombre con punto: la cola no lo lee a medio escribir
+    parcial=$CONFIRMADAS/.$1.parcial
+    rm -f -- "$parcial"
+    printf '%s\n' "$2" >"$parcial"
+    mv -f -- "$parcial" "$CONFIRMADAS/$1"
+    echo "confirmado"
+}
+
+pedido=${SSH_ORIGINAL_COMMAND:-}
+IFS=' '
+# shellcheck disable=SC2086
+set -- $pedido
+# exactamente palabras separadas por un espacio
+[ $# -gt 0 ] && [ "$*" = "$pedido" ] || negar
+case "$1:$#" in
+    listar:1) listar ;;
+    leer:3) leer "$2" "$3" ;;
+    confirmar:3) confirmar "$2" "$3" ;;
+    *) negar ;;
+esac
