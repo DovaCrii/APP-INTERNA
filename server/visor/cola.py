@@ -285,7 +285,8 @@ def _revisar_conversion(carga: Carga) -> None:
         return _fallar(carga, motivo)
     fallos = carga.fallos_huella + 1  # sin reintento automático: solo se cuenta
     if fallos >= HUELLA_MAX and carga.tipo == Carga.NUBE:
-        motivo = motivo[: MENSAJE_MAX - len(_HUELLA_REPETIDA)] + _HUELLA_REPETIDA
+        motivo = motivo[: MENSAJE_MAX - len(_HUELLA_REPETIDA) - 1].rstrip(" .") + "."
+        motivo += _HUELLA_REPETIDA
     _fallar(carga, motivo, fallos_huella=fallos)
 
 

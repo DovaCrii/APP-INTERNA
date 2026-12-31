@@ -286,6 +286,7 @@ def test_la_huella_que_vuelve_a_fallar_ya_no_se_reintenta(mundo, settings):
     assert AuditEvent.objects.get(accion="CARGA_REINTENTADA").despues == {"fallos_huella": 1}
     carga = _fallo_de_conversion(carga, settings, "HUELLA", "x" * 900)
     assert carga.fallos_huella == 2 and carga.motivo.endswith("«Octree preparado».")
+    assert "x. Volvió a fallar" in carga.motivo
     assert c.post(ruta).status_code == 409
 
 
