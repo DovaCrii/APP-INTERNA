@@ -22,3 +22,23 @@ Notas:
 ## Documentos de rescate (no portan código)
 
 - **AeroGeo (MIT) — documento de rescate del proceso GNSS** (2026-12-15): `docs/topo/PROCESO_GNSS_AEROGEO.md`. Es documentación descriptiva; no se copió código, datos, binarios, catálogo CRS ni valores numéricos de AeroGeo (ADR 0034: integración por manifiesto). Licencia de AeroGeo: MIT, © 2026 Cristóbal Muñoz — DovaCrii (`LICENSE` y `pyproject.toml` L6, verificados el 2026-12-15). AeroGeo no es repositorio Git: la huella citable es `sha256_arbol` de `D:\I+D\AeroGeo` = `b5d98edda17e2aee44deeca7cc07c5c09dce06b78689b4600a26ece7c10559b5` (función `worker/jej_worker/aerogeo_ingerir.py`; excluye cachés, `.git` y `.venv`; calculada dos veces con el mismo resultado).
+
+## Parche sobre código de terceros: PotreeConverter (encargo 66, 2026-12-31)
+
+- Archivo: `deploy/sofosviewer/instalacion/potree-2.1.5-linux.patch`. Reproduce líneas de `Converter/src/indexer.cpp`.
+- Origen: https://github.com/potree/PotreeConverter, etiqueta 2.1.5, commit `c2cb61843bf2b901e8e257874b1a6dcf67792fb2`.
+- Adaptación: 4 asignaciones `std::string = json` pasan a `.get<std::string>()` para que compile en Linux. Además, al compilar se define `__debugbreak` (sin cambiar el código). Versión declarada: `2.1.5+sofos.1`.
+- El repositorio no incluye ni redistribuye el código completo ni el binario: `compilar-potree` obtiene el código y compila en el equipo que lo usa. LASzip, Brotli y json vienen con sus propias licencias.
+- Licencia: BSD-2-Clause. Texto del `LICENSE` de ese commit:
+
+```
+Copyright 2020 Markus Schütz
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
