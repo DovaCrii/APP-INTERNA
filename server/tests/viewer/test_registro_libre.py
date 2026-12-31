@@ -98,6 +98,7 @@ DE_PROYECTO = {
     "portal:resumen", "portal:personas", "portal:personas_invitar", "portal:personas_agregar",
     "portal:personas_rol", "portal:personas_quitar", "portal:personas_otro_enlace",
     "portal:personas_anular", "portal:personas_accesos", "portal:cargar_proyecto",
+    "portal:datos", "portal:unidad",
     "visor:visor", "visor:abrir",
     "visor:detalle", "visor:revision", "visor:emitir", "visor:compartir", "visor:cerrar",
     "visor:reabrir", "visor:retirar", "visor:quitar", "visor:miniatura", "visor:datos",

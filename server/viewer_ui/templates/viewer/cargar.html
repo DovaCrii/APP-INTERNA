@@ -16,6 +16,13 @@
       <div class="campo{% if errores.nombre %} mal{% endif %}"><label for="nombre">Nombre</label>
         <div class="caja-campo"><input id="nombre" name="nombre" type="text" maxlength="200" autocomplete="off" value="{{ datos.nombre }}"{% if errores.nombre %} aria-invalid="true" aria-describedby="nombre-error"{% if not errores.codigo %} autofocus{% endif %}{% endif %}></div>
         {% if errores.nombre %}<p class="campo-error" id="nombre-error" role="alert">{{ errores.nombre }}</p>{% endif %}</div>
+      <div class="campo{% if errores.unidad_nubes %} mal{% endif %}"><label for="unidad">Unidad de las nubes</label>
+        <select id="unidad" name="unidad" aria-describedby="unidad-ayuda{% if errores.unidad_nubes %} unidad-error{% endif %}"{% if errores.unidad_nubes %} aria-invalid="true"{% if not errores.codigo and not errores.nombre %} autofocus{% endif %}{% endif %}><option value="">Elija la unidad</option>{% for valor, etiqueta in unidades %}<option value="{{ valor }}"{% if datos.unidad == valor %} selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select>
+        <p class="nota" id="unidad-ayuda">Se usa en todas las nubes del proyecto. Después no la podrá cambiar.</p>
+        {% if errores.unidad_nubes %}<p class="campo-error" id="unidad-error" role="alert">{{ errores.unidad_nubes }}</p>{% endif %}</div>
+      <div class="campo{% if errores.unidad_nubes_fuente %} mal{% endif %}"><label for="fuente_unidad">¿De dónde sale la unidad?</label>
+        <div class="caja-campo"><input id="fuente_unidad" name="fuente_unidad" type="text" maxlength="{{ fuente_max }}" autocomplete="off" value="{{ datos.fuente_unidad }}"{% if errores.unidad_nubes_fuente %} aria-invalid="true" aria-describedby="fuente-error"{% if not errores.codigo and not errores.nombre and not errores.unidad_nubes %} autofocus{% endif %}{% endif %}></div>
+        {% if errores.unidad_nubes_fuente %}<p class="campo-error" id="fuente-error" role="alert">{{ errores.unidad_nubes_fuente }}</p>{% endif %}</div>
       <div class="franja"><button type="submit" class="principal">Crear proyecto</button></div>
     </form>
   </section>

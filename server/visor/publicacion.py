@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import shutil
 import stat
@@ -20,6 +21,7 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from jej_kernel import contratos
 from jej_paquete.carpeta import publicar as renombrar
+from projects.models import Project
 
 from visor.models import ArchivoVisor, Carpeta, PaqueteVisor, clave_nombre
 from visor.servicios import ErrorVisor, exigir_abierto, exigir_publicador
@@ -254,6 +256,24 @@ def _comprobar_entorno(manifiesto: dict, confirmo_datos_reales: bool) -> None:
         raise ErrorVisor("Es un paquete real en un entorno de prueba: use --confirmo-datos-reales.")
 
 
+def _comprobar_unidad(project: Project, manifiesto: dict) -> None:
+    """La unidad declarada en una nube es la del proyecto (ADR 0055). En la plataforma, sin unidad no se exige."""
+    if manifiesto["tipo"] != "NUBE":
+        return
+    if project.unidad is None:
+        if settings.SOFOS_VIEWER:
+            raise ErrorVisor("El proyecto no tiene fijada la unidad de las nubes.")
+        return
+    nombre, factor = project.unidad
+    declarada = manifiesto["origen"]["unidad_lineal"]
+    # identidad numérica del factor, no una tolerancia de ingeniería
+    if not math.isclose(declarada["factor_a_m"], factor, rel_tol=1e-9, abs_tol=0.0):
+        raise ErrorVisor(
+            f"La nube declara {declarada['nombre']} ({declarada['factor_a_m']} m por unidad) y el proyecto "
+            f"usa {nombre}."
+        )
+
+
 def _archivo_existente(carpeta: Carpeta, nombre: str, tipo: str, nueva_version: bool):
     archivo = ArchivoVisor.objects.filter(carpeta=carpeta, clave=clave_nombre(nombre)).first()
     if archivo is None:
@@ -267,6 +287,10 @@ def _archivo_existente(carpeta: Carpeta, nombre: str, tipo: str, nueva_version: 
 
 def _registrar(project, usuario, carpeta, nombre, nueva_version, ident, manifiesto, sha):
     with transaction.atomic():
+        project = Project.objects.select_for_update().get(
+            pk=project.pk
+        )  # unidad y orden por proyecto
+        _comprobar_unidad(project, manifiesto)
         Carpeta.objects.select_for_update().get(pk=carpeta.pk)  # serializa las versiones
         archivo = _archivo_existente(carpeta, nombre, manifiesto["tipo"], nueva_version)
         if archivo is None:
@@ -309,6 +333,7 @@ def publicar(
     origen = Path(origen)
     manifiesto, crudo = _leer_origen(origen)
     _comprobar_entorno(manifiesto, confirmo_datos_reales)
+    _comprobar_unidad(Project.objects.get(pk=project.pk), manifiesto)
     _archivo_existente(carpeta, nombre, manifiesto["tipo"], nueva_version)  # antes de copiar
 
     ident = uuid.uuid4()

@@ -39,6 +39,11 @@ def _rol(user, project) -> str | None:
     return m.rol if m else None
 
 
+#: toda alta en SOFOS Viewer declara la unidad de las nubes y de dónde sale
+UNIDAD = {"unidad": "METRO", "fuente_unidad": "FIXTURE"}
+CON_UNIDAD = {"unidad": "METRO", "fuente": "FIXTURE"}
+
+
 def _url(nombre, *args):
     return reverse(nombre, args=args)
 
@@ -272,7 +277,7 @@ def test_inicio_ofrece_cargar_solo_a_cuentas_aprobadas(mundo):
 
 def test_crear_deja_admin_al_creador_y_al_general(mundo):
     c = cliente(mundo["revisor"])
-    r = c.post(_url("portal:cargar"), {"codigo": "FX-NUEVO", "nombre": "Nuevo FIXTURE"})
+    r = c.post(_url("portal:cargar"), {"codigo": "FX-NUEVO", "nombre": "Nuevo FIXTURE", **UNIDAD})
     assert r.status_code == 302 and r["Location"] == _url("portal:cargar_proyecto", "FX-NUEVO")
     assert "Proyecto FX-NUEVO creado." in c.get(r["Location"]).content.decode()
     p = Project.objects.get(codigo="FX-NUEVO")
@@ -287,7 +292,7 @@ def test_crear_deja_admin_al_creador_y_al_general(mundo):
 
 
 def test_crear_por_comando_incluye_a_los_generales(mundo):
-    p = proyectos.crear("FX-CMD", "Por comando", usuario_so="fx-so")
+    p = proyectos.crear("FX-CMD", "Por comando", usuario_so="fx-so", **CON_UNIDAD)
     assert _rol(mundo["general"], p) == "ADMIN"
     assert Membership.objects.filter(project=p).count() == 1
 
@@ -306,7 +311,9 @@ def test_crear_por_comando_incluye_a_los_generales(mundo):
 )
 def test_codigo_o_nombre_invalido_da_422_sin_filas(mundo, codigo, nombre, campo, texto):
     antes = (Project.objects.count(), Membership.objects.count(), AuditEvent.objects.count())
-    r = cliente(mundo["revisor"]).post(_url("portal:cargar"), {"codigo": codigo, "nombre": nombre})
+    r = cliente(mundo["revisor"]).post(
+        _url("portal:cargar"), {"codigo": codigo, "nombre": nombre, **UNIDAD}
+    )
     assert r.status_code == 422
     assert texto in r.context["errores"][campo]
     assert (
@@ -321,12 +328,12 @@ def test_codigo_o_nombre_invalido_da_422_sin_filas(mundo, codigo, nombre, campo,
 )
 def test_codigo_que_windows_no_admite_da_422_sin_filas(mundo, codigo):
     antes = (Project.objects.count(), Membership.objects.count(), AuditEvent.objects.count())
-    datos = {"codigo": codigo, "nombre": "Nombre FIXTURE"}
+    datos = {"codigo": codigo, "nombre": "Nombre FIXTURE", **UNIDAD}
     r = cliente(mundo["revisor"]).post(_url("portal:cargar"), datos)
     assert r.status_code == 422
     assert "Windows" in r.context["errores"]["codigo"]
     with pytest.raises(ValidationError):
-        proyectos.crear(codigo, "Por comando", usuario_so="fx-so")
+        proyectos.crear(codigo, "Por comando", usuario_so="fx-so", **CON_UNIDAD)
     assert (
         Project.objects.count(),
         Membership.objects.count(),
@@ -336,12 +343,14 @@ def test_codigo_que_windows_no_admite_da_422_sin_filas(mundo, codigo):
 
 @pytest.mark.parametrize("codigo", ["CONO", "COM10", "NULO-1", "FX.CON", "A.B"])
 def test_codigos_parecidos_si_sirven(mundo, codigo):
-    assert proyectos.crear(codigo, "Nombre FIXTURE", usuario_so="fx-so").codigo == codigo
+    assert (
+        proyectos.crear(codigo, "Nombre FIXTURE", usuario_so="fx-so", **CON_UNIDAD).codigo == codigo
+    )
 
 
 def test_el_nombre_se_muestra_escapado(mundo):
     c = cliente(mundo["revisor"])
-    c.post(_url("portal:cargar"), {"codigo": "FX-HTML", "nombre": "<script>fx</script>"})
+    c.post(_url("portal:cargar"), {"codigo": "FX-HTML", "nombre": "<script>fx</script>", **UNIDAD})
     html = c.get(_url("portal:cargar")).content.decode()
     assert "<script>fx</script>" not in html and "&lt;script&gt;fx" in html
 
@@ -349,11 +358,11 @@ def test_el_nombre_se_muestra_escapado(mundo):
 def test_cuenta_sin_aprobar_403_y_ninguna_fila(mundo, pendiente):
     antes = (Project.objects.count(), Membership.objects.count())
     c = cliente(pendiente)
-    datos = {"codigo": "FX-NUEVO", "nombre": "Nuevo"}
+    datos = {"codigo": "FX-NUEVO", "nombre": "Nuevo", **UNIDAD}
     assert c.get(_url("portal:cargar")).status_code == 403
     assert c.post(_url("portal:cargar"), datos).status_code == 403
     with pytest.raises(SinPermiso):
-        proyectos.crear("FX-NUEVO", "Nuevo", actor=pendiente)
+        proyectos.crear("FX-NUEVO", "Nuevo", actor=pendiente, **CON_UNIDAD)
     assert (Project.objects.count(), Membership.objects.count()) == antes
     assert "Cargar proyecto" not in c.get(_url("portal:inicio")).content.decode()
 

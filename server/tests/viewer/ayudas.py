@@ -33,7 +33,10 @@ def armar_mundo(tmp_path, settings) -> dict:
     settings.PAQUETES_DIR = tmp_path / "paquetes"
     settings.PAQUETES_ACCEL = None
     settings.VISOR_DIR = tmp_path / "visor"
-    project = Project.objects.create(codigo="FX-VIS", nombre="Proyecto FIXTURE viewer")
+    project = Project.objects.create(
+        codigo="FX-VIS", nombre="Proyecto FIXTURE viewer",
+        unidad_nubes="METRO", unidad_nubes_fuente="FIXTURE",
+    )  # fmt: skip
     ajeno = Project.objects.create(codigo="FX-OTRO", nombre="Otro proyecto FIXTURE")
     admin = persona("fx-admin", project, "ADMIN")
     publicador = persona("fx-publicador", project, "COORDINADOR")

@@ -44,20 +44,13 @@ from visor.servicios import (
 
 #: Tamaño de cada parte: política de transporte (cabe en el límite de cuerpo de Django y de nginx).
 PARTE_BYTES = 4 * 1024 * 1024
+#: Carpeta de una carga que no dice otra (se puede mover después desde el proyecto).
+CARPETA_DE = {Carga.NUBE: "Nubes", Carga.OCTREE: "Nubes", Carga.IFC: "Modelos"}
 #: Exactamente estos archivos forman un octree preparado.
 OCTREE = (publicacion.MANIFIESTO, "metadata.json", "hierarchy.bin", "octree.bin")
 EXTENSIONES = {Carga.NUBE: (".las", ".laz", ".e57"), Carga.IFC: (".ifc",)}
 #: Comienzo que debe traer el contenido: la extensión sola no basta.
 MAGIA = {".las": b"LASF", ".laz": b"LASF", ".e57": b"ASTM-E57", ".ifc": b"ISO-10303-21"}
-#: Unidades que se pueden declarar. Factores exactos por definición (NIST SP 811, apéndice B): el pie
-#: internacional es 0,3048 m y el pie topográfico de EE. UU. 1200/3937 m.
-UNIDADES = {
-    "METRO": ("metro", 1.0),
-    "MILIMETRO": ("milímetro", 0.001),
-    "PIE_INTERNACIONAL": ("pie internacional", 0.3048),
-    "PIE_TOPOGRAFICO_EEUU": ("pie topográfico de EE. UU.", 1200 / 3937),
-}
-FUENTE_MAX = 200
 #: fallos de la comprobación contra el original tras los cuales ya no se reintenta
 HUELLA_MAX = 2
 MSJ_SIN_NUBES = "Este servidor no convierte nubes: suba el octree preparado."
@@ -178,26 +171,25 @@ def _archivos_declarados(tipo: str, lista) -> list[tuple[str, str, int]]:
     return [(f"original{extension}", _limpiar_nombre(nombre), tamano)]
 
 
-def _unidad(datos: dict) -> dict:
-    clave, fuente = _texto(datos, "unidad"), _texto(datos, "fuente_unidad")
-    if clave not in UNIDADES:
-        raise ErrorCarga("Declare la unidad de la nube.")
-    if not fuente or len(fuente) > FUENTE_MAX:
-        raise ErrorCarga(f"Indique de dónde sale la unidad (hasta {FUENTE_MAX} caracteres).")
-    nombre, factor = UNIDADES[clave]
-    return {"unidad_nombre": nombre, "unidad_factor_a_m": factor, "unidad_fuente": fuente}
+MSJ_UNIDAD_FIJA = "La unidad se fija en el proyecto."
+MSJ_SIN_UNIDAD = (
+    "El proyecto no tiene fijada la unidad de las nubes: pida al administrador que la fije."
+)
 
 
 @transaction.atomic
 def crear(project, usuario, datos: dict) -> Carga:
     exigir_publicador(usuario, project)
     exigir_abierto(project)
+    if "unidad" in datos or "fuente_unidad" in datos:
+        raise ErrorCarga(MSJ_UNIDAD_FIJA)
     tipo = _texto(datos, "tipo")
     if tipo not in dict(Carga.TIPOS):
         raise ErrorCarga("Elija el tipo de archivo.")
     if tipo == Carga.NUBE and not settings.CONVERSION_NUBES:
         raise ErrorCarga(MSJ_SIN_NUBES)
-    carpeta = _ruta_carpeta(_texto(datos, "carpeta"))
+    destino = _texto(datos, "carpeta") or CARPETA_DE[tipo]
+    carpeta = _ruta_carpeta(destino)
     nombre = _texto(datos, "nombre")
     try:
         validar_nombre(nombre)
@@ -219,11 +211,20 @@ def crear(project, usuario, datos: dict) -> Carga:
         except ErrorVisor as e:
             mensaje = str(e).replace("use --nueva-version", "elija «Nueva versión»")
             raise ErrorCarga(mensaje) from e
-    unidad = _unidad(datos) if tipo == Carga.NUBE else {}
-
-    # las dos filas bloqueadas ordenan las creaciones a la vez (cuota y cargas abiertas)
-    Project.objects.select_for_update().get(pk=project.pk)
+    # las dos filas bloqueadas ordenan las creaciones a la vez (cuota, cargas abiertas y unidad del proyecto)
+    project = Project.objects.select_for_update().get(pk=project.pk)
     User.objects.select_for_update().get(pk=usuario.pk)
+    unidad = {}
+    if tipo != Carga.IFC:
+        if project.unidad is None:
+            raise ErrorCarga(MSJ_SIN_UNIDAD)
+        if tipo == Carga.NUBE:
+            nombre_u, factor = project.unidad
+            unidad = {
+                "unidad_nombre": nombre_u,
+                "unidad_factor_a_m": factor,
+                "unidad_fuente": project.unidad_nubes_fuente,
+            }
     if not nueva_version and _repetida(project, carpeta, nombre):
         raise ErrorCarga(
             "Ya hay otra carga con ese nombre en la carpeta: espere a que termine o descártela.",

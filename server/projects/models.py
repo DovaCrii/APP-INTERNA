@@ -4,6 +4,8 @@ from django.db import models
 from django.db.models import Q
 from jej_kernel import contratos
 
+from projects.unidades import FUENTE_MAX, UNIDADES
+
 
 def _validar_json(nombre_esquema: str, datos) -> None:
     errs = contratos.errores(nombre_esquema, datos)
@@ -19,9 +21,28 @@ class Project(models.Model):
     nombre = models.CharField(max_length=200)
     estado = models.CharField(max_length=10, choices=ESTADOS, default="ACTIVO")
     creado_en = models.DateTimeField(auto_now_add=True)
+    #: unidad de todas las nubes del proyecto (ADR 0055); vacía: sin fijar. Se cambia con `services.fijar_unidad`.
+    unidad_nubes = models.CharField(
+        max_length=24, blank=True, default="", choices=[(k, v[0]) for k, v in UNIDADES.items()]
+    )
+    unidad_nubes_fuente = models.CharField(max_length=FUENTE_MAX, blank=True, default="")
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(unidad_nubes="", unidad_nubes_fuente="")
+                | (~Q(unidad_nubes="") & ~Q(unidad_nubes_fuente="")),
+                name="proyecto_unidad_y_fuente",
+            )
+        ]
 
     def __str__(self):
         return self.codigo
+
+    @property
+    def unidad(self) -> tuple[str, float] | None:
+        """(nombre, metros por unidad), o None si no está fijada."""
+        return UNIDADES.get(self.unidad_nubes)
 
 
 class GeoReference(models.Model):

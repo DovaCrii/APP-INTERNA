@@ -37,7 +37,6 @@ def contenido(n=2500, magia=b"LASF", semilla=b"a") -> bytes:
 def pedido(datos: bytes, **cambios) -> dict:
     base = {
         "tipo": "NUBE", "carpeta": "02 Nubes/Patio", "nombre": "Patio sur", "datos_prueba": True,
-        "unidad": "METRO", "fuente_unidad": "FIXTURE",
         "archivos": [{"nombre": "patio.laz", "tamano": len(datos)}],
     }  # fmt: skip
     base.update(cambios)

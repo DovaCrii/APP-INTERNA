@@ -6,15 +6,15 @@
   var CADA_MS = 5000; // FIXTURE de interfaz
   var ESPERAS_S = [2, 5, 10, 30, 60]; // FIXTURE de interfaz: reintentos de una subida cortada
   var PASAJEROS = [0, 502, 503, 504];
-  var raiz = document.getElementById("cargar-proyecto");
+  var raiz = document.querySelector("[data-carga-raiz]"); // página de carga o el proyecto
   if (!raiz) return;
   var form = document.getElementById("form-carga");
   var aviso = raiz.querySelector("[data-error]");
   var anuncio = raiz.querySelector("[data-anuncio]");
   var elegir = document.getElementById("reanudar");
   var dialogo = document.getElementById("dialogo-cancelar");
-  var api = form && form.dataset.api;
-  var token = form && form.querySelector("[name=csrfmiddlewaretoken]").value;
+  var api = (form && form.dataset.api) || raiz.dataset.api;
+  var token = (raiz.querySelector("[name=csrfmiddlewaretoken]") || {}).value;
   var subiendo = null; // {id, cancelada, recibido, total} mientras esta pestaña sube
   var pendiente = null; // carga que espera que se elija el archivo para reanudar
   var reloj = null;
@@ -162,7 +162,7 @@
   async function refrescar() {
     var r = await fetch(window.location.href, { credentials: "same-origin", cache: "no-store" });
     var doc = new DOMParser().parseFromString(await r.text(), "text/html");
-    var nueva = doc.getElementById("cargar-proyecto");
+    var nueva = doc.querySelector("[data-carga-raiz]");
     if (!r.ok || !nueva) throw fallo("Su sesión venció. Ingrese de nuevo.", 401);
     var antes = {};
     todos("[data-carga]", raiz).forEach(function (li) {
@@ -378,7 +378,7 @@
     var existente = el("existente");
     var clase = tipo === "IFC" ? "IFC" : "NUBE";
     var hay = false;
-    todos("option", existente).forEach(function (o) {
+    todos("option[data-tipo]", existente).forEach(function (o) {
       var sirve = o.dataset.tipo === clase;
       o.hidden = o.disabled = !sirve;
       hay = hay || sirve;
@@ -387,14 +387,15 @@
     version.disabled = !hay;
     if (!hay) form.querySelector("input[value=nuevo]").checked = true;
     form.querySelector("[data-sin-version]").hidden = hay;
-    if (existente.selectedOptions.length && existente.selectedOptions[0].disabled) {
-      var primera = existente.querySelector("option:not([disabled])");
-      existente.value = primera ? primera.value : "";
-    }
+    if (existente.selectedOptions.length && existente.selectedOptions[0].disabled) existente.value = "";
     todos("[data-solo]", form).forEach(function (d) {
       d.hidden = d.dataset.solo !== modo();
     });
-    form.querySelector("[data-solo-nube]").hidden = tipo !== "NUBE";
+    todos("[data-solo-tipo]", form).forEach(function (d) {
+      d.hidden = d.dataset.soloTipo !== tipo;
+    });
+    var destino = form.querySelector("[data-destino]");
+    destino.querySelector("b").textContent = destino.dataset.fija || (tipo === "IFC" ? "Modelos" : "Nubes");
     var archivo = el("archivo");
     archivo.multiple = tipo === "OCTREE";
     var nota = el("archivo-nota");
@@ -402,8 +403,18 @@
     nota.textContent =
       tipo === "OCTREE" ? "Elija los cuatro: paquete.json, metadata.json, hierarchy.bin y octree.bin." : nota.dataset.maximo;
     archivo.accept = { NUBE: ".las,.laz,.e57", IFC: ".ifc", OCTREE: ".json,.bin" }[tipo];
-    var carpeta = el("carpeta");
-    if (carpeta) form.querySelector("[data-carpeta-nueva]").hidden = carpeta.value !== "";
+  }
+
+  var propuesto = ""; // nombre que puso la página: se reemplaza al elegir otro archivo, lo escrito no
+
+  function proponerNombre() {
+    var archivos = el("archivo").files;
+    var campo = el("nombre-archivo");
+    if (el("tipo").value === "OCTREE" || !archivos.length) return;
+    if (campo.value && campo.value !== propuesto) return;
+    propuesto = archivos[0].name.replace(/\.[^.]*$/, "").slice(0, campo.maxLength).trim();
+    campo.value = propuesto;
+    desmarcar(campo);
   }
 
   /** Arma el pedido; si falta algo marca los campos, enfoca el primero y devuelve null. */
@@ -423,24 +434,17 @@
     var pedido = { tipo: tipo };
     if (modo() === "version") {
       var o = el("existente").selectedOptions[0];
-      if (!o || o.disabled) mal("existente", "Elija el archivo.");
+      if (!o || !o.value || o.disabled) mal("existente", "Elija el archivo.");
       else {
         pedido.carpeta = o.dataset.carpeta;
         pedido.nombre = o.dataset.nombre;
         pedido.nueva_version = true;
       }
     } else {
-      var lista = el("carpeta");
-      pedido.carpeta = lista && lista.value ? lista.value : el("carpeta-nueva").value.trim();
+      var fija = form.querySelector("[data-destino]").dataset.fija; // sin ella decide el servidor
+      if (fija) pedido.carpeta = fija;
       pedido.nombre = el("nombre-archivo").value.trim();
-      if (!pedido.carpeta) mal("carpeta-nueva", "Escriba el nombre de la carpeta.");
       if (!pedido.nombre) mal("nombre-archivo", "Escriba el nombre.");
-    }
-    if (tipo === "NUBE") {
-      pedido.unidad = el("unidad").value;
-      pedido.fuente_unidad = el("fuente").value.trim();
-      if (!pedido.unidad) mal("unidad", "Elija la unidad.");
-      if (!pedido.fuente_unidad) mal("fuente", "Indique de dónde sale la unidad.");
     }
     if (form.dataset.fixture === "1") {
       pedido.datos_prueba = el("prueba").checked;
@@ -468,6 +472,7 @@
     form.addEventListener("change", function (e) {
       desmarcar(e.target);
       ajustar();
+      if (e.target.id === "archivo" || e.target.id === "tipo") proponerNombre();
     });
     ajustar();
     form.addEventListener("submit", async function (e) {
@@ -488,12 +493,15 @@
         return;
       }
       form.reset();
+      propuesto = "";
       ajustar();
       await refrescar().catch(function () {});
       enfocarFila(carga.id);
       await subir(carga, porRuta);
     });
+  }
 
+  if (api) {
     raiz.addEventListener("click", async function (e) {
       var boton = e.target.closest("button[data-accion]");
       if (!boton) return;

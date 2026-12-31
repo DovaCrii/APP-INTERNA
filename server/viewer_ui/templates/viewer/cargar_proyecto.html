@@ -5,8 +5,8 @@
 {% block contenido %}
 <h1 class="oculto">Cargar en {{ project.codigo }}</h1>
 {% for m in messages %}<p class="aviso-ok" role="status">{{ m }}</p>{% endfor %}
-<div class="dos" id="cargar-proyecto">
-  <div class="rot-linea ancho-col"><p class="rotulo">{{ project.codigo }} · {{ project.nombre }}</p><a href="{% url 'portal:cargar' %}">‹ Proyectos</a></div>
+<div class="dos" id="cargar-proyecto" data-carga-raiz>
+  <div class="rot-linea ancho-col"><p class="rotulo">{{ project.codigo }} · {{ project.nombre }}</p><span class="regresos"><a href="{% url 'visor:visor' project.codigo %}">‹ Proyecto</a><a href="{% url 'portal:cargar' %}">‹ Proyectos</a></span></div>
   <div class="col">
     <section class="cuadro">
       <h2 class="seccion">Archivos</h2>
@@ -21,12 +21,16 @@
       </div>
       {% if cerrado %}<p class="vacio">{{ cerrado }}</p>
       {% else %}
+      {% if not unidad %}<div class="error">{% icono_v "aviso" %}<div><b>Las nubes y los octrees están bloqueados: el proyecto no tiene la unidad fijada.</b>{% if administra %}<a href="{% url 'portal:unidad' project.codigo %}">Fijar unidad</a>{% else %}<span>Pida al administrador que fije la unidad.</span>{% endif %}</div></div>{% endif %}
       <noscript><div class="error" role="alert">{% icono_v "aviso" %}<div><b>No se puede subir sin JavaScript.</b><span>Actívelo en el navegador para cargar archivos.</span></div></div></noscript>
       <div class="error" role="alert" data-error tabindex="-1" hidden>{% icono_v "aviso" %}<div><b data-error-titulo></b></div></div>
       <form id="form-carga" novalidate data-api="{% url 'visor:carga_crear' project.codigo %}" data-fixture="{{ entorno_prueba|yesno:'1,0' }}" hidden>
         {% csrf_token %}
         <div class="campo"><label for="tipo">Tipo</label>
-          <select id="tipo" name="tipo">{% if nubes %}<option value="NUBE">Nube de puntos (LAS, LAZ, E57)</option>{% endif %}<option value="IFC">Modelo IFC</option><option value="OCTREE">Octree preparado</option></select></div>
+          <select id="tipo" name="tipo">{% if nubes and unidad %}<option value="NUBE">Nube de puntos (LAS, LAZ, E57)</option>{% endif %}<option value="IFC">Modelo IFC</option>{% if unidad %}<option value="OCTREE">Octree preparado</option>{% endif %}</select></div>
+        {% if unidad %}<div data-solo-tipo="NUBE" hidden><p class="nota">Unidad del proyecto: <b>{{ unidad }}</b>. Fuente: {{ project.unidad_nubes_fuente }}.</p><p class="nota">Si su archivo está en otra unidad, no lo suba: avise al administrador.</p></div>
+        <p class="nota" data-solo-tipo="OCTREE" hidden>Debe haberse preparado con la unidad del proyecto.</p>{% endif %}
+        <p class="nota" data-solo-tipo="IFC" hidden>La unidad se lee del archivo.</p>
         <div class="campo"><label for="archivo" data-etiqueta-archivo>Archivo</label>
           <input id="archivo" name="archivo" type="file" accept=".las,.laz,.e57" aria-describedby="archivo-nota">
           <p class="nota" id="archivo-nota" data-maximo="Máximo {{ maximo_gb }} GB por archivo.">Máximo {{ maximo_gb }} GB por archivo.</p>
@@ -35,41 +39,21 @@
           <div class="segmentos"><label><input type="radio" name="modo" value="nuevo" checked><span>Archivo nuevo</span></label><label><input type="radio" name="modo" value="version"><span>Nueva versión</span></label></div>
           <p class="nota" data-sin-version hidden>Todavía no hay archivos de este tipo</p></fieldset>
         <div data-solo="nuevo">
-          {% if carpetas %}<div class="campo"><label for="carpeta">Carpeta</label>
-            <select id="carpeta" name="carpeta">{% for c in carpetas %}<option value="{{ c }}">{{ c }}</option>{% endfor %}<option value="">Carpeta nueva</option></select></div>{% endif %}
-          <div class="campo" data-carpeta-nueva{% if carpetas %} hidden{% endif %}><label for="carpeta-nueva">Nombre de la carpeta nueva</label>
-            <div class="caja-campo"><input id="carpeta-nueva" type="text" autocomplete="off"></div>
-            <p class="campo-error" id="carpeta-nueva-error" role="alert" hidden></p></div>
+          <p class="nota" data-destino data-fija="{{ carpeta_fija }}">Se guardará en la carpeta <b>{{ carpeta_fija|default:"Nubes" }}</b>.</p>
           <div class="campo"><label for="nombre-archivo">Nombre en SOFOS Viewer</label>
             <div class="caja-campo"><input id="nombre-archivo" type="text" maxlength="100" autocomplete="off"></div>
             <p class="campo-error" id="nombre-archivo-error" role="alert" hidden></p></div>
         </div>
         <div data-solo="version" hidden>
           <div class="campo"><label for="existente">Archivo existente</label>
-            <select id="existente">{% for a in archivos %}<option value="{{ forloop.counter0 }}" data-carpeta="{{ a.carpeta }}" data-nombre="{{ a.nombre }}" data-tipo="{{ a.tipo }}">{{ a.carpeta }} / {{ a.nombre }}</option>{% endfor %}</select>
+            <select id="existente"><option value="">Elija el archivo</option>{% for a in archivos %}<option value="{{ forloop.counter }}" data-carpeta="{{ a.carpeta }}" data-nombre="{{ a.nombre }}" data-tipo="{{ a.tipo }}">{{ a.carpeta }} / {{ a.nombre }} · {% if a.version %}versión {{ a.version }} vigente{% else %}sin versión vigente{% endif %}</option>{% endfor %}</select>
             <p class="campo-error" id="existente-error" role="alert" hidden></p></div>
-        </div>
-        <div data-solo-nube>
-          <div class="campo"><label for="unidad">Unidad de la nube</label>
-            <select id="unidad"><option value="">Elija la unidad</option>{% for valor, etiqueta in unidades %}<option value="{{ valor }}">{{ etiqueta }}</option>{% endfor %}</select>
-            <p class="campo-error" id="unidad-error" role="alert" hidden></p></div>
-          <div class="campo"><label for="fuente">¿De dónde sale la unidad?</label>
-            <div class="caja-campo"><input id="fuente" type="text" maxlength="{{ fuente_max }}" autocomplete="off"></div>
-            <p class="campo-error" id="fuente-error" role="alert" hidden></p></div>
         </div>
         {% if entorno_prueba %}<div class="campo"><label class="casilla"><input id="prueba" type="checkbox">Son datos de prueba</label>
           <p class="campo-error" id="prueba-error" role="alert" hidden></p></div>{% endif %}
         <div class="franja"><button type="submit" class="principal">Subir</button></div>
       </form>
-      <input id="reanudar" type="file" hidden>
-      <dialog id="dialogo-cancelar" class="dialogo" aria-labelledby="dialogo-titulo" aria-describedby="dialogo-texto">
-        <form method="dialog">
-          <h2 class="seccion" id="dialogo-titulo"></h2>
-          <p id="dialogo-texto">Se borra lo recibido en el servidor. Para cargarlo de nuevo hay que subirlo completo.</p>
-          <div class="franja"><button type="submit" class="borde" value="seguir" autofocus>Seguir con la carga</button><button type="submit" class="principal" value="cancelar">Cancelar la carga</button></div>
-        </form>
-      </dialog>
-      <p class="oculto" aria-live="polite" data-anuncio></p>
+      {% include "viewer/_carga_acciones.html" %}
       {% endif %}
       {% endif %}
     </section>
@@ -95,7 +79,7 @@
         {% if por_emitir %}<ul class="lista">{% for f in por_emitir %}
           <li class="fila carga">
             {% include "viewer/_mini.html" with url=f.miniatura alt="" clase="m128" icono=f.icono estado="emitir" %}
-            <span class="f-txt"><b>{{ f.nombre }}</b><small>Versión {{ f.version }} · {{ f.fecha }} · {{ f.autor }}</small><span class="estado-l">{% estado_v "emitir" %}</span></span>
+            <span class="f-txt"><b>{{ f.nombre }}</b><small>Versión {{ f.version }} · {{ f.fecha }} · {{ f.autor }}</small><small>Extensión: {{ f.extension }} m · Unidad: {{ f.unidad }}</small><span class="estado-l">{% estado_v "emitir" %}</span></span>
             <span class="a-acc"><a class="boton borde" href="{{ f.abrir }}">Abrir<span class="oculto"> {{ f.nombre }}</span></a>{% if not cerrado %}<a class="boton principal" href="{{ f.emitir }}">Emitir<span class="oculto"> {{ f.nombre }}</span></a>{% endif %}</span>
           </li>{% endfor %}
         </ul>{% else %}<p class="vacio">No hay archivos por emitir.</p>{% endif %}

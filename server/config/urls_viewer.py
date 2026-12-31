@@ -42,6 +42,8 @@ _PORTAL = [
             [
                 path("", viewer_vistas.resumen, name="resumen"),
                 path("cargar/", cargar_vistas.proyecto, name="cargar_proyecto"),
+                path("datos/", cargar_vistas.datos, name="datos"),
+                path("unidad/", cargar_vistas.unidad, name="unidad"),
                 *RUTAS_PERSONAS,
                 path("personas/<int:mid>/accesos/", viewer_vistas.accesos, name="personas_accesos"),
             ]
