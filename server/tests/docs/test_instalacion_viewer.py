@@ -63,7 +63,8 @@ def test_estan_todos_los_guiones():
         "instalar", "preflight", "preparar-disco", "publicar", "revertir",
     }  # fmt: skip
     assert [p.name for p in GUIONES_PS] == [
-        "1-mirar.ps1", "2-crear-disco.ps1", "empaquetar.ps1", "enviar.ps1",
+        "1-mirar.ps1", "2-crear-disco.ps1", "3-preparar-copia.ps1", "4-copiar-originales.ps1",
+        "empaquetar.ps1", "enviar.ps1",
     ]  # fmt: skip
 
 
