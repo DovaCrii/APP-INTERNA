@@ -100,6 +100,8 @@ DE_PROYECTO = {
     "portal:personas_anular", "portal:personas_accesos", "visor:visor", "visor:abrir",
     "visor:detalle", "visor:revision", "visor:emitir", "visor:compartir", "visor:cerrar",
     "visor:reabrir", "visor:retirar", "visor:quitar", "visor:miniatura", "visor:datos",
+    "visor:carga_crear", "visor:carga_estado", "visor:carga_parte", "visor:carga_terminar",
+    "visor:carga_cancelar", "visor:carga_reintentar",
 }  # fmt: skip
 
 

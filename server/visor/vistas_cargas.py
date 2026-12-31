@@ -1,6 +1,7 @@
 """API de la subida (encargo 66, T5). Responde JSON; toda ruta exige `visor.publicar` en el proyecto pedido.
 
-Sin sesión: 401. Cuenta sin aprobar o sin permiso: 403. Proyecto ajeno o carga de otro proyecto: 404. Con la
+Sin sesión: 401. No miembro, proyecto inexistente o carga de otro proyecto: 404 (ADR 0043), también para una cuenta
+sin aprobar. Miembro sin aprobar o sin permiso: 403. Con la
 carga web apagada estas rutas no existen (404). Los cambios son POST con CSRF (cabecera `X-CSRFToken`).
 """
 
@@ -35,14 +36,14 @@ def _api(vista):
             return _error(404, "No existe.")
         if not request.user.is_authenticated:
             return _error(401, "Su sesión venció. Ingrese de nuevo.")
-        if not servicios.cuenta_aprobada(request.user):
-            seguridad.registrar(seguridad.ACCESO_DENEGADO, request, estado=403)
-            return _error(403, "Su cuenta no está aprobada.")
         project = Project.objects.filter(codigo=codigo).first()
         rol = rol_de(request.user, project) if project else None
         if rol is None:
             seguridad.registrar(seguridad.ACCESO_DENEGADO, request, estado=404)
             return _error(404, "No existe.")
+        if not servicios.cuenta_aprobada(request.user):
+            seguridad.registrar(seguridad.ACCESO_DENEGADO, request, estado=403)
+            return _error(403, "Su cuenta no está aprobada.")
         if not roles.puede(rol, "visor.publicar"):
             seguridad.registrar(seguridad.ACCESO_DENEGADO, request, estado=403)
             return _error(403, "Su rol no permite cargar archivos.")
@@ -66,15 +67,15 @@ def _api(vista):
     return envoltura
 
 
-@require_http_methods(["POST"])
 @_api
+@require_http_methods(["POST"])
 def crear(request, project):
     carga = cargas.crear(project, request.user, cargas.leer_pedido(request.body))
     return JsonResponse(cargas.estado_de(carga), status=201)
 
 
-@require_safe
 @_api
+@require_safe
 def estado(request, carga):
     return JsonResponse(cargas.estado_de(carga))
 
@@ -86,8 +87,8 @@ def _entero(request, nombre: str) -> int:
     return int(valor)
 
 
-@require_http_methods(["POST"])
 @_api
+@require_http_methods(["POST"])
 def parte(request, carga):
     if request.content_type != "application/octet-stream":
         return _error(415, "Se espera un cuerpo application/octet-stream.")
@@ -105,8 +106,8 @@ def parte(request, carga):
 
 
 def _accion(funcion):
-    @require_http_methods(["POST"])
     @_api
+    @require_http_methods(["POST"])
     def vista(request, carga):
         funcion(carga, request.user)
         carga.refresh_from_db()

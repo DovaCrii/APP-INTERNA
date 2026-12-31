@@ -6,6 +6,7 @@ import hashlib
 import json
 
 import pytest
+from accounts.models import Membership
 from django.contrib.auth import get_user_model
 from django.test import Client
 from django.urls import reverse
@@ -226,7 +227,7 @@ def test_permisos_de_toda_ruta(mundo, settings):
     nuevas = [("estado", "get"), ("terminar", "post"), ("cancelar", "post"), ("reintentar", "post")]
     casos = [
         (Client(), 401),
-        (cliente(sin_aprobar), 403),
+        (cliente(sin_aprobar), 404),  # no es miembro: no se revela el proyecto (ADR 0043)
         (cliente(mundo["revisor"]), 403),
         (cliente(mundo["vecino"]), 404),
         (cliente(persona("fx-suelto")), 404),
@@ -236,6 +237,9 @@ def test_permisos_de_toda_ruta(mundo, settings):
         assert parte(c, mundo, ident, datos, 0).status_code == codigo
         for nombre, metodo in nuevas:
             assert getattr(c, metodo)(url(nombre, mundo, ident)).status_code == codigo, nombre
+    # con membresía pero sin aprobar (tipo sin asignar): 403
+    Membership.objects.create(user=sin_aprobar, project=mundo["project"], rol="COORDINADOR")
+    assert crear(cliente(sin_aprobar), mundo, pedido(datos, nombre="X")).status_code == 403
     carga = Carga.objects.get()
     assert carga.estado == "SUBIENDO" and carga.archivos.get().recibido == 0
     # el vecino publica en SU proyecto, pero la carga de otro no existe ahí
