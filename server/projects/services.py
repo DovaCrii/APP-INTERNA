@@ -169,10 +169,12 @@ MSJ_CON_DECLARADOS = (
 
 def bloqueo_de_sistema(project) -> bool:
     """¿Hay versiones sin retirar o cargas vivas declaradas en el sistema del proyecto? Entonces no se cambia."""
+    # las dos condiciones van en un mismo `filter`: tienen que cumplirse sobre la misma versión
     return (
-        project.archivos_visor.filter(paquetes__declaracion_sistema__en_sistema=True)
-        .exclude(paquetes__estado="RETIRADO")
-        .exists()
+        project.archivos_visor.filter(
+            paquetes__declaracion_sistema__en_sistema=True,
+            paquetes__estado__in=("PUBLICADO", "DAÑADO"),
+        ).exists()
         or project.cargas_visor.filter(
             en_sistema=True,
             estado__in=("SUBIENDO", "EN_COLA", "CONVIRTIENDO", "PUBLICANDO", "FALLO"),
@@ -181,13 +183,14 @@ def bloqueo_de_sistema(project) -> bool:
 
 
 @transaction.atomic
-def fijar_sistema(project, nombre: str, fuente: str, *, actor) -> Project:
+def fijar_sistema(project, nombre: str, fuente: str, *, actor, motivo: str = "") -> Project:
     """Nombre y fuente del sistema de coordenadas (ADR 0056). Lo fija un administrador del proyecto y no cambia
-    mientras haya archivos declarados en él. No valida EPSG, datum ni zona (C-15 sigue abierta)."""
+    mientras haya archivos declarados en él; corregir uno ya fijado exige motivo, que queda en la auditoría.
+    No valida EPSG, datum ni zona (C-15 sigue abierta)."""
     project = _abierto(project)
     if not roles.puede(rol_de(actor, project), "administracion.membresias"):
         raise SinPermiso("fijar el sistema de coordenadas del proyecto")
-    nombre, fuente = nombre.strip(), fuente.strip()
+    nombre, fuente, motivo = nombre.strip(), fuente.strip(), motivo.strip()
     errores = {}
     if not nombre or len(nombre) > SISTEMA_MAX or "\x00" in nombre:
         errores["sistema_nombre"] = [
@@ -202,12 +205,17 @@ def fijar_sistema(project, nombre: str, fuente: str, *, actor) -> Project:
         return project
     if antes[0] and bloqueo_de_sistema(project):
         raise ValidationError(MSJ_CON_DECLARADOS)
+    if antes[0] and (not motivo or len(motivo) > FUENTE_MAX or "\x00" in motivo):
+        raise ValidationError(
+            {"motivo": [f"Escriba el motivo (hasta {FUENTE_MAX} caracteres)."]}
+        )
     project.sistema_nombre, project.sistema_fuente = nombre, fuente
     project.save(update_fields=["sistema_nombre", "sistema_fuente"])
     cuentas._auditar(
         "PROYECTO_SISTEMA_FIJADO", "Project", project.pk, actor, None, proyecto=project,
         antes={"sistema_nombre": antes[0], "sistema_fuente": antes[1]},
-        despues={"sistema_nombre": nombre, "sistema_fuente": fuente},
+        despues={"sistema_nombre": nombre, "sistema_fuente": fuente}
+        | ({"motivo": motivo} if antes[0] else {}),
     )  # fmt: skip
     return project
 

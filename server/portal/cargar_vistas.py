@@ -422,14 +422,18 @@ def sistema(request, project, rol):
     """Nombre y fuente del sistema de coordenadas del proyecto (ADR 0056)."""
     cerrado = proyecto_cerrado(project)
     errores, error, estado = {}, "", 200
-    enviado = {"nombre": project.sistema_nombre, "fuente": project.sistema_fuente}
+    enviado = {"nombre": project.sistema_nombre, "fuente": project.sistema_fuente, "motivo": ""}
     if request.method == "POST":
         enviado = {c: request.POST.get(c, "").strip() for c in enviado}
         try:
             if cerrado:
                 raise ValidationError(MSJ_CERRADO)
             services.fijar_sistema(
-                project, enviado["nombre"], enviado["fuente"], actor=request.user
+                project,
+                enviado["nombre"],
+                enviado["fuente"],
+                actor=request.user,
+                motivo=enviado["motivo"],
             )
         except ValidationError as e:
             estado = 422

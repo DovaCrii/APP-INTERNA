@@ -45,7 +45,9 @@ def mundo(db, tmp_path, settings, monkeypatch):
 
 
 def con_sistema(mundo, nombre=SISTEMA):
-    proyectos.fijar_sistema(mundo["project"], nombre, "FIXTURE", actor=mundo["admin"])
+    proyectos.fijar_sistema(
+        mundo["project"], nombre, "FIXTURE", actor=mundo["admin"], motivo="FIXTURE"
+    )
     mundo["project"].refresh_from_db()
 
 
@@ -279,6 +281,38 @@ def test_el_sistema_no_cambia_mientras_haya_declarados(dos):
         )  # fmt: skip
     con_sistema(dos, "Otro FIXTURE")
     assert dos["project"].sistema_nombre == "Otro FIXTURE"
+
+
+@pytest.mark.parametrize(("retirada", "bloquea"), [(1, True), (2, False)])
+def test_el_bloqueo_mira_estado_y_declaracion_de_la_misma_version(mundo, retirada, bloquea):
+    """v1 declarada «No», v2 «Sí»: se retira una y el bloqueo sigue a la que queda."""
+    con_sistema(mundo)
+    sistema.anotar(mundo["paquete"], False, mundo["publicador"])
+    archivo = mundo["paquete"].archivo
+    carpeta = _armar(mundo["tmp"] / "o-v2", archivo.tipo)
+    v2 = publicacion.publicar(
+        mundo["project"], mundo["publicador"], carpeta, mundo["carpeta"], archivo.nombre,
+        archivo=archivo,
+    )  # fmt: skip
+    sistema.anotar(v2, True, mundo["publicador"])
+    if retirada == 1:
+        # el caso que fallaba: con v1 retirada, el archivo entero quedaba fuera de la cuenta
+        sistema.anotar(mundo["paquete"], True, mundo["publicador"], "FIXTURE")
+    publicacion.retirar(archivo, retirada, mundo["publicador"], "FIXTURE")
+    assert proyectos.bloqueo_de_sistema(mundo["project"]) is bloquea
+
+
+def test_corregir_el_sistema_del_proyecto_exige_motivo(mundo):
+    con_sistema(mundo)
+    url = reverse("portal:sistema", args=["FX-VIS"])
+    datos = {"nombre": "Otro FIXTURE", "fuente": "FIXTURE"}
+    c = cliente(mundo["admin"])
+    assert c.post(url, datos).status_code == 422
+    mundo["project"].refresh_from_db()
+    assert mundo["project"].sistema_nombre == SISTEMA
+    assert c.post(url, datos | {"motivo": "Plano FIXTURE"}).status_code == 302
+    evento = AuditEvent.objects.filter(accion="PROYECTO_SISTEMA_FIJADO").order_by("pk").last()
+    assert evento.despues["motivo"] == "Plano FIXTURE"
 
 
 def test_corregir_desde_detalle_exige_motivo_y_queda_auditado(dos):
