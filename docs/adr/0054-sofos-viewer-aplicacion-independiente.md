@@ -3,7 +3,7 @@
 - Estado: aceptado por el usuario el 2026-12-30 (implementado en la rama local `encargo-59-viewer-integrado`, sin PR; no instalado en ningún servidor)
 - Fecha: 2026-12-30
 - Origen: fichas «independizar SOFOS Viewer» y «SOFOS Viewer solo para ver y revisar» (encargo 56, Opus 5.6, 2026-12-30), opción A, y decisiones del usuario en el chat del mismo día (incluida «Acepto las tres»: el Administrador también carga y emite, sin CSV del Perfil y primeros revisores solo internos). Las fichas son material de trabajo fuera del repositorio; la aprobación consta en el chat.
-- Relación: enmienda 0040 (entrada y navegación), 0043 (acceso por emisión), 0048 (emisión y ver sin bajar), 0050 (alcance, regreso y emisor del segundo factor) y 0053 (sin CSV), solo para el viewer; no cambia 0049, 0051 ni 0052; 0034 y 0045 siguen en la plataforma; 0047 (reservado): la publicación en p340 parte por el viewer
+- Relación: enmienda 0040 (entrada y navegación), 0043 (acceso por emisión), 0048 (emisión y ver sin bajar), 0050 (alcance, regreso y emisor del segundo factor) y 0053 (sin CSV), solo para el viewer; no cambia 0049, 0051 ni 0052; 0034 y 0045 siguen en la plataforma; 0047 (reservado): la publicación en p340 parte por el viewer; el ADR 0055 enmienda §2, §3, §8 y §14 (carga web, proyectos desde la web y administrador general)
 
 ## Contexto
 - La web no procesa AeroGeo hoy: Topografía solo muestra y la única tarea en cola es la revisión de diseño.

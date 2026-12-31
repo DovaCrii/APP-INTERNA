@@ -66,3 +66,18 @@ Las versiones y licencias de los paquetes vienen del registro npm consultado al 
 No cambia la decisión de esta ADR. Los recursos del templo del fondo de Inicio (`templo.js`, `templo.bin` y las
 imágenes `templo_*.webp`; © 2026 Cristobal Muñoz Montiel) son todos los derechos reservados: excepción decidida por
 el titular. El aviso está en `server/viewer_ui/static/ORIGEN.md`.
+
+## Anexo (2026-12-31): conversión en el servidor (encargo 66, ADR 0055)
+
+Solo `linux-64`. Versiones y licencias leídas de `pixi.lock` (entorno `geo`); el entorno de conversión lo fija T0 y este anexo se revisa con él. No se instaló ni ejecutó ninguno.
+
+| Componente | Versión | Licencia declarada | Forma de uso |
+|---|---|---|---|
+| PDAL y python-pdal | 2.10.2 / 3.5.5 | BSD-3-Clause | librería |
+| IfcOpenShell | 0.8.5 | LGPL-3.0-or-later | librería enlazada dinámicamente |
+| pye57 | 0.6.0 | MIT (ADR 0048) | librería |
+| TBB | 2023.2.0 | Apache-2.0 | librería enlazada dinámicamente |
+| libgcc | 16.2.0 | GPL-3.0-only con excepción de GCC | librería de ejecución |
+| PotreeConverter | 2.1.5 | BSD-2-Clause (con LASzip, Brotli y json bajo las suyas) | proceso separado, compilado en el servidor |
+
+`pyquaternion` y las herramientas de compilación: licencia NV hasta T0. El binario de PotreeConverter no se versiona ni se redistribuye.

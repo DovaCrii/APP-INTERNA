@@ -3,7 +3,7 @@
 - Estado: aceptado por el usuario el 2026-12-29
 - Fecha: 2026-12-28
 - Origen: ruta crítica «nubes y modelos en línea», ficha del encargo 42 (§4 a §7); decisiones D2 a D5 aprobadas por el usuario
-- Relación: enmienda el ADR 0034 (D-T5) y el ADR 0040 §7; cita 0004 (marco espacial), 0010 (licencias), 0032 (marcos por levantamiento) y 0043 (aislamiento) sin cambiarlos
+- Relación: enmienda el ADR 0034 (D-T5) y el ADR 0040 §7; cita 0004 (marco espacial), 0010 (licencias), 0032 (marcos por levantamiento) y 0043 (aislamiento) sin cambiarlos; el ADR 0055 enmienda §1 y §3 para SOFOS Viewer
 
 ## Contexto
 El primer hito pide que usuarios internos abran en línea nubes LAS, LAZ y E57 y modelos IFC, por proyecto y carpetas. El ADR 0034 dejaba la nube como COPC para una etapa 2 con spike. COPC exigiría escribir el lector; `3d-tiles-renderer` 0.5.5 ya trae `PotreePlugin`.
