@@ -227,6 +227,9 @@
     } finally {
       subiendo = null;
       ocupar(false);
+      todos("[data-accion=reanudar]", raiz).forEach(function (b) {
+        b.hidden = false; // si la zona no cambia al refrescar, el botón sigue ahí
+      });
       await refrescar().catch(function (e) {
         mostrarError(e.message);
       });

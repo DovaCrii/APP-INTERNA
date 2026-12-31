@@ -530,7 +530,7 @@ input[type=file]{display:block;width:100%;min-height:44px;font-size:14px}
 fieldset.campo{border:0;padding:0;margin-inline:0;min-width:0}
 fieldset.campo legend{margin-bottom:6px;padding:0}
 fieldset.campo .segmentos span{min-height:40px}
-.casilla{display:flex;align-items:center;gap:10px;min-height:44px}
+.campo>label.casilla{display:flex;align-items:center;gap:10px;min-height:44px}
 progress{width:100%;max-width:360px;height:8px;margin-top:6px;accent-color:#B72E44}
 .fila.carga{flex-wrap:wrap;padding:12px 16px}
 .carga .f-txt{overflow-wrap:anywhere;min-width:200px}

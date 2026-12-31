@@ -65,7 +65,7 @@
       <input id="reanudar" type="file" hidden>
       <p class="oculto" aria-live="polite" data-anuncio></p>
       {% endif %}
-      <div data-zona="cargas" data-firma="{% for c in cargas %}{{ c.id }}:{{ c.firma }};{% endfor %}">
+      <div data-zona="cargas" data-firma="{% for c in cargas %}{{ c.id }}:{{ c.firma }}:{{ c.recibido }};{% endfor %}">
         {% if cargas %}<h3 class="seccion">Cargas</h3>
         <ul class="lista">{% for c in cargas %}
           <li class="fila carga" data-carga="{{ c.id }}" data-nombre="{{ c.nombre }}" data-firma="{{ c.firma }}"{% if c.activo %} data-activo{% endif %}>
