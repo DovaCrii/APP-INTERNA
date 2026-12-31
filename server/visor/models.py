@@ -273,3 +273,76 @@ class Respuesta(models.Model):
 
     def delete(self, *args, **kwargs):
         raise ErrorInmutable("las respuestas no se borran")
+
+
+class Carga(models.Model):
+    """Una subida desde la web y su camino hasta quedar «Por emitir» (ADR 0055). La tabla es la cola.
+
+    No se borra. El nombre que puso la persona nunca forma parte de una ruta: los archivos se guardan bajo el
+    `uuid` y con nombres fijos (`CargaArchivo.ruta`).
+    """
+
+    NUBE, IFC, OCTREE = "NUBE", "IFC", "OCTREE"
+    TIPOS = [(NUBE, "Nube"), (IFC, "Modelo IFC"), (OCTREE, "Octree preparado")]
+
+    SUBIENDO, EN_COLA, CONVIRTIENDO, PUBLICANDO = "SUBIENDO", "EN_COLA", "CONVIRTIENDO", "PUBLICANDO"
+    PUBLICADA, FALLO, CANCELADA, VENCIDA = "PUBLICADA", "FALLO", "CANCELADA", "VENCIDA"
+    ESTADOS = [
+        (e, e)
+        for e in (SUBIENDO, EN_COLA, CONVIRTIENDO, PUBLICANDO, PUBLICADA, FALLO, CANCELADA, VENCIDA)
+    ]
+    #: el original: sin él (octree preparado o aún sin publicar) queda vacío
+    EN_SERVIDOR, CONFIRMADO, EN_OFICINA, ATENCION = (
+        "EN_SERVIDOR",
+        "CONFIRMADO",
+        "EN_OFICINA",
+        "ATENCION",
+    )
+    ORIGINAL = [(e, e) for e in (EN_SERVIDOR, CONFIRMADO, EN_OFICINA, ATENCION)]
+
+    uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    project = models.ForeignKey(
+        "projects.Project", on_delete=models.PROTECT, related_name="cargas_visor"
+    )
+    autor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    tipo = models.CharField(max_length=6, choices=TIPOS)
+    #: ruta de la carpeta del visor; la carpeta se crea al publicar si falta
+    carpeta = models.CharField(max_length=NOMBRE_MAX * NIVELES_MAX + NIVELES_MAX)
+    nombre = models.CharField(max_length=NOMBRE_MAX)
+    nueva_version = models.BooleanField(default=False)
+    es_fixture = models.BooleanField()
+    unidad_nombre = models.CharField(max_length=40, blank=True)
+    unidad_factor_a_m = models.FloatField(null=True, blank=True)
+    unidad_fuente = models.CharField(max_length=200, blank=True)
+    estado = models.CharField(max_length=12, choices=ESTADOS, default=SUBIENDO)
+    etapa = models.CharField(max_length=16, blank=True)
+    motivo = models.CharField(max_length=MENSAJE_MAX, blank=True)
+    creada = models.DateTimeField(auto_now_add=True)
+    #: última actividad; de aquí se cuenta el vencimiento
+    actualizada = models.DateTimeField()
+    paquete = models.OneToOneField(
+        PaqueteVisor, null=True, blank=True, on_delete=models.PROTECT, related_name="carga"
+    )
+    original_estado = models.CharField(max_length=11, choices=ORIGINAL, blank=True)
+    original_sha256 = models.CharField(max_length=64, blank=True)
+    original_borrado_en = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["estado", "actualizada"], name="carga_estado")]
+
+
+class CargaArchivo(models.Model):
+    """Cada archivo de una carga (uno, o los cuatro del octree preparado) y cuánto se ha recibido."""
+
+    carga = models.ForeignKey(Carga, on_delete=models.CASCADE, related_name="archivos")
+    ruta = models.CharField(max_length=20)  # nombre fijo que elige el servidor
+    nombre_original = models.CharField(max_length=255)
+    tamano = models.PositiveBigIntegerField()
+    recibido = models.PositiveBigIntegerField(default=0)
+    ultima_desde = models.PositiveBigIntegerField(default=0)
+    ultima_sha256 = models.CharField(max_length=64, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["carga", "ruta"], name="carga_archivo_unico")
+        ]

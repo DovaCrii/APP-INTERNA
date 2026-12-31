@@ -4,6 +4,7 @@ Se importan DESPUÉS de los de la plataforma y solo cambian lo que distingue a l
 No instala Topografía, Seguimiento, Registro, Diseño, el worker ni `/admin/`.
 """
 
+import math
 import mimetypes
 import os
 import re
@@ -77,3 +78,52 @@ _tope = os.environ.get("JEJ_REGISTRO_MAX_PENDIENTES", "") or "20"
 if not (_tope.isascii() and _tope.isdigit() and int(_tope) > 0):
     raise ImproperlyConfigured("JEJ_REGISTRO_MAX_PENDIENTES debe ser un entero mayor que 0.")
 REGISTRO_MAX_PENDIENTES = int(_tope)
+
+# --- Carga desde la web (ADR 0055): apagada salvo `JEJ_CARGA_WEB=1`. Encendida, todo lo de abajo es obligatorio.
+
+
+def _carga(nombre: str) -> str:
+    valor = os.environ.get(nombre, "").strip()
+    if not valor:
+        raise ImproperlyConfigured(f"{nombre} es obligatoria con JEJ_CARGA_WEB=1.")
+    return valor
+
+
+def _carga_entero(nombre: str) -> int:
+    valor = _carga(nombre)
+    if not (valor.isascii() and valor.isdigit() and int(valor) > 0):
+        raise ImproperlyConfigured(f"{nombre} debe ser un entero mayor que 0.")
+    return int(valor)
+
+
+def _carga_real(nombre: str) -> float:
+    try:
+        valor = float(_carga(nombre))
+    except ValueError:
+        valor = 0.0
+    if not (math.isfinite(valor) and valor > 0):
+        raise ImproperlyConfigured(f"{nombre} debe ser un número mayor que 0.")
+    return valor
+
+
+_web = os.environ.get("JEJ_CARGA_WEB", "")
+if _web not in ("", "0", "1"):
+    raise ImproperlyConfigured("JEJ_CARGA_WEB debe ser 0 o 1.")
+CARGA_WEB = _web == "1"
+if CARGA_WEB:
+    CARGAS_DIR = Path(_carga("JEJ_CARGAS_DIR"))
+    CONVERSION_DIR = Path(_carga("JEJ_CONVERSION_DIR"))
+    _carga_entero("JEJ_DISCO_RESERVA_GB")  # `base.py` la lee; aquí solo se exige
+    CARGA_MAX_GB = _carga_entero("JEJ_CARGA_MAX_GB")
+    CARGA_CUOTA_PROYECTO_GB = _carga_entero("JEJ_CARGA_CUOTA_PROYECTO_GB")
+    CARGA_ABIERTAS_MAX = _carga_entero("JEJ_CARGA_ABIERTAS_MAX")
+    CARGA_VENCE_H = _carga_entero("JEJ_CARGA_VENCE_H")
+    IFC_TOLERANCIA_LINEAL_M = _carga_real("JEJ_IFC_TOLERANCIA_LINEAL_M")
+    IFC_TOLERANCIA_ANGULAR_RAD = _carga_real("JEJ_IFC_TOLERANCIA_ANGULAR_RAD")
+    IFC_FUENTE_TOLERANCIAS = _carga("JEJ_IFC_FUENTE_TOLERANCIAS")
+    IFC_ELEMENTOS_POR_BLOQUE = _carga_entero("JEJ_IFC_ELEMENTOS_POR_BLOQUE")
+    # el conversor exige el rótulo FIXTURE en datos de prueba, y solo en ellos: mejor no iniciar
+    if (IFC_FUENTE_TOLERANCIAS == "FIXTURE") == (os.environ.get("JEJ_ENTORNO") == "PRODUCCION"):
+        raise ImproperlyConfigured(
+            "JEJ_IFC_FUENTE_TOLERANCIAS es FIXTURE en PRUEBA y una fuente citada en PRODUCCION."
+        )
