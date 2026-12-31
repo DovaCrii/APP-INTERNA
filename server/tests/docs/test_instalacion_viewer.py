@@ -782,6 +782,18 @@ def test_repetir_encender_lleva_la_reserva_nueva_al_conversor(banco):
     assert "systemctl restart sofosviewer-cola sofosviewer-conversion" in reinicios
 
 
+def test_sin_espacio_no_reinicia_y_lo_dice(banco):
+    _convertidor(banco)
+    banco.escribir(
+        banco.bin / "systemctl",
+        f'#!/bin/sh\necho "systemctl $*" >>"{_posix(banco.registro)}"\n'
+        '[ "$*" != "start sofosviewer-disco" ]\n',
+    )
+    r = _encender(banco, _carga_web(banco))
+    assert r.returncode == 1 and "no se reiniciaron" in _todo(r), _todo(r)
+    assert not [x for x in banco.llamadas("systemctl") if x.startswith("systemctl restart")]
+
+
 def test_una_conversion_terminada_no_cuenta_como_en_curso(banco):
     banco.escribir(banco.raiz / "srv/sofosviewer/conversion/fx/resultado.json", "{}")
     assert _funcion(banco, "conversion_en_curso").returncode != 0

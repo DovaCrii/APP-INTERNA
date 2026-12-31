@@ -126,7 +126,9 @@ encender() {
     instalar_unidades
     systemctl enable --now sofosviewer-web sofosviewer-nginx sofosviewer-respaldo.timer
     systemctl enable --now sofosviewer-verificar.timer sofosviewer-disco.timer
-    systemctl start sofosviewer-disco
+    systemctl start sofosviewer-disco ||
+        fallar "queda menos espacio libre que JEJ_DISCO_RESERVA_GB (journalctl -u sofosviewer-disco): los \
+servicios no se reiniciaron y los ajustes cambiados no rigen; libere espacio y repita «instalar encender»"
     encender_cargas
     # «enable --now» no reinicia lo que ya corre: sin esto, un ajuste o límite cambiado no llegaría al proceso
     systemctl restart sofosviewer-web sofosviewer-nginx
