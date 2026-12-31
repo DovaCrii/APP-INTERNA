@@ -27,7 +27,7 @@ from jej_kernel import contratos
 from jej_paquete.carpeta import EntradaInvalida, publicar
 from jej_topo import cabecera
 
-from jej_worker.preparar import e57
+from jej_worker.preparar import e57, unidad_declarada
 
 log = logging.getLogger(__name__)
 
@@ -445,6 +445,9 @@ def preparar(
         fuente = (_fuente_e57 if e57.es_e57(origen) else _fuente_las)(origen, factor)
     except e57.EntradaE57 as e:
         raise EntradaInvalida(str(e)) from e
+    avisos_unidad = unidad_declarada.comprobar(
+        origen, fuente["formato"], fuente["trae_crs"], unidad_lineal
+    )
     m = fuente["medidas"]
     if not m["n"]:
         raise EntradaInvalida("la nube no tiene puntos")
@@ -558,7 +561,7 @@ def preparar(
                 "escaneos_adim": fuente["escaneos"],
                 "imagenes_no_mostradas_adim": fuente["imagenes"],
             },
-            "que_no_demuestra": [*QUE_NO_DEMUESTRA, *fuente["avisos"]()],
+            "que_no_demuestra": [*QUE_NO_DEMUESTRA, *avisos_unidad, *fuente["avisos"]()],
         }
         contratos.validar("viewer-package-1", manifiesto)
         (paquete / MANIFIESTO).write_text(
