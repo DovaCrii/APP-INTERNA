@@ -325,12 +325,15 @@ def _publicar(carga: Carga) -> None:
                 return
             exigir_publicador(carga.autor, carga.project)
             exigir_abierto(carga.project)
-            carpeta = buscar_carpeta(carga.project, carga.carpeta)
+            archivo = carga.archivo_destino  # versión nueva: el mismo archivo, esté donde esté
+            carpeta = archivo.carpeta if archivo else carga.carpeta_destino
+            if carpeta is None:
+                carpeta = buscar_carpeta(carga.project, carga.carpeta)
             if carpeta is None:
                 carpeta, _ = crear_ruta(carga.project, carga.autor, carga.carpeta)
             paquete = publicacion.publicar(
                 carga.project, carga.autor, origen, carpeta, carga.nombre,
-                nueva_version=carga.nueva_version,
+                nueva_version=carga.nueva_version, archivo=archivo,
             )  # fmt: skip
             _cambiar(
                 carga, Carga.PUBLICANDO, estado=Carga.PUBLICADA, etapa="", motivo="",

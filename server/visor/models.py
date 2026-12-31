@@ -315,6 +315,13 @@ class Carga(models.Model):
     carpeta = models.CharField(max_length=NOMBRE_MAX * NIVELES_MAX + NIVELES_MAX)
     nombre = models.CharField(max_length=NOMBRE_MAX)
     nueva_version = models.BooleanField(default=False)
+    #: destino por identificador: aunque se mueva o renombre antes de publicar, se publica ahí (adenda 2, B)
+    carpeta_destino = models.ForeignKey(
+        Carpeta, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    archivo_destino = models.ForeignKey(
+        ArchivoVisor, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
     es_fixture = models.BooleanField()
     unidad_nombre = models.CharField(max_length=40, blank=True)
     unidad_factor_a_m = models.FloatField(null=True, blank=True)

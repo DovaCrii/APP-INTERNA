@@ -12,6 +12,7 @@ from __future__ import annotations
 from accounts.models import Membership
 from core import formato
 from core.entradas import tiene_caracter_no_permitido
+from django.contrib import messages
 from django.db.models import Prefetch
 from django.http import Http404
 from django.shortcuts import redirect, render
@@ -19,7 +20,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_safe
 from portal.acceso import pagina_403, vista_proyecto
 
-from visor import emisiones, publicacion, visibilidad
+from visor import emisiones, publicacion, servicios, visibilidad
 from visor import lecturas_viewer as lecturas
 from visor.models import MENSAJE_MAX, ArchivoVisor, Carpeta, PaqueteVisor, Respuesta
 from visor.servicios import MSJ_CERRADO, ErrorVisor, proyecto_cerrado
@@ -612,3 +613,99 @@ def quitar(request, project, rol, archivo: int, version: int, mid: int):
         datos,
         lambda: emisiones.quitar_acceso(emision, request.user, membresia),
     )
+
+
+# --- organizar (adenda 2, B): formularios sin JavaScript ------------------------------------------
+
+
+def _rutas(project) -> list[tuple[int, str]]:
+    arbol = _arbol(list(Carpeta.objects.filter(project=project)))
+    return [(c.pk, "/".join(s.nombre for s in c.camino)) for c in arbol]
+
+
+def _carpeta(project, pk) -> Carpeta:
+    c = Carpeta.objects.filter(project=project, pk=pk).first()
+    if c is None:
+        raise Http404
+    return c
+
+
+def _ir_al_proyecto(project, carpeta_id=None):
+    url = reverse("visor:visor", args=[project.codigo])
+    return redirect(f"{url}?carpeta={carpeta_id}" if carpeta_id else url)
+
+
+def _organizar_form(request, project, rol, datos: dict, hacer, estado=200):
+    """GET muestra; POST ejecuta `hacer()` (que responde con una redirección). Un rechazo vuelve con 422."""
+    if proyecto_cerrado(project):
+        if request.method != "POST":
+            return _ir_al_proyecto(project)
+    error = ""
+    if request.method == "POST":
+        try:
+            return hacer()
+        except ErrorVisor as e:
+            error, estado = str(e), 422
+    contexto = {"barra": _barra(project, rol), "project": project, "error": error, **datos}
+    return render(request, "viewer/organizar.html", contexto, status=estado)
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@vista_proyecto("visor.publicar")
+def organizar(request, project, rol, archivo: int):
+    a = _archivo(project, archivo)
+    nombre = request.POST.get("nombre", a.nombre).strip()
+    elegida = _entero(request.POST["carpeta"]) if "carpeta" in request.POST else a.carpeta_id
+
+    def hacer():
+        destino = _carpeta(project, elegida)
+        servicios.organizar_archivo(a, request.user, nombre, destino)
+        messages.success(request, "Cambios guardados.")
+        return _ir_al_proyecto(project, destino.pk)
+
+    datos = {
+        "que": "archivo",
+        "titulo": "Mover o renombrar",
+        "archivo": a,
+        "nombre": nombre,
+        "carpetas": _rutas(project),
+        "elegida": elegida,
+    }
+    return _organizar_form(request, project, rol, datos, hacer)
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@vista_proyecto("visor.publicar")
+def carpeta_nueva(request, project, rol):
+    nombre = request.POST.get("nombre", "").strip()
+    superior = _entero(request.POST.get("superior", "")) if request.POST.get("superior") else None
+
+    def hacer():
+        padre = _carpeta(project, superior) if superior else None
+        c = servicios.crear_carpeta(project, request.user, nombre, padre)
+        messages.success(request, f"Carpeta «{c.nombre}» creada.")
+        return _ir_al_proyecto(project)
+
+    datos = {
+        "que": "nueva",
+        "titulo": "Nueva carpeta",
+        "nombre": nombre,
+        "carpetas": _rutas(project),
+        "elegida": superior,
+    }
+    return _organizar_form(request, project, rol, datos, hacer)
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@vista_proyecto("visor.publicar")
+def carpeta_renombrar(request, project, rol, carpeta: int):
+    c = _carpeta(project, carpeta)
+    nombre = request.POST.get("nombre", c.nombre).strip()
+
+    def hacer():
+        servicios.renombrar_carpeta(c, request.user, nombre)
+        messages.success(request, "Carpeta renombrada.")
+        return _ir_al_proyecto(project)
+
+    datos = {"que": "carpeta", "titulo": "Renombrar carpeta", "carpeta": c, "nombre": nombre}
+    return _organizar_form(request, project, rol, datos, hacer)

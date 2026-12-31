@@ -203,14 +203,19 @@ def crear(project, usuario, datos: dict) -> Carga:
         raise ErrorCarga("En este entorno de prueba, confirme que son datos de prueba.")
     archivos = _archivos_declarados(tipo, datos.get("archivos"))
     existente = buscar_carpeta(project, carpeta)
+    archivo_destino = None
     if existente is not None:  # el choque de nombre se avisa antes de subir
         try:
-            publicacion._archivo_existente(
+            archivo_destino = publicacion._archivo_existente(
                 existente, nombre, "IFC" if tipo == Carga.IFC else "NUBE", nueva_version
             )
         except ErrorVisor as e:
             mensaje = str(e).replace("use --nueva-version", "elija «Nueva versión»")
             raise ErrorCarga(mensaje) from e
+    if (
+        nueva_version and archivo_destino is None
+    ):  # lo movieron o renombraron desde que abrió la página
+        raise ErrorCarga("Ese archivo ya no está ahí: actualice la página y vuelva a elegirlo.")
     # las dos filas bloqueadas ordenan las creaciones a la vez (cuota, cargas abiertas y unidad del proyecto)
     project = Project.objects.select_for_update().get(pk=project.pk)
     User.objects.select_for_update().get(pk=usuario.pk)
@@ -245,7 +250,8 @@ def crear(project, usuario, datos: dict) -> Carga:
 
     carga = Carga.objects.create(
         project=project, autor=usuario, tipo=tipo, carpeta=carpeta, nombre=nombre,
-        nueva_version=nueva_version, es_fixture=es_fixture, actualizada=timezone.now(), **unidad,
+        nueva_version=nueva_version, es_fixture=es_fixture, actualizada=timezone.now(),
+        carpeta_destino=existente, archivo_destino=archivo_destino, **unidad,
     )  # fmt: skip
     CargaArchivo.objects.bulk_create(
         CargaArchivo(carga=carga, ruta=r, nombre_original=n, tamano=t) for r, n, t in archivos

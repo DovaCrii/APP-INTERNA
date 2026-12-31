@@ -1,0 +1,20 @@
+{% extends "viewer/centrado.html" %}
+{% load viewer %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block cuadro %}
+<div class="rot-linea"><p class="rotulo">{{ project.codigo }}</p><a href="{% url 'visor:visor' project.codigo %}">‹ Proyecto</a></div>
+<h1 class="destacado">{{ titulo }}</h1>
+{% if archivo %}<p><b>{{ archivo.nombre }}</b></p>{% elif carpeta %}<p><b>{{ carpeta.nombre }}</b></p>{% endif %}
+{% if error %}{% include "viewer/_error.html" with titulo="No se hizo el cambio." detalle=error %}{% endif %}
+<form method="post" novalidate data-una-vez>
+  {% csrf_token %}
+  <div class="campo{% if error %} mal{% endif %}"><label for="nombre">Nombre</label>
+    <div class="caja-campo"><input id="nombre" name="nombre" type="text" maxlength="100" autocomplete="off" value="{{ nombre }}"{% if error %} aria-invalid="true" autofocus{% endif %}></div></div>
+  {% if que == "archivo" %}<div class="campo"><label for="carpeta">Carpeta</label>
+    <select id="carpeta" name="carpeta">{% for pk, ruta in carpetas %}<option value="{{ pk }}"{% if pk == elegida %} selected{% endif %}>{{ ruta }}</option>{% endfor %}</select></div>
+  <p class="nota">No cambia las versiones, las emisiones, las respuestas ni quién la ve.</p>
+  {% elif que == "nueva" %}<div class="campo"><label for="superior">Dentro de</label>
+    <select id="superior" name="superior"><option value="">El primer nivel</option>{% for pk, ruta in carpetas %}<option value="{{ pk }}"{% if pk == elegida %} selected{% endif %}>{{ ruta }}</option>{% endfor %}</select></div>{% endif %}
+  <div class="franja"><button type="submit" class="principal">{% if que == "nueva" %}Crear carpeta{% else %}Guardar{% endif %}</button><a class="boton borde" href="{% url 'visor:visor' project.codigo %}">Cancelar</a></div>
+</form>
+{% endblock %}

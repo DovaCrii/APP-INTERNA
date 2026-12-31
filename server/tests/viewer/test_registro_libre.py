@@ -99,7 +99,7 @@ DE_PROYECTO = {
     "portal:personas_rol", "portal:personas_quitar", "portal:personas_otro_enlace",
     "portal:personas_anular", "portal:personas_accesos", "portal:cargar_proyecto",
     "portal:datos", "portal:unidad",
-    "visor:visor", "visor:abrir",
+    "visor:visor", "visor:abrir", "visor:organizar", "visor:carpeta_nueva", "visor:carpeta_renombrar",
     "visor:detalle", "visor:revision", "visor:emitir", "visor:compartir", "visor:cerrar",
     "visor:reabrir", "visor:retirar", "visor:quitar", "visor:miniatura", "visor:datos",
     "visor:carga_crear", "visor:carga_estado", "visor:carga_parte", "visor:carga_terminar",
@@ -133,6 +133,7 @@ def test_cuenta_registrada_no_alcanza_ningun_proyecto(mundo):
         "iid": 1,
         "uuid": mundo["paquete"].uuid,
         "ruta": "octree.bin",
+        "carpeta": mundo["carpeta"].pk,
     }
     patrones = dict(_rutas())
     c = cliente(_cuenta())

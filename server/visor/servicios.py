@@ -10,7 +10,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from projects.models import Project
 
-from visor.models import Carpeta, clave_nombre
+from visor.models import ArchivoVisor, Carpeta, clave_nombre
 
 
 class ErrorVisor(Exception):
@@ -74,6 +74,7 @@ def buscar_carpeta(project, ruta: str) -> Carpeta | None:
 @transaction.atomic
 def crear_carpeta(project, usuario, nombre: str, superior: Carpeta | None = None) -> Carpeta:
     exigir_publicador(usuario, project)
+    exigir_abierto(project)
     if buscar_hija(project, superior, nombre) is not None:
         raise ErrorVisor(f"Ya existe la carpeta {nombre!r} en ese nivel.")
     try:
@@ -101,3 +102,67 @@ def crear_ruta(project, usuario, ruta: str) -> tuple[Carpeta, int]:
             hija, creadas = crear_carpeta(project, usuario, nombre, carpeta), creadas + 1
         carpeta = hija
     return carpeta, creadas
+
+
+def _bloquear_proyecto(project, usuario) -> None:
+    exigir_publicador(usuario, project)
+    Project.objects.select_for_update().get(pk=project.pk)  # mismo cerrojo que publicar
+    exigir_abierto(project)
+
+
+@transaction.atomic
+def renombrar_carpeta(carpeta: Carpeta, usuario, nombre: str) -> Carpeta:
+    """Solo cambia el nombre: ni versiones, emisiones, respuestas ni permisos."""
+    project = carpeta.project
+    _bloquear_proyecto(project, usuario)
+    carpeta = Carpeta.objects.select_for_update().get(pk=carpeta.pk)
+    antes = carpeta.nombre
+    if nombre == antes:
+        return carpeta
+    otra = buscar_hija(project, carpeta.superior, nombre)
+    if otra is not None and otra.pk != carpeta.pk:
+        raise ErrorVisor(f"Ya existe la carpeta {otra.nombre!r} en ese nivel.")
+    carpeta.nombre = nombre
+    try:
+        with transaction.atomic():
+            carpeta.save()
+    except ValidationError as e:
+        raise ErrorVisor(" ".join(e.messages)) from e
+    except IntegrityError as e:
+        raise ErrorVisor(f"Ya existe la carpeta {nombre!r} en ese nivel.") from e
+    audit.registrar(
+        "CARPETA_RENOMBRADA", "Carpeta", carpeta.pk, actor=usuario, proyecto=project,
+        antes={"nombre": antes}, despues={"nombre": nombre},
+    )  # fmt: skip
+    return carpeta
+
+
+@transaction.atomic
+def organizar_archivo(
+    archivo: ArchivoVisor, usuario, nombre: str, carpeta: Carpeta
+) -> ArchivoVisor:
+    """Mueve y renombra. El nombre del original guardado en la oficina no cambia."""
+    project = archivo.project
+    _bloquear_proyecto(project, usuario)
+    if carpeta.project_id != project.pk:
+        raise ErrorVisor("La carpeta es de otro proyecto.")
+    archivo = ArchivoVisor.objects.select_for_update().get(pk=archivo.pk)
+    antes = {"nombre": archivo.nombre, "carpeta": archivo.carpeta_id}
+    if nombre == archivo.nombre and carpeta.pk == archivo.carpeta_id:
+        return archivo
+    repetidos = ArchivoVisor.objects.filter(carpeta=carpeta, clave=clave_nombre(nombre))
+    if repetidos.exclude(pk=archivo.pk).exists():
+        raise ErrorVisor(f"Ya existe {nombre!r} en esa carpeta.")
+    archivo.nombre, archivo.carpeta = nombre, carpeta
+    try:
+        with transaction.atomic():
+            archivo.save()
+    except ValidationError as e:
+        raise ErrorVisor(" ".join(e.messages)) from e
+    except IntegrityError as e:
+        raise ErrorVisor(f"Ya existe {nombre!r} en esa carpeta.") from e
+    audit.registrar(
+        "ARCHIVO_ORGANIZADO", "ArchivoVisor", archivo.pk, actor=usuario, proyecto=project,
+        antes=antes, despues={"nombre": archivo.nombre, "carpeta": archivo.carpeta_id},
+    )  # fmt: skip
+    return archivo

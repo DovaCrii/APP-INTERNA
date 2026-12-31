@@ -20,6 +20,13 @@ urlpatterns = [
     path(f"{_VERSION}reabrir/", vistas_viewer.reabrir, name="reabrir"),
     path(f"{_VERSION}retirar/", vistas_viewer.retirar, name="retirar"),
     path(f"{_VERSION}quitar/<int:mid>/", vistas_viewer.quitar, name="quitar"),
+    path("<int:archivo>/organizar/", vistas_viewer.organizar, name="organizar"),
+    path("carpetas/nueva/", vistas_viewer.carpeta_nueva, name="carpeta_nueva"),
+    path(
+        "carpetas/<int:carpeta>/renombrar/",
+        vistas_viewer.carpeta_renombrar,
+        name="carpeta_renombrar",
+    ),
     path("miniatura/<uuid:uuid>/", miniaturas.miniatura, name="miniatura"),
     path("datos/<uuid:uuid>/<path:ruta>", entrega.datos, name="datos"),
     # carga desde la web (ADR 0055); con `JEJ_CARGA_WEB` apagada responden 404
