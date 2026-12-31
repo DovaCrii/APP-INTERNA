@@ -5,7 +5,7 @@ import { TilesRenderer } from "3d-tiles-renderer/three";
 // @ts-expect-error 0.5.5 exporta PotreePlugin en tiempo de ejecución pero no en sus tipos
 import { PotreePlugin } from "3d-tiles-renderer/three/plugins";
 import { dentroDeCaja } from "../corte/caja";
-import { siguientePaso } from "./calidad";
+import { siguientePaso, type Detalle } from "./calidad";
 import type { Escena } from "../scene/escena";
 import { BLOQUE_DETALLE_PX, DETALLE_FACTOR_PASO, RELIEVE_RADIO_PX, RELIEVES, TAMANOS_PUNTO, TOPE_PUNTOS, type Relieve, type TamanoPunto } from "./config";
 import type { Fuente } from "./fuente";
@@ -34,7 +34,7 @@ export class Nube implements Modelo {
   private tamano: TamanoPunto = "normal";
   private pendiente = false;
   private tope = TOPE_PUNTOS;
-  private paso = 0;
+  private estado: Detalle = { paso: 0, piso: 0 };
   private camaraVista = "";
   private efectos: Efectos & { pointScale: number; minPointSize: number };
   private relieveElegido: Relieve = "suave";
@@ -135,18 +135,24 @@ export class Nube implements Modelo {
 
   /** Recalcula el paso con lo que quedó a la vista; si cambia, se vuelve a pedir el detalle. */
   private ajustarDetalle(cam: THREE.Camera): void {
-    const vista = [...cam.matrixWorld.elements, ...cam.projectionMatrix.elements].join();
-    const movio = vista !== this.camaraVista;
+    const lienzo = this.esc.canvas;
+    const vista = [...cam.matrixWorld.elements, ...cam.projectionMatrix.elements, lienzo.clientWidth, lienzo.clientHeight].join();
+    const cambio = vista !== this.camaraVista;
     this.camaraVista = vista;
-    const paso = siguientePaso(this.paso, this.puntosCargados, this.tope, movio);
-    if (paso === this.paso) return;
-    this.paso = paso;
-    this.actualizar();
+    const stats = (this.tiles as unknown as { stats: { refused: number } }).stats;
+    const antes = this.estado.paso;
+    this.estado = siguientePaso(this.estado, { puntos: this.puntosCargados, tope: this.tope, cambio, cargando: this.cargando, rechazadas: stats.refused });
+    // recién movida no se baja: se pide otra evaluación, ya quieta, por si no llega ningún otro aviso
+    if (this.estado.paso !== antes || (cambio && this.estado.paso > this.estado.piso)) this.actualizar();
+  }
+
+  get detalle(): Detalle {
+    return this.estado;
   }
 
   /** Cuánto se agrandó el error objetivo para respetar el tope (1 = sin reducción). */
   get factorDetalle(): number {
-    return DETALLE_FACTOR_PASO ** this.paso;
+    return DETALLE_FACTOR_PASO ** this.estado.paso;
   }
 
   get topePuntos(): number {
@@ -156,7 +162,7 @@ export class Nube implements Modelo {
   /** Cambiar el tope es otra cosa que mover la cámara: el detalle se calcula de nuevo desde el completo. */
   fijarTope(puntos: number): void {
     this.tope = puntos;
-    this.paso = 0;
+    this.estado = { paso: 0, piso: 0 };
     this.actualizar();
   }
 

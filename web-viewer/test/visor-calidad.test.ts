@@ -1,21 +1,44 @@
 // Ficha R1: decisiones de rendimiento, sin navegador.
 import { describe, expect, it } from "vitest";
 import { resumen } from "../src/visor-datos/diagnostico";
-import { Calidad, Medidor, siguientePaso, type Ajuste } from "../src/visor-datos/calidad";
+import { Calidad, Medidor, siguientePaso, type Ajuste, type Detalle, type Medida } from "../src/visor-datos/calidad";
 
-describe("tope de puntos (T1)", () => {
-  it("sobre el tope sube un paso, hasta 64×", () => {
-    expect(siguientePaso(0, 101, 100, false)).toBe(1);
-    expect(siguientePaso(12, 101, 100, false)).toBe(12);
+describe("tope de puntos (T1, E66 T-D3)", () => {
+  const m = (puntos: number, extra: Partial<Medida> = {}): Medida => ({ puntos, tope: 100, cambio: false, cargando: false, rechazadas: 0, ...extra });
+  /** Evalúa hasta que el paso no cambie, con `puntos(paso)` simulado; devuelve la historia de pasos. */
+  const reposar = (d: Detalle, puntos: (p: number) => number, primero: Partial<Medida> = {}) => {
+    const pasos = [d.paso];
+    for (let i = 0; i < 100; i++) {
+      d = siguientePaso(d, m(puntos(d.paso), i ? {} : primero));
+      if (d.paso === pasos.at(-1) && i) break;
+      pasos.push(d.paso);
+    }
+    return { d, pasos };
+  };
+  it("con la cámara quieta baja varios pasos seguidos hasta tener suficientes puntos", () => {
+    const { d, pasos } = reposar({ paso: 6, piso: 6 }, (p) => 200 / 2 ** p, { cambio: true });
+    expect(pasos).toEqual([6, 6, 5, 4, 3, 2]);
+    expect(d).toEqual({ paso: 2, piso: 0 });
+  });
+  it("con un salto de más de 2,5 veces entre pasos no oscila: el piso impide repetir la bajada", () => {
+    const puntos = (p: number) => (p < 3 ? 110 : 30);
+    const { d, pasos } = reposar({ paso: 5, piso: 0 }, puntos);
+    expect(pasos).toEqual([5, 4, 3, 2, 3]);
+    expect(d).toEqual({ paso: 3, piso: 3 });
+    expect(siguientePaso(d, m(30))).toEqual(d);
+    // otro cambio de cámara libera el piso
+    expect(siguientePaso(d, m(30, { cambio: true })).piso).toBe(0);
+  });
+  it("no baja mientras carga, con rechazos de la caché ni en la evaluación en que se movió", () => {
+    const d = { paso: 3, piso: 0 };
+    for (const extra of [{ cargando: true }, { rechazadas: 1 }, { cambio: true }]) expect(siguientePaso(d, m(1, extra)).paso).toBe(3);
+    expect(siguientePaso(d, m(40)).paso).toBe(3); // sin holgura
+    expect(siguientePaso(d, m(39)).paso).toBe(2);
+  });
+  it("sobre el tope sube aunque esté cargando y se detiene en 12 (64×)", () => {
+    expect(siguientePaso({ paso: 0, piso: 0 }, m(101, { cargando: true }))).toEqual({ paso: 1, piso: 1 });
+    expect(siguientePaso({ paso: 12, piso: 12 }, m(101))).toEqual({ paso: 12, piso: 12 });
     expect(Math.SQRT2 ** 12).toBeCloseTo(64);
-  });
-  it("con la cámara quieta nunca baja, aunque sobre espacio", () => {
-    expect(siguientePaso(3, 1, 100, false)).toBe(3);
-  });
-  it("al moverse baja un paso solo con menos del 40 % del tope", () => {
-    expect(siguientePaso(3, 39, 100, true)).toBe(2);
-    expect(siguientePaso(3, 40, 100, true)).toBe(3);
-    expect(siguientePaso(0, 1, 100, true)).toBe(0);
   });
 });
 
