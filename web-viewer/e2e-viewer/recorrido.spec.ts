@@ -152,6 +152,7 @@ async function visorConContenido(page: Page, modo: "puntos" | "triangulos"): Pro
 const esMiniatura = (r: { url(): string; request(): { method(): string } }) => r.url().includes("/visor/miniatura/") && r.request().method() === "POST";
 const detalleDe = async (page: Page, nombre: string) => {
   await page.goto(`${BASE}/visor/`);
+  await page.locator("summary", { hasText: `de ${nombre}` }).click(); // «Más»
   await page.getByRole("link", { name: `Detalle de ${nombre}` }).click();
   return page.url();
 };
@@ -329,9 +330,9 @@ async function guardarMiniatura(page: Page, a: (typeof ARCHIVOS)[number], abrir:
   expect(await page.evaluate(async (u) => (await fetch(u, { method: "POST", headers: { "Content-Type": "image/png" }, body: "x" })).status, url)).toBe(403);
 }
 
-/** La ruta superior parte en «Archivos 3D» y nada del visor dice «Levantamiento Digital» (B3). */
+/** La ruta superior parte en «Proyecto» y nada del visor dice «Levantamiento Digital» (B3). */
 async function sinRutaDeLaPlataforma(page: Page): Promise<void> {
-  await expect(page.locator("#volver")).toHaveAttribute("aria-label", `Volver a Archivos 3D / ${PROYECTO} / ${CARPETA}`);
+  await expect(page.locator("#volver")).toHaveAttribute("aria-label", `Volver a Proyecto / ${PROYECTO} / ${CARPETA}`);
   expect(await page.content()).not.toContain("Levantamiento Digital");
 }
 

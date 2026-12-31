@@ -112,7 +112,9 @@ from accounts import servicios
 from accounts.models import User
 from projects import services
 from projects.models import Project
-p = services.crear(os.environ["FX_PROYECTO"], os.environ["FX_NOMBRE"], usuario_so="viewer-fx")
+p = services.crear(
+    os.environ["FX_PROYECTO"], os.environ["FX_NOMBRE"], unidad="METRO", fuente="FIXTURE sintética", usuario_so="viewer-fx"
+)
 for usuario, nombre, rol in eval(os.environ["FX_CUENTAS"]):
     u = servicios.crear_con_clave(usuario, os.environ["JEJ_FX_CLAVE"], nombre=nombre, usuario_so="viewer-fx")
     servicios.asignar(u, p, rol, usuario_so="viewer-fx")

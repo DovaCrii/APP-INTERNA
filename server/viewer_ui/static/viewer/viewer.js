@@ -18,6 +18,20 @@
     });
   }
 
+  // «Más» de cada archivo: Escape o un clic fuera lo cierran (delegado: las zonas se reemplazan al refrescar)
+  document.addEventListener("click", function (e) {
+    todos("details.mas[open]").forEach(function (m) {
+      if (!m.contains(e.target)) m.open = false;
+    });
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    todos("details.mas[open]").forEach(function (m) {
+      m.open = false;
+      m.querySelector("summary").focus();
+    });
+  });
+
   todos("select[data-navega]").forEach(function (s) {
     todos("[data-sin-js]", s.form).forEach(function (b) {
       b.hidden = true;

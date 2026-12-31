@@ -33,7 +33,7 @@ import os
 from accounts import servicios
 from accounts.models import User
 from projects import services
-p = services.crear("FX-TPL", "Templo FX", usuario_so="viewer-fx")
+p = services.crear("FX-TPL", "Templo FX", unidad="METRO", fuente="FIXTURE", usuario_so="viewer-fx")
 u = servicios.crear_con_clave("${USUARIO}", os.environ["JEJ_FX_CLAVE"], nombre="Templo FX", usuario_so="viewer-fx")
 servicios.asignar(u, p, "COORDINADOR", usuario_so="viewer-fx")
 a = servicios.crear_con_clave("${ADMINISTRA}", os.environ["JEJ_FX_CLAVE"], nombre="Administra Templo FX", usuario_so="viewer-fx")

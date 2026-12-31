@@ -9,20 +9,23 @@ se busca dentro del proyecto pedido. Los cambios son POST con CSRF y pasan por `
 
 from __future__ import annotations
 
+from accounts import invitaciones, roles
 from accounts.models import Membership
 from core import formato
 from core.entradas import tiene_caracter_no_permitido
+from django.conf import settings
 from django.contrib import messages
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_safe
+from portal import cargar_vistas
 from portal.acceso import pagina_403, vista_proyecto
 
 from visor import emisiones, publicacion, servicios, visibilidad
 from visor import lecturas_viewer as lecturas
-from visor.models import MENSAJE_MAX, ArchivoVisor, Carpeta, PaqueteVisor, Respuesta
+from visor.models import MENSAJE_MAX, ArchivoVisor, Carga, Carpeta, PaqueteVisor, Respuesta
 from visor.servicios import MSJ_CERRADO, ErrorVisor, proyecto_cerrado
 from visor.vistas import _arbol, _entero, _membresias, _tamano, _vigentes
 
@@ -35,53 +38,161 @@ def _publica(rol: str) -> bool:
     return not visibilidad.restringe(rol)
 
 
+#: filtros del resumen del proyecto (`?estado=`); solo quien publica
+FILTROS = (
+    ("emitir", "Por emitir"),
+    ("revision", "En revisión"),
+    ("cargando", "Cargando"),
+    ("atencion", "Requiere atención"),
+)
+#: cargas que se muestran arriba de la lista: sin terminar, fallidas o con el original sin copiar
+_EN_CURSO = (Carga.SUBIENDO, *cargar_vistas.ACTIVOS)
+
+
+def _cargas_del_proyecto(request, project, rol) -> list[dict]:
+    if not settings.CARGA_WEB:
+        return []
+    administra = roles.puede(rol, invitaciones.PERMISO)
+    lista = (
+        Carga.objects.filter(project=project)
+        .filter(
+            Q(estado__in=(*_EN_CURSO, Carga.FALLO))
+            | Q(estado=Carga.PUBLICADA, original_estado=Carga.ATENCION)
+        )
+        .select_related("autor", "paquete", "paquete__emision")
+        .prefetch_related("archivos")
+        .order_by("-creada", "-pk")
+    )
+    return [cargar_vistas._fila_carga(c, request.user, administra) for c in lista]
+
+
+def _acciones(project, a, p, estado: str, cerrado: bool) -> tuple[dict, list[dict]]:
+    """El botón principal de un archivo y lo que va en «Más», para quien publica."""
+    ruta = [project.codigo, a.pk, p.version]
+    detalle = {"url": lecturas.url_detalle(p), "texto": "Detalle"}
+    if estado == lecturas.RETIRADA:
+        return detalle, []
+    abrir = None
+    if estado != lecturas.NODISP:
+        abrir = {"url": reverse("visor:abrir", args=[project.codigo, a.pk]), "texto": "Abrir"}
+    emitir = None
+    if estado == lecturas.EMITIR and not cerrado:
+        emitir = {"url": reverse("visor:emitir", args=ruta), "texto": "Emitir"}
+    principal = emitir or abrir or detalle
+    mas = [x for x in (abrir, detalle) if x and x is not principal]
+    if not cerrado:
+        if estado == lecturas.REVISION:
+            mas.append(
+                {
+                    "url": reverse("visor:compartir", args=ruta),
+                    "texto": "Compartir con más personas",
+                }
+            )
+        organizar = reverse("visor:organizar", args=[project.codigo, a.pk])
+        mas.append({"url": organizar, "texto": "Mover o renombrar"})
+    mas.append({"url": reverse("visor:retirar", args=ruta), "texto": "Retirar"})
+    return principal, mas
+
+
 @require_safe
 @vista_proyecto("visor.ver")
 def lista(request, project, rol):
+    """El centro del proyecto: estado, carpetas, cargas y archivos. Quien solo mira ve solo lo emitido a él."""
+    publica = _publica(rol)
     carpetas = _arbol(list(Carpeta.objects.filter(project=project)))
     archivos = _vigentes(project, _membresias(request, project))
-    if not _publica(rol):  # sus carpetas y las superiores; las demás no se nombran
+    if not publica:  # sus carpetas y las superiores; las demás no se nombran
         utiles: set[int] = set()
         for c in carpetas:
             if c.pk in {a.carpeta_id for a in archivos}:
                 utiles.update(s.pk for s in c.camino)
         carpetas = [c for c in carpetas if c.pk in utiles]
-    retirados = _retirados(project) if _publica(rol) else []
+    retirados = _retirados(project) if publica else []
     archivos = [*archivos, *retirados]  # los retirados, al final de su carpeta
+    rutas = {c.pk: "/".join(s.nombre for s in c.camino) for c in carpetas}
     for c in carpetas:
         c.cuantos = sum(1 for a in archivos if a.carpeta_id == c.pk)
+
+    filtro = request.GET.get("estado") if publica else None
+    if filtro is not None and filtro not in dict(FILTROS):
+        raise Http404
     pedida = request.GET.get("carpeta")
-    if pedida is not None:
+    actual = None
+    if filtro is None and pedida is not None and pedida != "todas":
         pk = _entero(pedida)
         actual = next((c for c in carpetas if c.pk == pk), None)
         if actual is None:
             raise Http404
-    else:  # la primera con archivos vigentes; si no hay, la primera con alguno
+    elif filtro is None and pedida is None:  # la primera con archivos vigentes; si no, con alguno
         vigentes_en = {a.carpeta_id for a in archivos if a not in retirados}
         actual = next(
             (c for c in carpetas if c.pk in vigentes_en),
             next((c for c in carpetas if c.cuantos), carpetas[0] if carpetas else None),
         )
-    de_carpeta = [a for a in archivos if actual and a.carpeta_id == actual.pk]
     vigentes = {
         p.pk: p
         for p in lecturas.paquetes_de(
-            PaqueteVisor.objects.filter(pk__in=[a.vigente.pk for a in de_carpeta])
+            PaqueteVisor.objects.filter(pk__in=[a.vigente.pk for a in archivos])
         )
     }
-    con = lecturas.con_miniatura(vigentes.values())
+    estados = {a.pk: lecturas.estado_de(vigentes[a.vigente.pk]) for a in archivos}
+    cargas = _cargas_del_proyecto(request, project, rol) if publica else []
     activo = not proyecto_cerrado(project)
+
+    if filtro:
+        orden = {c.pk: i for i, c in enumerate(carpetas)}
+        clave = {"emitir": lecturas.EMITIR, "revision": lecturas.REVISION}.get(filtro)
+        clave = lecturas.NODISP if filtro == "atencion" else clave
+        mostrados = sorted(
+            (a for a in archivos if estados[a.pk] == clave), key=lambda a: orden[a.carpeta_id]
+        )
+    elif actual is None:
+        orden = {c.pk: i for i, c in enumerate(carpetas)}
+        mostrados = sorted(archivos, key=lambda a: orden[a.carpeta_id])
+    else:
+        mostrados = [a for a in archivos if a.carpeta_id == actual.pk]
+
+    en_curso = [c for c in cargas if c["estado"] in _EN_CURSO]
+    con_problema = [c for c in cargas if c["estado"] not in _EN_CURSO]
+    visibles = {"cargando": en_curso, "atencion": con_problema, None: cargas}.get(filtro, [])
+    resumen = []
+    if publica:
+        cuenta = {
+            "emitir": sum(1 for e in estados.values() if e == lecturas.EMITIR),
+            "revision": sum(1 for e in estados.values() if e == lecturas.REVISION),
+            "cargando": len(en_curso),
+            "atencion": len(con_problema)
+            + sum(1 for e in estados.values() if e == lecturas.NODISP),
+        }
+        resumen = [
+            {"clave": k, "texto": t, "cuantos": cuenta[k], "activo": k == filtro}
+            for k, t in FILTROS
+        ]
+
+    con = lecturas.con_miniatura([vigentes[a.vigente.pk] for a in mostrados])
     filas = []
-    for a in de_carpeta:
+    for a in mostrados:
         p = vigentes[a.vigente.pk]
-        estado = lecturas.estado_de(p)
-        retirada = estado == lecturas.RETIRADA
-        mia = None if _publica(rol) else lecturas.respuesta_de(p, request.user)
-        falta = not _publica(rol) and not mia and estado == lecturas.REVISION and activo
+        estado = estados[a.pk]
+        principal, mas, revision, respondida, mia = None, [], None, False, None
+        if publica:
+            principal, mas = _acciones(project, a, p, estado, not activo)
+        else:
+            mia = lecturas.respuesta_de(p, request.user)
+            falta = not mia and estado == lecturas.REVISION and activo
+            if estado != lecturas.NODISP:
+                principal = {
+                    "url": reverse("visor:abrir", args=[project.codigo, a.pk]),
+                    "texto": "Abrir",
+                }
+            revision = lecturas.url_revision(p) if mia or falta else None
+            respondida = bool(mia)
+        falta_respuesta = not publica and not mia and estado == lecturas.REVISION and activo
         filas.append(
             {
                 "id": a.pk,
                 "nombre": a.nombre,
+                "carpeta": rutas.get(a.carpeta_id, "") if actual is None else "",
                 "version": p.version,
                 "tipo": lecturas.tipo_de(p),
                 "icono": lecturas.icono_de(a.tipo),
@@ -89,27 +200,39 @@ def lista(request, project, rol):
                 "publicado": lecturas.fecha(p.fecha),
                 "autor": lecturas.nombre_de(p.autor),
                 "tamano": _tamano(p.manifiesto["origen"]["tamano_bytes"]),
+                "medidas": f"Extensión: {cargar_vistas._extension(p.manifiesto)} m · Unidad: "
+                f"{p.manifiesto['origen']['unidad_lineal']['nombre']}"
+                if publica and estado == lecturas.EMITIR
+                else "",
                 "miniatura": lecturas.url_miniatura(p, con),
-                "abrir": None
-                if estado == lecturas.NODISP or retirada
-                else reverse("visor:abrir", args=[project.codigo, a.pk]),
-                "detalle": lecturas.url_detalle(p) if _publica(rol) else None,
+                "principal": principal,
+                "mas": mas,
                 "respuestas": lecturas.conteo_respuestas(p)
-                if _publica(rol) and estado in (lecturas.REVISION, lecturas.CERRADA)
+                if publica and estado in (lecturas.REVISION, lecturas.CERRADA)
                 else "",
                 "mia": mia.get_resultado_display()
                 if mia
-                else ("Falta su respuesta" if falta else ""),
+                else ("Falta su respuesta" if falta_respuesta else ""),
                 "con_observaciones": bool(mia) and mia.resultado == Respuesta.OBSERVACIONES,
-                "respondida": bool(mia),
-                "revision": lecturas.url_revision(p) if mia or falta else None,
+                "respondida": respondida,
+                "revision": revision,
             }
         )
     contexto = {
         "barra": _barra(project, rol),
         "project": project,
+        "publica": publica,
+        "administra": roles.puede(rol, invitaciones.PERMISO),
+        "cerrado": "" if activo else MSJ_CERRADO,
+        "unidad": project.unidad[0] if project.unidad else "",
         "carpetas": carpetas,
         "actual": actual,
+        "todas": actual is None and filtro is None,
+        "filtro": filtro,
+        "filtro_texto": dict(FILTROS).get(filtro, ""),
+        "resumen": resumen,
+        "cargas": visibles,
+        "carga_web": publica and settings.CARGA_WEB,
         "filas": filas,
         "vacio": not archivos,
     }

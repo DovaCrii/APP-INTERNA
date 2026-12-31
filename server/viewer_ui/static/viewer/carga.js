@@ -175,8 +175,8 @@
     todos("[data-zona]", raiz).forEach(function (zona) {
       var otra = nueva.querySelector('[data-zona="' + zona.dataset.zona + '"]');
       if (!otra || otra.dataset.firma === zona.dataset.firma) return;
-      var abierto = zona.querySelector("details[open]");
-      var nuevo = otra.querySelector("details");
+      var abierto = zona.querySelector("details[open]:not(.mas)");
+      var nuevo = otra.querySelector("details:not(.mas)");
       if (abierto && nuevo) nuevo.open = true;
       zona.replaceWith(otra);
     });

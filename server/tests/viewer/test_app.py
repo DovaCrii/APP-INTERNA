@@ -53,7 +53,7 @@ def test_las_rutas_de_otros_modulos_responden_404(mundo, ruta):
 
 def test_menu_sin_modulos_ajenos(mundo):
     html = cliente(mundo["admin"]).get(urls(mundo)["lista"]).content.decode()
-    assert "Archivos 3D" in html and "Personas" in html
+    assert "<span>Proyecto</span>" in html and "Personas" in html
     assert "Topografía" not in html and "Seguimiento" not in html
 
 

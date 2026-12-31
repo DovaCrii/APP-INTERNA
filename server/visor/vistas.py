@@ -260,7 +260,7 @@ def abrir(request, project, rol, archivo: int):
         "carpeta": a.carpeta.nombre,
         "ruta": _ruta(project, a.carpeta),
         # primer tramo de la ruta superior; vacío en la plataforma, que conserva el suyo
-        "raiz": "Archivos 3D" if settings.VISOR_EMISIONES else "",
+        "raiz": "Proyecto" if settings.VISOR_EMISIONES else "",
         "publicado": formato.fecha_hora_cl(paquete.fecha)[:10],  # solo la fecha
         # del paquete que se abre, no del vigente: se pintan antes de leer el manifiesto
         "tipo": f"{TIPOS[a.tipo]} {paquete.manifiesto['origen']['formato']}",

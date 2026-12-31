@@ -28,7 +28,7 @@ const SIEMBRA = `
 import os
 from accounts import servicios
 from projects import services
-p = services.crear("FX-CAR", "Carga FX", usuario_so="viewer-fx")
+p = services.crear("FX-CAR", "Carga FX", unidad="METRO", fuente="FIXTURE", usuario_so="viewer-fx")
 u = servicios.crear_con_clave("fx-car", os.environ["JEJ_FX_CLAVE"], nombre="Carga FX", usuario_so="viewer-fx")
 servicios.asignar(u, p, "COORDINADOR", usuario_so="viewer-fx")
 `;
@@ -63,8 +63,6 @@ const sha = (ruta: string) => createHash("sha256").update(readFileSync(ruta)).di
 async function subirOctree(page: Page, nombre: string): Promise<void> {
   await page.locator("#tipo").selectOption("OCTREE");
   await page.locator("#archivo").setInputFiles(octree());
-  if (await page.locator("#carpeta").count()) await page.locator("#carpeta").selectOption("");
-  await page.locator("#carpeta-nueva").fill("01 Nubes");
   await page.locator("#nombre-archivo").fill(nombre);
   await page.locator("#prueba").check();
   await page.getByRole("button", { name: "Subir" }).click();
@@ -89,10 +87,7 @@ test("carga: rechazo por contenido, cortes de red y confirmación al cancelar", 
 
   await test.step("contenido falso: queda cancelada y no sugiere reanudar", async () => {
     await page.locator("#archivo").setInputFiles({ name: "falso.laz", mimeType: "application/octet-stream", buffer: Buffer.from("PK\u0003\u0004 FIXTURE") });
-    await page.locator("#carpeta-nueva").fill("01 Nubes");
     await page.locator("#nombre-archivo").fill("Falsa");
-    await page.locator("#unidad").selectOption("METRO");
-    await page.locator("#fuente").fill("FIXTURE");
     await page.locator("#prueba").check();
     await page.getByRole("button", { name: "Subir" }).click();
     await expect(aviso).toContainText("no corresponde");

@@ -154,6 +154,10 @@ def agregar(request, project, rol):
     def sumar(d):
         invitaciones.agregar_existente(project, request.user, **d)
         messages.success(request, f"Se agregó a {d['usuario']}.")
+        if settings.SOFOS_VIEWER and d["rol"] == "REVISOR":
+            messages.info(
+                request, "Ya tiene acceso al proyecto. Verá un archivo cuando se lo emita."
+            )
         return _volver(project)
 
     plantilla = "portal/personas/agregar.html"
