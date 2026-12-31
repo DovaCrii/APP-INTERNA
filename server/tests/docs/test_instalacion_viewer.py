@@ -745,6 +745,55 @@ def test_sin_carga_web_no_hay_cola_ni_conversor(banco):
     assert all("enable --now sofosviewer-cola" not in x for x in banco.llamadas("systemctl"))
 
 
+#: systemctl con estado: «enable --now» solo arranca lo que no corre; «restart» relee la configuración
+SYSTEMCTL_CON_PROCESOS = """#!/bin/sh
+echo "systemctl $*" >>"@REGISTRO@"
+accion=$1
+shift
+[ "$1" != --now ] || shift
+for u in "$@"; do
+    [ "$u" = sofosviewer-conversion ] || continue
+    case "$accion" in
+        enable) [ -f "@PROCESO@" ] || cp "@DROPIN@" "@PROCESO@" ;;
+        restart) cp "@DROPIN@" "@PROCESO@" ;;
+        disable) rm -f "@PROCESO@" ;;
+    esac
+done
+"""
+
+
+def test_repetir_encender_lleva_la_reserva_nueva_al_conversor(banco):
+    _convertidor(banco)
+    proceso = banco.base / "proceso-conversor"
+    guion = SYSTEMCTL_CON_PROCESOS.replace("@REGISTRO@", _posix(banco.registro))
+    guion = guion.replace("@PROCESO@", _posix(banco.base) + "/proceso-conversor")
+    banco.escribir(banco.bin / "systemctl", guion.replace("@DROPIN@", _posix(banco.raiz / DROPIN)))
+    r = _encender(banco, _carga_web(banco))
+    assert r.returncode == 0, _todo(r)
+    assert "JEJ_DISCO_RESERVA_GB=10 " in proceso.read_text()
+    assert "conversión en curso" not in _todo(r)
+    (banco.raiz / "srv/sofosviewer/conversion/fx").mkdir(parents=True)  # a medias: sin resultado
+    r = _encender(banco, _carga_web(banco) | {"JEJ_DISCO_RESERVA_GB": "20"})
+    assert r.returncode == 0, _todo(r)
+    assert "JEJ_DISCO_RESERVA_GB=20 " in proceso.read_text()
+    assert "hay una conversión en curso" in _todo(r)
+    reinicios = [x for x in banco.llamadas("systemctl") if x.startswith("systemctl restart")]
+    assert "systemctl restart sofosviewer-web sofosviewer-nginx" in reinicios
+    assert "systemctl restart sofosviewer-cola sofosviewer-conversion" in reinicios
+
+
+def test_una_conversion_terminada_no_cuenta_como_en_curso(banco):
+    banco.escribir(banco.raiz / "srv/sofosviewer/conversion/fx/resultado.json", "{}")
+    assert _funcion(banco, "conversion_en_curso").returncode != 0
+
+
+def test_el_preflight_solo_avisa_si_sshd_excluye_la_copia():
+    codigo = _codigo(INSTALACION / "preflight")
+    bloque = codigo[codigo.index("sshd_admite_copia") : codigo.index('titulo "Discos"')]
+    assert "falta " not in bloque and "AVISO" in bloque
+    assert "No bloquea instalar; bloquea activar la copia de originales." in bloque
+
+
 def test_no_enciende_la_carga_sin_potree_compilado(banco):
     r = _encender(banco, _carga_web(banco))
     assert r.returncode == 1 and "PotreeConverter" in _todo(r), _todo(r)

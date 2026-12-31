@@ -120,11 +120,17 @@ encender() {
     "$ENLACE/.pixi/envs/servidor/bin/nginx" -V 2>&1 | grep -q http_realip_module ||
         fallar "el nginx del entorno no trae http_realip_module"
     ! ocho443_publico || fallar "el 8443 está abierto a internet (Funnel): ciérrelo antes de encender"
+    if conversion_en_curso; then
+        echo "AVISO: hay una conversión en curso. Al reiniciar quedará como «Falló» y habrá que reintentarla."
+    fi
     instalar_unidades
     systemctl enable --now sofosviewer-web sofosviewer-nginx sofosviewer-respaldo.timer
     systemctl enable --now sofosviewer-verificar.timer sofosviewer-disco.timer
     systemctl start sofosviewer-disco
     encender_cargas
+    # «enable --now» no reinicia lo que ya corre: sin esto, un ajuste o límite cambiado no llegaría al proceso
+    systemctl restart sofosviewer-web sofosviewer-nginx
+    if carga_web; then systemctl restart sofosviewer-cola sofosviewer-conversion; fi
     salud || fallar "no responde /health/ (journalctl -u sofosviewer-web -u sofosviewer-nginx)"
     echo "Encendido solo dentro del equipo (127.0.0.1:8020)."
     echo "Para abrirlo en la red privada Tailscale, ejecútelo usted:"

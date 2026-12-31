@@ -26,8 +26,10 @@ aviso_memoria
 
 titulo "Entrada SSH de la cuenta de copia (no se modifica sshd)"
 if efectiva=$(sshd -T 2>/dev/null); then
-    sshd_admite_copia "$efectiva" ||
-        falta "AllowUsers o AllowGroups de sshd no admiten a sofosviewer-copia: consulte antes (sshd no se toca)"
+    sshd_admite_copia "$efectiva" || {
+        echo "AVISO: AllowUsers o AllowGroups de sshd no admiten a sofosviewer-copia (sshd no se toca)."
+        echo "No bloquea instalar; bloquea activar la copia de originales."
+    }
 else
     echo "AVISO: no se pudo leer «sshd -T»; compruebe AllowUsers a mano."
 fi

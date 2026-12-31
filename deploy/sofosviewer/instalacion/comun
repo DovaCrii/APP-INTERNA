@@ -124,6 +124,14 @@ encender_cargas() {
     fi
 }
 
+# Verdadero si el conversor tiene una conversión a medias (carpeta sin resultado.json). No cambia nada.
+conversion_en_curso() {
+    for _d in "$DATOS_DIR"/conversion/*/; do
+        [ -d "$_d" ] && [ ! -f "${_d}resultado.json" ] && return 0
+    done
+    return 1
+}
+
 # aviso_memoria: compara lo que quedaría fuera de SOFOS Viewer con lo que hoy se ocupa. No cambia nada.
 aviso_memoria() {
     _linea=$(free -k | awk '$1 == "Mem:" {print $2, $7}')
