@@ -391,11 +391,15 @@ def preparar(
     version_convertidor: str,
     convertir: Convertir | None = None,
     plazo_s: int | None = None,
+    nombre_origen: str | None = None,
+    al_avanzar: Callable[[str], None] | None = None,
 ) -> dict:
     """Crea la carpeta `destino` (no debe existir) con el paquete completo, o nada. Devuelve el manifiesto.
 
     `unidad_lineal` = {nombre, factor_a_m, fuente}: unidad de las coordenadas del archivo original.
     `plazo_s`: segundos que puede tardar el convertidor; sin él no hay plazo y se avisa.
+    `nombre_origen`: nombre del original para el manifiesto, si el archivo leído se llama distinto.
+    `al_avanzar`: recibe la etapa que empieza (MIDIENDO, AJUSTANDO, CREANDO_OCTREE, COMPROBANDO).
     """
     import numpy as np
     import pdal
@@ -418,6 +422,8 @@ def preparar(
     if plazo_s is not None and not (isinstance(plazo_s, int) and plazo_s > 0):
         raise EntradaInvalida("plazo_s debe ser un entero de segundos mayor que cero")
 
+    avanzar = al_avanzar or (lambda etapa: None)
+    avanzar("MIDIENDO")
     try:
         fuente = (_fuente_e57 if e57.es_e57(origen) else _fuente_las)(origen, factor)
     except e57.EntradaE57 as e:
@@ -440,6 +446,7 @@ def preparar(
     destino.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destino.parent) as tmp:
         trabajo = Path(tmp)
+        avanzar("AJUSTANDO")
         grilla_laz, c = fuente["a_grilla"](trabajo, entero)
         if c["n"] != m["n"]:
             raise ErrorConversion("cambió el número de puntos al pasar a la grilla")
@@ -452,7 +459,9 @@ def preparar(
         # Sin color ni intensidad se pide la intensidad (toda cero, la comprueba la huella); el
         # manifiesto no la declara.
         convertidor_de = convertir or _potreeconverter(convertidor, plazo_s)
+        avanzar("CREANDO_OCTREE")
         convertidor_de(grilla_laz, octree, atributos or ["intensity"])
+        avanzar("COMPROBANDO")
         o = _leer_octree(octree, entero, m["color"])
         if o["n"] != c["n"]:
             raise ErrorConversion(f"puntos publicados {o['n']} distintos de los válidos {c['n']}")
@@ -486,7 +495,7 @@ def preparar(
                 "max": (c["max"] * PASO_M).tolist(),
             },
             "origen": {
-                "nombre": origen.name,
+                "nombre": nombre_origen or origen.name,
                 "formato": fuente["formato"],
                 "sha256": fuente["sha256"],
                 "tamano_bytes": fuente["tamano_bytes"],
