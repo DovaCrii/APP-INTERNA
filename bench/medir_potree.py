@@ -1,10 +1,11 @@
 """Mide `preparar nube` con el PotreeConverter real sobre una nube FIXTURE (encargo 66, T0). Solo Linux.
 
   pixi run --frozen -e conversion python bench/medir_potree.py --convertidor <ruta> --puntos <n> \
-      --corridas <n> --carpeta <carpeta de trabajo> [--cpus 4-7]
+      --corridas <n> --carpeta <carpeta de trabajo> --version-convertidor <versión> [--cpus 4-7]
 
 Cada corrida usa el camino de producción (`nube.preparar`), que exige el mismo conteo y la misma huella por
-punto: una diferencia la hace fallar. Informa por corrida el tiempo, el pico de RAM y de hilos del
+punto: una diferencia hace fallar la corrida (se siguen las demás y el guion termina con código 1). Exige
+además que el manifiesto declare la versión pedida y el SHA-256 del ejecutable. Informa por corrida el tiempo, el pico de RAM y de hilos del
 convertidor, el pico de RAM de Python y el disco máximo de la carpeta (muestreo cada 0,2 s: son mínimos).
 Los límites de memoria y de CPU se imponen por fuera (por ejemplo con `systemd-run`); `--cpus` solo fija la
 afinidad del proceso y de sus hijos.
@@ -13,6 +14,7 @@ afinidad del proceso y de sus hijos.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -112,6 +114,7 @@ def main() -> int:
     p.add_argument("--convertidor", type=Path, required=True)
     p.add_argument("--puntos", type=int, required=True)
     p.add_argument("--corridas", type=int, required=True)
+    p.add_argument("--version-convertidor", required=True)
     p.add_argument("--carpeta", type=Path, required=True, help="no debe existir; queda al terminar")
     p.add_argument("--cpus", help="afinidad, por ejemplo 4-7")
     a = p.parse_args()
@@ -131,6 +134,8 @@ def main() -> int:
         f"CPU disponibles: {len(os.sched_getaffinity(0))} de {os.cpu_count()}",
         flush=True,
     )
+    huella_exe = hashlib.sha256(a.convertidor.read_bytes()).hexdigest()
+    fallidas = 0
     for i in range(1, a.corridas + 1):
         destino = a.carpeta / f"paquete_{i}"
         m = Muestreo(a.carpeta)
@@ -144,11 +149,18 @@ def main() -> int:
                 es_fixture=True,
                 unidad_lineal={"nombre": "metre", "factor_a_m": 1.0, "fuente": "FIXTURE"},
                 convertidor=a.convertidor,
-                version_convertidor="2.1.5",
+                version_convertidor=a.version_convertidor,
             )
+        except nube.ErrorConversion as e:
+            fallidas += 1
+            print(f"corrida {i}: FALLA ({e}); {time.monotonic() - t:.1f} s", flush=True)
+            continue
         finally:
             m.fin.set()
             m.join()
+        declarado = next(h for h in r["herramientas"] if h["nombre"] == "PotreeConverter")
+        if (declarado["version"], declarado["sha256"]) != (a.version_convertidor, huella_exe):
+            raise SystemExit(f"el manifiesto declara {declarado} y no el ejecutable usado")
         print(
             f"corrida {i}: {r['nube']['puntos_publicados_adim']} puntos con conteo y huella iguales; "
             f"{time.monotonic() - t:.1f} s; convertidor {m.ram_kb // 1024} MB y {m.hilos} hilos; "
@@ -156,7 +168,11 @@ def main() -> int:
             flush=True,
         )
         shutil.rmtree(destino)
-    return 0
+    print(
+        f"{a.corridas - fallidas} de {a.corridas} corridas coinciden; "
+        f"{a.version_convertidor}, SHA-256 {huella_exe}"
+    )
+    return 1 if fallidas else 0
 
 
 if __name__ == "__main__":
