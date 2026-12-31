@@ -151,9 +151,9 @@ sudo sh ../../aislamiento.sh --sofosviewer foto <url que ya existe> | sudo tee /
 sudo sh ../../aislamiento.sh comparar /root/sofosviewer-antes/foto /root/sofosviewer-antes/despues
 ```
 
-`comparar` debe terminar en «Todo lo anterior sigue igual». Algunos servicios de Ubuntu se apagan solos al rato
-(`systemd-timedated`, que arranca el propio `preflight`, y `packagekit`): si lo que falta son **solo** esos, no es
-una falla. Si falta cualquier otra cosa, deténgase y avise.
+`comparar` debe terminar en «Todo lo anterior sigue igual». Algunos servicios de Ubuntu arrancan cuando alguien los
+pide y después se apagan solos (`systemd-timedated`, que arranca el propio `preflight`, `packagekit` y `polkit`): si
+lo que falta son **solo** esos, no es una falla. Si falta cualquier otra cosa, deténgase y avise.
 
 ## D. Publicar un archivo
 
