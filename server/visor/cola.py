@@ -362,7 +362,8 @@ def _publicar(carga: Carga) -> None:
 
 def _nombre_windows(carga: Carga) -> str:
     base = re.sub(r'[<>:"/\\|?*]', "_", carga.nombre)
-    if base.split(".")[0].strip().upper() in _RESERVADOS_WINDOWS:
+    # un punto al principio tampoco: en la copia de la oficina los parciales se llaman así
+    if base.startswith(".") or base.split(".")[0].strip().upper() in _RESERVADOS_WINDOWS:
         base = f"_{base}"
     extension = Path(carga.archivos.get().ruta).suffix
     return f"{base}_v{carga.paquete.version}_{str(carga.uuid)[:8]}{extension}"
