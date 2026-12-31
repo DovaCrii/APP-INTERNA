@@ -1,5 +1,6 @@
 """`manage.py cuenta crear|listar|clasificar|desactivar|reactivar|restablecer|desbloquear` (encargo 35).
-En SOFOS Viewer, además `cuenta administrador|quitar-administrador <usuario>` (ADR 0055).
+En SOFOS Viewer, además `cuenta administrador <usuario>` y `cuenta quitar-administrador <usuario>`, que revoca
+sus membresías ADMIN salvo las de `--conservar <CODIGO>` (repetible) (ADR 0055).
 
 La clave temporal se genera aquí (no se pasa por argumentos) y se muestra una sola vez, solo si la entrada y la
 salida son un terminal: así no queda en registros ni en archivos.
@@ -52,8 +53,10 @@ class Command(BaseCommand):
         clasificar.add_argument("--tipo", required=True, choices=[User.INTERNO, User.EXTERNO])
         for nombre in ("desactivar", "reactivar", "desbloquear"):
             sub.add_parser(nombre).add_argument("usuario")
-        for nombre in ("administrador", "quitar-administrador"):
-            sub.add_parser(nombre).add_argument("usuario")
+        sub.add_parser("administrador").add_argument("usuario")
+        quitar = sub.add_parser("quitar-administrador")
+        quitar.add_argument("usuario")
+        quitar.add_argument("--conservar", action="append", default=[], metavar="CODIGO")
         restablecer = sub.add_parser("restablecer")
         restablecer.add_argument("usuario")
         restablecer.add_argument("--quitar-segundo-factor", action="store_true")
@@ -81,17 +84,13 @@ class Command(BaseCommand):
     def _quitar_administrador(self, o, so):
         self._exigir_viewer()
         user = cuenta_existente(o["usuario"])
-        if not servicios.quitar_administrador(user, usuario_so=so):
+        hecho = servicios.quitar_administrador(user, conservar=o["conservar"], usuario_so=so)
+        if hecho is None:
             self.stdout.write(f"{user.username} no era administrador general.")
             return
-        codigos = ", ".join(
-            user.membresias.filter(rol="ADMIN")
-            .order_by("project__codigo")
-            .values_list("project__codigo", flat=True)
-        )
         self.stdout.write(f"{user.username} ya no es administrador general.")
-        if codigos:
-            self.stdout.write(f"Conserva ADMIN en: {codigos}.")
+        for titulo, codigos in zip(("Se revocó", "Conserva"), hecho, strict=True):
+            self.stdout.write(f"{titulo} ADMIN en: {', '.join(codigos) or 'ninguno'}.")
 
     def _exigir_terminal(self):
         if not terminal_interactiva():

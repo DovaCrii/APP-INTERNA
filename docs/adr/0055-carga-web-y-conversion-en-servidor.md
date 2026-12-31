@@ -38,7 +38,7 @@ Reglas de la carga (detalle en la ficha): subida reanudable por partes con SHA-2
 - Si el disco virtual de la VM es dinámico (NV), crece con las cargas en el disco del sistema del anfitrión; se revisa antes de instalar.
 - El aislamiento reduce el daño de un archivo malicioso, pero no lo elimina. La carga de disco sobre el equipo físico compartido es NV hasta medirla.
 - PostgreSQL propio queda fuera del tope del conjunto; su consumo se mide en el ensayo.
-- Quitar la condición de administrador general no quita las membresías ADMIN ya otorgadas.
+- Quitar la condición de administrador general revoca también sus membresías ADMIN, todas o ninguna; el comando permite conservar las de proyectos nombrados (`--conservar <CODIGO>`).
 - Sin cambio de cálculo: grilla 2^-17 m, IFC en metros. Cambian el sistema operativo y el compilador; lo cubren la huella por punto y las pruebas en Linux. La unidad de una nube la declara la persona con su fuente: un error de unidad no se detecta solo.
 - No cambia `contracts/`, `reglas.py` ni `geo-core/`.
 

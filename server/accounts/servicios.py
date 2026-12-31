@@ -321,17 +321,33 @@ def nombrar_administrador(user, *, usuario_so) -> bool:
 
 
 @transaction.atomic
-def quitar_administrador(user, *, usuario_so) -> bool:
-    """Quita «administrador general»; sus membresías ADMIN se conservan. False si no lo era."""
+def quitar_administrador(user, *, conservar=(), usuario_so) -> tuple[list[str], list[str]] | None:
+    """Quita «administrador general» y todas sus membresías ADMIN, salvo las de los códigos en `conservar`.
+
+    Devuelve (códigos revocados, códigos conservados), o None si no lo era. Todo o nada: un código que no existe
+    o donde no es ADMIN, ser el único administrador general o el único ADMIN activo de un proyecto que se iba a
+    revocar (`UltimoAdmin`) no cambia nada.
+    """
     if not User.objects.filter(pk=user.pk, administra_viewer=True).exists():
-        return False
+        return None
+    _bloquear_proyectos(
+        Membership.objects.filter(user=user, rol=roles.ADMIN).values("project_id")
+    )  # proyectos y luego cuenta, como `asignar`
     anular_invitaciones(creador=user, usuario_so=usuario_so)  # si no se puede quitar, se deshace
     generales = list(User.objects.select_for_update().filter(administra_viewer=True).order_by("pk"))
     propio = next((u for u in generales if u.pk == user.pk), None)
     if propio is None:
-        return False
+        return None
     if not any(u.is_active and u.pk != propio.pk for u in generales):
         raise UltimoAdmin("Es el único administrador general: nombre antes a otro.")
+    suyas = {
+        m.project.codigo: m.project
+        for m in Membership.objects.filter(user=propio, rol=roles.ADMIN).select_related("project")
+    }
+    if ajenos := sorted(set(conservar) - set(suyas)):
+        raise ValidationError(
+            f"No existe o no es ADMIN ahí: {', '.join(ajenos)}. No se cambió nada."
+        )
     propio.administra_viewer = False
     propio.save(update_fields=["administra_viewer"])
     _auditar(
@@ -339,7 +355,10 @@ def quitar_administrador(user, *, usuario_so) -> bool:
         antes={"administra_viewer": True},
         despues={"usuario": propio.username, "administra_viewer": False},
     )  # fmt: skip
-    return True
+    revocadas = sorted(set(suyas) - set(conservar))
+    for codigo in revocadas:
+        revocar(propio, suyas[codigo], usuario_so=usuario_so)
+    return revocadas, sorted(set(conservar))
 
 
 @transaction.atomic

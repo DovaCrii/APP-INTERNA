@@ -76,13 +76,70 @@ def test_no_se_puede_quedar_sin_administrador_general(mundo):
         servicios.quitar_administrador(mundo["general"], usuario_so="fx-so")
     mundo["general"].refresh_from_db()
     assert mundo["general"].administra_viewer
-    # control: con un segundo sí, y sus membresías se conservan
-    servicios.nombrar_administrador(mundo["admin"], usuario_so="fx-so")
-    assert servicios.quitar_administrador(mundo["general"], usuario_so="fx-so") is True
+    # control: con un segundo sí, y se revocan sus membresías ADMIN
+    otro = persona("fx-general-2")
+    servicios.nombrar_administrador(otro, usuario_so="fx-so")
+    hecho = servicios.quitar_administrador(mundo["general"], usuario_so="fx-so")
+    assert hecho == (["FX-OTRO", "FX-VIS"], [])
     mundo["general"].refresh_from_db()
     assert not mundo["general"].administra_viewer
-    assert _rol(mundo["general"], mundo["project"]) == "ADMIN"
-    assert servicios.quitar_administrador(mundo["general"], usuario_so="fx-so") is False
+    assert _rol(mundo["general"], mundo["project"]) is None
+    assert cliente(mundo["general"]).get(_url("portal:personas", "FX-VIS")).status_code == 404
+    assert servicios.quitar_administrador(mundo["general"], usuario_so="fx-so") is None
+
+
+@pytest.fixture
+def otro_general(mundo):
+    otro = persona("fx-general-2")
+    servicios.nombrar_administrador(otro, usuario_so="fx-so")
+    return otro
+
+
+def _admin_en(user) -> list[str]:
+    return sorted(
+        Membership.objects.filter(user=user, rol="ADMIN").values_list("project__codigo", flat=True)
+    )
+
+
+def test_conservar_deja_intacto_ese_proyecto_y_los_otros_roles(mundo, otro_general):
+    tercero = Project.objects.create(codigo="FX-TRES", nombre="Tercero FIXTURE")
+    Membership.objects.create(user=mundo["general"], project=tercero, rol="REVISOR")
+    antes = Membership.objects.get(user=mundo["general"], project=mundo["project"]).pk
+    hecho = servicios.quitar_administrador(
+        mundo["general"], conservar=["FX-VIS"], usuario_so="fx-so"
+    )
+    assert hecho == (["FX-OTRO"], ["FX-VIS"])
+    assert Membership.objects.get(user=mundo["general"], project=mundo["project"]).pk == antes
+    assert _rol(mundo["general"], tercero) == "REVISOR"
+    c = cliente(mundo["general"])
+    assert c.get(_url("portal:personas", "FX-VIS")).status_code == 200
+    assert c.get(_url("portal:personas", "FX-OTRO")).status_code == 404
+
+
+@pytest.mark.parametrize("codigo", ["FX-NO-EXISTE", "FX-TRES"])
+def test_conservar_un_codigo_que_no_sirve_no_cambia_nada(mundo, otro_general, codigo):
+    Project.objects.create(codigo="FX-TRES", nombre="Tercero FIXTURE")  # sin ser ADMIN ahí
+    antes = _admin_en(mundo["general"])
+    with pytest.raises(ValidationError):
+        servicios.quitar_administrador(
+            mundo["general"], conservar=["FX-VIS", codigo], usuario_so="fx-so"
+        )
+    mundo["general"].refresh_from_db()
+    assert mundo["general"].administra_viewer and _admin_en(mundo["general"]) == antes
+
+
+def test_falla_a_mitad_de_la_revocacion_no_cambia_nada(mundo, otro_general):
+    # en FX-VIS queda como único ADMIN activo: FX-OTRO (antes en el orden) ya se habría revocado
+    Membership.objects.filter(project=mundo["project"], rol="ADMIN").exclude(
+        user=mundo["general"]
+    ).delete()
+    antes = _admin_en(mundo["general"])
+    eventos = AuditEvent.objects.count()
+    with pytest.raises(servicios.UltimoAdmin):
+        servicios.quitar_administrador(mundo["general"], usuario_so="fx-so")
+    mundo["general"].refresh_from_db()
+    assert mundo["general"].administra_viewer and _admin_en(mundo["general"]) == antes
+    assert AuditEvent.objects.count() == eventos
 
 
 def test_un_segundo_desactivado_no_cuenta(mundo):
@@ -99,8 +156,9 @@ def test_comando(mundo, capsys, monkeypatch):
     assert "quedó como" in capsys.readouterr().out
     call_command("cuenta", "administrador", "fx-admin")
     assert "ya era" in capsys.readouterr().out
-    call_command("cuenta", "quitar-administrador", "fx-admin")
-    assert "Conserva ADMIN en: FX-OTRO, FX-VIS." in capsys.readouterr().out
+    call_command("cuenta", "quitar-administrador", "fx-admin", "--conservar", "FX-VIS")
+    salida = capsys.readouterr().out
+    assert "Se revocó ADMIN en: FX-OTRO." in salida and "Conserva ADMIN en: FX-VIS." in salida
     with pytest.raises(CommandError, match="único administrador general"):
         call_command("cuenta", "quitar-administrador", "fx-general")
 
