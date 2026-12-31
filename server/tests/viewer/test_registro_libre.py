@@ -30,7 +30,11 @@ def mundo(db, tmp_path, settings):
     settings.REGISTRO_DOMINIO = DOMINIO
     settings.REGISTRO_MAX_PENDIENTES = 20
     settings.SEGUNDO_FACTOR_OBLIGATORIO = False
-    return armar_mundo(tmp_path, settings)
+    m = armar_mundo(tmp_path, settings)
+    # aprueba, rechaza e invita solo el administrador general (ADR 0055): aquí lo es `fx-admin`
+    User.objects.filter(pk=m["admin"].pk).update(administra_viewer=True)
+    m["admin"].refresh_from_db()
+    return m
 
 
 def _datos(usuario="fx-nueva", clave=NUEVA, **extra) -> dict:

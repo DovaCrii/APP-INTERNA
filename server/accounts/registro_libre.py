@@ -1,8 +1,8 @@
 """Registro libre de SOFOS Viewer (encargo 62, ADR 0054).
 
-Quien se registra queda «por asignar» (`tipo` nulo, sin membresías): `servicios.asignar` le niega roles. Un
-Administrador de algún proyecto activo la asigna a uno de SUS proyectos o la rechaza (la desactiva). Crear exige los
-ajustes `REGISTRO_LIBRE` y `REGISTRO_DOMINIO`; asignar y rechazar funcionan también con el registro apagado.
+Quien se registra queda «por asignar» (`tipo` nulo, sin membresías): `servicios.asignar` le niega roles. Solo el
+administrador general (ADR 0055) la aprueba, con o sin proyecto, o la rechaza (la desactiva). Crear exige los
+ajustes `REGISTRO_LIBRE` y `REGISTRO_DOMINIO`; aprobar y rechazar funcionan también con el registro apagado.
 El correo es declarado, no verificado (encargo 65): solo se exige su dominio y que no lo use otra cuenta activa.
 La identidad no se verifica.
 """
@@ -150,13 +150,18 @@ def pendientes():
 
 
 def proyectos_administrados(actor) -> list[Project]:
-    """Proyectos activos que `actor` administra: con alguno ve y atiende las cuentas por asignar."""
+    """Proyectos activos que `actor` administra: a esos puede asignar una cuenta."""
     membresias = (
         Membership.objects.filter(user=actor, project__estado="ACTIVO")
         .select_related("project")
         .order_by("project__codigo")
     )
     return [m.project for m in membresias if roles.puede(m.rol, invitaciones.PERMISO)]
+
+
+def _exigir_general(actor) -> None:
+    if not servicios.es_administrador_general(actor):
+        raise acceso.SinPermiso("cuentas: solo el administrador general")
 
 
 def _tomar(user_id: int) -> User:
@@ -169,6 +174,7 @@ def _tomar(user_id: int) -> User:
 @transaction.atomic
 def asignar(actor, user_id: int, project: Project, rol: str) -> User:
     """Deja la cuenta como INTERNO y con `rol` en `project`. ADMIN no se ofrece."""
+    _exigir_general(actor)
     servicios._bloquear_proyectos([project.pk])
     project = Project.objects.get(pk=project.pk)  # el estado se lee con la fila tomada
     acceso.exigir(actor, project, invitaciones.PERMISO)
@@ -181,8 +187,16 @@ def asignar(actor, user_id: int, project: Project, rol: str) -> User:
 
 
 @transaction.atomic
+def aprobar(actor, user_id: int) -> User:
+    """Deja la cuenta como INTERNO, sin proyecto."""
+    _exigir_general(actor)
+    user = _tomar(user_id)
+    servicios.clasificar(user, User.INTERNO, actor=actor)
+    return user
+
+
+@transaction.atomic
 def rechazar(actor, user_id: int) -> None:
     """Desactiva la cuenta: el usuario queda ocupado y solo se reactiva por comando."""
-    if not proyectos_administrados(actor):
-        raise acceso.SinPermiso(invitaciones.PERMISO)
+    _exigir_general(actor)
     servicios.desactivar(_tomar(user_id), actor=actor)

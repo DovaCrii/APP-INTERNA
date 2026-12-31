@@ -14,7 +14,7 @@
 <form method="post" action="{% url 'portal:cuenta_asignar' cuenta.pk %}" novalidate data-una-vez>
   {% csrf_token %}
   <div class="campo{% if errores.proyecto %} mal{% endif %}"><label for="proyecto">Proyecto</label>
-    <select id="proyecto" name="proyecto"{% if errores.proyecto %} aria-invalid="true" aria-describedby="proyecto-error" autofocus{% endif %}>{% if proyectos|length > 1 %}<option value="">Elija un proyecto</option>{% endif %}{% for p in proyectos %}<option value="{{ p.pk }}"{% if p.pk|stringformat:"d" == elegido_p %} selected{% endif %}>{{ p.codigo }} · {{ p.nombre }}</option>{% endfor %}</select>
+    <select id="proyecto" name="proyecto"{% if errores.proyecto %} aria-invalid="true" aria-describedby="proyecto-error" autofocus{% endif %}>{% if proyectos|length > 1 %}<option value="">Elija un proyecto</option>{% endif %}{% for p in proyectos %}<option value="{{ p.pk }}"{% if p.pk|stringformat:"d" == elegido_p %} selected{% endif %}>{{ p.codigo }} · {{ p.nombre }}</option>{% endfor %}<option value="{{ sin_proyecto }}"{% if elegido_p == sin_proyecto %} selected{% endif %}>Solo aprobar, sin proyecto</option></select>
     {% if errores.proyecto %}<p class="campo-error" id="proyecto-error" role="alert">{{ errores.proyecto }}</p>{% endif %}
   </div>
   <div class="campo{% if errores.rol %} mal{% endif %}"><label for="rol">Rol</label>

@@ -72,8 +72,14 @@ def test_ingreso_y_segundo_factor(db, settings):
     assert c.get(reverse("portal:inicio")).status_code == 200
 
 
+def _general(user) -> None:
+    """Invitar es solo del administrador general (ADR 0055)."""
+    User.objects.filter(pk=user.pk).update(administra_viewer=True)
+
+
 def test_invitacion_solo_ofrece_publicador_y_revisor(mundo):
     assert invitaciones.roles_ofrecidos() == ("REVISOR", "COORDINADOR")
+    _general(mundo["admin"])
     c = cliente(mundo["admin"])
     invitar = reverse("portal:personas_invitar", args=["FX-VIS"])
     datos = {"nombre": "Persona FIXTURE", "usuario": "fx-inv", "rol": "TOPOGRAFO"}
@@ -92,6 +98,8 @@ def test_invitacion_solo_ofrece_publicador_y_revisor(mundo):
 
 @pytest.mark.parametrize("vista", ["personas_invitar", "personas_agregar"])
 def test_el_rol_preseleccionado_es_revisor(mundo, settings, vista):
+    _general(mundo["admin"])
+
     def primero() -> str:
         html = cliente(mundo["admin"]).get(reverse(f"portal:{vista}", args=["FX-VIS"])).content
         selector = re.search(rb'<select id="rol".*?</select>', html, re.S)[0]

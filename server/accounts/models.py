@@ -14,6 +14,8 @@ class User(AbstractUser):
     tipo = models.CharField(max_length=10, choices=TIPOS, null=True, blank=True)
     debe_cambiar_clave = models.BooleanField(default=False)
     clave_temporal_vence = models.DateTimeField(null=True, blank=True)
+    #: administrador general de SOFOS Viewer (ADR 0055): solo por comando; la plataforma no lo usa
+    administra_viewer = models.BooleanField(default=False)
 
 
 class Membership(models.Model):

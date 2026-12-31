@@ -75,6 +75,7 @@ def _sirve(inv: Invitacion) -> bool:
         and inv.project.estado == "ACTIVO"
         and inv.creada_por.is_active
         and roles.puede(acceso.rol_de(inv.creada_por, inv.project), PERMISO)
+        and servicios.puede_invitar_cuentas(inv.creada_por)
     )
 
 
@@ -96,6 +97,8 @@ def crear(project, actor, *, nombre: str, usuario: str, rol: str) -> tuple[Invit
     """(invitación, código del enlace). El código solo existe en este valor de retorno."""
     servicios._bloquear_proyectos([project.pk])  # el permiso se mira con la fila tomada
     acceso.exigir(actor, project, PERMISO)
+    if not servicios.puede_invitar_cuentas(actor):
+        raise acceso.SinPermiso("invitar: solo el administrador general")
     _exigir_rol(rol)
     _exigir_abierto(project)
     nombre = nombre.strip()
