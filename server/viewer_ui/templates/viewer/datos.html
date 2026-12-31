@@ -15,7 +15,10 @@
 <dl class="ficha-datos">
   <dt>Unidad de las nubes</dt><dd>{% if unidad %}{{ unidad }}{% else %}Sin fijar{% endif %}</dd>
   {% if unidad %}<dt>De dónde sale</dt><dd>{{ project.unidad_nubes_fuente }}</dd>{% endif %}
+  <dt>Sistema de coordenadas</dt><dd>{% if project.sistema_nombre %}{{ project.sistema_nombre }}{% else %}Sin fijar{% endif %}</dd>
+  {% if project.sistema_nombre %}<dt>Fuente del sistema</dt><dd>{{ project.sistema_fuente }}</dd>{% endif %}
 </dl>
 {% if not cerrado %}{% if not unidad %}<div class="franja"><a class="boton borde" href="{% url 'portal:unidad' project.codigo %}">Fijar unidad</a></div>
 {% elif general %}<div class="franja"><a class="boton borde" href="{% url 'portal:unidad' project.codigo %}">Corregir unidad</a></div>{% endif %}{% endif %}
+{% if not cerrado %}<div class="franja"><a class="boton borde" href="{% url 'portal:sistema' project.codigo %}">{% if project.sistema_nombre %}Corregir sistema{% else %}Fijar sistema{% endif %}</a></div>{% endif %}
 {% endblock %}

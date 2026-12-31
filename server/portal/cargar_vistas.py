@@ -27,6 +27,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_safe
 from projects import services
+from projects.models import SISTEMA_MAX
 from projects.unidades import FUENTE_MAX, UNIDADES
 from visor import cargas
 from visor import lecturas_viewer as lecturas
@@ -412,3 +413,44 @@ def unidad(request, project, rol):
         "error": error,
     }
     return render(request, "viewer/unidad.html", contexto, status=estado)
+
+
+@never_cache
+@require_http_methods(["GET", "HEAD", "POST"])
+@vista_proyecto(invitaciones.PERMISO)
+def sistema(request, project, rol):
+    """Nombre y fuente del sistema de coordenadas del proyecto (ADR 0056)."""
+    cerrado = proyecto_cerrado(project)
+    errores, error, estado = {}, "", 200
+    enviado = {"nombre": project.sistema_nombre, "fuente": project.sistema_fuente}
+    if request.method == "POST":
+        enviado = {c: request.POST.get(c, "").strip() for c in enviado}
+        try:
+            if cerrado:
+                raise ValidationError(MSJ_CERRADO)
+            services.fijar_sistema(
+                project, enviado["nombre"], enviado["fuente"], actor=request.user
+            )
+        except ValidationError as e:
+            estado = 422
+            if hasattr(e, "error_dict"):
+                errores = {k: " ".join(v) for k, v in e.message_dict.items()}
+            else:
+                error = " ".join(e.messages)
+        else:
+            messages.success(request, "Sistema guardado.")
+            return redirect("portal:datos", project.codigo)
+    contexto = {
+        "barra": {"proyecto": project, "rol": rol, "seccion": "visor"},
+        "project": project,
+        "fijado": bool(project.sistema_nombre),
+        "bloqueado": bool(project.sistema_nombre) and services.bloqueo_de_sistema(project),
+        "mensaje_bloqueo": services.MSJ_CON_DECLARADOS,
+        "cerrado": MSJ_CERRADO if cerrado else "",
+        "nombre_max": SISTEMA_MAX,
+        "fuente_max": FUENTE_MAX,
+        "enviado": enviado,
+        "errores": errores,
+        "error": error,
+    }
+    return render(request, "viewer/sistema.html", contexto, status=estado)

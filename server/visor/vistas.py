@@ -72,7 +72,7 @@ def _vigentes(project, membresias) -> list[ArchivoVisor]:
     """Archivos con alguna versión que la persona ve, con `vigente`: la mayor de ellas."""
     sin_retirar = (
         visibilidad.visibles(PaqueteVisor.objects.all(), membresias)
-        .select_related("autor")
+        .select_related("autor", "declaracion_sistema")
         .order_by("-version")
     )
     archivos = ArchivoVisor.objects.filter(project=project).prefetch_related(
@@ -215,6 +215,20 @@ def _recursos() -> dict | None:
     return {"codigo_js": f"visor/{entrada['file']}", "estilos": estilos}
 
 
+def _conjunto_de_uno(request, project, rol: str, paquete: PaqueteVisor) -> dict | None:
+    """El bloque `visor-conjunto` con solo este archivo; None si no admite compañía."""
+    from visor import lecturas_viewer as lecturas  # solo existe en SOFOS Viewer
+
+    if lecturas.motivo_no_combinable(project, paquete) is not None:
+        return None
+    vigentes = [a.vigente for a in _vigentes(project, _membresias(request, project))]
+    if all(p.archivo_id == paquete.archivo_id for p in vigentes):
+        return None
+    return lecturas.datos_conjunto(
+        project, vigentes, [paquete], lambda p: _responder(request, project, rol, p)
+    )
+
+
 @require_safe
 @vista_proyecto("visor.ver")
 def abrir(request, project, rol, archivo: int):
@@ -280,4 +294,6 @@ def abrir(request, project, rol, archivo: int):
         "ingreso": reverse("portal:ingresar"),
         "recursos": recursos,
     }
+    if settings.VISOR_EMISIONES:  # «Agregar» otro archivo al que se está viendo (ADR 0056)
+        contexto["conjunto"] = _conjunto_de_uno(request, project, rol, paquete)
     return render(request, "visor/pagina.html", contexto, status=200 if recursos else 503)

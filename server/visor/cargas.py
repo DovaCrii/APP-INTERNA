@@ -25,7 +25,7 @@ from django.db import transaction
 from django.utils import timezone
 from projects.models import Project
 
-from visor import publicacion
+from visor import publicacion, sistema
 from visor.models import (
     NIVELES_MAX,
     Carga,
@@ -202,9 +202,17 @@ def crear(project, usuario, datos: dict) -> Carga:
     if es_fixture and datos.get("datos_prueba") is not True:
         raise ErrorCarga("En este entorno de prueba, confirme que son datos de prueba.")
     archivos = _archivos_declarados(tipo, datos.get("archivos"))
+    en_sistema = datos.get("en_sistema")
+    if en_sistema is not None and type(en_sistema) is not bool:
+        raise ErrorCarga("Valor no válido: en_sistema.")
     # las dos filas bloqueadas ordenan las creaciones a la vez (cuota, cargas abiertas y unidad del proyecto)
     project = Project.objects.select_for_update(no_key=True).get(pk=project.pk)
     User.objects.select_for_update().get(pk=usuario.pk)
+    # el sistema se mira con el proyecto bloqueado: no cambia entre la respuesta y la carga (ADR 0056)
+    if project.sistema_nombre and en_sistema is None:
+        raise ErrorCarga(sistema.MSJ_ELIJA)
+    if en_sistema is not None and not project.sistema_nombre:
+        raise ErrorCarga(sistema.MSJ_SIN_SISTEMA)
     existente = buscar_carpeta(project, carpeta)
     archivo_destino = None
     if existente is not None:  # el choque de nombre se avisa antes de subir
@@ -251,7 +259,7 @@ def crear(project, usuario, datos: dict) -> Carga:
     carga = Carga.objects.create(
         project=project, autor=usuario, tipo=tipo, carpeta=carpeta, nombre=nombre,
         nueva_version=nueva_version, es_fixture=es_fixture, actualizada=timezone.now(),
-        carpeta_destino=existente, archivo_destino=archivo_destino, **unidad,
+        carpeta_destino=existente, archivo_destino=archivo_destino, en_sistema=en_sistema, **unidad,
     )  # fmt: skip
     CargaArchivo.objects.bulk_create(
         CargaArchivo(carga=carga, ruta=r, nombre_original=n, tamano=t) for r, n, t in archivos

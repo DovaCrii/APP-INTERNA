@@ -14,11 +14,17 @@ from django.db.models import Prefetch
 from django.urls import reverse
 from projects.unidades import UNIDADES, mismo_factor
 
-from visor import visibilidad
+from visor import publicacion, visibilidad
 from visor.consultas import TIPOS
 from visor.models import Destinatario, MiniaturaPaquete, PaqueteVisor, Respuesta
 
 EMITIR, REVISION, CERRADA, RETIRADA, NODISP = "emitir", "revision", "cerrada", "retirada", "nodisp"
+
+#: Ver juntos (ADR 0056). FIXTURE, sin fuente: son los mismos del visor (`web-viewer/src/visor-datos/config.ts`).
+MAXIMO_ARCHIVOS = 4
+MAXIMO_IFC = 2
+LADO_CONJUNTO_MAX_M = 8192
+MSJ_LEJOS = "Queda demasiado lejos de los demás: revise el sistema declarado."
 
 
 def fecha(valor) -> str:
@@ -41,6 +47,96 @@ def nombre_unidad(unidad_lineal: dict) -> str:
 
 def emision_de(paquete):
     return getattr(paquete, "emision", None)
+
+
+def declaracion_de(paquete) -> bool | None:
+    """La respuesta de esta versión sobre el sistema del proyecto; None: «Sin declarar»."""
+    declaracion = getattr(paquete, "declaracion_sistema", None)
+    return declaracion.en_sistema if declaracion else None
+
+
+def texto_declaracion(project, paquete) -> str:
+    respuesta = declaracion_de(paquete)
+    if respuesta is None:
+        return "Sin declarar"
+    return f"Sí · {project.sistema_nombre}" if respuesta else "No, o no lo sé"
+
+
+def motivo_no_combinable(project, paquete) -> str | None:
+    """Por qué esta versión no se puede ver junto a otras; None si se puede."""
+    if paquete.estado == PaqueteVisor.DANADO:
+        return "No disponible: falló la verificación."
+    if not project.sistema_nombre:
+        return "El proyecto no tiene sistema de coordenadas fijado."
+    respuesta = declaracion_de(paquete)
+    if respuesta is None:
+        return "Sin declarar si está en el sistema del proyecto."
+    return None if respuesta else "Declarado «No, o no lo sé»."
+
+
+def caja_excesiva(paquetes) -> bool:
+    """¿La caja conjunta (origen más caja local de cada manifiesto, m) pasa el límite en algún lado?"""
+    cajas = [
+        [
+            [
+                p.manifiesto["origen_local_m"][i] + p.manifiesto["caja_local_m"][lado][i]
+                for p in paquetes
+            ]
+            for lado in ("min", "max")
+        ]
+        for i in range(3)
+    ]
+    return any(max(altos) - min(bajos) > LADO_CONJUNTO_MAX_M for bajos, altos in cajas)
+
+
+def _base_datos(codigo: str, paquete) -> str:
+    url = reverse("visor:datos", args=[codigo, paquete.uuid, publicacion.MANIFIESTO])
+    return url.removesuffix(publicacion.MANIFIESTO)
+
+
+def datos_conjunto(project, vigentes, elegidos, responder) -> dict:
+    """El bloque `visor-conjunto` de la página. `vigentes`: la mayor versión visible de cada archivo (ya filtrada
+    por permiso: de aquí no sale nada más); `elegidos`: las versiones que se abren, ya comprobadas."""
+    codigo = project.codigo
+    ultima = {p.archivo_id: p.version for p in vigentes}
+    archivos = []
+    for p in elegidos:
+        fila = {
+            "id": p.archivo_id,
+            "version": p.version,
+            "nombre": p.archivo.nombre,
+            "tipo": p.archivo.tipo,
+            "base": _base_datos(codigo, p),
+            "abrir": url_abrir(p),
+            "ultima": p.version == ultima.get(p.archivo_id),
+        }
+        if url := responder(p):
+            fila["responder"] = url
+        archivos.append(fila)
+    dentro = {p.archivo_id for p in elegidos}
+    agregables, fuera = [], []
+    for p in vigentes:
+        if p.archivo_id in dentro:
+            continue
+        motivo = motivo_no_combinable(project, p)
+        if motivo is None and caja_excesiva([*elegidos, p]):
+            motivo = MSJ_LEJOS
+        if motivo is None:
+            agregables.append(
+                {"id": p.archivo_id, "version": p.version, "nombre": p.archivo.nombre,
+                 "tipo": p.archivo.tipo}
+            )  # fmt: skip
+        else:
+            fila = {"nombre": p.archivo.nombre, "motivo": motivo}
+            if p.estado == PaqueteVisor.PUBLICADO:
+                fila["abrir"] = url_abrir(p)
+            fuera.append(fila)
+    return {
+        "juntos": reverse("visor:juntos", args=[codigo]),
+        "archivos": archivos,
+        "agregables": agregables,
+        "noCombinables": fuera,
+    }
 
 
 def estado_de(paquete) -> str:
@@ -74,7 +170,9 @@ def paquetes_de(consulta=None):
     )
     respuestas = Respuesta.objects.select_related("autor").order_by("pk")
     return (
-        consulta.select_related("archivo__project", "autor", "emision__autor")
+        consulta.select_related(
+            "archivo__project", "autor", "emision__autor", "declaracion_sistema"
+        )
         .prefetch_related(
             Prefetch("emision__destinatarios", queryset=destinatarios),
             Prefetch("emision__respuestas", queryset=respuestas),

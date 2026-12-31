@@ -47,14 +47,19 @@
         {% include "viewer/_carga.html" %}{% endfor %}
       </ul>{% endif %}
     </div>{% endif %}
-    <div data-zona="lista" data-firma="{{ filtro|default:'' }}|{% for f in filas %}{{ f.id }}:{{ f.version }}:{{ f.estado }}:{{ f.respuestas }};{% endfor %}">
+    <div data-zona="lista" data-firma="{{ filtro|default:'' }}|{% for f in filas %}{{ f.id }}:{{ f.version }}:{{ f.estado }}:{{ f.respuestas }}:{{ f.junto }};{% endfor %}">
     {% if filas or not filtro or not cargas %}<section class="cuadro lista-arch{% if not filas %} sin{% endif %}" aria-label="Archivos">
     {% if filas %}
+      {% if sin_sistema %}<p class="meta juntos-barra">Para ver archivos juntos, {% if administra %}<a href="{% url 'portal:datos' project.codigo %}">fije el sistema de coordenadas del proyecto</a>{% else %}el administrador debe fijar el sistema de coordenadas del proyecto{% endif %}.</p>{% endif %}
+      {% if juntos %}<form id="juntos" class="juntos-barra" method="get" action="{% url 'visor:juntos' project.codigo %}" data-maximo="{{ maximo_juntos }}" data-modelos="{{ maximo_modelos }}">
+        <button type="submit" class="borde" data-juntos>Ver juntos</button>
+        <span class="meta" data-juntos-nota role="status">Marque dos o más archivos.</span>
+      </form>{% endif %}
       <div class="cols rotulo" aria-hidden="true"><span></span><span>Archivo</span><span>Tipo</span><span>Georreferencia</span><span>Estado</span><span>Publicado</span><span>Tamaño</span><span></span></div>
       <ul>{% for f in filas %}
         <li id="archivo-{{ f.id }}" class="arch{% if f.estado == "nodisp" %} no-disp{% endif %}">
           <span class="a-img">{% with alt="Miniatura de "|add:f.nombre %}{% include "viewer/_mini.html" with url=f.miniatura alt=alt clase="m160" icono=f.icono estado=f.estado %}{% endwith %}</span>
-          <span class="a-nom"><b>{{ f.nombre }}</b><small>Versión {{ f.version }}{% if f.carpeta %} · {{ f.carpeta }}{% endif %}</small>{% if f.medidas %}<small>{{ f.medidas }}</small>{% endif %}{% if f.estado == "nodisp" %}<small class="aviso-t">No disponible: falló la verificación.</small>{% endif %}</span>
+          <span class="a-nom"><b>{{ f.nombre }}</b><small>Versión {{ f.version }}{% if f.carpeta %} · {{ f.carpeta }}{% endif %}</small>{% if f.medidas %}<small>{{ f.medidas }}</small>{% endif %}{% if f.estado == "nodisp" %}<small class="aviso-t">No disponible: falló la verificación.</small>{% endif %}{% if f.junto %}<label class="casilla junto"><input type="checkbox" form="juntos" name="v" value="{{ f.junto }}"{% if f.es_modelo %} data-modelo{% endif %}>Ver junto<span class="oculto"> {{ f.nombre }}</span></label>{% elif f.motivo_junto and f.estado != "nodisp" %}<small>No se puede ver junto: {{ f.motivo_junto }}</small>{% endif %}</span>
           <span class="a-tipo">{% icono_v f.icono %}{{ f.tipo }}</span>
           <span class="a-geo"><span class="solo-tel">Georreferencia: </span>Pendiente de declarar</span>
           <span class="a-est">{% estado_v f.estado %}{% if f.respuestas %}<small>{{ f.respuestas }}</small>{% endif %}{% if f.mia %}<small class="con-obs">{% if f.con_observaciones %}{% icono_v "aviso" %}{% endif %}{{ f.mia }}</small>{% endif %}</span>

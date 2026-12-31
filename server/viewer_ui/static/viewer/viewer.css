@@ -580,3 +580,6 @@ progress::-moz-progress-bar{background:var(--marca)}
 .ficha-datos{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;margin:12px 0}
 .ficha-datos dt{color:var(--text-2)}
 .ficha-datos dd{margin:0;overflow-wrap:anywhere}
+/* «Ver juntos» (ADR 0056) */
+.juntos-barra{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:0;padding:8px 12px}
+.casilla.junto{display:flex;align-items:center;gap:10px;min-height:44px;width:max-content}

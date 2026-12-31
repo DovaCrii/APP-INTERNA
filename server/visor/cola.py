@@ -33,7 +33,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from visor import publicacion
+from visor import publicacion, sistema
 from visor.cargas import HUELLA_MAX, originales, recibiendo
 from visor.models import MENSAJE_MAX, Carga
 from visor.servicios import (
@@ -339,6 +339,8 @@ def _publicar(carga: Carga) -> None:
                 carga.project, carga.autor, origen, carpeta, carga.nombre,
                 nueva_version=carga.nueva_version, archivo=archivo,
             )  # fmt: skip
+            if actual.en_sistema is not None:  # en la misma transacción: o los dos, o ninguno
+                sistema.anotar(paquete, actual.en_sistema, carga.autor)
             _cambiar(
                 carga, Carga.PUBLICANDO, estado=Carga.PUBLICADA, etapa="", motivo="",
                 paquete=paquete,

@@ -32,6 +32,48 @@
     });
   });
 
+  // «Ver juntos (n)»: cuenta lo marcado y no deja pasar el máximo (el servidor lo vuelve a comprobar). Delegado y
+  // con observador: la lista se reemplaza al refrescar las cargas
+  function contarJuntos() {
+    var f = document.getElementById("juntos");
+    if (!f) return;
+    var casillas = todos('input[form="juntos"]');
+    var marcadas = casillas.filter(function (c) {
+      return c.checked;
+    });
+    var modelos = marcadas.filter(function (c) {
+      return c.hasAttribute("data-modelo");
+    }).length;
+    var lleno = marcadas.length >= Number(f.dataset.maximo);
+    casillas.forEach(function (c) {
+      c.disabled = !c.checked && (lleno || (c.hasAttribute("data-modelo") && modelos >= Number(f.dataset.modelos)));
+    });
+    var boton = f.querySelector("[data-juntos]");
+    var texto = "Ver juntos (" + marcadas.length + ")";
+    if (boton.textContent !== texto) boton.textContent = texto;
+    boton.disabled = marcadas.length < 2;
+    var nota = lleno
+      ? "Máximo " + f.dataset.maximo + " archivos."
+      : casillas.some(function (c) {
+            return c.disabled;
+          })
+        ? "Máximo " + f.dataset.modelos + " modelos."
+        : marcadas.length < 2
+          ? "Marque dos o más archivos."
+          : "";
+    var donde = f.querySelector("[data-juntos-nota]");
+    if (donde.textContent !== nota) donde.textContent = nota;
+  }
+  document.addEventListener("change", function (e) {
+    if (e.target.getAttribute && e.target.getAttribute("form") === "juntos") contarJuntos();
+  });
+  var listaProyecto = document.querySelector(".proy-lista");
+  if (listaProyecto) {
+    contarJuntos();
+    window.addEventListener("pageshow", contarJuntos); // al volver atrás el navegador repone las marcas
+    new MutationObserver(contarJuntos).observe(listaProyecto, { childList: true, subtree: true });
+  }
+
   todos("select[data-navega]").forEach(function (s) {
     todos("[data-sin-js]", s.form).forEach(function (b) {
       b.hidden = true;
