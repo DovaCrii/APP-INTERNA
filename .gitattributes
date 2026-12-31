@@ -1,3 +1,6 @@
 * text=auto eol=lf
 *.dxf -text
 *.lock -text
+
+# Parches de código ajeno: se conservan byte a byte (la fuente de PotreeConverter usa CRLF).
+*.patch -text

@@ -1,0 +1,106 @@
+#!/bin/sh
+# Compila PotreeConverter 2.1.5 para Linux con el parche de SOFOS (encargo 66, T0): el autor solo publica el
+# binario de Windows. Se corre SIN privilegios dentro del entorno `conversion` (compilador, CMake, TBB y git):
+#
+#   pixi run --frozen -e conversion sh deploy/sofosviewer/instalacion/compilar-potree <carpeta nueva>
+#
+# Deja en <carpeta>/build el ejecutable PotreeConverter, su versión (version.txt: se declara en el manifiesto de
+# cada paquete) y su SHA-256 (PotreeConverter.sha256). Funciona solo mientras exista el entorno (TBB y la
+# biblioteca de C++ se toman de él). El binario no se redistribuye (BSD-2-Clause, docs/PROCEDENCIA.md).
+#
+# `compilar-potree --comprobar <carpeta>/fuente` repite solo los controles sobre un código ya parchado.
+# Variable opcional COMPILAR_HILOS: compilaciones en paralelo (2 si no se declara; cada una usa mucha memoria).
+set -eu
+
+REPOSITORIO=https://github.com/potree/PotreeConverter.git
+COMMIT=c2cb61843bf2b901e8e257874b1a6dcf67792fb2 # etiqueta 2.1.5
+VERSION=2.1.5+sofos.1
+PARCHE_SHA256=df6fa8eb3a008886118c31a50c50520517f5265d88b6a79159c2b5ad6f9cd63d
+ARCHIVO=Converter/src/indexer.cpp # único archivo que el parche puede tocar
+LINEAS=4                          # líneas que cambia, ni una más
+
+fallar() { echo "ERROR: $*" >&2; exit 1; }
+uso() { echo "Uso: compilar-potree <carpeta nueva> | compilar-potree --comprobar <carpeta fuente>" >&2; exit 2; }
+huella() { sha256sum "$1" | cut -d ' ' -f 1; }
+en_fuente() { git -C "$fuente" -c core.autocrlf=false "$@"; }
+
+comprobar_commit() {
+    [ "$(en_fuente rev-parse HEAD)" = "$COMMIT" ] || fallar "el código obtenido no es el commit $COMMIT"
+}
+
+# Commit exacto y, como única diferencia, las líneas del parche.
+comprobar_fuente() {
+    comprobar_commit
+    estado=$(en_fuente status --porcelain --untracked-files=all)
+    [ "$estado" = " M $ARCHIVO" ] || fallar "solo puede cambiar $ARCHIVO; hay: $estado"
+    cambios=$(en_fuente diff --no-ext-diff --numstat)
+    [ "$cambios" = "$(printf '%s\t%s\t%s' "$LINEAS" "$LINEAS" "$ARCHIVO")" ] ||
+        fallar "$ARCHIVO debe cambiar exactamente $LINEAS líneas; numstat: $cambios"
+    en_fuente apply --reverse --check "$parche" || fallar "el cambio de $ARCHIVO no es el del parche"
+}
+
+modo=compilar
+if [ "${1:-}" = --comprobar ]; then
+    modo=comprobar
+    shift
+fi
+[ $# -eq 1 ] || uso
+
+parche=$(cd "$(dirname "$0")" && pwd)/potree-2.1.5-linux.patch
+for p in git sha256sum; do
+    command -v "$p" >/dev/null || fallar "falta «$p»"
+done
+[ -f "$parche" ] || fallar "falta el parche $parche"
+[ "$(huella "$parche")" = "$PARCHE_SHA256" ] || fallar "el parche no es el registrado (SHA-256 distinto)"
+
+if [ "$modo" = comprobar ]; then
+    fuente=$1
+    [ -d "$fuente/.git" ] || fallar "$fuente no es la carpeta del código"
+    comprobar_fuente
+    echo "Código comprobado: $COMMIT más el parche."
+    exit 0
+fi
+
+[ -n "${CONDA_PREFIX:-}" ] || fallar "ejecútelo con «pixi run -e conversion»"
+for p in cmake make ldd; do
+    command -v "$p" >/dev/null || fallar "falta «$p»"
+done
+hilos=${COMPILAR_HILOS:-2}
+case "$hilos" in '' | *[!0-9]* | 0) fallar "COMPILAR_HILOS debe ser un entero mayor que cero" ;; esac
+[ ! -e "$1" ] || fallar "la carpeta $1 ya existe"
+
+mkdir -p "$1"
+base=$(cd "$1" && pwd)
+fuente=$base/fuente
+
+git init -q "$fuente"
+en_fuente fetch -q --depth 1 "$REPOSITORIO" "$COMMIT"
+en_fuente checkout -q --detach FETCH_HEAD
+comprobar_commit
+en_fuente apply --check "$parche" || fallar "el parche no aplica sobre $COMMIT"
+en_fuente apply "$parche"
+comprobar_fuente
+
+# `__debugbreak` es de MSVC: se traduce por definición del preprocesador, sin tocar el código.
+cmake -S "$fuente" -B "$base/build" \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_PREFIX_PATH="$CONDA_PREFIX" \
+    -DCMAKE_CXX_FLAGS="-D__debugbreak=__builtin_trap -isystem $CONDA_PREFIX/include" \
+    -DCMAKE_EXE_LINKER_FLAGS="-L$CONDA_PREFIX/lib -Wl,-rpath,$CONDA_PREFIX/lib"
+cmake --build "$base/build" --parallel "$hilos"
+
+comprobar_fuente # la compilación no pudo cambiar el código
+binario=$base/build/PotreeConverter
+[ -x "$binario" ] || fallar "no se generó $binario"
+# Con el entorno vacío: el ejecutable debe encontrar sus bibliotecas sin activar pixi.
+enlaces=$(env -i /usr/bin/ldd "$binario") || fallar "ldd falló sobre $binario"
+printf '%s\n' "$enlaces"
+case "$enlaces" in *"not found"*) fallar "faltan bibliotecas" ;; esac
+
+sha=$(huella "$binario")
+printf '%s\n' "$VERSION" >"$base/build/version.txt"
+printf '%s\n' "$sha" >"$base/build/PotreeConverter.sha256"
+echo "Commit: $COMMIT"
+echo "Versión: $VERSION"
+echo "SHA-256 del ejecutable: $sha"
+echo "Ejecutable: $binario"

@@ -59,8 +59,9 @@ def _codigo(ruta: Path) -> str:
 
 def test_estan_todos_los_guiones():
     assert {p.name for p in INSTALACION.iterdir()} == {
-        "actualizar", "autorizar-copia", "compilar", "comun", "desinstalar", "instalacion.env.ejemplo",
-        "instalar", "preflight", "preparar-disco", "publicar", "revertir",
+        "actualizar", "autorizar-copia", "compilar", "compilar-potree", "comun", "desinstalar",
+        "instalacion.env.ejemplo", "instalar", "potree-2.1.5-linux.patch", "preflight", "preparar-disco", "publicar",
+        "revertir",
     }  # fmt: skip
     assert [p.name for p in GUIONES_PS] == [
         "1-mirar.ps1", "2-crear-disco.ps1", "3-preparar-copia.ps1", "4-copiar-originales.ps1",
