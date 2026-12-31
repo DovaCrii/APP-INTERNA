@@ -38,6 +38,7 @@ u = servicios.crear_con_clave("${USUARIO}", os.environ["JEJ_FX_CLAVE"], nombre="
 servicios.asignar(u, p, "COORDINADOR", usuario_so="viewer-fx")
 a = servicios.crear_con_clave("${ADMINISTRA}", os.environ["JEJ_FX_CLAVE"], nombre="Administra Templo FX", usuario_so="viewer-fx")
 servicios.asignar(a, p, "ADMIN", usuario_so="viewer-fx")
+servicios.nombrar_administrador(a, usuario_so="viewer-fx")  # atiende las cuentas por asignar (ADR 0055)
 # cuenta del registro libre: sin tipo ni proyecto («por asignar»)
 n = User(username="${SIN_PROYECTO}", first_name="Cuenta Nueva FIXTURE", tipo=None)
 n.set_password(os.environ["JEJ_FX_CLAVE"])

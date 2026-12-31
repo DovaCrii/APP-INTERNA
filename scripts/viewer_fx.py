@@ -116,6 +116,8 @@ p = services.crear(os.environ["FX_PROYECTO"], os.environ["FX_NOMBRE"], usuario_s
 for usuario, nombre, rol in eval(os.environ["FX_CUENTAS"]):
     u = servicios.crear_con_clave(usuario, os.environ["JEJ_FX_CLAVE"], nombre=nombre, usuario_so="viewer-fx")
     servicios.asignar(u, p, rol, usuario_so="viewer-fx")
+    if rol == "ADMIN":  # invita y atiende cuentas solo el administrador general (ADR 0055)
+        servicios.nombrar_administrador(u, usuario_so="viewer-fx")
 """
 
 
