@@ -22,6 +22,16 @@ free -h || true
 nproc || true
 uptime || true
 
+aviso_memoria
+
+titulo "Entrada SSH de la cuenta de copia (no se modifica sshd)"
+if efectiva=$(sshd -T 2>/dev/null); then
+    sshd_admite_copia "$efectiva" ||
+        falta "AllowUsers o AllowGroups de sshd no admiten a sofosviewer-copia: consulte antes (sshd no se toca)"
+else
+    echo "AVISO: no se pudo leer «sshd -T»; compruebe AllowUsers a mano."
+fi
+
 titulo "Discos"
 lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT || true
 df -h || true

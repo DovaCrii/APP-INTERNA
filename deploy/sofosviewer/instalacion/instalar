@@ -38,6 +38,7 @@ carpetas() {
     done
     install -d -o sofosviewer -g sofosviewer -m 700 "$DATOS_DIR/respaldos"
     install -d -o root -g root -m 700 "$DATOS_DIR/fuentes" "$DATOS_DIR/apartado"
+    cuentas_y_carpetas_de_carga
     install -o root -g root -m 644 "$1" "$INSTALACION"
     echo "Carpetas listas. Parámetros guardados en $INSTALACION."
 }
@@ -100,6 +101,7 @@ ajustes() {
             printf '\n# Dominio real del correo de la oficina, sin @ (registro libre); lo completa usted\nJEJ_REGISTRO_DOMINIO=\n' >>"$AJUSTES"
         echo "Creado $AJUSTES. AHORA complete los secretos y decisiones: sudoedit $AJUSTES"
         echo "  JEJ_SECRET_KEY, JEJ_DB_PASSWORD, JEJ_HSTS_* y, con registro libre, JEJ_REGISTRO_DOMINIO (dominio real, sin @)."
+        echo "  Con JEJ_CARGA_WEB=1, también JEJ_CARGA_*, JEJ_CONVERSION_MAX_PUNTOS y JEJ_IFC_*."
         echo "Luego repita: sudo sh instalar ajustes"
         exit 1
     fi
@@ -122,6 +124,7 @@ encender() {
     systemctl enable --now sofosviewer-web sofosviewer-nginx sofosviewer-respaldo.timer
     systemctl enable --now sofosviewer-verificar.timer sofosviewer-disco.timer
     systemctl start sofosviewer-disco
+    encender_cargas
     salud || fallar "no responde /health/ (journalctl -u sofosviewer-web -u sofosviewer-nginx)"
     echo "Encendido solo dentro del equipo (127.0.0.1:8020)."
     echo "Para abrirlo en la red privada Tailscale, ejecútelo usted:"

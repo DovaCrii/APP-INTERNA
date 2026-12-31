@@ -21,10 +21,15 @@ if [ "$APP" = plataforma ]; then
     UNIDADES="$UNIDADES $APP-worker.service"
 else
     UNIDADES="$UNIDADES $APP-verificar.service $APP-verificar.timer $APP-disco.service $APP-disco.timer $APP-aviso@.service $APP.slice"
+    UNIDADES="$UNIDADES $APP-cola.service $APP-conversion.service"
 fi
 RUTAS="/opt/$APP /srv/$APP /etc/$APP.env /etc/$APP-ensayo.env /etc/$APP-nginx.conf /etc/logrotate.d/$APP /var/log/$APP-nginx /var/cache/$APP-nginx"
-# versiones por enlace y parámetros de instalación (encargo 63)
-if [ "$APP" = sofosviewer ]; then RUTAS="$RUTAS /opt/$APP-versiones /etc/$APP-instalacion.env"; fi
+CUENTAS="$APP"
+# versiones por enlace y parámetros de instalación (encargo 63); cuentas de la carga web (encargo 66)
+if [ "$APP" = sofosviewer ]; then
+    RUTAS="$RUTAS /opt/$APP-versiones /etc/$APP-instalacion.env /var/lib/$APP-copia"
+    CUENTAS="$APP $APP-conv $APP-copia"
+fi
 
 exigir() {
     for programa in "$@"; do
@@ -57,8 +62,10 @@ choques() {
     publicaciones=$(tailscale serve status)
     if printf '%s\n' "$publicaciones" | grep -q ':8443'; then choque "Tailscale ya publica en 8443"; fi
 
-    if getent passwd "$APP" >/dev/null; then choque "ya existe el usuario $APP"; fi
-    if getent group "$APP" >/dev/null; then choque "ya existe el grupo $APP"; fi
+    for cuenta in $CUENTAS; do
+        if getent passwd "$cuenta" >/dev/null; then choque "ya existe el usuario $cuenta"; fi
+        if getent group "$cuenta" >/dev/null; then choque "ya existe el grupo $cuenta"; fi
+    done
     for unidad in $UNIDADES; do
         if systemctl cat "$unidad" >/dev/null 2>&1; then choque "ya existe la unidad $unidad"; fi
     done

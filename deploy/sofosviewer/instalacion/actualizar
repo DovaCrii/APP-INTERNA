@@ -19,13 +19,19 @@ validar_ajustes
 # La web se detiene ANTES del respaldo: lo escrito entre el respaldo y la migración se perdería al restaurarlo.
 # Los timers también: un respaldo de una base a medio migrar desplazaría a los buenos.
 systemctl stop sofosviewer-web sofosviewer-respaldo.timer sofosviewer-verificar.timer
+# en una instalación anterior a la carga web estas unidades aún no existen
+systemctl stop sofosviewer-cola sofosviewer-conversion || true
+! systemctl is-active --quiet sofosviewer-cola sofosviewer-conversion ||
+    fallar "la cola o el conversor siguen en marcha: no se actualiza (la web quedó detenida)"
 if ! systemctl start sofosviewer-respaldo; then
     systemctl start sofosviewer-web sofosviewer-respaldo.timer sofosviewer-verificar.timer ||
         fallar "el respaldo falló y la web quedó detenida (systemctl status sofosviewer-web)"
+    encender_cargas || true
     fallar "el respaldo falló: no se actualiza (la web vuelve a quedar encendida)"
 fi
 
 echo "Versión anterior: ${anterior##*/}. Sus migraciones quedan en $anterior/.sofosviewer-migraciones"
+cuentas_y_carpetas_de_carga
 cambiar_enlace "$VERSIONES/$COMMIT"
 ayuda="Para volver: sudo sh $ENLACE/deploy/sofosviewer/instalacion/revertir ${anterior##*/}  (si migró, guía §12)"
 manage migrate || fallar "migrate falló y la web quedó detenida. $ayuda"
@@ -34,4 +40,5 @@ instalar_unidades
 systemctl restart sofosviewer-web sofosviewer-nginx
 salud || fallar "no responde /health/. $ayuda"
 systemctl start sofosviewer-respaldo.timer sofosviewer-verificar.timer
+encender_cargas
 echo "Actualizado a $COMMIT."

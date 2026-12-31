@@ -6,6 +6,8 @@ AJUSTES=/etc/sofosviewer.env
 VERSIONES=/opt/sofosviewer-versiones
 ENLACE=/opt/sofosviewer
 DATOS_DIR=/srv/sofosviewer
+# carpeta personal de la cuenta de copia de originales: todo en ella es de root (autorizar-copia)
+HOGAR_COPIA=/var/lib/sofosviewer-copia
 
 fallar() { echo "ERROR: $*" >&2; exit 1; }
 uso() { echo "$*" >&2; exit 2; }
@@ -27,7 +29,7 @@ parametro_malo() { uso "Parámetro «$1» ausente o no válido en $2 (ver instal
 cargar_parametros() {
     [ -f "$1" ] || uso "No existe el archivo de parámetros $1"
     for _c in HOST PG_VERSION PG_PUERTO DB_POOL_MIN DB_POOL_MAX RESERVA_GB OPERADOR PIXI RESPALDOS_AJENOS \
-        MEMORIA_MAX CPU_MAX DATOS; do
+        MEMORIA_MAX CPU_MAX CONVERSION_MEMORIA_MAX CONVERSION_CPU_MAX CONVERSION_CPUS CONVERSION_PLAZO_S DATOS; do
         _v=$(valor "$1" "$_c")
         [ -n "$_v" ] || parametro_malo "$_c" "$1"
         eval "$_c=\$_v"
@@ -53,6 +55,100 @@ cargar_parametros() {
     _n=${CPU_MAX%\%}
     [ "$_n" != "$CPU_MAX" ] && es_entero "$_n" || parametro_malo CPU_MAX "$1"
     case "$DATOS" in disco | sistema) ;; *) parametro_malo DATOS "$1" ;; esac
+    comprobar_conversion "$1"
+}
+
+# en_kib <n[KMGT]>: el tamaño en KiB (el formato ya se comprobó)
+en_kib() {
+    _n=${1%[KMGT]}
+    case "$1" in
+        *K) echo "$_n" ;;
+        *M) echo $((_n * 1024)) ;;
+        *G) echo $((_n * 1048576)) ;;
+        *T) echo $((_n * 1073741824)) ;;
+    esac
+}
+
+# Las variables CONVERSION_*: menores que las del conjunto y con CPU que existen. Usa MEMORIA_MAX y CPU_MAX.
+comprobar_conversion() {
+    _n=${CONVERSION_MEMORIA_MAX%[KMGT]}
+    [ "$_n" != "$CONVERSION_MEMORIA_MAX" ] && es_entero "$_n" || parametro_malo CONVERSION_MEMORIA_MAX "$1"
+    case "$_n" in 0*) parametro_malo CONVERSION_MEMORIA_MAX "$1" ;; esac
+    case "${MEMORIA_MAX%[KMGT]}" in 0*) parametro_malo MEMORIA_MAX "$1" ;; esac
+    [ "$(en_kib "$CONVERSION_MEMORIA_MAX")" -lt "$(en_kib "$MEMORIA_MAX")" ] ||
+        uso "CONVERSION_MEMORIA_MAX debe ser menor que MEMORIA_MAX"
+    _n=${CONVERSION_CPU_MAX%\%}
+    [ "$_n" != "$CONVERSION_CPU_MAX" ] && es_entero "$_n" && [ "$_n" -gt 0 ] ||
+        parametro_malo CONVERSION_CPU_MAX "$1"
+    [ "$_n" -lt "${CPU_MAX%\%}" ] || uso "CONVERSION_CPU_MAX debe ser menor que CPU_MAX"
+    es_entero "$CONVERSION_PLAZO_S" && [ "$CONVERSION_PLAZO_S" -gt 0 ] || parametro_malo CONVERSION_PLAZO_S "$1"
+    case "$CONVERSION_CPUS" in *[!0-9,-]* | ,* | *, | *,,*) parametro_malo CONVERSION_CPUS "$1" ;; esac
+    _total=$(nproc --all) || fallar "no se pudo contar las CPU"
+    for _t in $(printf '%s' "$CONVERSION_CPUS" | tr ',' ' '); do
+        _a=${_t%%-*}
+        _b=${_t#*-}
+        es_entero "$_a" && es_entero "$_b" && [ "$_a" -le "$_b" ] || parametro_malo CONVERSION_CPUS "$1"
+        [ "$_b" -lt "$_total" ] || uso "CONVERSION_CPUS nombra la CPU $_b y el equipo tiene de 0 a $((_total - 1))"
+    done
+}
+
+# Cuentas y carpetas de la carga web (ADR 0055). Repetible; no borra nada.
+# sofosviewer-conv convierte (sin red ni claves) y lee lo que se le deja en cargas/; escribe solo en conversion/.
+# sofosviewer-copia lee originales (grupo sofosviewer-conv) y escribe solo en copia/confirmadas y copia/conexion.
+cuentas_y_carpetas_de_carga() {
+    getent passwd sofosviewer-conv >/dev/null ||
+        useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin \
+            sofosviewer-conv
+    # contraseña «*»: inutilizable, pero sshd no la trata como cuenta bloqueada («!»). Entra solo con su clave.
+    getent passwd sofosviewer-copia >/dev/null ||
+        useradd --system --user-group --groups sofosviewer-conv --no-create-home --home-dir "$HOGAR_COPIA" \
+            --shell /bin/sh --password '*' sofosviewer-copia
+    install -d -o root -g root -m 755 "$HOGAR_COPIA"
+    for c in cargas cargas/recibiendo cargas/originales cargas/ordenes cargas/copia cargas/copia/pendientes; do
+        install -d -o sofosviewer -g sofosviewer-conv -m 2750 "$DATOS_DIR/$c"
+    done
+    for c in cargas/copia/confirmadas cargas/copia/conexion; do
+        install -d -o sofosviewer -g sofosviewer-copia -m 2770 "$DATOS_DIR/$c"
+    done
+    install -d -o sofosviewer-conv -g sofosviewer -m 2770 "$DATOS_DIR/conversion"
+}
+
+carga_web() { [ "$(valor "$AJUSTES" JEJ_CARGA_WEB)" = 1 ]; }
+
+# Con la carga web encendida corren la cola y el conversor (también para IFC); apagada, ninguno.
+encender_cargas() {
+    if carga_web; then
+        systemctl enable --now sofosviewer-cola sofosviewer-conversion
+    else
+        systemctl disable --now sofosviewer-cola sofosviewer-conversion
+    fi
+}
+
+# aviso_memoria: compara lo que quedaría fuera de SOFOS Viewer con lo que hoy se ocupa. No cambia nada.
+aviso_memoria() {
+    _linea=$(free -k | awk '$1 == "Mem:" {print $2, $7}')
+    _total=${_linea%% *}
+    _disponible=${_linea##* }
+    es_entero "$_total" && es_entero "$_disponible" || { echo "AVISO: no se pudo leer la memoria"; return 0; }
+    _queda=$((_total - $(en_kib "$MEMORIA_MAX")))
+    _ocupada=$((_total - _disponible))
+    echo "Memoria total $((_total / 1048576)) GB; fuera de SOFOS Viewer quedan $((_queda / 1048576)) GB y hoy" \
+        "lo demás ocupa $((_ocupada / 1048576)) GB."
+    if [ "$_queda" -lt "$_ocupada" ]; then
+        echo "AVISO: lo que queda no cubre el consumo actual: revise MEMORIA_MAX antes de encender."
+    fi
+}
+
+# sshd_admite_copia <salida de sshd -T>: falso si AllowUsers o AllowGroups dejarían fuera a la cuenta de copia
+sshd_admite_copia() {
+    _u=$(printf '%s\n' "$1" | awk '$1 == "allowusers" {$1 = ""; print}')
+    _g=$(printf '%s\n' "$1" | awk '$1 == "allowgroups" {$1 = ""; print}')
+    if [ -n "$_u" ]; then
+        printf '%s\n' "$_u" | tr ' ' '\n' | grep -Eq '^sofosviewer-copia(@|$)' || return 1
+    fi
+    if [ -n "$_g" ]; then
+        printf '%s\n' "$_g" | tr ' ' '\n' | grep -Eqx 'sofosviewer-(copia|conv)' || return 1
+    fi
 }
 
 # Verdadero (0) si el 8443 está abierto a internet. Falla la orden si no se puede saber.
@@ -117,13 +213,29 @@ cambiar_enlace() {
     mv -T "$ENLACE.nuevo" "$ENLACE"
 }
 
+# Límites y ajustes del conversor, que no lee /etc/sofosviewer.env (ahí están las claves).
+limites_de_conversion() {
+    install -d /etc/systemd/system/sofosviewer-conversion.service.d
+    {
+        printf '[Service]\nMemoryMax=%s\nCPUQuota=%s\nAllowedCPUs=%s\n' \
+            "$CONVERSION_MEMORIA_MAX" "$CONVERSION_CPU_MAX" "$CONVERSION_CPUS"
+        if carga_web; then
+            _version=$ENLACE/.potree/build/version.txt
+            [ -f "$_version" ] || fallar "falta PotreeConverter compilado ($_version)"
+            printf 'Environment=CONVERSION_PLAZO_S=%s JEJ_DISCO_RESERVA_GB=%s JEJ_POTREECONVERTER_VERSION=%s\n' \
+                "$CONVERSION_PLAZO_S" "$(valor "$AJUSTES" JEJ_DISCO_RESERVA_GB)" "$(cat "$_version")"
+        fi
+    } >/etc/systemd/system/sofosviewer-conversion.service.d/limites.conf
+}
+
 # Unidades, límites, nginx y logrotate de la versión a la que apunta el enlace
 instalar_unidades() {
     d=$ENLACE/deploy/sofosviewer
     install -m 644 "$d"/systemd/* /etc/systemd/system/
     limites_del_conjunto
+    limites_de_conversion
     if [ "$RESPALDOS_AJENOS" != - ]; then
-        for u in web nginx respaldo verificar disco; do
+        for u in web nginx respaldo verificar disco cola conversion; do
             install -d "/etc/systemd/system/sofosviewer-$u.service.d"
             printf '[Service]\nInaccessiblePaths=-%s\n' "$RESPALDOS_AJENOS" \
                 >"/etc/systemd/system/sofosviewer-$u.service.d/aislamiento.conf"
@@ -147,6 +259,18 @@ validar_ajustes() {
     if [ "$(valor "$AJUSTES" JEJ_REGISTRO_LIBRE)" = 1 ] && [ -z "$(valor "$AJUSTES" JEJ_REGISTRO_DOMINIO)" ]; then
         faltan="$faltan JEJ_REGISTRO_DOMINIO"
     fi
+    case "$(valor "$AJUSTES" JEJ_CARGA_WEB)" in
+        '' | 0) ;;
+        1)
+            for clave in JEJ_CARGAS_DIR JEJ_CONVERSION_DIR JEJ_CARGA_MAX_GB JEJ_CARGA_CUOTA_PROYECTO_GB \
+                JEJ_CARGA_ABIERTAS_MAX JEJ_CARGA_VENCE_H JEJ_CONVERSION_NUBES JEJ_CONVERSION_MAX_PUNTOS \
+                JEJ_IFC_TOLERANCIA_LINEAL_M JEJ_IFC_TOLERANCIA_ANGULAR_RAD JEJ_IFC_FUENTE_TOLERANCIAS \
+                JEJ_IFC_ELEMENTOS_POR_BLOQUE; do
+                [ -n "$(valor "$AJUSTES" "$clave")" ] || faltan="$faltan $clave"
+            done
+            ;;
+        *) fallar "JEJ_CARGA_WEB debe ser 0 o 1" ;;
+    esac
     [ -z "$faltan" ] || fallar "complete en $AJUSTES (sudoedit $AJUSTES):$faltan"
     [ "$(valor "$AJUSTES" JEJ_DB_PORT)" != 5432 ] || fallar "JEJ_DB_PORT no puede ser 5432"
 }

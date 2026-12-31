@@ -18,6 +18,8 @@ ProtectHome=true
 InaccessiblePaths=/srv/sofosviewer/respaldos /srv/sofosviewer/entrada
 # originales, recepción y apartados: ningún servicio los lee
 InaccessiblePaths=-/srv/sofosviewer/fuentes -/srv/sofosviewer/recepcion -/srv/sofosviewer/apartado
+# cargas web y conversión: este servicio no las usa
+InaccessiblePaths=-/srv/sofosviewer/cargas -/srv/sofosviewer/conversion
 # nada de la otra aplicación
 InaccessiblePaths=-/srv/plataforma -/etc/plataforma.env -/etc/plataforma-ensayo.env
 NoNewPrivileges=true

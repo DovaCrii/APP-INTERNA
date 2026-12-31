@@ -183,7 +183,9 @@ if [ -n "$d" ]; then mkdir -p "$@"; else cp "$1" "$2"; fi""",
     "chown": ":",
     "chattr": ":",
     "chmod": ":",
-    "getent": "exit 0",
+    "getent": "exit ${GETENT_FX:-0}",
+    "nproc": "echo ${NPROC_FX:-8}",
+    "free": 'echo "cabecera"; echo "Mem: ${TOTAL_FX:-33554432} 0 0 0 0 ${DISPONIBLE_FX:-29360128}"',
     "useradd": ":",
     "systemctl": '[ "$1" != is-active ] || exit ${ACTIVO_FX:-3}',
     "systemd-run": ":",
@@ -229,6 +231,7 @@ class Banco:
             "opt",
             "srv",
             "root",
+            "var/lib",
             "sys/block/sdb/holders",
             "guiones/instalacion",
         ):
@@ -245,7 +248,9 @@ class Banco:
             self.escribir(self.raiz / "guiones" / relativa, texto)
 
     def reescribir(self, texto: str) -> str:
-        return re.sub(r"(?<![\w.$}])/(?=(etc|opt|srv|root|sys)/)", _posix(self.raiz) + "/", texto)
+        return re.sub(
+            r"(?<![\w.$}])/(?=(etc|opt|srv|root|sys|var)/)", _posix(self.raiz) + "/", texto
+        )
 
     @staticmethod
     def escribir(ruta: Path, texto: str) -> Path:
@@ -444,6 +449,10 @@ PARAMETROS = {  # FIXTURE
     "RESPALDOS_AJENOS": "-",
     "MEMORIA_MAX": "4G",
     "CPU_MAX": "200%",
+    "CONVERSION_MEMORIA_MAX": "3G",
+    "CONVERSION_CPU_MAX": "100%",
+    "CONVERSION_CPUS": "4-7",
+    "CONVERSION_PLAZO_S": "3600",
     "DATOS": "sistema",
 }
 
@@ -473,6 +482,7 @@ def test_instalar_carpetas_en_el_disco_del_sistema(banco):
     assert (datos / ".sofosviewer-disco").read_text() == "sofosviewer-datos-1\n"
     assert {p.name for p in datos.iterdir() if p.is_dir()} == {
         "recepcion", "entrada", "estaticos", "almacen", "paquetes", "respaldos", "fuentes", "apartado",
+        "cargas", "conversion",
     }  # fmt: skip
 
 
@@ -597,6 +607,217 @@ def test_enciende_con_limites_y_solo_imprime_la_orden_de_tailscale(banco):
 
 def _sin_comentarios_nginx(texto: str) -> str:
     return "\n".join(x for x in texto.splitlines() if not x.lstrip().startswith("#"))
+
+
+# --- carga web (encargo 66) ---
+
+#: FIXTURE de los topes decididos para la VM de 8 vCPU: los controles negativos de la ficha
+VM = {
+    "MEMORIA_MAX": "16G",
+    "CPU_MAX": "500%",
+    "CONVERSION_MEMORIA_MAX": "12G",
+    "CONVERSION_CPU_MAX": "400%",
+}
+
+
+@pytest.mark.parametrize(
+    "cambio",
+    [
+        {"CONVERSION_MEMORIA_MAX": "16G"},
+        {"CONVERSION_MEMORIA_MAX": "16384M"},
+        {"CONVERSION_MEMORIA_MAX": "17G"},
+        {"CONVERSION_MEMORIA_MAX": "12"},
+        {"CONVERSION_MEMORIA_MAX": ""},
+        {"CONVERSION_CPU_MAX": "500%"},
+        {"CONVERSION_CPU_MAX": "0%"},
+        {"CONVERSION_CPU_MAX": "400"},
+        {"CONVERSION_CPUS": "8"},
+        {"CONVERSION_CPUS": "4-8"},
+        {"CONVERSION_CPUS": "7-4"},
+        {"CONVERSION_CPUS": "4,"},
+        {"CONVERSION_CPUS": "a"},
+        {"CONVERSION_CPUS": ""},
+        {"CONVERSION_PLAZO_S": "0"},
+        {"CONVERSION_PLAZO_S": "6h"},
+    ],
+    ids=lambda c: "-".join(f"{k}={v}" for k, v in c.items()),
+)
+def test_instalar_rechaza_limites_de_conversion(banco, cambio):
+    banco.marcar()
+    archivo = _posix(banco.escribir(banco.base / "i.env", _env(PARAMETROS | VM | cambio)))
+    r = banco.correr("instalacion/instalar", "carpetas", archivo, MONTAJE_FX="1")
+    assert r.returncode == 2, _todo(r)
+    assert banco.llamadas("useradd") == []
+
+
+@pytest.mark.parametrize("cpus", ["4-7", "0,4-5", "7"])
+def test_instalar_admite_los_limites_decididos(banco, cpus):
+    archivo = banco.escribir(
+        banco.base / "i.env", _env(PARAMETROS | VM | {"CONVERSION_CPUS": cpus})
+    )
+    r = banco.correr("instalacion/instalar", "carpetas", _posix(archivo), MONTAJE_FX="1")
+    assert r.returncode == 0, _todo(r)
+
+
+def test_instalar_carpetas_crea_las_cuentas_y_permisos_de_la_carga(banco):
+    archivo = banco.escribir(banco.base / "i.env", _env(PARAMETROS))
+    r = banco.correr(
+        "instalacion/instalar", "carpetas", _posix(archivo), MONTAJE_FX="1", GETENT_FX="2"
+    )
+    assert r.returncode != 0  # falta la cuenta operadora: con GETENT_FX no existe ninguna
+    assert banco.llamadas("useradd") == []
+    banco.escribir(banco.bin / "getent", '#!/bin/sh\n[ "$2" = operadorfx ] && exit 0; exit 2\n')
+    r = banco.correr("instalacion/instalar", "carpetas", _posix(archivo), MONTAJE_FX="1")
+    assert r.returncode == 0, _todo(r)
+    cuentas = {x.split()[-1]: x for x in banco.llamadas("useradd")}
+    assert set(cuentas) == {"sofosviewer", "sofosviewer-conv", "sofosviewer-copia"}
+    assert "--shell /usr/sbin/nologin" in cuentas["sofosviewer-conv"]
+    assert "--groups" not in cuentas["sofosviewer-conv"]
+    copia = cuentas["sofosviewer-copia"]
+    assert (
+        "--shell /bin/sh" in copia
+        and "--password *" in copia
+        and "--groups sofosviewer-conv" in copia
+    )
+    datos = _posix(banco.raiz / "srv/sofosviewer")
+    permisos = {
+        x.split()[-1].removeprefix(datos + "/"): " ".join(x.split()[1:-1])
+        for x in banco.llamadas("install")
+        if x.split()[-1].startswith((datos + "/cargas", datos + "/conversion"))
+    }
+    leen = "-d -o sofosviewer -g sofosviewer-conv -m 2750"
+    escribe_copia = "-d -o sofosviewer -g sofosviewer-copia -m 2770"
+    assert permisos == {
+        **{c: leen for c in ("cargas", "cargas/recibiendo", "cargas/originales", "cargas/ordenes")},
+        "cargas/copia": leen,
+        "cargas/copia/pendientes": leen,
+        "cargas/copia/confirmadas": escribe_copia,
+        "cargas/copia/conexion": escribe_copia,
+        "conversion": "-d -o sofosviewer-conv -g sofosviewer -m 2770",
+    }
+
+
+def _carga_web(banco: Banco) -> dict[str, str]:
+    datos = _posix(banco.raiz / "srv/sofosviewer")
+    return {
+        "JEJ_CARGA_WEB": "1",
+        "JEJ_CARGAS_DIR": f"{datos}/cargas",
+        "JEJ_CONVERSION_DIR": f"{datos}/conversion",
+        "JEJ_CARGA_MAX_GB": "1",
+        "JEJ_CARGA_CUOTA_PROYECTO_GB": "2",
+        "JEJ_CARGA_ABIERTAS_MAX": "2",
+        "JEJ_CARGA_VENCE_H": "1",
+        "JEJ_CONVERSION_NUBES": "0",
+        "JEJ_CONVERSION_MAX_PUNTOS": "1000",
+        "JEJ_IFC_TOLERANCIA_LINEAL_M": "0.001",
+        "JEJ_IFC_TOLERANCIA_ANGULAR_RAD": "0.1",
+        "JEJ_IFC_FUENTE_TOLERANCIAS": "FIXTURE",
+        "JEJ_IFC_ELEMENTOS_POR_BLOQUE": "10",
+    }  # fmt: skip
+
+
+def _convertidor(banco: Banco) -> None:
+    banco.escribir(banco.raiz / "opt/sofosviewer/.potree/build/version.txt", "2.1.5+fixture\n")
+
+
+DROPIN = "etc/systemd/system/sofosviewer-conversion.service.d/limites.conf"
+
+
+def test_enciende_la_cola_y_el_conversor_con_sus_limites(banco):
+    _convertidor(banco)
+    r = _encender(banco, _carga_web(banco))
+    assert r.returncode == 0, _todo(r)
+    assert "systemctl enable --now sofosviewer-cola sofosviewer-conversion" in banco.llamadas(
+        "systemctl"
+    )
+    assert (banco.raiz / DROPIN).read_text() == (
+        "[Service]\nMemoryMax=3G\nCPUQuota=100%\nAllowedCPUs=4-7\n"
+        "Environment=CONVERSION_PLAZO_S=3600 JEJ_DISCO_RESERVA_GB=10 JEJ_POTREECONVERTER_VERSION=2.1.5+fixture\n"
+    )
+
+
+def test_sin_carga_web_no_hay_cola_ni_conversor(banco):
+    r = _encender(banco, {})
+    assert r.returncode == 0, _todo(r)
+    assert "systemctl disable --now sofosviewer-cola sofosviewer-conversion" in banco.llamadas(
+        "systemctl"
+    )
+    assert all("enable --now sofosviewer-cola" not in x for x in banco.llamadas("systemctl"))
+
+
+def test_no_enciende_la_carga_sin_potree_compilado(banco):
+    r = _encender(banco, _carga_web(banco))
+    assert r.returncode == 1 and "PotreeConverter" in _todo(r), _todo(r)
+    assert all("enable" not in x for x in banco.llamadas("systemctl"))
+
+
+@pytest.mark.parametrize(
+    "falta",
+    ["JEJ_CARGAS_DIR", "JEJ_CARGA_MAX_GB", "JEJ_CONVERSION_NUBES", "JEJ_IFC_FUENTE_TOLERANCIAS"],
+)
+def test_no_enciende_con_la_carga_incompleta(banco, falta):
+    _convertidor(banco)
+    r = _encender(banco, _carga_web(banco) | {falta: ""})
+    assert r.returncode == 1 and falta in _todo(r), _todo(r)
+    assert banco.llamadas("systemctl") == []
+
+
+def _funcion(banco: Banco, llamada: str, **fx: str):
+    """Corre una función de `comun` sola."""
+    guion = 'set -eu\nMEMORIA_MAX=16G\n. "$(dirname -- "$0")/comun"\n' + llamada + "\n"
+    banco.escribir(banco.raiz / "guiones/instalacion/fx", guion)
+    return banco.correr("instalacion/fx", **fx)
+
+
+def test_aviso_de_memoria(banco):
+    # FIXTURE: 32 GB de total; con 16 GB para el visor quedan 16
+    holgado = _funcion(banco, "aviso_memoria", DISPONIBLE_FX=str(24 * 1048576))
+    assert (
+        holgado.returncode == 0
+        and "quedan 16 GB" in _todo(holgado)
+        and "AVISO" not in _todo(holgado)
+    )
+    justo = _funcion(banco, "aviso_memoria", DISPONIBLE_FX=str(8 * 1048576))
+    assert justo.returncode == 0 and "AVISO" in _todo(justo), _todo(justo)
+
+
+@pytest.mark.parametrize(
+    ("efectiva", "admite"),
+    [
+        ("port 22", True),
+        ("allowusers operadorfx\nallowusers sofosviewer-copia", True),
+        ("allowusers operadorfx", False),
+        ("allowusers sofosviewer-copiafalsa", False),
+        ("allowgroups sofosviewer-conv", True),
+        ("allowgroups sudo", False),
+    ],
+)
+def test_la_revision_de_sshd(banco, efectiva, admite):
+    banco.escribir(banco.base / "sshd", efectiva + "\n")
+    r = _funcion(banco, f'sshd_admite_copia "$(cat "{_posix(banco.base / "sshd")}")"')
+    assert (r.returncode == 0) == admite, _todo(r)
+
+
+def test_desinstalar_quita_el_acceso_de_la_copia_y_conserva_las_cargas(banco):
+    clave = banco.escribir(banco.raiz / "var/lib/sofosviewer-copia/.ssh/authorized_keys", "fixture")
+    original = banco.escribir(banco.raiz / "srv/sofosviewer/cargas/originales/a", "fixture")
+    unidad = banco.escribir(banco.raiz / "etc/systemd/system/sofosviewer-conversion.service", "x")
+    r = banco.correr("instalacion/desinstalar", entrada="QUITAR SOFOSVIEWER\n")
+    assert r.returncode == 0, _todo(r)
+    assert not clave.exists() and not unidad.exists() and original.read_text() == "fixture"
+
+
+def test_actualizar_detiene_la_cola_y_el_conversor_antes_de_respaldar():
+    codigo = _codigo(INSTALACION / "actualizar")
+    detener = codigo.index("systemctl stop sofosviewer-cola sofosviewer-conversion")
+    assert detener < codigo.index("systemctl start sofosviewer-respaldo;")
+    assert codigo.index("cuentas_y_carpetas_de_carga") < codigo.index("instalar_unidades")
+
+
+def test_compilar_instala_el_entorno_de_conversion_y_potree():
+    codigo = _codigo(INSTALACION / "compilar")
+    assert '"$1" install --locked -e conversion' in codigo
+    assert "-e conversion sh deploy/sofosviewer/instalacion/compilar-potree .potree" in codigo
 
 
 # --- publicar ---

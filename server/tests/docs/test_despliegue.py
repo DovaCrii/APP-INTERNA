@@ -233,7 +233,7 @@ def test_unidades_con_los_limites_marcados_por_definir(unidad):
 DOBLES = {
     "ss": 'printf "LISTEN 0 1 127.0.0.1:%s 0.0.0.0:*\\n" ${PUERTOS_FX:-22}',
     "tailscale": 'echo "${SERVE_FX:-https://fx.invalid (Funnel on)}"',
-    "getent": "exit 2",
+    "getent": '[ "$2" != "${CUENTA_FX:-}" ] || exit 0; exit 2',
     "systemctl": '[ "$1" = cat ] && { [ "$2" = "${UNIDAD_FX:-}" ]; exit; }; echo "${SERVICIOS_FX:-fx.service}"',
     "pg_lsclusters": 'echo "18 main 5432 online"; [ -z "${CLUSTER_FX:-}" ] || echo "$CLUSTER_FX"',
     "df": 'echo cabecera; k=${LIBRE_KB_FX:-104857600}; [ "$2" != /var ] || k=${LIBRE_VAR_KB_FX:-$k}; echo "fx 1 1 $k 1% /"',
@@ -261,6 +261,9 @@ def test_aislamiento_aborta_ante_un_choque(tmp_path):
         {"SERVE_FX": "https://fx.invalid:8443"},
         {"UNIDAD_FX": "sofosviewer-web.service"},
         {"CLUSTER_FX": "18 sofosviewer 5440 online"},
+        {"CUENTA_FX": "sofosviewer-conv"},
+        {"CUENTA_FX": "sofosviewer-copia"},
+        {"UNIDAD_FX": "sofosviewer-conversion.service"},
     ):
         r = correr(*viewer, **fx)
         assert r.returncode == 1 and "ABORTAR" in r.stdout, (fx, r.stdout, r.stderr)
@@ -364,6 +367,8 @@ def test_viewer_unidades_endurecidas_y_sin_acceso_a_la_plataforma(unidad):
 def test_viewer_unidades_sin_worker_y_uvicorn_en_8021():
     assert sorted(p.name for p in (VIEWER / "systemd").iterdir()) == [
         "sofosviewer-aviso@.service",
+        "sofosviewer-cola.service",
+        "sofosviewer-conversion.service",
         "sofosviewer-disco.service",
         "sofosviewer-disco.timer",
         "sofosviewer-nginx.service",
@@ -384,6 +389,8 @@ def test_viewer_unidades_sin_worker_y_uvicorn_en_8021():
         "disco.service",
         "disco.timer",
         "aviso@.service",
+        "cola.service",
+        "conversion.service",
     ):
         assert f"$APP-{nombre}" in guion
     for nombre in ("$APP.slice", "/opt/$APP-versiones", "/etc/$APP-instalacion.env"):
@@ -395,24 +402,65 @@ def _escrituras(texto: str) -> list[str]:
     return [r for x in re.findall(r"^ReadWritePaths=(.*)$", limpio, re.M) for r in x.split()]
 
 
-def _web_de_solo_lectura(texto: str) -> None:
-    assert _escrituras(texto) == []
+#: lo único que cada unidad puede escribir; las demás, nada
+ESCRITURAS = {
+    "sofosviewer-respaldo.service": ["/srv/sofosviewer/respaldos"],
+    "sofosviewer-web.service": ["/srv/sofosviewer/cargas/recibiendo"],
+    "sofosviewer-cola.service": [
+        "/srv/sofosviewer/cargas",
+        "/srv/sofosviewer/conversion",
+        "/srv/sofosviewer/paquetes",
+    ],
+    "sofosviewer-conversion.service": ["/srv/sofosviewer/conversion"],
+}
+
+
+def _web_solo_escribe_lo_que_recibe(texto: str) -> None:
+    """ADR 0055: la web es de solo lectura salvo la carpeta de lo que se está subiendo (cambio de requisito)."""
+    assert _escrituras(texto) == ["/srv/sofosviewer/cargas/recibiendo"]
     assert "\nReadOnlyPaths=/srv/sofosviewer\n" in _sin_comentarios(texto)
 
 
-def test_viewer_solo_el_respaldo_escribe_y_el_web_es_de_solo_lectura():
+def test_viewer_cada_unidad_escribe_solo_lo_suyo():
     for unidad in UNIDADES_VIEWER:
-        esperadas = ["/srv/sofosviewer/respaldos"] if "respaldo" in unidad.name else []
+        esperadas = ESCRITURAS.get(unidad.name, [])
         assert _escrituras(unidad.read_text(encoding="utf-8")) == esperadas, unidad.name
     web = _viewer("systemd/sofosviewer-web.service")
-    _web_de_solo_lectura(web)
-    # control negativo: la misma comprobación rechaza el texto con los paquetes escribibles o sin solo lectura
+    _web_solo_escribe_lo_que_recibe(web)
+    # controles negativos: la misma comprobación rechaza las cargas completas, los paquetes, la raíz y sin lectura
+    linea = "ReadWritePaths=/srv/sofosviewer/cargas/recibiendo"
     for alterado in (
+        web.replace(linea, "ReadWritePaths=/srv/sofosviewer/cargas"),
         web + "\nReadWritePaths=/srv/sofosviewer/paquetes\n",
+        web + "\nReadWritePaths=/srv/sofosviewer\n",
+        web.replace(linea, "ReadWritePaths=/"),
         web.replace("ReadOnlyPaths=/srv/sofosviewer", ""),
     ):
         with pytest.raises(AssertionError):
-            _web_de_solo_lectura(alterado)
+            _web_solo_escribe_lo_que_recibe(alterado)
+
+
+def test_viewer_el_conversor_esta_aislado():
+    texto = _sin_comentarios(_viewer("systemd/sofosviewer-conversion.service"))
+    for linea in (
+        "User=sofosviewer-conv", "Group=sofosviewer-conv", "PrivateNetwork=yes", "PrivateDevices=yes",
+        "CapabilityBoundingSet=", "SystemCallFilter=@system-service", "MemorySwapMax=0", "CPUWeight=idle",
+        "IOSchedulingClass=idle", "OOMPolicy=continue", "Slice=sofosviewer.slice",
+    ):  # fmt: skip
+        assert f"\n{linea}\n" in texto, linea
+    assert "EnvironmentFile" not in texto and "SupplementaryGroups" not in texto
+    tapadas = " ".join(re.findall(r"^InaccessiblePaths=(.*)$", texto, re.M)).split()
+    for ruta in (
+        "/etc/sofosviewer.env", "/run/postgresql", "/srv/sofosviewer/paquetes", "/srv/sofosviewer/almacen",
+        "/srv/sofosviewer/respaldos", "/srv/sofosviewer/cargas/copia", "/var/lib/sofosviewer-copia",
+    ):  # fmt: skip
+        assert f"-{ruta}" in tapadas, ruta
+
+
+@pytest.mark.parametrize("nombre", ["aviso@", "disco", "nginx", "respaldo", "verificar"])
+def test_viewer_las_demas_unidades_no_ven_las_cargas(nombre):
+    texto = _sin_comentarios(_viewer(f"systemd/sofosviewer-{nombre}.service"))
+    assert "InaccessiblePaths=-/srv/sofosviewer/cargas -/srv/sofosviewer/conversion\n" in texto
 
 
 @pytest.mark.parametrize("nombre", ["respaldo", "verificar", "disco"])
@@ -510,6 +558,9 @@ def test_viewer_no_arranca_sin_la_marca_del_disco(tmp_path):
         {"JEJ_ALMACEN_DIR": "/srv/plataforma/almacen"},
         {"JEJ_PAQUETES_DIR": "/srv/sofosviewer/../plataforma/paquetes"},
         {"JEJ_STATIC_ROOT": "/srv/plataforma/estaticos"},
+        {"JEJ_CARGAS_DIR": "/srv/sofosviewer/paquetes"},
+        {"JEJ_CARGAS_DIR": ""},
+        {"JEJ_CONVERSION_DIR": "/srv/plataforma/conversion"},
     ],
     ids=lambda c: "-".join(c) or "propio",
 )

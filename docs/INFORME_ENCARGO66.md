@@ -121,3 +121,24 @@ En CI, el trabajo `conversion-linux` corre en cada PR y en `main`. La nube de 20
 | `e2e` | 2 pasadas, 10 omitidas |
 
 Omitidos: `lint-ts`, Vitest y los Playwright (no se tocó `web-viewer/`).
+
+---
+
+# Encargo 66, T9: unidades systemd y guiones de instalación (2026-12-31)
+
+Rama `encargo-66-instalador`, local, sin push ni PR. Modelo ejecutor: `claude-sonnet-5-6`. No se instaló ni se conectó a ningún servidor.
+
+## Qué cambió
+- Unidades nuevas `sofosviewer-cola` y `sofosviewer-conversion` (usuario `sofosviewer-conv`, sin red, claves ni base; `OOMPolicy=continue`). La web escribe solo en `cargas/recibiendo`; las demás unidades no ven `cargas` ni `conversion`.
+- `instalar carpetas` y `actualizar` crean las cuentas `sofosviewer-conv` y `sofosviewer-copia` y las carpetas. `copia/confirmadas` y `copia/conexion` son del grupo `sofosviewer-copia`: así el conversor, que comparte `sofosviewer-conv` para leer, no puede confirmar copias.
+- `instalacion.env`: cuatro `CONVERSION_*` sin valor por defecto, con rechazo si no son menores que el conjunto o nombran CPU inexistentes. `/etc/sofosviewer.env`: variables de la carga web, con `JEJ_CONVERSION_NUBES=0`.
+- `compilar` instala el entorno `conversion` y ejecuta `compilar-potree` en cada versión. `actualizar` y `revertir` detienen la cola y el conversor; `preflight` avisa de la memoria y de `AllowUsers`; `desinstalar` quita `authorized_keys` de la copia.
+
+## Coordenadas, unidades y precisión
+Sin efecto. No se tocan `contracts/`, `reglas.py`, `geo-core/` ni `web-viewer/`.
+
+## Pruebas (local, Windows)
+`server/tests/docs`: 378 pasadas, 7 omitidas; `ruff` sin hallazgos; `lint_schemas` 0. En WSL solo `sh -n`, `systemd-analyze verify` (sin las rutas instaladas) y `aislamiento.sh choques` con dobles.
+
+## No probado (T11)
+Instalación real, permisos entre usuarios, `install -m 2750/2770`, sandbox de systemd (`SystemCallFilter`, `AllowedCPUs`, `PrivateNetwork`), compilación dentro de `instalar programa`, conversión con `PROJ_DATA` sin activar pixi, `preflight` completo, entrada SSH de la copia y Tailscale SSH. No hay `shellcheck`.
