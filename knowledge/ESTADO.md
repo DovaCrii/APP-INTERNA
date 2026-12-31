@@ -19,7 +19,7 @@
 - La causa de cada prueba omitida es NV (los logs no traen `-rs`).
 
 ## Encargo 66 (cargar proyecto), adenda 2: rama local, sin push ni PR (2026-12-31)
-Rama `encargo-66-cargar-proyecto`: unidad de las nubes fijada en el proyecto, mover y renombrar, y el proyecto como centro sobre Archivos 3D; incluye la copia de originales (T12/T13). Pendientes adenda 3 (rama aparte), T9 y el parche de PotreeConverter; PostgreSQL, Linux y CI no ejecutados; falta la revisión de Opus de las capturas. Detalle: `docs/INFORME_ENCARGO66.md`.
+Rama `encargo-66-cargar-proyecto`: unidad de las nubes fijada en el proyecto, mover y renombrar, y el proyecto como centro sobre Archivos 3D; incluye la copia de originales (T12/T13). Fusionados T9/T10, el parche de PotreeConverter (compuerta T0 cumplida en WSL2) y la adenda 3 (ver varios archivos juntos, ADR 0056). PostgreSQL, Ubuntu nativo y CI no ejecutados; falta la revisión de Opus de las capturas. Detalle: `docs/INFORME_ENCARGO66.md`.
 
 ## Encargos 64 y 65 (templo integrado y correo de la oficina): rama local, sin push ni PR (2026-12-30)
 Rama `encargo-64-viewer-emision`: el templo de fondo (E61) y el registro libre (E62) juntos, y el registro pide un correo del dominio de `JEJ_REGISTRO_DOMINIO` (declarado, sin verificar; sin la variable la aplicación no inicia con el registro encendido). Pruebas `pg` y CI no ejecutadas; falta la revisión de Opus de las capturas. Detalle: `docs/INFORME_ENCARGO65.md`. En esa rama está además integrado el encargo 63, con las correcciones de la revisión de diseño; informe del templo en `docs/INFORME_ENCARGO61.md`.

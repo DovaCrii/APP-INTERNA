@@ -188,3 +188,44 @@ Instalación real, permisos entre usuarios, `install -m 2750/2770`, sandbox de s
   `DESPLIEGUE_VIEWER.md` §0: no escribir nombres reales en el repositorio). `ci.yml` y `RECORRIDO_VIEWER.md` no se tocan.
 - NV: nada ejecutado en el servidor ni en el anfitrión; la sección 16 no se ha probado en equipos reales.
   `JEJ_IFC_ELEMENTOS_POR_BLOQUE` no tiene valor decidido registrado.
+
+---
+
+# Encargo 66, adenda 3: ver varios archivos juntos (2026-12-31)
+
+Rama `encargo-66-cargar-proyecto` (fusiona `-instalador`, `-potree` y `-juntos`); local, sin push ni PR. Modelo ejecutor: `claude-sonnet-5-6`. Ficha: Opus 5.6. Decisión registrada: ADR 0056.
+
+## Qué cambió
+- **T-D1, sistema declarado:** nombre y fuente del sistema en el proyecto; respuesta «Sí» o «No, o no lo sé» por versión (obligatoria al subir si el proyecto tiene sistema), corrección con motivo y auditoría. Cambiar el sistema se bloquea mientras haya archivos o cargas declarados «Sí». Migraciones `projects/0003` y `visor/0008`.
+- **T-D2, servidor:** `visor/juntos/?v=id:version`. Solo lo visible (Revisor, solo lo emitido), mismo 404 para el resto, hasta 4 archivos con 2 IFC (FIXTURE), sistema declarado, cajas dentro de 8.192 m y una apertura auditada por archivo. Bloque `visor-conjunto` en la página del visor.
+- **T-D4, Proyecto:** casillas «Ver junto», botón «Ver juntos (n)» y motivo cuando un archivo no se puede ver junto.
+
+## Coordenadas, unidades y precisión
+Cada archivo se dibuja con su origen local; no se transforma ni se reproyecta nada. La coincidencia depende de lo que la persona declara, y la medida entre archivos lo dice. No cambian `contracts/`, `reglas.py` ni `geo-core/`.
+
+## Pruebas (local, Windows, entorno `e41`)
+| Comprobación | Resultado |
+|---|---|
+| `ruff check`, `ruff format --check`, `lint_schemas`, `tsc --noEmit` | Sin hallazgos |
+| `pytest -m "not e2e" server` | 3241 pasadas, 51 omitidas |
+| `pytest server/tests/viewer` (`viewer_test`) | 377 pasadas, 2 omitidas |
+| `pytest -m e2e` | 2 pasadas, 11 omitidas |
+| Vitest | 904 pasadas (43 archivos) |
+| Playwright `visor-conjunto` y `visor-datos` | 97 pasadas |
+| Playwright `e2e-viewer` (con `patio_paquetes` FIXTURE) | 8 pasadas |
+| Playwright `e2e-gestion` | 313 pasadas |
+| `pytest server/tests/docs` (tras las fusiones) | 381 pasadas, 7 omitidas |
+
+Capturas 1280 y 360 px de la adenda 3 §8, con dos nubes sintéticas corridas: `_continuidad\capturas_producto\juntos\` (fuera del repositorio). Sin desplazamiento lateral ni errores de página.
+
+## No probado
+PostgreSQL; las pruebas Django en Linux (WSL no tiene Django instalado fuera de `pixi`); entorno `geo`; el resto de `e2e-visor` (visor v3, que no se tocó; la corrida completa se detuvo); teléfonos reales; CI.
+
+## Para Opus
+1. A 360 px la cabecera dice «4 archivos» aunque se cargan 2 (tope del teléfono). El nombre usa lo pedido, no lo cargado.
+2. Con 4 archivos (el máximo) desaparece «Agregar» sin decir por qué.
+3. El tope de 2 en teléfono lo aplica solo el navegador; el servidor admite 4.
+4. En Proyecto conviven «Georreferencia: Pendiente de declarar» y el sistema declarado en Detalle: puede confundir.
+5. Interpretaciones a confirmar: «Administrador» es el del proyecto y cambia el sistema sin motivo; no hay forma de borrarlo; un archivo dañado no se combina; una URL con un archivo repetido se rechaza.
+6. Entró un cambio de `.github/workflows/ci.yml` con la fusión de `-potree` (trabajo `conversion-linux`); en la adenda 3 no se editó.
+7. Revisión de diseño de las capturas.
