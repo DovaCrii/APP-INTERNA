@@ -42,6 +42,7 @@ Fuente de verdad del estado: la línea `Estado` de cada archivo. Este índice lo
 | 0053 | Cálculo del perfil de una nube en el visor | aceptado (2026-12-29; decidido, no implementado) | `0053-calculo-de-perfil-de-nube-en-el-visor.md` |
 | 0054 | SOFOS Viewer como aplicación independiente | aceptado (2026-12-30; implementado en rama local, sin PR ni instalación) | `0054-sofos-viewer-aplicacion-independiente.md` |
 | 0055 | Carga desde la web, proyectos desde la web y conversión en el servidor | aceptado (2026-12-31; implementación por bloques, sin despliegue) | `0055-carga-web-y-conversion-en-servidor.md` |
+| 0056 | Ver varios archivos de un proyecto juntos | aceptado (2026-12-31; en rama local, sin despliegue) | `0056-ver-varios-archivos-juntos.md` |
 
 ## Planificados que NO existen (títulos del plan v2, `knowledge/archivo/PLAN_V2_2026-12-09.md` línea 214)
 No hay archivo; no se deben citar como vigentes. Si se redactan, conservan el número.
@@ -73,4 +74,4 @@ Tabla única de reserva. Un número aparece en una sola tabla (existentes, plani
 
 Diferidos por decisión D-R (ficha O-5): 0037, 0038, 0039 y 0041 no se redactan en este bloque.
 
-Siguiente número libre: 0056.
+Siguiente número libre: 0057.
