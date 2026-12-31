@@ -206,7 +206,7 @@ textarea{display:block;width:100%;height:96px;resize:none;background:var(--sup-p
 .lista-arch.sin{padding:20px 24px}
 .cols,.arch{display:grid;grid-template-columns:176px minmax(0,1fr) 92px 112px 140px 144px 84px 184px;align-items:center}
 .cols{height:40px;border-left:3px solid transparent;border-bottom:1px solid var(--borde);text-transform:none;letter-spacing:0}
-.arch{min-height:112px;border-left:3px solid transparent;border-bottom:1px solid var(--borde);transition:background-color var(--t-hover)}
+.arch{min-height:112px;padding-block:8px;border-left:3px solid transparent;border-bottom:1px solid var(--borde);transition:background-color var(--t-hover)}
 .arch:last-child{border-bottom:0}
 .arch:hover,.arch:focus-within{background:var(--hover);border-left-color:var(--activo-linea)}
 .arch>span{display:flex;flex-direction:column;min-width:0;padding-right:8px;font-size:13px}

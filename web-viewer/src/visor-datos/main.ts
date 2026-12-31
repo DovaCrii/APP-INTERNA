@@ -18,10 +18,7 @@ import { cajaInicial, CajaCorte, marcoLocal } from "./corte";
 import { instalarDiagnostico } from "./diagnostico";
 import { crearEjes } from "./ejes";
 import { Elementos, type IndiceElementos } from "./elementos";
-import {
-  cajaComun, centroEnArchivo, Conjunto, direccionJuntos, IndiceConjunto, ladoExcesivo, leerConjunto, repartirLimite, separados, unirCajas,
-  type CajaM, type DatosArchivo, type DatosConjunto, type Terna,
-} from "./conjunto";
+import { cajaComun, centroEnArchivo, Conjunto, direccionJuntos, IndiceConjunto, ladoExcesivo, leerConjunto, repartirLimite, unirCajas, type CajaM, type DatosArchivo, type DatosConjunto, type Terna, evaluarRechazo, nombreConjunto, textosSeparados, type EstadoRechazo } from "./conjunto";
 import { crearArchivos, type FilaPanel, type PanelArchivos } from "./panel-archivos";
 import { crearEstados, type Estado } from "./estados";
 import { crearGrupo } from "./grupo";
@@ -280,6 +277,10 @@ interface VistaConjunta {
   maximo: number;
   /** En el orden de `conjunto.capas`. */
   archivos: DatosArchivo[];
+  /** El que fija el origen: el primero que se abrió. */
+  referencia: DatosArchivo;
+  /** Los que el teléfono no carga por su tope. */
+  fuera: DatosArchivo[];
   fuentes: Fuente[];
   separadas: string[];
   /** Los que la página pidió y no se pudieron abrir. */
@@ -290,16 +291,23 @@ interface VistaConjunta {
   pendientes: Map<number, Falla>;
 }
 
+/** Título, pestaña y tira del teléfono: dicen cuántos de los pedidos se ven. */
+function nombrarConjunto(abiertos: number, pedidos: number): void {
+  const nombre = nombreConjunto(abiertos, pedidos);
+  document.title = `${nombre} · SOFOS Viewer`;
+  nombreArchivo = nombre;
+  nombrar(nombre);
+  porId("tira").textContent = `Conjunto · ${nombre}`;
+}
+
 /** Varios archivos: el primero que abre fija el origen; una capa que falla no tapa a las otras. */
 async function iniciarConjunto(d: DatosConjunto): Promise<void> {
   // aparte: la sesión puede vencer entre una espera y otra
   const vencida = () => conError === "sesion";
   const nombre = `${d.archivos.length} archivos`;
-  document.title = `${nombre} · SOFOS Viewer`;
-  nombrar(nombre);
+  nombrarConjunto(d.archivos.length, d.archivos.length);
   pintarTipo("Conjunto", false);
   porId("seg-version").hidden = true;
-  porId("tira").textContent = `Conjunto · ${nombre}`;
   estados.abriendo(nombre);
   let esc: Escena;
   try {
@@ -308,11 +316,11 @@ async function iniciarConjunto(d: DatosConjunto): Promise<void> {
     return mostrarError("sin-webgl");
   }
   vigilarGpu(esc);
-  nombreArchivo = nombre;
   const maximo = matchMedia("(max-width: 40rem)").matches ? MAXIMO_ARCHIVOS_TELEFONO : MAXIMO_ARCHIVOS;
   const { dentro, fuera } = repartirLimite(d.archivos, maximo);
   const vj = {
-    datos: { ...d, noCombinables: [...d.noCombinables, ...fuera.map((a) => ({ nombre: a.nombre, motivo: `En este dispositivo se muestran hasta ${maximo} archivos, con ${MAXIMO_IFC} modelos.`, abrir: a.abrir }))] },
+    datos: d,
+    fuera,
     maximo,
     pendientes: new Map<number, Falla>(),
   } as VistaConjunta;
@@ -346,25 +354,27 @@ async function iniciarConjunto(d: DatosConjunto): Promise<void> {
   if (vencida()) return;
   const buenos = leidos.flatMap((x) => (x.m ? [x] : []));
   if (!buenos.length) return mostrarError(leidos[0]?.falla ?? "no-disponible");
-  const referencia = buenos[0].m;
-  const cajas = buenos.map((x) => cajaComun(referencia, x.m));
-  vj.caja = unirCajas(cajas);
-  if (ladoExcesivo(vj.caja)) return mostrarError("sistema");
-  vj.centro = centroEnArchivo(referencia, referencia);
-  vj.separadas = separados(cajas).map((s) => `${buenos[s.indice].a.nombre} no toca a los demás: está a ${formatoEsCL(s.m, 0)} m. Revise el sistema declarado.`);
   vj.conjunto = new Conjunto(esc);
   vj.archivos = [];
   vj.fuentes = [];
   const indice = new IndiceConjunto();
-  porId("fixture").hidden = !buenos.some((x) => x.m.es_fixture);
+  // la referencia es el primero que de verdad se abre: el origen, el corte y las coordenadas salen de ella
+  let referencia: Manifiesto | null = null;
   for (const { a, fuente, m, elementos } of buenos) {
-    const centro = centroEnArchivo(referencia, m);
+    const base = referencia ?? m;
+    const centro = centroEnArchivo(base, m);
     const comun = { m, nombre: a.nombre, visible: true };
     try {
+      if (ladoExcesivo(unirCajas([...vj.conjunto.capas.map((x) => cajaComun(base, x.m)), cajaComun(base, m)]))) return mostrarError("sistema");
       if (m.tipo === "NUBE") vj.conjunto.agregar({ ...comun, tipo: "NUBE", modelo: await abrirNube(esc, fuente!, m, centro) });
       else {
+        const modelo = new Ifc(esc, fuente!, m, centro);
         indice.agregar(vj.conjunto.capas.length, a.nombre, elementos!);
-        vj.conjunto.agregar({ ...comun, tipo: "IFC", modelo: new Ifc(esc, fuente!, m, centro) });
+        vj.conjunto.agregar({ ...comun, tipo: "IFC", modelo });
+      }
+      if (!referencia) {
+        referencia = vj.conjunto.referencia = m;
+        vj.referencia = a;
       }
       vj.archivos.push(a);
       vj.fuentes.push(fuente!);
@@ -373,7 +383,13 @@ async function iniciarConjunto(d: DatosConjunto): Promise<void> {
       leidos.push({ a, falla: "lectura" });
     }
   }
-  if (vencida() || !vj.conjunto.capas.length) return mostrarError(vencida() ? "sesion" : "lectura");
+  if (vencida() || !referencia) return mostrarError(vencida() ? "sesion" : "lectura");
+  const cajas = vj.conjunto.capas.map((x) => cajaComun(referencia!, x.m));
+  vj.caja = unirCajas(cajas);
+  vj.centro = centroEnArchivo(referencia, referencia);
+  vj.separadas = textosSeparados(vj.archivos.map((a) => a.nombre), cajas);
+  porId("fixture").hidden = !vj.conjunto.capas.some((x) => x.m.es_fixture);
+  nombrarConjunto(vj.archivos.length, d.archivos.length);
   vj.indice = indice.lista.length ? indice : null;
   vj.sinAbrir = leidos.flatMap((x) => (x.falla ? [x.a] : []));
   try {
@@ -462,8 +478,8 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
     porId("secciones"),
     [
       ...(vj
-        ? [{ clave: 0, nombre: "Archivos", icono: "nube" as const }, ...(elementos ? [{ clave: SEC_ELEMENTOS, nombre: "Elementos", icono: "elementos" as const }] : [])]
-        : [{ clave: 0, nombre: elementos ? "Elementos" : "Nube", icono: elementos ? ("elementos" as const) : ("nube" as const) }, ...(conj ? [{ clave: SEC_ARCHIVOS, nombre: "Archivos", icono: "datos" as const }] : [])]),
+        ? [{ clave: 0, nombre: "Archivos", icono: "archivos" as const }, ...(elementos ? [{ clave: SEC_ELEMENTOS, nombre: "Elementos", icono: "elementos" as const }] : [])]
+        : [{ clave: 0, nombre: elementos ? "Elementos" : "Nube", icono: elementos ? ("elementos" as const) : ("nube" as const) }, ...(conj ? [{ clave: SEC_ARCHIVOS, nombre: "Archivos", icono: "archivos" as const }] : [])]),
       { clave: 1, nombre: "Resultados", icono: "resultados" },
       { clave: 3, nombre: "Datos", icono: "datos" },
       { clave: 4, nombre: "Ayuda", icono: "ayuda" },
@@ -691,7 +707,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
       const valores = (t.comun ?? t.local).map((v) => conUnidad(v, "m"));
       const texto = `X ${valores[0]} · Y ${valores[1]} · Z ${valores[2]}`;
       // en monoespaciada solo los valores
-      reemplazar(marco, ...["X", "Y", "Z"].flatMap((eje, i) => [`${i ? " · " : ""}${eje} `, el("span", { class: "mono" }, valores[i])]), vj ? " (locales de la referencia)" : " (locales)");
+      reemplazar(marco, ...["X", "Y", "Z"].flatMap((eje, i) => [`${i ? " · " : ""}${eje} `, el("span", { class: "mono" }, valores[i])]), vj ? ` (locales de ${vj.referencia.nombre})` : " (locales)");
       puntoDe[t.capa ?? 0]?.(texto);
     }
     if (herramienta === "medir") {
@@ -878,12 +894,35 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   }
   porId("georef-movil").addEventListener("click", () => abrirPestana(3));
 
+  // aviso de memoria: uno solo, con varios archivos o con uno
+  const avisoMemoria = el("p", { role: "status", class: "aviso" });
+  function avisarMemoria(texto: string | null): void {
+    if (!texto) return avisoMemoria.remove();
+    if (avisoMemoria.textContent !== texto) reemplazar(avisoMemoria, icono("aviso"), texto);
+    if (!avisoMemoria.isConnected) porId("avisos").append(avisoMemoria);
+  }
+  /** Con un solo archivo nadie más mira los rechazos de la caché: un modelo puede quedar sin elementos. */
+  let rechazo: EstadoRechazo = { confirmar: false, aviso: null };
+  let vistaMemoria = "";
+  function vigilarMemoria(uno: Nube | Ifc): void {
+    const cam = esc.camara;
+    const vista = [...cam.matrixWorld.elements, ...cam.projectionMatrix.elements, canvas.clientWidth, canvas.clientHeight].join();
+    const cambio = vista !== vistaMemoria;
+    vistaMemoria = vista;
+    const rechaza = uno.rechazadas > 0;
+    const r = evaluarRechazo(rechazo, { cambio, cargando: uno.cargando, nube: rechaza && uno instanceof Nube, ifc: rechaza && uno instanceof Ifc });
+    rechazo = r.estado;
+    if (r.pedir) uno.actualizar();
+    avisarMemoria(rechazo.aviso === "ifc" ? "El modelo puede verse incompleto: falta memoria en este equipo." : rechazo.aviso === "nube" ? "No cabe todo el detalle en memoria. Acérquese." : null);
+  }
+
   // panel «Archivos» (E66): en conjunto, las capas; con un archivo, lo que se puede agregar
   let refrescarArchivos = () => {};
   if (conj) montarArchivos(conj);
   function montarArchivos(entregado: DatosConjunto): void {
     const d = vj?.datos ?? entregado;
     const maximo = vj?.maximo ?? (telefono.matches ? MAXIMO_ARCHIVOS_TELEFONO : MAXIMO_ARCHIVOS);
+    const fuera = vj?.fuera ?? [];
     const cargados = vj?.archivos ?? d.archivos;
     const juntosEn = mismaPagina(d.juntos);
     let panelArchivos: PanelArchivos;
@@ -934,7 +973,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
     const filas: FilaPanel[] = cargados.map((a, k) => ({
       nombre: a.nombre,
       version: a.version,
-      tipo: [tipoDe(vj ? conjunto!.capas[k].m : m), ...(vj && k === 0 ? ["Referencia de coordenadas"] : []), ...(vj && a.ultima === false ? ["Hay una versión más nueva"] : [])].join(" · "),
+      tipo: [tipoDe(vj ? conjunto!.capas[k].m : m), ...(vj && a.id === vj.referencia.id ? ["Referencia de coordenadas"] : []), ...(vj && a.ultima === false ? ["Hay una versión más nueva"] : [])].join(" · "),
       ...(vj
         ? {
             responder: mismaPagina(a.responder) ?? undefined,
@@ -952,8 +991,11 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
     panelArchivos = crearArchivos(panel.seccion(SEC_ARCHIVOS), {
       filas,
       datos: d,
+      sistema: vj ? d.sistema : undefined,
+      fuera: fuera.map((a) => ({ nombre: a.nombre, abrir: a.abrir })),
+      notaFuera: `En este dispositivo se muestran hasta ${maximo} archivos, con ${MAXIMO_IFC} modelos.`,
+      lleno: d.archivos.length >= maximo ? `Máximo ${maximo} archivos. Quite uno para agregar otro.` : null,
       impedimento: (a) => {
-        if (d.archivos.length >= maximo) return `Máximo ${maximo} archivos en este dispositivo.`;
         const modelos = d.archivos.filter((x) => x.tipo === "IFC").length;
         return a.tipo === "IFC" && modelos >= MAXIMO_IFC ? `Máximo ${MAXIMO_IFC} modelos.` : null;
       },
@@ -971,14 +1013,17 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
       return;
     }
 
-    const avisoMemoria = el("p", { role: "status", class: "aviso" });
     const avisoCapa = (id: number, texto: string, reintentar?: () => void) => {
       falladas.get(id)?.remove();
       const p = el("p", { role: "status", class: "aviso aviso-capa" }, icono("aviso"), texto, reintentar ? el("button", { type: "button", onclick: reintentar }, "Reintentar") : null);
       falladas.set(id, p);
       porId("avisos").append(p);
     };
-    porId("avisos").append(...vj.separadas.map((t) => el("p", { role: "status", class: "aviso" }, icono("aviso"), t)));
+    for (const t of vj.separadas) {
+      const p = el("p", { role: "status", class: "aviso aviso-separado" }, icono("aviso"), t);
+      p.append(el("button", { type: "button", "aria-label": "Cerrar aviso", title: "Cerrar aviso", onclick: () => (p.remove(), canvas.focus()) }, icono("cerrar")));
+      porId("avisos").append(p);
+    }
     for (const a of vj.sinAbrir) avisoCapa(a.id, `${a.nombre}: no se pudo cargar.`, () => irA(location.href));
 
     const MOTIVO: Record<Exclude<Falla, "sesion" | "conexion">, string> = {
@@ -1006,6 +1051,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
         avisoCapa(id, `${a.nombre}: ${MOTIVO[falla]}`);
         conjunto!.mostrar(k, false);
         panelArchivos.filas[k].anular();
+        nombrarConjunto(vj.archivos.filter((x) => (fallaDe.get(x.id) ?? "conexion") === "conexion").length, entregado.archivos.length);
         if (elegido !== null && vj.indice?.de(elegido)?.capa === k) seleccionar(null);
         if (conjunto!.capas.every((x) => !x.visible) && vj.archivos.every((x) => fallaDe.has(x.id))) mostrarError(falla);
       }
@@ -1029,12 +1075,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
       const porAltura = conjunto!.capas.filter((x) => x.visible && x.tipo === "NUBE" && (x.modelo as Nube).modoColor === "altura").length;
       panelArchivos.avisos(porAltura > 1 ? ["Cada nube usa su propia escala de altura."] : []);
       const memoria = conjunto!.avisoMemoria;
-      if (!memoria) avisoMemoria.remove();
-      else {
-        const texto = memoria === "ifc" ? "El modelo puede verse incompleto: falta memoria. Oculte otro archivo." : "No cabe todo el detalle en memoria. Oculte un archivo o acérquese.";
-        if (avisoMemoria.textContent !== texto) reemplazar(avisoMemoria, icono("aviso"), texto);
-        if (!avisoMemoria.isConnected) porId("avisos").append(avisoMemoria);
-      }
+      avisarMemoria(memoria === "ifc" ? "El modelo puede verse incompleto: falta memoria. Oculte otro archivo." : memoria === "nube" ? "No cabe todo el detalle en memoria. Oculte un archivo o acérquese." : null);
       const total = conjunto!.capas.reduce((n, x) => n + (x.m.nube?.puntos_publicados_adim ?? 0), 0);
       aLaVista.textContent = `Puntos a la vista: ${formatoEsCL(conjunto!.puntosCargados, 0)} de ${formatoEsCL(total, 0)}`;
     };
@@ -1103,6 +1144,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
     raiz.dataset.cargando = String(cargando);
     anotarPuntos();
     refrescarArchivos();
+    if (!vj) vigilarMemoria(mod as Nube | Ifc);
     if (mod.hayDatos) hitos.primerDato ??= performance.now();
     if (!cargando) hitos.cargaCompleta ??= performance.now();
     if (!cargando) pintar();

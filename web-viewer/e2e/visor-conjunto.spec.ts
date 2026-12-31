@@ -1,6 +1,6 @@
 // E66 T-D3: varios archivos juntos. Paquetes FIXTURE; el bloque `visor-conjunto` que entregará el servidor se inyecta.
 import { expect, test, type Page } from "@playwright/test";
-import { armarPaquete } from "./util-paquete";
+import { armarPaquete, servirPaquete } from "./util-paquete";
 import { CONOCIDOS, dibujados, enReposo, estadoValido, ORIGEN_NUBE, servirNube, type OpcionesNube } from "./util-nubes";
 
 interface Pedido {
@@ -276,19 +276,74 @@ test("agregar y quitar recargan con la dirección nueva; con medidas, advierte a
 
 test("cajas que no se tocan: aviso con la distancia; más de 8.192 m: se rechaza", async ({ page }) => {
   await abrir(page, [nube([0, 0, 0]), nube([100, 0, 0])]);
-  await expect(page.locator("#avisos")).toContainText("FIXTURE 2 no toca a los demás: está a 68 m");
+  await expect(page.locator("#avisos")).toContainText("FIXTURE 1 y FIXTURE 2 no se tocan: están a 68 m. Si deberían coincidir, revise el sistema declarado.");
+  await page.getByRole("button", { name: "Cerrar aviso" }).click();
+  await expect(page.locator("#avisos")).not.toContainText("no se tocan");
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await abrir(page, [nube([0, 0, 0]), nube([9000, 0, 0])], { sinEsperar: true });
   await expect(page.locator("#estado")).toContainText("Revise el sistema declarado");
 });
 
+test("si el primer archivo no abre, la referencia es el que sí abre: coordenadas y corte en el mismo marco", async ({ page }) => {
+  test.setTimeout(240_000);
+  // su manifiesto se lee, pero `metadata.json` no pasa la verificación: la capa no llega a abrirse
+  const rota: OpcionesNube = { responder: async (ruta, route) => (ruta === "metadata.json" ? (await route.fulfill({ status: 200, body: "{}" }), true) : false) };
+  await abrir(page, [nube([0, 0, 0], "escalon", rota), nube([40, 0, 0])]);
+  await page.getByRole("button", { name: "Planta" }).click();
+  await enReposo(page);
+  // píxel del punto conocido del segundo archivo, a partir de donde quedó dibujado
+  const [x, y] = await page.evaluate((p) => {
+    const v = (window as any).__visorDatos;
+    const contenedor = v.mod.capas[0].modelo.tiles.group.parent;
+    contenedor.updateMatrixWorld(true);
+    const w = v.nav.pos.clone().set(...p).applyMatrix4(contenedor.matrixWorld).project(v.esc.camara);
+    const r = v.esc.canvas.getBoundingClientRect();
+    return [r.left + ((w.x + 1) / 2) * r.width, r.top + ((1 - w.y) / 2) * r.height] as [number, number];
+  }, CONOCIDOS[0]);
+  await page.getByRole("button", { name: "Medir" }).first().click();
+  await page.mouse.click(x, y);
+  const pie = page.locator("#coordenadas");
+  await expect(pie).toContainText("X 8,123 m · Y 8,250 m · Z 6,500 m");
+  // el corte usa el marco de la referencia: local = escena + centro de su caja
+  const error = await page.evaluate((p) => {
+    const v = (window as any).__visorDatos;
+    const contenedor = v.mod.capas[0].modelo.tiles.group.parent;
+    const real = v.nav.pos.clone().set(...p).applyMatrix4(contenedor.matrixWorld);
+    const c = v.m.caja_local_m;
+    const centro = [0, 1, 2].map((i) => ((c.min[i] + c.max[i]) / 2) * 1000);
+    const t = v.mod.elegir({ origin: real.clone().setZ(real.z + 50_000), direction: real.clone().set(0, 0, -1), distanceSqToPoint: (q: any) => (q.x - real.x) ** 2 + (q.y - real.y) ** 2, intersectsSphere: () => true }, () => 5);
+    return Math.hypot(...[0, 1, 2].map((i) => (t.comun[i] - p[i]) * 1000), ...[0, 1, 2].map((i) => t.comun[i] * 1000 - (t.mundo.getComponent(i) + centro[i])));
+  }, CONOCIDOS[0]);
+  expect(error).toBeLessThanOrEqual(0.01);
+  await expect(pie).toContainText("(locales de FIXTURE 2)");
+  await expect(page).toHaveTitle("1 de 2 archivos · SOFOS Viewer");
+  await expect(page.locator("#tira")).toHaveText("Conjunto · 1 de 2 archivos");
+});
+
+for (const tipo of ["IFC", "NUBE"] as const)
+  test(`un solo archivo (${tipo}): el aviso de memoria sale con la caché forzada y no con la normal`, async ({ page }) => {
+    test.setTimeout(240_000);
+    await servirPaquete(page, tipo);
+    await page.goto("/visor.html?paquete=fx");
+    await expect(page.locator("#visor")).toHaveAttribute("data-cargando", "false", { timeout: 90_000 });
+    await enReposo(page);
+    const aviso = page.locator("#avisos").getByText(tipo === "IFC" ? "El modelo puede verse incompleto: falta memoria en este equipo." : "No cabe todo el detalle en memoria. Acérquese.");
+    await expect(aviso).toHaveCount(0); // control: con la caché normal no hay aviso
+    await visor(page, "(() => { const m = __visorDatos.mod; const c = m.tiles.lruCache; Object.assign(c, { maxSize: 0, minSize: 0, maxBytesSize: 0, minBytesSize: 0 }); [...c.itemSet.keys()].forEach((x) => c.remove(x)); m.actualizar(); })()");
+    await expect(aviso).toBeVisible({ timeout: 60_000 });
+  });
+
 test.describe("teléfono", () => {
   test.use({ viewport: { width: 360, height: 780 } });
   test("carga hasta dos archivos y ofrece abrir solo los demás", async ({ page }) => {
-    await abrir(page, [nube([0, 0, 0]), nube([40, 0, 0]), nube([0, 40, 0])]);
+    await abrir(page, [nube([0, 0, 0]), nube([40, 0, 0]), nube([0, 40, 0])], { agregables: [{ id: 9, version: 1, nombre: "FIXTURE 9", tipo: "NUBE" }] });
     expect(await visor<number>(page, "__visorDatos.mod.capas.length")).toBe(2);
     await page.locator("#btn-panel").click();
     await expect(page.getByRole("link", { name: "Abrir solo FIXTURE 3" })).toBeVisible();
     await dibujados(page, 1);
+    await expect(page).toHaveTitle("2 de 3 archivos · SOFOS Viewer");
+    await expect(page.locator("#tira")).toHaveText("Conjunto · 2 de 3 archivos");
+    await expect(page.getByRole("heading", { name: "No se muestran en este dispositivo" })).toBeVisible();
+    await expect(page.getByText("Máximo 2 archivos. Quite uno para agregar otro.")).toHaveCount(1);
   });
 });

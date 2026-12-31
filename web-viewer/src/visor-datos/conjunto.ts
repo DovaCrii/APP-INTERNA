@@ -7,6 +7,7 @@ import { LADO_CONJUNTO_MAX_M, MAXIMO_IFC, TOPE_PUNTOS, type Relieve } from "./co
 import type { Conjunto as ConjuntoPropiedades, Elemento, IndiceElementos } from "./elementos";
 import type { Manifiesto } from "./manifiesto";
 import type { Modelo, Toque } from "./modelo";
+import { formatoEsCL } from "../ui/formato";
 
 export type Terna = [number, number, number];
 export interface CajaM {
@@ -35,6 +36,8 @@ export interface DatosConjunto {
   noCombinables: Array<{ nombre: string; motivo: string; abrir?: string }>;
   /** Dirección de la vista conjunta, sin consulta. */
   juntos: string;
+  /** Sistema de coordenadas declarado en el proyecto. */
+  sistema?: string;
 }
 
 const texto = (v: unknown): v is string => typeof v === "string" && v !== "";
@@ -56,7 +59,7 @@ export function leerConjunto(contenido: string | null | undefined): DatosConjunt
   if (!d.archivos.every((a) => archivo(a) && texto(a.base))) return null;
   const agregables = Array.isArray(d.agregables) ? d.agregables.filter(archivo) : [];
   const noCombinables = Array.isArray(d.noCombinables) ? d.noCombinables.filter((n) => texto(n?.nombre) && texto(n?.motivo)) : [];
-  return { juntos: d.juntos, archivos: d.archivos, agregables, noCombinables };
+  return { juntos: d.juntos, archivos: d.archivos, agregables, noCombinables, ...(texto(d.sistema) ? { sistema: d.sistema } : {}) };
 }
 
 export function direccionJuntos(juntos: string, archivos: ReadonlyArray<{ id: number; version: number }>): string {
@@ -119,6 +122,23 @@ export function separados(cajas: readonly CajaM[]): Array<{ indice: number; m: n
   });
 }
 
+/**
+ * Avisos de archivos que no tocan a los demás. Con dos, uno solo. Bajo 10 m van dos decimales: «0 m» diría que se
+ * tocan. Dos sectores separados pueden estar bien, por eso el aviso solo pide revisar si debían coincidir.
+ */
+export function textosSeparados(nombres: readonly string[], cajas: readonly CajaM[]): string[] {
+  const distancia = (m: number) => `${formatoEsCL(m, m < 10 ? 2 : 0)} m`;
+  const cierre = "Si deberían coincidir, revise el sistema declarado.";
+  const sueltos = separados(cajas);
+  if (cajas.length === 2 && sueltos.length) return [`${nombres[0]} y ${nombres[1]} no se tocan: están a ${distancia(sueltos[0].m)}. ${cierre}`];
+  return sueltos.map((s) => `${nombres[s.indice]} no toca a los demás: está a ${distancia(s.m)}. ${cierre}`);
+}
+
+/** Cuántos archivos se ven de los pedidos, para el título. */
+export function nombreConjunto(abiertos: number, pedidos: number): string {
+  return abiertos < pedidos ? `${abiertos} de ${pedidos} archivos` : `${pedidos} archivos`;
+}
+
 /** Mayor que el límite de interfaz (FIXTURE) en algún lado. */
 export function ladoExcesivo(c: CajaM): boolean {
   return [0, 1, 2].some((i) => c.max[i] - c.min[i] > LADO_CONJUNTO_MAX_M);
@@ -176,6 +196,8 @@ export interface Lienzo {
 
 export class Conjunto implements Modelo {
   readonly capas: Capa[] = [];
+  /** Manifiesto del archivo que fija el origen: en su marco van las coordenadas de cada toque. */
+  referencia: Manifiesto | null = null;
   private estado: Detalle = { paso: 0, piso: 0 };
   private rechazo: EstadoRechazo = { confirmar: false, aviso: null };
   private tope = TOPE_PUNTOS;
@@ -313,7 +335,7 @@ export class Conjunto implements Modelo {
       const d = rayo.direction.dot(t.mundo.clone().sub(rayo.origin));
       if (d >= cerca) return;
       cerca = d;
-      mejor = { ...t, capa: i, comun: aComun(this.capas[0].m, c.m, t.local) };
+      mejor = { ...t, capa: i, comun: aComun(this.referencia ?? this.capas[0].m, c.m, t.local) };
     });
     return mejor;
   }

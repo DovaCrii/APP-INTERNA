@@ -10,6 +10,7 @@ from django.http import Http404
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods, require_safe
 from visor import lecturas_viewer as lecturas
+from visor import vistas_viewer
 
 from portal import consultas
 from portal.acceso import con_sesion, vista_proyecto
@@ -30,6 +31,13 @@ def _solo_publica(proyectos) -> bool:
 def inicio(request):
     proyectos = consultas.proyectos_de(request.user)
     listas = lecturas.inicio(request.user)
+    # las cargas con problema se cuentan con el criterio del centro del proyecto
+    cargas_atencion = [
+        {**p, "cuantas": n}
+        for p in proyectos
+        if roles.puede(p["rol"], "visor.publicar")
+        and (n := vistas_viewer.cargas_con_problema(p["pk"]))
+    ]
     # el primero que exista es el destacado y no se repite abajo
     tipo = next((t for t in ("revisar", "emitir", "revision") if listas[t]), "")
     destacado = listas[tipo][0] if tipo else None
@@ -47,6 +55,8 @@ def inicio(request):
         "cuantos": len(listas[tipo]) if tipo else 0,
         "resto": resto,
         "atencion": listas["atencion"],
+        "cargas_atencion": cargas_atencion,
+        "total_atencion": len(listas["atencion"]) + sum(p["cuantas"] for p in cargas_atencion),
         "no_disponibles": listas["no_disponibles"],
         "solo_publica": _solo_publica(proyectos),
         "respondidas": listas["respondidas"],

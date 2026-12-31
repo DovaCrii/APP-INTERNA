@@ -172,7 +172,12 @@ def test_maximos_de_archivos_y_de_modelos(mundo):
 
 def test_los_topes_son_los_del_visor():
     fuente = (Path(__file__).parents[3] / "web-viewer/src/visor-datos/config.ts").read_text("utf-8")
-    for nombre in ("MAXIMO_ARCHIVOS", "MAXIMO_IFC", "LADO_CONJUNTO_MAX_M"):
+    for nombre in (
+        "MAXIMO_ARCHIVOS",
+        "MAXIMO_ARCHIVOS_TELEFONO",
+        "MAXIMO_IFC",
+        "LADO_CONJUNTO_MAX_M",
+    ):
         valor = re.search(rf"export const {nombre} = ([0-9_]+);", fuente).group(1)
         assert int(valor) == getattr(lecturas_viewer, nombre), nombre
 
@@ -387,5 +392,46 @@ def test_proyecto_ofrece_casillas_o_dice_por_que_no(mundo):
     html = c.get(url).content.decode()
     assert f'name="v" value="{mundo["paquete"].archivo_id}:1"' in html
     assert f'value="{b.archivo_id}:1"' not in html
-    assert "No se puede ver junto: Sin declarar" in html
+    # la fila dice el sistema, sin el texto largo; quien publica puede declarar
+    assert "No se puede ver junto" not in html and "Sin declarar" in html
+    assert reverse("visor:sistema_version", args=["FX-VIS", b.archivo_id, 1]) in html
+    assert "En el sistema" in html and "Georreferencia" not in html
     assert f'action="{reverse("visor:juntos", args=["FX-VIS"])}"' in html
+
+
+@pytest.mark.parametrize(
+    ("respuesta", "texto"), [(False, "No, o no se sabe"), (None, "Sin declarar")]
+)
+def test_la_columna_sistema(mundo, respuesta, texto):
+    url = reverse("visor:visor", args=["FX-VIS"])
+    c = cliente(mundo["publicador"])
+    assert "Proyecto sin sistema" in c.get(url).content.decode()
+    con_sistema(mundo)
+    if respuesta is not None:
+        sistema.anotar(mundo["paquete"], respuesta, mundo["publicador"])
+    assert texto in c.get(url).content.decode()
+
+
+def test_el_bloque_dice_el_sistema_y_la_pagina_el_tope_del_telefono(dos):
+    c = cliente(dos["publicador"])
+    assert bloque(c.get(url_juntos(dos, dos["paquete"], dos["b"])))["sistema"] == SISTEMA
+    html = c.get(reverse("visor:visor", args=["FX-VIS"])).content.decode()
+    assert 'data-maximo-telefono="2"' in html
+
+
+def test_inicio_cuenta_las_cargas_con_problema_como_el_centro(mundo, settings):
+    settings.CARGA_WEB = True
+    r = crear(cliente(mundo["publicador"]), mundo, pedido(contenido(1500)))
+    assert r.status_code == 201
+    inicio = reverse("portal:inicio")
+    c = cliente(mundo["publicador"])
+    assert "Requiere atención" not in c.get(inicio).content.decode()
+    Carga.objects.update(estado=Carga.FALLO)
+    html = c.get(inicio).content.decode()
+    nombre = mundo["project"].nombre
+    assert "Requiere atención (1)" in html and f"{nombre}: 1 carga requiere atención" in html
+    assert f"{reverse('visor:visor', args=['FX-VIS'])}?estado=atencion" in html
+    centro = c.get(reverse("visor:visor", args=["FX-VIS"])).content.decode()
+    assert re.search(r"<b>1</b><span>Requiere atención</span>", centro)
+    # control: quien solo revisa no las ve
+    assert "requiere atención" not in cliente(mundo["revisor"]).get(inicio).content.decode()

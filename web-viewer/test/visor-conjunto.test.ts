@@ -3,8 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Vector3 } from "three";
 import {
   aComun, cajaComun, centroEnArchivo, Conjunto, direccionJuntos, distanciaCajas, evaluarRechazo, IndiceConjunto, ladoExcesivo, leerConjunto, repartirLimite, separados, unirCajas,
-  type Capa, type CapaNube, type CajaM,
-} from "../src/visor-datos/conjunto";
+  type Capa, type CapaNube, type CajaM, nombreConjunto, textosSeparados } from "../src/visor-datos/conjunto";
 
 const paquete = (origen: [number, number, number]) => ({ origen_local_m: origen, caja_local_m: { min: [0, 0, 0] as [number, number, number], max: [32, 32, 8] as [number, number, number] } });
 const A = paquete([500_000, 6_300_000, 500]);
@@ -127,5 +126,21 @@ describe("elementos de varios modelos", () => {
     expect(c.elegir(rayo as never, () => 1)).toMatchObject({ capa: 1, local: [1, 1, 1], comun: [201, 151, 4] });
     c.capas[1].visible = false;
     expect(c.elegir(rayo as never, () => 1)).toMatchObject({ capa: 0, comun: [1, 1, 1] });
+  });
+});
+
+describe("textos del conjunto", () => {
+  const caja = (x: number) => ({ min: [x, 0, 0] as [number, number, number], max: [x + 1, 1, 1] as [number, number, number] });
+  it("dos archivos separados: un solo aviso; bajo 10 m, con decimales", () => {
+    expect(textosSeparados(["A", "B"], [caja(0), caja(1.3)])).toEqual(["A y B no se tocan: están a 0,30 m. Si deberían coincidir, revise el sistema declarado."]);
+    expect(textosSeparados(["A", "B"], [caja(0), caja(280)])).toEqual(["A y B no se tocan: están a 279 m. Si deberían coincidir, revise el sistema declarado."]);
+    expect(textosSeparados(["A", "B"], [caja(0), caja(1)])).toEqual([]);
+  });
+  it("con tres, se nombra solo al que no toca", () => {
+    expect(textosSeparados(["A", "B", "C"], [caja(0), caja(1), caja(50)])).toEqual(["C no toca a los demás: está a 48 m. Si deberían coincidir, revise el sistema declarado."]);
+  });
+  it("el título dice cuántos se ven de los pedidos", () => {
+    expect(nombreConjunto(2, 4)).toBe("2 de 4 archivos");
+    expect(nombreConjunto(2, 2)).toBe("2 archivos");
   });
 });

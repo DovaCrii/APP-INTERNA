@@ -362,3 +362,5 @@ input[type="radio"] { accent-color: var(--sel-borde); }
 .archivos details summary { min-height: var(--objetivo-min); cursor: pointer; }
 #secciones .archivos h2 { font-size: var(--fs-13); }
 #avisos .aviso-capa button { margin-left: var(--esp-3); }
+#avisos .aviso-separado button { margin-left: var(--esp-2); vertical-align: middle; min-width: var(--control-h); }
+@media (pointer: coarse) { #avisos .aviso-separado button { min-width: 2.75rem; min-height: 2.75rem; } }

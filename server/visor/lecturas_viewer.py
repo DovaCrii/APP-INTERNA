@@ -22,6 +22,7 @@ EMITIR, REVISION, CERRADA, RETIRADA, NODISP = "emitir", "revision", "cerrada", "
 
 #: Ver juntos (ADR 0056). FIXTURE, sin fuente: son los mismos del visor (`web-viewer/src/visor-datos/config.ts`).
 MAXIMO_ARCHIVOS = 4
+MAXIMO_ARCHIVOS_TELEFONO = 2  # solo lo aplica la pantalla: es un límite del equipo
 MAXIMO_IFC = 2
 LADO_CONJUNTO_MAX_M = 8192
 MSJ_LEJOS = "Queda demasiado lejos de los demás: revise el sistema declarado."
@@ -60,6 +61,16 @@ def texto_declaracion(project, paquete) -> str:
     if respuesta is None:
         return "Sin declarar"
     return f"Sí · {project.sistema_nombre}" if respuesta else "No, o no lo sé"
+
+
+def texto_sistema(project, paquete) -> str:
+    """La columna «Sistema» de Proyecto."""
+    if not project.sistema_nombre:
+        return "Proyecto sin sistema"
+    respuesta = declaracion_de(paquete)
+    if respuesta is None:
+        return "Sin declarar"
+    return "En el sistema" if respuesta else "No, o no se sabe"
 
 
 def motivo_no_combinable(project, paquete) -> str | None:
@@ -132,6 +143,7 @@ def datos_conjunto(project, vigentes, elegidos, responder) -> dict:
                 fila["abrir"] = url_abrir(p)
             fuera.append(fila)
     return {
+        **({"sistema": project.sistema_nombre} if project.sistema_nombre else {}),
         "juntos": reverse("visor:juntos", args=[codigo]),
         "archivos": archivos,
         "agregables": agregables,

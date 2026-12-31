@@ -37,6 +37,13 @@ export function crearArchivos(
   o: {
     filas: FilaPanel[];
     datos: DatosConjunto;
+    /** Sistema declarado, solo en la vista conjunta. */
+    sistema?: string;
+    /** Pedidos que este dispositivo no carga: se pueden abrir solos. */
+    fuera?: Array<{ nombre: string; abrir?: string }>;
+    notaFuera?: string;
+    /** Motivo por el que no cabe otro archivo, o null. */
+    lleno?: string | null;
     /** Motivo por el que no se puede agregar `a`, o null. */
     impedimento: (a: DatosAgregable) => string | null;
     agregar: (a: DatosAgregable) => void;
@@ -90,35 +97,44 @@ export function crearArchivos(
   }
 
   const agregables = o.datos.agregables.filter((a) => !o.datos.archivos.some((x) => x.id === a.id));
-  const agregar = agregables.length
-    ? [
-        el("h2", {}, "Agregar"),
-        el(
-          "ul",
-          { class: "archivos", "aria-label": "Archivos para agregar" },
-          ...agregables.map((a) => {
-            const motivo = o.impedimento(a);
-            const b = el("button", { type: "button", "aria-label": `Agregar ${a.nombre}`, onclick: () => o.agregar(a) }, "Agregar");
-            b.disabled = motivo !== null;
-            return el("li", {}, el("h3", {}, a.nombre), el("p", { class: "nota" }, `${tipoDe(a.tipo)} · Versión ${a.version}`), b, motivo ? el("p", { class: "nota" }, motivo) : null);
-          }),
-        ),
-      ]
-    : [];
-  const fuera = o.datos.noCombinables.length
-    ? [
-        el("h2", {}, "No se pueden superponer"),
-        el(
-          "ul",
-          { class: "archivos", "aria-label": "Archivos que no se pueden superponer" },
-          ...o.datos.noCombinables.map((n) =>
-            el("li", {}, el("h3", {}, n.nombre), el("p", { class: "nota" }, n.motivo), n.abrir ? el("a", { href: n.abrir, "aria-label": `Abrir solo ${n.nombre}` }, "Abrir solo") : null),
+  // el título va siempre: si no se puede agregar, se dice por qué
+  const porQue = !agregables.length ? "No hay más archivos para agregar." : (o.lleno ?? null);
+  const agregar = [
+    el("h2", {}, "Agregar"),
+    ...(porQue ? [el("p", { class: "nota" }, porQue)] : []),
+    ...(agregables.length
+      ? [
+          el(
+            "ul",
+            { class: "archivos", "aria-label": "Archivos para agregar" },
+            ...agregables.map((a) => {
+              const motivo = o.lleno ? null : o.impedimento(a);
+              const b = el("button", { type: "button", "aria-label": `Agregar ${a.nombre}`, onclick: () => o.agregar(a) }, "Agregar");
+              b.disabled = !!o.lleno || motivo !== null;
+              return el("li", {}, el("h3", {}, a.nombre), el("p", { class: "nota" }, `${tipoDe(a.tipo)} · Versión ${a.version}`), b, motivo ? el("p", { class: "nota" }, motivo) : null);
+            }),
           ),
-        ),
-      ]
-    : [];
+        ]
+      : []),
+  ];
+  const soloEnOtro = (titulo: string, items: Array<{ nombre: string; motivo?: string; abrir?: string }>, nota?: string) =>
+    items.length
+      ? [
+          el("h2", {}, titulo),
+          ...(nota ? [el("p", { class: "nota" }, nota)] : []),
+          el(
+            "ul",
+            { class: "archivos", "aria-label": titulo },
+            ...items.map((n) =>
+              el("li", {}, el("h3", {}, n.nombre), n.motivo ? el("p", { class: "nota" }, n.motivo) : null, n.abrir ? el("a", { href: n.abrir, "aria-label": `Abrir solo ${n.nombre}` }, "Abrir solo") : null),
+            ),
+          ),
+        ]
+      : [];
+  const fuera = [...soloEnOtro("No se muestran en este dispositivo", o.fuera ?? [], o.notaFuera), ...soloEnOtro("No se pueden superponer", o.datos.noCombinables)];
+  const sistema = o.sistema ? el("p", { class: "nota" }, `Sistema declarado: ${o.sistema}`) : null;
 
-  reemplazar(sec, confirmacion, avisos, lista, ...(o.comunes ?? []), ...agregar, ...fuera);
+  reemplazar(sec, confirmacion, ...(sistema ? [sistema] : []), avisos, lista, ...(o.comunes ?? []), ...agregar, ...fuera);
 
   return {
     filas: vivas,

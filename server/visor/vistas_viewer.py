@@ -56,6 +56,14 @@ FILTROS = (
 )
 #: cargas que se muestran arriba de la lista: sin terminar, fallidas o con el original sin copiar
 _EN_CURSO = (Carga.SUBIENDO, *cargar_vistas.ACTIVOS)
+#: cargas que «requieren atención»: el mismo criterio en el centro del proyecto y en Inicio
+_CON_PROBLEMA = Q(estado=Carga.FALLO) | Q(estado=Carga.PUBLICADA, original_estado=Carga.ATENCION)
+
+
+def cargas_con_problema(project) -> int:
+    if not settings.CARGA_WEB:
+        return 0
+    return Carga.objects.filter(_CON_PROBLEMA, project=project).count()
 
 
 def _cargas_del_proyecto(request, project, rol) -> list[dict]:
@@ -64,10 +72,7 @@ def _cargas_del_proyecto(request, project, rol) -> list[dict]:
     administra = roles.puede(rol, invitaciones.PERMISO)
     lista = (
         Carga.objects.filter(project=project)
-        .filter(
-            Q(estado__in=(*_EN_CURSO, Carga.FALLO))
-            | Q(estado=Carga.PUBLICADA, original_estado=Carga.ATENCION)
-        )
+        .filter(Q(estado__in=_EN_CURSO) | _CON_PROBLEMA)
         .select_related("autor", "paquete", "paquete__emision")
         .prefetch_related("archivos")
         .order_by("-creada", "-pk")
@@ -194,12 +199,23 @@ def lista(request, project, rol):
             revision = lecturas.url_revision(p) if mia or falta else None
             respondida = bool(mia)
         falta_respuesta = not publica and not mia and estado == lecturas.REVISION and activo
+        sistema_texto = lecturas.texto_sistema(project, p)
+        declarar = (
+            reverse("visor:sistema_version", args=[project.codigo, a.pk, p.version])
+            if publica
+            and activo
+            and sistema_texto == "Sin declarar"
+            and estado != lecturas.RETIRADA
+            else ""
+        )
         junto, motivo_junto = "", ""
         if hay_dos and project.sistema_nombre and estado != lecturas.RETIRADA:
             motivo_junto = lecturas.motivo_no_combinable(project, p) or ""
             junto = "" if motivo_junto else f"{a.pk}:{p.version}"
         filas.append(
             {
+                "sistema": sistema_texto,
+                "declarar": declarar,
                 "junto": junto,
                 "motivo_junto": motivo_junto,
                 "es_modelo": a.tipo == "IFC",
@@ -252,6 +268,7 @@ def lista(request, project, rol):
         "sin_sistema": hay_dos and not project.sistema_nombre,
         "maximo_juntos": lecturas.MAXIMO_ARCHIVOS,
         "maximo_modelos": lecturas.MAXIMO_IFC,
+        "maximo_telefono": lecturas.MAXIMO_ARCHIVOS_TELEFONO,
     }
     return render(request, "viewer/archivos.html", contexto)
 
