@@ -351,3 +351,14 @@ input[type="radio"] { accent-color: var(--sel-borde); }
 
 /* Marca de agua del revisor: sobre la escena y bajo paneles y barras, sin recibir clics ni ocupar sitio. */
 #marca-agua { position: absolute; inset: 0; z-index: 1; pointer-events: none; user-select: none; fill: var(--text); stroke: var(--bg); font-size: var(--fs-14); font-weight: 600; }
+
+/* vista conjunta (E66): lista de archivos en el panel */
+#secciones ul.archivos { list-style: none; padding: 0; margin: 0; }
+.archivos li { padding: var(--esp-3) 0; border-bottom: 1px solid var(--border); }
+.archivos h3 { margin: 0; overflow-wrap: anywhere; }
+#secciones .archivos h3 { margin: 0; }
+.archivos p { margin: var(--esp-1) 0; }
+.archivos li.apagado h3 { color: var(--text-muted); }
+.archivos details summary { min-height: var(--objetivo-min); cursor: pointer; }
+#secciones .archivos h2 { font-size: var(--fs-13); }
+#avisos .aviso-capa button { margin-left: var(--esp-3); }

@@ -8,6 +8,8 @@ export interface Elemento {
   global_id: string;
   clase_ifc: string;
   nombre: string | null;
+  /** Solo en la vista conjunta: de qué archivo es. */
+  archivo?: string;
 }
 
 export interface Conjunto {
@@ -26,7 +28,14 @@ export function buscar(elementos: readonly Elemento[], texto: string): Elemento[
   return salida;
 }
 
-export class Elementos {
+/** Lo que el buscador y la ficha usan: un archivo o el índice de varios. */
+export interface IndiceElementos {
+  readonly lista: readonly Elemento[];
+  porNumero(n: number): Elemento | undefined;
+  propiedades(numero: number): Promise<Conjunto[]>;
+}
+
+export class Elementos implements IndiceElementos {
   private bloques = new Map<number, Array<{ numero: number; conjuntos: Conjunto[] }>>();
 
   private constructor(

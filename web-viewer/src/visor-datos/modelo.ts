@@ -8,6 +8,10 @@ export interface Toque {
   local: [number, number, number];
   /** Número de elemento (solo IFC). */
   elemento?: number;
+  /** Solo en la vista conjunta: qué capa se tocó. */
+  capa?: number;
+  /** Solo en la vista conjunta: el punto en el marco del primer archivo (m). `local` sigue siendo el del archivo. */
+  comun?: [number, number, number];
 }
 
 export interface Modelo {

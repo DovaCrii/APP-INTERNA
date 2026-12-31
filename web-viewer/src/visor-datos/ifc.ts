@@ -8,7 +8,7 @@ import { colorToken } from "../ui/tokens";
 import type { Fuente } from "./fuente";
 import type { Manifiesto } from "./manifiesto";
 import type { Modelo, Toque } from "./modelo";
-import { centroMm } from "./nube";
+import { centroMm, soltarCache } from "./nube";
 
 const ID = "_feature_id_0"; // three pasa a minúsculas los atributos propios del GLB
 
@@ -20,15 +20,17 @@ export class Ifc implements Modelo {
   private resaltes: THREE.Mesh[] = [];
   private elegido: number | null = null;
   alCambiar: () => void = () => {};
+  delegar: (() => void) | null = null;
 
   constructor(
     private esc: Escena,
     fuente: Fuente,
-    private m: Manifiesto,
+    m: Manifiesto,
+    /** Punto del archivo (mm) que va al origen de la escena; sin él, el centro de su caja. */
+    private readonly centro: [number, number, number] = centroMm(m),
   ) {
     this.tiles = new TilesRenderer(new URL(m.entrada, fuente.base).href);
     this.tiles.registerPlugin({ name: "GUARDA_DATOS", priority: -2000, fetchData: (url: string, o: RequestInit) => fuente.pedir(url, o) } as never);
-    const centro = centroMm(m);
     this.contenedor.scale.setScalar(1000);
     this.contenedor.position.set(-centro[0], -centro[1], -centro[2]);
     this.contenedor.add(this.tiles.group);
@@ -44,19 +46,34 @@ export class Ifc implements Modelo {
   }
 
   actualizar(): void {
+    if (this.delegar) return this.delegar();
     if (this.pendiente) return;
     this.pendiente = true;
     requestAnimationFrame(() => {
       this.pendiente = false;
-      const cam = this.esc.camara;
-      this.tiles.setCamera(cam);
-      for (const otra of [this.esc.persp, this.esc.orto]) if (otra !== cam) this.tiles.deleteCamera(otra);
-      this.tiles.setResolutionFromRenderer(cam, this.esc.renderer);
-      this.contenedor.updateMatrixWorld(true);
-      this.tiles.update();
+      this.refrescar();
       this.esc.pedirRender();
       this.alCambiar();
     });
+  }
+
+  refrescar(): void {
+    const cam = this.esc.camara;
+    this.tiles.setCamera(cam);
+    for (const otra of [this.esc.persp, this.esc.orto]) if (otra !== cam) this.tiles.deleteCamera(otra);
+    this.tiles.setResolutionFromRenderer(cam, this.esc.renderer);
+    this.contenedor.updateMatrixWorld(true);
+    this.tiles.update();
+  }
+
+  mostrar(si: boolean): void {
+    this.contenedor.visible = si;
+    if (!si) soltarCache(this.tiles);
+    this.destacar(this.elegido);
+  }
+
+  get rechazadas(): number {
+    return (this.tiles as unknown as { stats: { refused: number } }).stats.refused;
   }
 
   get cargando(): boolean {
@@ -70,7 +87,7 @@ export class Ifc implements Modelo {
 
   private mallas(): THREE.Mesh[] {
     const r: THREE.Mesh[] = [];
-    this.tiles.group.traverseVisible((o) => o instanceof THREE.Mesh && !o.userData.resalte && r.push(o));
+    if (this.contenedor.visible) this.tiles.group.traverseVisible((o) => o instanceof THREE.Mesh && !o.userData.resalte && r.push(o));
     return r;
   }
 
@@ -92,7 +109,7 @@ export class Ifc implements Modelo {
     const golpe = rc.intersectObjects(this.mallas(), false).find((h) => !this.planos.length || dentroDeCaja(this.planos, h.point));
     if (!golpe?.face) return null;
     const ids = (golpe.object as THREE.Mesh).geometry.getAttribute(ID);
-    const c = centroMm(this.m);
+    const c = this.centro;
     const p = golpe.point;
     return { mundo: p.clone(), local: [(p.x + c[0]) / 1000, (p.y + c[1]) / 1000, (p.z + c[2]) / 1000], elemento: ids?.getX(golpe.face.a) };
   }
