@@ -32,10 +32,24 @@ PostgreSQL (bloqueos y concurrencia reales), Linux, CI, E57 (el entorno `geo` lo
 - La ruta superior del visor 3D y los enlaces de regreso dicen «Proyecto».
 - El aviso al Revisor sale solo al agregar, no al invitar.
 
+## Revisión de diseño de la adenda 2 (P1 y P2 aplicados)
+- P1-1: fijar la unidad se rechaza si alguna nube publicada o no disponible está en otra. P1-2: una versión nueva sin archivo de destino falla y no crea nada. Las pruebas de ambos fallan sobre `e1eb43b`.
+- P1-3: el nombre de la unidad sale del factor en una sola función. P1-4: barra de avance dibujada entera. P1-5: el proyecto abre en «Todas» y el Revisor sin emisiones lee un texto propio.
+- P2-1 a P2-10 aplicados. P2-1 compara por identificador de carpeta.
+- Sin migraciones nuevas ni cambios en `contracts/`, `reglas.py` o `geo-core`.
+
+### Verificación tras la revisión
+- `ruff check` y `format --check` limpios; `lint_schemas` 0; `tsc` sin salida; Vitest 893.
+- `pytest -m "not e2e"`: 3183 pasan, 47 omitidas y 3 fallas (informe sin citar en el índice, corregido; dos de estáticos porque se quitó `node_modules` durante la corrida). `server/tests/docs` y `server/tests/ui` repetidas: 494 pasan, 3 omitidas.
+- Visor: `tests/viewer` 354 pasan, 2 omitidas; geo 14. Playwright: los 8 casos pasan, repartidos en tres tandas; ninguna tanda completa en verde con la máquina saturada.
+- Capturas 1280 y 360 en `_continuidad/capturas_producto/centro/`.
+
+## Prueba intermitente `recorrido.spec.ts` (`bloqueados=0`)
+- Causa reproducida una vez: faltaba `3d-tiles-renderer` en el `node_modules` usado y el guion del visor no cargaba. La intermitencia vista en otras corridas no quedó determinada.
+- En una traza con la CPU al máximo, el primer pedido de `octree.bin` no salió dentro de los 30 s por defecto. La prueba ahora usa el mismo plazo de apertura que el resto (90 s), informa los errores de la página y espera la ruta del detalle antes de leer la URL. Comprueba lo mismo.
+- Con la máquina saturada también fallaron dos mediciones ajenas a este cambio (cuadros en reposo de `inicio-templo` y rejilla de `Responder`); en tandas posteriores pasaron.
+
 ## Pendiente para Opus
-1. Un proyecto anterior sin unidad permite fijar cualquiera aunque ya tenga nubes vigentes en otra.
-2. Las cargas «Nueva versión» en curso al migrar quedan sin destino por identificador (no hay despliegue todavía).
-3. El aviso de carga repetida compara la ruta en texto: tras renombrar una carpeta no detecta la gemela hasta publicar.
-4. Posible interbloqueo entre emitir y publicar o mover: se usa `FOR NO KEY UPDATE` sobre el proyecto; sin probar en PostgreSQL.
-5. «Unidad:» de un archivo por emitir muestra el nombre que trae el manifiesto (en los paquetes FIXTURE, «METRE»), no el del proyecto.
-6. Revisión de las capturas.
+1. «Requiere atención»: Inicio cuenta solo archivos no disponibles; el centro del proyecto suma además cargas fallidas y originales sin copiar. No se cambió.
+2. Posible interbloqueo entre emitir y publicar o mover: se usa `FOR NO KEY UPDATE` sobre el proyecto; sin probar en PostgreSQL.
+3. Revisión de las capturas.
