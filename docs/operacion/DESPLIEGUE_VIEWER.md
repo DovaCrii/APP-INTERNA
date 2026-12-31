@@ -137,8 +137,8 @@ sigue mientras falte algo o quede `@HOST@`. La clave de Django se genera en el s
 - Guarde `JEJ_SECRET_KEY` y la contraseña de la base **fuera del servidor**: no van en el respaldo.
 - **Carga desde la página** (`JEJ_CARGA_WEB=1`): las variables `JEJ_CARGA_*`, `JEJ_CONVERSION_*` y `JEJ_IFC_*` son
   obligatorias; la tabla con los valores decididos está en el paso 9 de la lista. Primera instalación con
-  `JEJ_CONVERSION_NUBES=0`: IFC y octree preparado funcionan; las nubes se activan cuando pase la comprobación de
-  200 millones de puntos (`1` y `sudo sh /opt/sofosviewer/deploy/sofosviewer/instalacion/instalar encender`).
+  `JEJ_CONVERSION_NUBES=1` (probado en ensayo), máximo 200 millones de puntos por nube. Con `0` solo se suben IFC y
+  octree preparado.
 - **Después de cambiar `/etc/sofosviewer.env` o un límite, repita `instalar encender`**: reinicia web, nginx, cola y
   conversor, y avisa si hay una conversión en curso. Los límites se cambian en `/etc/sofosviewer-instalacion.env`.
 - No copie el archivo de otra aplicación. `con-entorno-propio` corta el arranque si la base, el usuario o las carpetas

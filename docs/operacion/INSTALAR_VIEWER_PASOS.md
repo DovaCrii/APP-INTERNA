@@ -14,8 +14,10 @@ Cada paso dice en qué equipo y con qué indicador se escribe. Mire el indicador
 | ANFITRIÓN (PowerShell como administrador) | `PS C:\Users\<usuario>>` |
 | SERVIDOR (por SSH) | `<cuenta>@<servidor>:~$` |
 
-**La primera instalación va con `JEJ_CONVERSION_NUBES=0`** (paso 9): los IFC y el octree preparado se suben y
-funcionan; solo no se ofrece subir nubes LAS, LAZ o E57 para convertirlas en el servidor.
+**La primera instalación va con la conversión de nubes encendida** (`JEJ_CONVERSION_NUBES=1`, paso 9): además de
+IFC y octree preparado se suben nubes LAS, LAZ y E57 y el servidor las convierte (probado en ensayo con datos
+sintéticos). El máximo es **200 millones de puntos por nube**; por sobre eso, suba el octree preparado. Si un LAS o
+LAZ trae sistema de coordenadas en otra unidad que la del proyecto, la carga falla y dice el motivo.
 
 ## A. Preparar el envío
 
@@ -112,7 +114,7 @@ Los valores entre paréntesis son los decididos el 2026-12-31, como ejemplo y no
 |---|---|
 | `JEJ_CARGA_MAX_GB`, `JEJ_CARGA_CUOTA_PROYECTO_GB` | GB por archivo (15) y por proyecto (80) |
 | `JEJ_CARGA_ABIERTAS_MAX`, `JEJ_CARGA_VENCE_H` | cargas abiertas por persona (2) y horas para que venza (72) |
-| `JEJ_CONVERSION_NUBES`, `JEJ_CONVERSION_MAX_PUNTOS` | **`0` en la primera instalación**; puntos por nube (200000000) |
+| `JEJ_CONVERSION_NUBES`, `JEJ_CONVERSION_MAX_PUNTOS` | `1` (nubes LAS, LAZ y E57); máximo de puntos por nube (200000000) |
 | `JEJ_IFC_TOLERANCIA_LINEAL_M`, `JEJ_IFC_TOLERANCIA_ANGULAR_RAD` | los de ADR 0048, «Teselas IFC» |
 | `JEJ_IFC_FUENTE_TOLERANCIAS` | en `PRUEBA`, `FIXTURE` |
 | `JEJ_IFC_ELEMENTOS_POR_BLOQUE` | entero mayor que 0; no hay valor decidido registrado: pregunte al dueño |
