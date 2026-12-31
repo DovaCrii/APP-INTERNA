@@ -6,15 +6,18 @@
 <h1 class="oculto">Cargar en {{ project.codigo }}</h1>
 {% for m in messages %}<p class="aviso-ok" role="status">{{ m }}</p>{% endfor %}
 <div class="dos" id="cargar-proyecto">
+  <div class="rot-linea ancho-col"><p class="rotulo">{{ project.codigo }} · {{ project.nombre }}</p><a href="{% url 'portal:cargar' %}">‹ Proyectos</a></div>
   <div class="col">
     <section class="cuadro">
       <h2 class="seccion">Archivos</h2>
       {% if not habilitada %}<p class="vacio">La carga desde la web no está habilitada en este servidor.</p>
       {% else %}
       <p class="advierte">{% icono_v "aviso" %}<span>Conserve su archivo original: el servidor no es un respaldo.</span></p>
-      <div data-zona="espacio" data-firma="{{ disponible }}|{{ usado }}|{{ general.cuantos }}">
-        <p class="meta">Disponible para cargar: {{ disponible }} GB · Su proyecto usa {{ usado }} de {{ cuota }} GB</p>
-        {% if general %}<p class="meta">Originales en espera de copia: {{ general.cuantos }}{% if general.antiguo %} · el más antiguo es del {{ general.antiguo }}{% endif %}</p>{% endif %}
+      <div data-zona="espacio" data-firma="{{ puede }}|{{ usado }}|{{ disponible }}|{{ general.cuantos }}|{{ general.conexion }}|{{ general.conexion_vieja }}">
+        <p class="meta">Puede cargar hasta {{ puede }} GB más en este proyecto (usa {{ usado }} de {{ cuota }} GB)</p>
+        <p class="meta">Disponible en el servidor: {{ disponible }} GB</p>
+        {% if general %}<p class="meta">Originales en espera de copia: {{ general.cuantos }}{% if general.antiguo %} · el más antiguo es del {{ general.antiguo }}{% endif %}</p>
+        <p class="meta{% if general.conexion_vieja %} aviso-t{% endif %}">{{ general.conexion }}</p>{% endif %}
       </div>
       {% if cerrado %}<p class="vacio">{{ cerrado }}</p>
       {% else %}
@@ -24,12 +27,13 @@
         {% csrf_token %}
         <div class="campo"><label for="tipo">Tipo</label>
           <select id="tipo" name="tipo">{% if nubes %}<option value="NUBE">Nube de puntos (LAS, LAZ, E57)</option>{% endif %}<option value="IFC">Modelo IFC</option><option value="OCTREE">Octree preparado</option></select></div>
-        <div class="campo"><label for="archivo">Archivo</label>
+        <div class="campo"><label for="archivo" data-etiqueta-archivo>Archivo</label>
           <input id="archivo" name="archivo" type="file" accept=".las,.laz,.e57" aria-describedby="archivo-nota">
-          <p class="nota" id="archivo-nota">Máximo {{ maximo_gb }} GB por archivo.</p>
+          <p class="nota" id="archivo-nota" data-maximo="Máximo {{ maximo_gb }} GB por archivo.">Máximo {{ maximo_gb }} GB por archivo.</p>
           <p class="campo-error" id="archivo-error" role="alert" hidden></p></div>
         <fieldset class="campo" data-modo><legend class="nota">Destino</legend>
-          <div class="segmentos"><label><input type="radio" name="modo" value="nuevo" checked><span>Archivo nuevo</span></label><label><input type="radio" name="modo" value="version"><span>Nueva versión</span></label></div></fieldset>
+          <div class="segmentos"><label><input type="radio" name="modo" value="nuevo" checked><span>Archivo nuevo</span></label><label><input type="radio" name="modo" value="version"><span>Nueva versión</span></label></div>
+          <p class="nota" data-sin-version hidden>Todavía no hay archivos de este tipo</p></fieldset>
         <div data-solo="nuevo">
           {% if carpetas %}<div class="campo"><label for="carpeta">Carpeta</label>
             <select id="carpeta" name="carpeta">{% for c in carpetas %}<option value="{{ c }}">{{ c }}</option>{% endfor %}<option value="">Carpeta nueva</option></select></div>{% endif %}
@@ -58,6 +62,13 @@
         <div class="franja"><button type="submit" class="principal">Subir</button></div>
       </form>
       <input id="reanudar" type="file" hidden>
+      <dialog id="dialogo-cancelar" class="dialogo" aria-labelledby="dialogo-titulo" aria-describedby="dialogo-texto">
+        <form method="dialog">
+          <h2 class="seccion" id="dialogo-titulo"></h2>
+          <p id="dialogo-texto">Se borra lo recibido en el servidor. Para cargarlo de nuevo hay que subirlo completo.</p>
+          <div class="franja"><button type="submit" class="borde" value="seguir" autofocus>Seguir con la carga</button><button type="submit" class="principal" value="cancelar">Cancelar la carga</button></div>
+        </form>
+      </dialog>
       <p class="oculto" aria-live="polite" data-anuncio></p>
       {% endif %}
       {% endif %}
@@ -65,20 +76,17 @@
   </div>
   <div class="col">
     {% if habilitada %}<section>
-      <div data-zona="cargas" data-firma="{% for c in cargas %}{{ c.id }}:{{ c.firma }}:{{ c.recibido }};{% endfor %}">
-          {% if cargas %}<h2 class="seccion">Cargas</h2>
-          <ul class="lista">{% for c in cargas %}
-            <li class="fila carga" tabindex="-1" data-carga="{{ c.id }}" data-recibido="{{ c.recibido }}" data-nombre="{{ c.nombre }}" data-firma="{{ c.firma }}"{% if c.activo %} data-activo{% endif %}>
-              <span class="f-txt"><b>{{ c.nombre }}</b><small>{{ c.tipo_texto }} · {{ c.carpeta }} · {{ c.fecha }} · {{ c.autor }}{% if c.version_numero %} · Versión {{ c.version_numero }}{% endif %}</small>
-                {% if c.version %}<span class="estado-l">{% estado_v c.version %}</span>{% else %}<span class="estado-l"><b data-estado{% if c.estado == "FALLO" %} class="aviso-t"{% endif %}>{{ c.texto }}</b></span>{% endif %}
-                {% if c.estado == "SUBIENDO" %}<progress max="{{ c.total }}" value="{{ c.recibido }}" aria-label="Avance de {{ c.nombre }}"></progress>{% endif %}
-                {% if c.motivo %}<small class="aviso-t">{{ c.motivo }}</small>{% endif %}
-                {% if c.vence %}<small>Lo recibido se borra el {{ c.vence }} si nadie hace nada.</small>{% endif %}
-                {% if c.original %}<small{% if c.aviso_original %} class="aviso-t"{% endif %}>{{ c.original }}</small>{% endif %}
-                {% if c.extension %}<small>Extensión: {{ c.extension }} m</small>{% endif %}</span>
-              {% if not cerrado %}<span class="a-acc">{% if c.estado == "SUBIENDO" and c.autor_es_usted %}<button type="button" class="borde" data-accion="reanudar">Reanudar<span class="oculto"> {{ c.nombre }}</span></button>{% endif %}{% if c.puede_quitar %}{% if c.estado == "FALLO" %}{% if c.reintentable %}<button type="button" class="borde" data-accion="reintentar">Reintentar<span class="oculto"> {{ c.nombre }}</span></button>{% endif %}<button type="button" class="borde" data-accion="cancelar" data-descartar>Descartar<span class="oculto"> {{ c.nombre }}</span></button>{% endif %}{% if c.estado == "SUBIENDO" or c.estado == "EN_COLA" or c.estado == "CONVIRTIENDO" %}<button type="button" class="borde" data-accion="cancelar">Cancelar<span class="oculto"> {{ c.nombre }}</span></button>{% endif %}{% endif %}</span>{% endif %}
-            </li>{% endfor %}
-          </ul>{% endif %}
+      <div data-zona="cargas" data-firma="{% for c in cargas %}{{ c.id }}:{{ c.firma }}:{{ c.recibido }};{% endfor %}|{{ anteriores|length }}">
+        {% if cargas or anteriores %}<h2 class="seccion">Cargas</h2>{% endif %}
+        {% if cargas %}<ul class="lista">{% for c in cargas %}
+          {% include "viewer/_carga.html" %}{% endfor %}
+        </ul>{% endif %}
+      </div>
+      <div data-zona="anteriores" data-firma="{% for c in anteriores %}{{ c.id }}:{{ c.firma }};{% endfor %}">
+        {% if anteriores %}<details class="anteriores"><summary>Cargas anteriores ({{ anteriores|length }})</summary>
+          <ul class="lista">{% for c in anteriores %}
+            {% include "viewer/_carga.html" %}{% endfor %}
+          </ul></details>{% endif %}
       </div>
     </section>{% endif %}
     <section>
@@ -94,7 +102,6 @@
       </div>
     </section>
     <section class="cuadro">
-      <p class="rotulo">{{ project.codigo }} · {{ project.nombre }}</p>
       <h2 class="seccion">Personas</h2>
       <p>{% if personas == 1 %}1 persona en este proyecto.{% else %}{{ personas }} personas en este proyecto.{% endif %}</p>
       {% if administra %}<div class="franja"><a class="boton borde" href="{% url 'portal:personas_agregar' project.codigo %}">Agregar<span class="oculto"> persona</span></a><a class="boton borde" href="{% url 'portal:personas' project.codigo %}">Administrar<span class="oculto"> personas</span></a></div>{% endif %}

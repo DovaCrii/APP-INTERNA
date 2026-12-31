@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import os
+import time
+
 import pytest
 from accounts import servicios
 from accounts.models import Membership, User
@@ -66,7 +69,8 @@ def test_carga_subiendo_muestra_avance_y_acciones(mundo):
     assert "Subida incompleta: 0 %" in pagina and f'data-carga="{ident}"' in pagina
     assert "Subiendo" not in pagina  # eso solo lo escribe `carga.js` mientras esa pestaña sube
     assert 'data-accion="reanudar"' in pagina and 'data-accion="cancelar"' in pagina
-    assert "Disponible para cargar" in pagina and "de 2 GB" in pagina
+    assert "Puede cargar hasta" in pagina and "de 2 GB" in pagina
+    assert "Disponible en el servidor:" in pagina and "‹ Proyectos" in pagina
     assert "Originales en espera" not in pagina  # solo el administrador general
 
 
@@ -119,6 +123,58 @@ def test_cerrado_y_carga_apagada(mundo, settings):
     assert "form-carga" not in pagina and "El proyecto está cerrado." in pagina
     settings.CARGA_WEB = False
     assert "no está habilitada" in html(mundo["publicador"], mundo)
+
+
+def test_lo_terminado_va_al_historial_y_lo_pendiente_queda_a_la_vista(mundo, settings):
+    publicada(mundo, settings)  # por emitir
+    nueva(cliente(mundo["publicador"]), mundo, contenido(500), nombre="Vieja")
+    Carga.objects.filter(nombre="Vieja").update(estado=Carga.CANCELADA)
+    pagina = html(mundo["publicador"], mundo)
+    assert "Cargas anteriores (1)" in pagina
+    antes, despues = pagina.split("Cargas anteriores")
+    assert "Patio sur" in antes and "Vieja" not in antes and "Vieja" in despues
+
+
+@pytest.mark.parametrize("caso", ["ausente", "enlace", "futura", "carpeta"])
+def test_ultima_conexion_no_muestra_una_fecha_falsa(mundo, settings, tmp_path, caso):
+    ruta = settings.CARGAS_DIR / "copia" / "conexion" / "ultima"
+    ruta.parent.mkdir(parents=True)
+    if caso == "enlace":
+        (tmp_path / "otro").write_bytes(b"")
+        try:
+            ruta.symlink_to(tmp_path / "otro")
+        except OSError:
+            pytest.skip("el equipo no permite crear enlaces")
+    elif caso == "futura":
+        ruta.write_bytes(b"")
+        os.utime(ruta, (time.time() + 86400, time.time() + 86400))
+    elif caso == "carpeta":
+        ruta.mkdir()
+    general = persona("fx-general")
+    servicios.nombrar_administrador(general, usuario_so="fx-so")
+    pagina = html(general, mundo)
+    assert "todavía no se ha conectado" in pagina and "Última conexión" not in pagina
+
+
+def test_ultima_conexion_vieja_con_originales_en_espera(mundo, settings):
+    publicada(mundo, settings)
+    general = persona("fx-general")
+    servicios.nombrar_administrador(general, usuario_so="fx-so")
+    ruta = settings.CARGAS_DIR / "copia" / "conexion" / "ultima"
+    ruta.parent.mkdir(parents=True)
+    ruta.write_bytes(b"")
+    pagina = html(general, mundo)
+    assert "Última conexión de la tarea de copia: " in pagina
+    assert 'class="meta aviso-t"' not in pagina
+    os.utime(ruta, (time.time() - 49 * 3600,) * 2)
+    assert 'class="meta aviso-t"' in html(general, mundo)
+    assert "Última conexión" not in html(mundo["publicador"], mundo)
+
+
+def test_sin_conversion_de_nubes_no_se_ofrece(mundo, settings):
+    assert 'value="NUBE"' in html(mundo["publicador"], mundo)
+    settings.CONVERSION_NUBES = False
+    assert 'value="NUBE"' not in html(mundo["publicador"], mundo)
 
 
 def test_mis_proyectos_lleva_a_la_pagina_de_carga(mundo):

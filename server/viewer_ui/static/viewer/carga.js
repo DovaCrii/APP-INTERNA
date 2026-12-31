@@ -12,6 +12,7 @@
   var aviso = raiz.querySelector("[data-error]");
   var anuncio = raiz.querySelector("[data-anuncio]");
   var elegir = document.getElementById("reanudar");
+  var dialogo = document.getElementById("dialogo-cancelar");
   var api = form && form.dataset.api;
   var token = form && form.querySelector("[name=csrfmiddlewaretoken]").value;
   var subiendo = null; // {id, cancelada, recibido, total} mientras esta pestaña sube
@@ -93,6 +94,31 @@
     fila.closest("[data-zona]").dataset.firma = ""; // el refresco vuelve a traer lo que dice el servidor
   }
 
+  /** El foco vuelve al botón o, si ya no existe, a la fila (o al historial cerrado que la guarda). */
+  function volverA(id, accion) {
+    var fila = filaDe(id);
+    if (!fila) return;
+    var historial = fila.closest("details");
+    if (historial && !historial.open) return historial.querySelector("summary").focus();
+    var boton = fila.querySelector('[data-accion="' + accion + '"]');
+    (boton && !boton.disabled ? boton : fila).focus({ preventScroll: true });
+  }
+
+  function confirmar(nombre, descartar) {
+    el("dialogo-titulo").textContent = "¿" + (descartar ? "Descartar" : "Cancelar") + " la carga de " + nombre + "?";
+    dialogo.returnValue = "";
+    dialogo.showModal();
+    return new Promise(function (seguir) {
+      dialogo.addEventListener(
+        "close",
+        function () {
+          seguir(dialogo.returnValue === "cancelar");
+        },
+        { once: true },
+      );
+    });
+  }
+
   function enfocarFila(id) {
     var fila = filaDe(id);
     if (!fila) return;
@@ -148,7 +174,11 @@
     var de = fila && raiz.contains(fila) && fila.dataset.carga;
     todos("[data-zona]", raiz).forEach(function (zona) {
       var otra = nueva.querySelector('[data-zona="' + zona.dataset.zona + '"]');
-      if (otra && otra.dataset.firma !== zona.dataset.firma) zona.replaceWith(otra);
+      if (!otra || otra.dataset.firma === zona.dataset.firma) return;
+      var abierto = zona.querySelector("details[open]");
+      var nuevo = otra.querySelector("details");
+      if (abierto && nuevo) nuevo.open = true;
+      zona.replaceWith(otra);
     });
     if (de && filaDe(de) && !document.contains(foco)) {
       var boton = accion && filaDe(de).querySelector('[data-accion="' + accion + '"]');
@@ -205,7 +235,12 @@
 
   function esperar(segundos) {
     return new Promise(function (seguir) {
-      setTimeout(seguir, segundos * 1000);
+      var actual = subiendo;
+      var t = setTimeout(seguir, segundos * 1000);
+      actual.despertar = function () {
+        clearTimeout(t);
+        seguir();
+      };
     });
   }
 
@@ -316,8 +351,9 @@
     var campo = el(id);
     var texto = el(id + "-error");
     var caja = campo.closest(".campo");
+    if (campo.dataset.ayuda === undefined) campo.dataset.ayuda = campo.getAttribute("aria-describedby") || "";
     campo.setAttribute("aria-invalid", "true");
-    campo.setAttribute("aria-describedby", id + "-error");
+    campo.setAttribute("aria-describedby", (campo.dataset.ayuda + " " + id + "-error").trim());
     if (caja) caja.classList.add("mal");
     texto.textContent = mensaje;
     texto.hidden = false;
@@ -327,7 +363,8 @@
     if (!texto || texto.hidden) return;
     texto.hidden = true;
     campo.removeAttribute("aria-invalid");
-    campo.removeAttribute("aria-describedby");
+    if (campo.dataset.ayuda) campo.setAttribute("aria-describedby", campo.dataset.ayuda);
+    else campo.removeAttribute("aria-describedby");
     var caja = campo.closest(".campo");
     if (caja) caja.classList.remove("mal");
   }
@@ -349,6 +386,7 @@
     var version = form.querySelector("input[value=version]");
     version.disabled = !hay;
     if (!hay) form.querySelector("input[value=nuevo]").checked = true;
+    form.querySelector("[data-sin-version]").hidden = hay;
     if (existente.selectedOptions.length && existente.selectedOptions[0].disabled) {
       var primera = existente.querySelector("option:not([disabled])");
       existente.value = primera ? primera.value : "";
@@ -359,6 +397,10 @@
     form.querySelector("[data-solo-nube]").hidden = tipo !== "NUBE";
     var archivo = el("archivo");
     archivo.multiple = tipo === "OCTREE";
+    var nota = el("archivo-nota");
+    form.querySelector("[data-etiqueta-archivo]").textContent = tipo === "OCTREE" ? "Archivos" : "Archivo";
+    nota.textContent =
+      tipo === "OCTREE" ? "Elija los cuatro: paquete.json, metadata.json, hierarchy.bin y octree.bin." : nota.dataset.maximo;
     archivo.accept = { NUBE: ".las,.laz,.e57", IFC: ".ifc", OCTREE: ".json,.bin" }[tipo];
     var carpeta = el("carpeta");
     if (carpeta) form.querySelector("[data-carpeta-nueva]").hidden = carpeta.value !== "";
@@ -470,7 +512,22 @@
         elegir.click();
         return;
       }
-      if (subiendo && subiendo.id === id && accion === "cancelar") subiendo.cancelada = true;
+      if (accion === "cancelar") {
+        var fila = boton.closest("[data-carga]");
+        var recibido = Number(fila.dataset.recibido);
+        if (subiendo && subiendo.id === id) recibido = Math.max(recibido, subiendo.recibido);
+        // sin nada recibido no hay qué perder; la subida sigue mientras se decide
+        if (
+          (fila.dataset.estadoCarga !== "SUBIENDO" || recibido > 0) &&
+          !(await confirmar(fila.dataset.nombre, boton.hasAttribute("data-descartar")))
+        )
+          return volverA(id, accion);
+        boton = (filaDe(id) && filaDe(id).querySelector('[data-accion="cancelar"]')) || boton;
+        if (subiendo && subiendo.id === id) {
+          subiendo.cancelada = true;
+          if (subiendo.despertar) subiendo.despertar();
+        }
+      }
       boton.disabled = true;
       try {
         await pedir(api + id + "/" + accion + "/", { method: "POST" });
@@ -480,6 +537,7 @@
       await refrescar().catch(function (e2) {
         mostrarError(e2.message);
       });
+      if (accion === "cancelar") volverA(id, accion);
     });
 
     elegir.addEventListener("change", async function () {

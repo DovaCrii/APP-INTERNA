@@ -6,6 +6,11 @@ mismo HTML sirve para refrescar estados: el navegador la vuelve a pedir y toma s
 
 from __future__ import annotations
 
+import os
+import stat
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
 from accounts import invitaciones, roles, servicios
 from accounts.models import Membership
 from core import formato
@@ -14,6 +19,7 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_safe
 from projects import services
@@ -40,6 +46,8 @@ ETIQUETA_CARGA = {
     Carga.CANCELADA: "Cancelada",
     Carga.VENCIDA: "Vencida",
 }
+HISTORIAL_MAX = 20  # cargas terminadas que se listan bajo «Cargas anteriores»
+CONEXION_AVISO_H = 48  # FIXTURE de interfaz: la tarea de copia corre cada noche
 ETAPAS = {
     "MIDIENDO": "Midiendo",
     "AJUSTANDO": "Ajustando",
@@ -209,15 +217,34 @@ def _carpetas_y_archivos(project) -> tuple[list[str], list[dict]]:
     return list(rutas.values()), archivos
 
 
+def _ultima_conexion() -> datetime | None:
+    """La fecha de `copia/conexion/ultima` (la toca la tarea de copia). No se abre el archivo."""
+    try:
+        info = os.lstat(Path(settings.CARGAS_DIR) / "copia" / "conexion" / "ultima")
+    except OSError:
+        return None
+    if not stat.S_ISREG(info.st_mode):
+        return None
+    momento = datetime.fromtimestamp(info.st_mtime, UTC)
+    return momento if momento <= timezone.now() else None  # una fecha futura no se muestra
+
+
 def _originales_en_espera() -> dict:
     """Solo para el administrador general: originales que aún ocupan el servidor, en todos los proyectos."""
     espera = Carga.objects.filter(
         original_estado__in=(Carga.EN_SERVIDOR, Carga.CONFIRMADO, Carga.ATENCION)
     )
     antiguo = espera.order_by("creada").first()
+    conexion = _ultima_conexion()
+    limite = timezone.now() - timedelta(hours=CONEXION_AVISO_H)
     return {
         "cuantos": espera.count(),
         "antiguo": lecturas.fecha(antiguo.creada) if antiguo else "",
+        "conexion": f"Última conexión de la tarea de copia: {formato.fecha_hora_cl(conexion)}"
+        if conexion
+        else "La tarea de copia todavía no se ha conectado",
+        # sin conexión nunca, el plazo se cuenta desde el original que más lleva esperando
+        "conexion_vieja": antiguo is not None and (conexion or antiguo.creada) < limite,
     }
 
 
@@ -245,17 +272,28 @@ def proyecto(request, project, rol):
             .order_by("-creada", "-pk")
         )
         carpetas, archivos = _carpetas_y_archivos(project)
+        visibles, anteriores = [], []
+        for fila in (_fila_carga(c, request.user, administra) for c in lista):
+            vigente = fila["estado"] in (Carga.SUBIENDO, *ACTIVOS, Carga.FALLO) or (
+                fila["version"] == lecturas.EMITIR
+            )
+            (visibles if vigente else anteriores).append(fila)
+        uso = cargas.uso_proyecto(project)
+        disponible = cargas.disponible_bytes()
+        resto = max(settings.CARGA_CUOTA_PROYECTO_GB * cargas.GB - uso, 0)
         contexto.update(
             {
-                "cargas": [_fila_carga(c, request.user, administra) for c in lista],
+                "cargas": visibles,
+                "anteriores": anteriores[:HISTORIAL_MAX],
                 "carpetas": carpetas,
                 "archivos": archivos,
                 "unidades": [(k, v[0]) for k, v in cargas.UNIDADES.items()],
                 "fuente_max": cargas.FUENTE_MAX,
                 "nubes": settings.CONVERSION_NUBES,
                 "maximo_gb": settings.CARGA_MAX_GB,
-                "disponible": _gb(cargas.disponible_bytes()),
-                "usado": _gb(cargas.uso_proyecto(project)),
+                "puede": _gb(min(disponible, resto)),
+                "disponible": _gb(disponible),
+                "usado": _gb(uso),
                 "cuota": settings.CARGA_CUOTA_PROYECTO_GB,
                 "general": _originales_en_espera()
                 if servicios.es_administrador_general(request.user)
