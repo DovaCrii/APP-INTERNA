@@ -2,8 +2,8 @@
 
 - Estado: aceptado por el usuario el 2026-12-31 (decisiones 1 a 7 de la ficha; implementación por bloques, sin despliegue hasta cerrar los tres)
 - Fecha: 2026-12-31
-- Origen: ficha del encargo 66 «Cargar proyecto» (Opus 5.6, 2026-12-31) y su ajuste de recursos; aprobación del usuario en el chat. La ficha es material de trabajo fuera del repositorio.
-- Relación: enmienda 0048 (§1 y §3) y 0054 (§2, §3, §8 y §14), solo para SOFOS Viewer. No cambia 0004, 0032 ni 0043. Anexo de licencias en 0010.
+- Origen: ficha del encargo 66 «Cargar proyecto» (Opus 5.6, 2026-12-31), su ajuste de recursos y su adenda «disco del sistema y copia nocturna de originales»; aprobación del usuario en el chat. La ficha es material de trabajo fuera del repositorio.
+- Relación: enmienda 0048 (§1 y §3) y 0054 (§2, §3, §8, §14 y §15), solo para SOFOS Viewer. No cambia 0004, 0032 ni 0043. Anexo de licencias en 0010.
 
 ## Contexto
 El ADR 0054 («No decide») dejó fuera la carga web, crear proyectos desde la web y convertir originales en el servidor. El ADR 0048 §3 fija la conversión en un PC de la oficina y el §1 no sube el original. Con eso, publicar exige una persona técnica y comandos. Además, cualquier ADMIN de un proyecto puede aprobar e invitar cuentas: si cada creador fuera ADMIN del suyo, la aprobación del dueño quedaría anulada.
@@ -15,9 +15,12 @@ Primera entrega, completa antes del primer despliegue: todo desde la página (cr
 2. **Administrador general.** Campo `User.administra_viewer`, que se otorga y se quita solo por comando (`cuenta administrador`, `cuenta quitar-administrador`) y la plataforma no usa. Recibe membresía ADMIN en cada proyecto, existente o nuevo: no hay excepción al aislamiento del ADR 0043. **Solo el administrador general aprueba, rechaza e invita cuentas nuevas**; al aprobar puede hacerlo sin asignar proyecto. Los demás Administradores agregan a personas ya aprobadas y cambian roles en sus proyectos.
 3. **Dónde se convierte** (opción C). El servidor convierte lo habitual; para nubes muy grandes se sube el octree ya preparado (exactamente `paquete.json`, `metadata.json`, `hierarchy.bin` y `octree.bin`). La publicación por comando desde la oficina se conserva.
 4. **PotreeConverter 2.1.5 compilado para Linux**, desde el commit exacto de la etiqueta y con `-D__debugbreak=__builtin_trap`, sin modificar el código fuente. La comprobación punto por punto (conteo y huella) no cambia. La compuerta (T0) decide si la versión sirve; si no, se prueba la 2.1.2 y, si también falla, se vuelve a planificar.
-5. **Se guarda el original** en el servidor y cuenta en la cuota: permite rehacer la conversión. No es un respaldo.
-6. **Límites.** `MEMORIA_MAX=16G` y `CPU_MAX=500%` para todo el visor (tope, no reserva). Conversión de a una, hasta 12 GB y 400 % de CPU dentro de lo anterior y con plazo de 6 h; 20 GB por archivo, 100 GB por proyecto, 2 subidas abiertas por persona que vencen a las 72 h. Las cifras de la conversión son una propuesta inicial [E] que se ajusta con las mediciones de T0. Van como ajustes obligatorios del servidor, sin valor por defecto en el código.
-7. **Datos.** Se ensaya con datos de prueba y se pasa a reales con la base limpia. Antes conviene definir una copia fuera del servidor (hoy no existe).
+5. **El original se guarda en el servidor solo hasta que hay una copia comprobada en la oficina** (punto 8). Mientras está, cuenta en la cuota y permite rehacer la conversión.
+6. **Límites.** `MEMORIA_MAX=16G` y `CPU_MAX=500%` para todo el visor (tope, no reserva). Conversión de a una, hasta 12 GB y 400 % de CPU dentro de lo anterior y con plazo de 6 h; 80 GB de reserva de disco, 15 GB por archivo, 60 GB por proyecto, 2 subidas abiertas por persona que vencen a las 72 h. Las cifras de conversión y de disco son un punto de partida [E] que se ajusta con las mediciones de T0 y con el espacio libre real del disco del sistema. Van como ajustes obligatorios del servidor, sin valor por defecto en el código.
+7. **Datos.** Se ensaya con datos de prueba y se pasa a reales con la base limpia.
+8. **Copia nocturna de originales.** Cada noche, a las 02:00, una tarea de Windows copia a una unidad USB montada como D: (carpeta `SOFOS`) los originales ya publicados, con una cuenta del servidor restringida a tres órdenes (`listar`, `leer`, `confirmar`). Vuelve a leer lo escrito y calcula el SHA-256; el servidor borra el original solo si coincide con el suyo. Habrá una **segunda copia** de esa carpeta. El octree preparado no tiene original en el servidor. Los octrees publicados no se copian.
+9. **Disco.** Los datos van en el disco del sistema (`DATOS=sistema`) y **D: no aloja discos de la VM**.
+10. **Códigos de proyecto.** Se rechaza un código que Windows no admita como nombre de carpeta (nombres reservados como `CON`, `NUL` o `COM1`, o terminados en punto).
 
 Reglas de la carga (detalle en la ficha): subida reanudable por partes con SHA-256, validación del tipo por contenido, cola en la base (sin `django-tasks-db`), conversor como proceso aparte sin red ni claves, y `publicar()` revalida todo antes de publicar.
 
@@ -28,8 +31,11 @@ Reglas de la carga (detalle en la ficha): subida reanudable por partes con SHA-2
 - **0054 §3:** proyectos y cuentas también se crean desde la web.
 - **0054 §8:** el ADMIN se otorga por comando al administrador general o por crear el proyecto; los demás se siguen administrando por comando.
 - **0054 §14:** aprobar o rechazar una cuenta registrada es del administrador general, no de cualquier Administrador de un proyecto activo, y se puede aprobar sin proyecto.
+- **0054 §15:** el disco propio de datos en D: queda sin efecto (punto 9).
 
 ## Consecuencias
+- La copia en la unidad USB pasa a ser la única copia administrada del original y puede fallar o perderse. El servidor confía en que Windows calculó bien el SHA-256: no puede comprobar qué hay en la unidad.
+- Si el disco virtual de la VM es dinámico (NV), crece con las cargas en el disco del sistema del anfitrión; se revisa antes de instalar.
 - El aislamiento reduce el daño de un archivo malicioso, pero no lo elimina. La carga de disco sobre el equipo físico compartido es NV hasta medirla.
 - PostgreSQL propio queda fuera del tope del conjunto; su consumo se mide en el ensayo.
 - Quitar la condición de administrador general no quita las membresías ADMIN ya otorgadas.
