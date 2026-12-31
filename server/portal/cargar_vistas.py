@@ -156,6 +156,8 @@ def _fila_carga(carga: Carga, usuario, administra: bool) -> dict:
         "extension": _extension(paquete.manifiesto) if paquete else "",
         "autor_es_usted": cargas.es_autor(usuario, carga),
         "puede_quitar": administra or cargas.es_autor(usuario, carga),
+        "reintentable": carga.fallos_huella < cargas.HUELLA_MAX
+        and (carga.tipo != Carga.NUBE or settings.CONVERSION_NUBES),
     }
 
 
@@ -250,6 +252,7 @@ def proyecto(request, project, rol):
                 "archivos": archivos,
                 "unidades": [(k, v[0]) for k, v in cargas.UNIDADES.items()],
                 "fuente_max": cargas.FUENTE_MAX,
+                "nubes": settings.CONVERSION_NUBES,
                 "maximo_gb": settings.CARGA_MAX_GB,
                 "disponible": _gb(cargas.disponible_bytes()),
                 "usado": _gb(cargas.uso_proyecto(project)),

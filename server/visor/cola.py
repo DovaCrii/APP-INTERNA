@@ -7,8 +7,9 @@ proyecto esté abierto. Hay una sola pasada a la vez (cerrojo en disco).
 Copia de originales a la oficina (lado Windows, T13; órdenes del servidor, T12):
 
 - `CARGAS/copia/pendientes/<uuid>.json`, la escribe la cola tras publicar:
-  `{id, sha256, tamano_bytes, proyecto, carpeta ("Nubes"|"Modelos"), nombre, ruta (relativa a CARGAS)}`;
-- `CARGAS/copia/confirmadas/<uuid>`, la deja la cuenta de copia: solo el SHA-256 (64 hexadecimales). La cola lo
+  `{formato: 1, id, sha256, tamano_bytes, proyecto, carpeta ("Nubes"|"Modelos"), nombre, ruta (relativa a CARGAS)}`;
+- `CARGAS/copia/confirmadas/<uuid>`, la deja la cuenta de copia: solo el SHA-256 (64 hexadecimales); mientras la
+  escribe usa `.<uuid>.parcial` (la cola ignora los nombres con punto) y luego renombra. La cola lo
   compara con el suyo y recién entonces borra el original.
 """
 
@@ -33,7 +34,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from visor import publicacion
-from visor.cargas import originales, recibiendo
+from visor.cargas import HUELLA_MAX, originales, recibiendo
 from visor.models import MENSAJE_MAX, Carga
 from visor.servicios import (
     ErrorVisor,
@@ -49,7 +50,8 @@ ETAPAS = ("MIDIENDO", "AJUSTANDO", "CREANDO_OCTREE", "COMPROBANDO")
 #: motivo en lenguaje llano por cada código del conversor
 MOTIVOS = {
     "ENTRADA": "No se pudo preparar el archivo",
-    "CONVERSION": "El resultado no coincide con el original y no se publicó",
+    "HUELLA": "El resultado no coincide con el original y no se publicó",
+    "CONVERTIDOR": "El convertidor se detuvo.",
     "MEMORIA": "La conversión se detuvo: probablemente faltó memoria.",
     "PLAZO": "La conversión superó el plazo máximo.",
     "DISCO": "La conversión se detuvo para no llenar el disco del servidor.",
@@ -59,6 +61,9 @@ MOTIVOS = {
 }
 #: topes de lectura de lo que escribe otro usuario (política, no valor de ingeniería)
 _JSON_MAX = 64 * 1024
+_HUELLA_REPETIDA = (
+    " Volvió a fallar: prepare el octree en la oficina y súbalo como «Octree preparado»."
+)
 _CONFIRMACION = re.compile(rb"([0-9a-f]{64})\n?")
 _RUTA_ABSOLUTA = re.compile(r"(?:[A-Za-z]:\\|/)[^\s:]*[/\\][^\s:]*")
 _RESERVADOS_WINDOWS = {"CON", "PRN", "AUX", "NUL"} | {
@@ -142,9 +147,9 @@ def _cambiar(carga: Carga, desde: str, **cambios) -> bool:
     return hecho
 
 
-def _fallar(carga: Carga, motivo: str) -> None:
+def _fallar(carga: Carga, motivo: str, **cambios) -> None:
     desde = carga.estado
-    if _cambiar(carga, desde, estado=Carga.FALLO, etapa="", motivo=motivo[:MENSAJE_MAX]):
+    if _cambiar(carga, desde, estado=Carga.FALLO, etapa="", motivo=motivo[:MENSAJE_MAX], **cambios):
         audit.registrar(
             "CARGA_FALLO", "Carga", carga.pk, origen="SISTEMA", proyecto=carga.project,
             despues={"motivo": carga.motivo},
@@ -170,9 +175,17 @@ def _cada_una(consulta, funcion) -> None:
 
 def _vencer() -> None:
     limite = timezone.now() - timedelta(hours=settings.CARGA_VENCE_H)
-    Carga.objects.filter(estado__in=(Carga.SUBIENDO, Carga.FALLO), actualizada__lt=limite).update(
-        estado=Carga.VENCIDA, etapa=""
-    )
+    viejas = _cargas_en(Carga.SUBIENDO, Carga.FALLO).filter(actualizada__lt=limite)
+    for carga in viejas:
+        previo = carga.estado
+        with transaction.atomic():  # solo si nadie la movió entretanto, y con su registro
+            if Carga.objects.filter(pk=carga.pk, estado=previo, actualizada__lt=limite).update(
+                estado=Carga.VENCIDA, etapa=""
+            ):
+                audit.registrar(
+                    "CARGA_VENCIDA", "Carga", carga.pk, origen="SISTEMA", proyecto=carga.project,
+                    antes={"estado": previo},
+                )  # fmt: skip
 
 
 # --- aceptar y ordenar --------------------------------------------------------------------------
@@ -214,6 +227,7 @@ def _ordenar(carga: Carga) -> None:
             "elementos_por_bloque": settings.IFC_ELEMENTOS_POR_BLOQUE,
         }
     else:
+        orden["max_puntos"] = settings.CONVERSION_MAX_PUNTOS
         orden["unidad"] = {
             "nombre": carga.unidad_nombre,
             "factor_a_m": carga.unidad_factor_a_m,
@@ -265,9 +279,14 @@ def _revisar_conversion(carga: Carga) -> None:
         _cambiar(carga, Carga.CONVIRTIENDO, estado=Carga.PUBLICANDO, etapa="")
         return
     motivo = MOTIVOS.get(codigo, MOTIVOS["INTERNO"])
-    if codigo in ("ENTRADA", "CONVERSION"):
+    if codigo in ("ENTRADA", "HUELLA"):
         motivo = f"{motivo}: {_limpio(detalle)}"
-    _fallar(carga, motivo)
+    if codigo != "HUELLA":
+        return _fallar(carga, motivo)
+    fallos = carga.fallos_huella + 1  # sin reintento automático: solo se cuenta
+    if fallos >= HUELLA_MAX and carga.tipo == Carga.NUBE:
+        motivo = motivo[: MENSAJE_MAX - len(_HUELLA_REPETIDA)] + _HUELLA_REPETIDA
+    _fallar(carga, motivo, fallos_huella=fallos)
 
 
 # --- publicar -----------------------------------------------------------------------------------
@@ -348,6 +367,7 @@ def _asegurar_fichas() -> None:
         _escribir_json(
             _pendiente(carga),
             {
+                "formato": 1,
                 "id": str(carga.uuid),
                 "sha256": carga.original_sha256,
                 "tamano_bytes": archivo.tamano,
@@ -365,6 +385,8 @@ def _confirmaciones() -> None:
     if not carpeta.is_dir():
         return
     for ruta in sorted(carpeta.iterdir()):
+        if ruta.name.startswith("."):
+            continue  # un parcial a medio escribir: T12 escribe `.<uuid>.parcial` y luego renombra
         if ruta.is_dir() and not ruta.is_symlink():
             continue
         try:

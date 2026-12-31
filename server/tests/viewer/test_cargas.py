@@ -243,6 +243,27 @@ def test_limites_de_cargas_abiertas_cuota_y_disco(mundo, settings):
     assert Carga.objects.count() == 2
 
 
+def test_nombre_repetido_de_una_carga_viva_se_rechaza(mundo):
+    datos = contenido(500)
+    c = cliente(mundo["publicador"])
+    primera = nueva(c, mundo, datos)
+    r = crear(c, mundo, pedido(datos, carpeta="02 nubes/PATIO", nombre="patio SUR"))
+    assert r.status_code == 409 and "Ya hay otra carga" in r.json()["error"]
+    assert Carga.objects.count() == 1
+    assert c.post(url("cancelar", mundo, primera)).status_code == 200
+    nueva(c, mundo, datos)  # ya no está viva
+
+
+def test_sin_conversion_de_nubes_se_rechaza_en_la_api(mundo, settings):
+    settings.CONVERSION_NUBES = False
+    c = cliente(mundo["publicador"])
+    r = crear(c, mundo, pedido(contenido(500)))
+    assert r.status_code == 422 and "no convierte nubes" in r.json()["error"]
+    assert not Carga.objects.exists()
+    octree = [{"nombre": n, "tamano": 1} for n in cargas.OCTREE]
+    assert crear(c, mundo, pedido(b"", tipo="OCTREE", archivos=octree)).status_code == 201
+
+
 def test_la_cuota_suma_paquetes_originales_y_cargas(mundo):
     base = cargas.uso_proyecto(mundo["project"])
     assert base == sum(a["tamano_bytes"] for a in mundo["paquete"].manifiesto["archivos"])

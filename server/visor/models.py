@@ -320,6 +320,8 @@ class Carga(models.Model):
     unidad_factor_a_m = models.FloatField(null=True, blank=True)
     unidad_fuente = models.CharField(max_length=200, blank=True)
     estado = models.CharField(max_length=12, choices=ESTADOS, default=SUBIENDO)
+    #: veces que la conversión no coincidió con el original; a la segunda ya no se reintenta
+    fallos_huella = models.PositiveSmallIntegerField(default=0)
     etapa = models.CharField(max_length=16, blank=True)
     motivo = models.CharField(max_length=MENSAJE_MAX, blank=True)
     creada = models.DateTimeField(auto_now_add=True)

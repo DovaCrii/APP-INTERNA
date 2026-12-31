@@ -31,6 +31,7 @@ from visor.models import (
     Carga,
     CargaArchivo,
     PaqueteVisor,
+    clave_nombre,
     validar_nombre,
 )
 from visor.servicios import (
@@ -57,6 +58,9 @@ UNIDADES = {
     "PIE_TOPOGRAFICO_EEUU": ("pie topográfico de EE. UU.", 1200 / 3937),
 }
 FUENTE_MAX = 200
+#: fallos de la comprobación contra el original tras los cuales ya no se reintenta
+HUELLA_MAX = 2
+MSJ_SIN_NUBES = "Este servidor no convierte nubes: suba el octree preparado."
 GB = 1024**3
 _SHA = re.compile(r"[0-9a-f]{64}", re.ASCII)
 #: estados que conservan el original en el servidor mientras la carga está viva
@@ -191,6 +195,8 @@ def crear(project, usuario, datos: dict) -> Carga:
     tipo = _texto(datos, "tipo")
     if tipo not in dict(Carga.TIPOS):
         raise ErrorCarga("Elija el tipo de archivo.")
+    if tipo == Carga.NUBE and not settings.CONVERSION_NUBES:
+        raise ErrorCarga(MSJ_SIN_NUBES)
     carpeta = _ruta_carpeta(_texto(datos, "carpeta"))
     nombre = _texto(datos, "nombre")
     try:
@@ -218,6 +224,11 @@ def crear(project, usuario, datos: dict) -> Carga:
     # las dos filas bloqueadas ordenan las creaciones a la vez (cuota y cargas abiertas)
     Project.objects.select_for_update().get(pk=project.pk)
     User.objects.select_for_update().get(pk=usuario.pk)
+    if not nueva_version and _repetida(project, carpeta, nombre):
+        raise ErrorCarga(
+            "Ya hay otra carga con ese nombre en la carpeta: espere a que termine o descártela.",
+            409,
+        )
     abiertas = Carga.objects.filter(autor=usuario, estado=Carga.SUBIENDO).count()
     if abiertas >= settings.CARGA_ABIERTAS_MAX:
         raise ErrorCarga(
@@ -243,6 +254,16 @@ def crear(project, usuario, datos: dict) -> Carga:
         despues={"tipo": tipo, "nombre": nombre, "tamano_bytes": total},
     )  # fmt: skip
     return carga
+
+
+def _repetida(project, carpeta: str, nombre: str) -> bool:
+    """Otra carga viva de la misma carpeta y nombre: subiría completa para fallar al publicar."""
+    clave = ([clave_nombre(p) for p in partes_de_ruta(carpeta)], clave_nombre(nombre))
+    vivas = Carga.objects.filter(project=project, estado__in=(Carga.SUBIENDO, *_CON_ORIGINAL))
+    return any(
+        ([clave_nombre(p) for p in partes_de_ruta(c)], clave_nombre(n)) == clave
+        for c, n in vivas.values_list("carpeta", "nombre")
+    )
 
 
 def _contenido_valido(carga: Carga, archivo: CargaArchivo, datos: bytes) -> bool:
@@ -386,10 +407,15 @@ def reintentar(carga: Carga, usuario) -> None:
         (recibiendo(carga) / a.ruta).is_file() or (originales(carga) / a.ruta).is_file()
         for a in carga.archivos.all()
     )
-    if carga.estado != Carga.FALLO or not hay:
+    if carga.estado != Carga.FALLO or not hay or carga.fallos_huella >= HUELLA_MAX:
         raise ErrorCarga("Esta carga no se puede reintentar.", 409)
+    if carga.tipo == Carga.NUBE and not settings.CONVERSION_NUBES:
+        raise ErrorCarga(MSJ_SIN_NUBES)
     _cambiar(carga, (Carga.FALLO,), estado=Carga.EN_COLA, etapa="", motivo="")
-    audit.registrar("CARGA_REINTENTADA", "Carga", carga.pk, actor=usuario, proyecto=carga.project)
+    audit.registrar(
+        "CARGA_REINTENTADA", "Carga", carga.pk, actor=usuario, proyecto=carga.project,
+        despues={"fallos_huella": carga.fallos_huella},
+    )  # fmt: skip
 
 
 def vence(carga: Carga):

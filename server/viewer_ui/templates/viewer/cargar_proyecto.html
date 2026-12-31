@@ -23,7 +23,7 @@
       <form id="form-carga" novalidate data-api="{% url 'visor:carga_crear' project.codigo %}" data-fixture="{{ entorno_prueba|yesno:'1,0' }}" hidden>
         {% csrf_token %}
         <div class="campo"><label for="tipo">Tipo</label>
-          <select id="tipo" name="tipo"><option value="NUBE">Nube de puntos (LAS, LAZ, E57)</option><option value="IFC">Modelo IFC</option><option value="OCTREE">Octree preparado</option></select></div>
+          <select id="tipo" name="tipo">{% if nubes %}<option value="NUBE">Nube de puntos (LAS, LAZ, E57)</option>{% endif %}<option value="IFC">Modelo IFC</option><option value="OCTREE">Octree preparado</option></select></div>
         <div class="campo"><label for="archivo">Archivo</label>
           <input id="archivo" name="archivo" type="file" accept=".las,.laz,.e57" aria-describedby="archivo-nota">
           <p class="nota" id="archivo-nota">Máximo {{ maximo_gb }} GB por archivo.</p>
@@ -76,7 +76,7 @@
                 {% if c.vence %}<small>Lo recibido se borra el {{ c.vence }} si nadie hace nada.</small>{% endif %}
                 {% if c.original %}<small{% if c.aviso_original %} class="aviso-t"{% endif %}>{{ c.original }}</small>{% endif %}
                 {% if c.extension %}<small>Extensión: {{ c.extension }} m</small>{% endif %}</span>
-              {% if not cerrado %}<span class="a-acc">{% if c.estado == "SUBIENDO" and c.autor_es_usted %}<button type="button" class="borde" data-accion="reanudar">Reanudar<span class="oculto"> {{ c.nombre }}</span></button>{% endif %}{% if c.puede_quitar %}{% if c.estado == "FALLO" %}<button type="button" class="borde" data-accion="reintentar">Reintentar<span class="oculto"> {{ c.nombre }}</span></button><button type="button" class="borde" data-accion="cancelar" data-descartar>Descartar<span class="oculto"> {{ c.nombre }}</span></button>{% endif %}{% if c.estado == "SUBIENDO" or c.estado == "EN_COLA" or c.estado == "CONVIRTIENDO" %}<button type="button" class="borde" data-accion="cancelar">Cancelar<span class="oculto"> {{ c.nombre }}</span></button>{% endif %}{% endif %}</span>{% endif %}
+              {% if not cerrado %}<span class="a-acc">{% if c.estado == "SUBIENDO" and c.autor_es_usted %}<button type="button" class="borde" data-accion="reanudar">Reanudar<span class="oculto"> {{ c.nombre }}</span></button>{% endif %}{% if c.puede_quitar %}{% if c.estado == "FALLO" %}{% if c.reintentable %}<button type="button" class="borde" data-accion="reintentar">Reintentar<span class="oculto"> {{ c.nombre }}</span></button>{% endif %}<button type="button" class="borde" data-accion="cancelar" data-descartar>Descartar<span class="oculto"> {{ c.nombre }}</span></button>{% endif %}{% if c.estado == "SUBIENDO" or c.estado == "EN_COLA" or c.estado == "CONVIRTIENDO" %}<button type="button" class="borde" data-accion="cancelar">Cancelar<span class="oculto"> {{ c.nombre }}</span></button>{% endif %}{% endif %}</span>{% endif %}
             </li>{% endfor %}
           </ul>{% endif %}
       </div>

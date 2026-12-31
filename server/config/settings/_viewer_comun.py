@@ -118,6 +118,11 @@ if CARGA_WEB:
     CARGA_CUOTA_PROYECTO_GB = _carga_entero("JEJ_CARGA_CUOTA_PROYECTO_GB")
     CARGA_ABIERTAS_MAX = _carga_entero("JEJ_CARGA_ABIERTAS_MAX")
     CARGA_VENCE_H = _carga_entero("JEJ_CARGA_VENCE_H")
+    _nubes = _carga("JEJ_CONVERSION_NUBES")  # 0: no se convierten nubes en este servidor
+    if _nubes not in ("0", "1"):
+        raise ImproperlyConfigured("JEJ_CONVERSION_NUBES debe ser 0 o 1.")
+    CONVERSION_NUBES = _nubes == "1"
+    CONVERSION_MAX_PUNTOS = _carga_entero("JEJ_CONVERSION_MAX_PUNTOS")
     IFC_TOLERANCIA_LINEAL_M = _carga_real("JEJ_IFC_TOLERANCIA_LINEAL_M")
     IFC_TOLERANCIA_ANGULAR_RAD = _carga_real("JEJ_IFC_TOLERANCIA_ANGULAR_RAD")
     IFC_FUENTE_TOLERANCIAS = _carga("JEJ_IFC_FUENTE_TOLERANCIAS")

@@ -7,6 +7,7 @@ necesita el entorno `geo` y usa un convertidor de prueba.
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 import time
 import uuid
@@ -37,6 +38,7 @@ def orden(cfg, tipo="NUBE", archivo="original.laz", **cambios) -> tuple:
         "id": ident, "tipo": tipo, "archivo": archivo, "es_fixture": True,
         "id_paquete": f"CARGA-{ident.upper()}", "nombre_origen": "patio <b>.laz",
         "unidad": {"nombre": "metro", "factor_a_m": 1.0, "fuente": "FIXTURE"},
+        "max_puntos": 1_000_000,
     }  # fmt: skip
     datos.update(cambios)
     ruta = cfg["cargas"] / "ordenes" / f"{ident}.json"
@@ -85,10 +87,30 @@ def test_orden_retirada_cancela(cfg, monkeypatch):
     assert restos(cfg, ruta) == {"resultado.json"}
 
 
-def test_hijo_muerto_sin_motivo_es_falta_de_memoria(cfg):
+@pytest.mark.parametrize(("salida", "codigo"), [(-9, "MEMORIA"), (1, "INTERNO")])
+def test_salida_sin_motivo_solo_sigkill_es_memoria(cfg, monkeypatch, salida, codigo):
+    class Muerto:
+        returncode = salida
+
+        def poll(self):
+            return salida
+
     ruta, _ = orden(cfg)
-    assert conversor.atender(cfg, hijo(_MUERE))["codigo"] == "MEMORIA"
+    monkeypatch.setattr(conversor.subprocess, "Popen", lambda *a, **k: Muerto())
+    assert conversor.atender(cfg, hijo(_MUERE))["codigo"] == codigo
     assert resultado(cfg, ruta)["ok"] is False
+
+
+@pytest.mark.parametrize(("salida", "codigo"), [(-9, "MEMORIA"), (3, "CONVERTIDOR")])
+def test_codigo_del_convertidor(tmp_path, monkeypatch, salida, codigo):
+    from jej_worker.preparar import nube
+
+    monkeypatch.setattr(
+        nube.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, salida)
+    )
+    with pytest.raises(nube.ErrorConvertidor) as e:
+        nube._potreeconverter(tmp_path / "x", 5)(tmp_path / "a.laz", tmp_path / "s", ["rgb"])
+    assert e.value.codigo == codigo
 
 
 def test_no_se_repite_sola_y_lo_interrumpido_falla(cfg):
@@ -156,6 +178,21 @@ def test_nube_deja_el_paquete_con_las_etapas_y_el_nombre_de_la_persona(cfg, tmp_
     assert (cfg["conversion"] / datos["id"] / "paquete" / "paquete.json").is_file()
 
 
+def test_sobre_el_maximo_de_puntos_no_se_convierte(cfg, tmp_path):
+    pytest.importorskip("pdal")
+    from jej_paquete.carpeta import EntradaInvalida
+
+    from tests.topo.test_preparar_nube import _nube, falso_convertidor
+
+    ruta, datos = orden(cfg, max_puntos=1)
+    _con_original(cfg, datos, _nube(tmp_path))
+    with pytest.raises(EntradaInvalida, match="Octree preparado"):
+        conversor.convertir_orden(
+            datos, cfg, cfg["conversion"] / datos["id"], convertir=falso_convertidor()
+        )
+    assert not (cfg["conversion"] / datos["id"] / "paquete").exists()
+
+
 def test_nodo_corrupto_deja_motivo_y_ningun_paquete(cfg, tmp_path):
     pytest.importorskip("pdal")
     from tests.topo.test_preparar_nube import _nube, _quitar_uno, falso_convertidor
@@ -164,7 +201,7 @@ def test_nodo_corrupto_deja_motivo_y_ningun_paquete(cfg, tmp_path):
     _con_original(cfg, datos, _nube(tmp_path))
     assert conversor.ejecutar_hijo(ruta, cfg, convertir=falso_convertidor(_quitar_uno)) == 1
     trabajo = cfg["conversion"] / datos["id"]
-    assert json.loads((trabajo / "error.json").read_text("utf-8"))["codigo"] == "CONVERSION"
+    assert json.loads((trabajo / "error.json").read_text("utf-8"))["codigo"] == "HUELLA"
     assert not (trabajo / "paquete").exists()
 
 

@@ -34,6 +34,7 @@ log = logging.getLogger("jej.conversor")
 #: cada cuánto se revisan orden, plazo y disco (operación interna, no es un valor de ingeniería)
 VIGILANCIA_S = 0.5
 GB = 1024**3
+_SIGKILL = -9  # salida de un proceso matado por el sistema (en Linux, el tope de memoria)
 _ARCHIVO = re.compile(r"original\.(las|laz|e57|ifc)", re.ASCII)
 #: lo que queda en la carpeta de una conversión fallida
 _QUEDA = ("avance.json", "resultado.json")
@@ -81,6 +82,10 @@ def _es_id(texto: str) -> bool:
         return False
 
 
+def _entero_positivo(valor) -> bool:
+    return type(valor) is int and valor > 0
+
+
 def leer_orden(ruta: Path) -> dict:
     orden = json.loads(ruta.read_text(encoding="utf-8"))
     ident = ruta.stem
@@ -90,6 +95,7 @@ def leer_orden(ruta: Path) -> dict:
         or orden.get("tipo") not in ("NUBE", "IFC")
         or not _ARCHIVO.fullmatch(str(orden.get("archivo")))
         or orden.get("id_paquete") != f"CARGA-{ident.upper()}"
+        or (orden.get("tipo") == "NUBE" and not _entero_positivo(orden.get("max_puntos")))
     ):
         raise ValueError("orden no válida")
     return orden
@@ -116,6 +122,7 @@ def convertir_orden(orden: dict, cfg: dict, trabajo: Path, *, convertir=None, al
         version_convertidor=cfg["version_convertidor"],
         plazo_s=cfg["plazo_s"],
         convertir=convertir,
+        max_puntos=orden["max_puntos"],
         **comun,
     )
 
@@ -130,7 +137,7 @@ def ejecutar_hijo(ruta_orden: Path, cfg: dict, *, convertir=None) -> int:
         _escribir_json(trabajo / "avance.json", {"etapa": etapa})
 
     try:
-        from jej_worker.preparar.nube import ErrorConversion
+        from jej_worker.preparar.nube import ErrorConversion, ErrorConvertidor
 
         try:
             convertir_orden(
@@ -139,8 +146,10 @@ def ejecutar_hijo(ruta_orden: Path, cfg: dict, *, convertir=None) -> int:
             return 0
         except EntradaInvalida as e:
             error = {"codigo": "ENTRADA", "detalle": str(e)}
-        except ErrorConversion as e:
-            error = {"codigo": "CONVERSION", "detalle": str(e)}
+        except ErrorConvertidor as e:
+            error = {"codigo": e.codigo, "detalle": str(e)}
+        except ErrorConversion as e:  # el resultado no coincide con el original
+            error = {"codigo": "HUELLA", "detalle": str(e)}
     except MemoryError:
         error = {"codigo": "MEMORIA", "detalle": ""}
     except Exception as e:  # nada sin motivo registrado
@@ -202,8 +211,9 @@ def supervisar(comando: list[str], ruta_orden: Path, trabajo: Path, cfg: dict) -
             error = json.loads((trabajo / "error.json").read_text(encoding="utf-8"))
             resultado = {"ok": False, "codigo": error["codigo"], "detalle": error["detalle"]}
         except (OSError, ValueError, KeyError, TypeError):
-            # terminado desde fuera sin dejar motivo: lo habitual es el tope de memoria
-            resultado = {"ok": False, "codigo": "MEMORIA", "detalle": ""}
+            # sin motivo registrado: solo un SIGKILL se atribuye al tope de memoria
+            codigo = "MEMORIA" if proceso.returncode == _SIGKILL else "INTERNO"
+            resultado = {"ok": False, "codigo": codigo, "detalle": ""}
     if not resultado["ok"]:
         _limpiar(trabajo)
     _escribir_json(trabajo / "resultado.json", resultado)

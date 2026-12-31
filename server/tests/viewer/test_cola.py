@@ -15,6 +15,7 @@ from datetime import timedelta
 
 import pytest
 from accounts.models import Membership
+from core.models import AuditEvent
 from django.core.management import CommandError, call_command
 from django.utils import timezone
 from visor import cargas, cola
@@ -92,6 +93,7 @@ def test_de_punta_a_punta_deja_una_version_por_emitir(mundo, settings):
     assert orden == {
         "id": str(carga.uuid), "tipo": "NUBE", "archivo": "original.laz", "es_fixture": True,
         "id_paquete": f"CARGA-{str(carga.uuid).upper()}", "nombre_origen": "patio.laz",
+        "max_puntos": 1_000_000,
         "unidad": {"nombre": "metro", "factor_a_m": 1.0, "fuente": "FIXTURE"},
     }  # fmt: skip
     original = cargas.originales(carga) / "original.laz"
@@ -247,6 +249,72 @@ def test_descartar_una_fallida_libera_la_cuota_y_borra_sus_archivos(mundo, setti
     assert cargas.uso_proyecto(mundo["project"]) == base
     cola.pasada()
     assert not original.exists()
+
+
+def _fallo_de_conversion(carga, settings, codigo, detalle="detalle FIXTURE"):
+    cola.pasada()
+    convertir(carga, settings, resultado={"ok": False, "codigo": codigo, "detalle": detalle})
+    cola.pasada()
+    carga.refresh_from_db()
+    assert carga.estado == "FALLO"
+    return carga
+
+
+@pytest.mark.parametrize(
+    ("codigo", "motivo"),
+    [
+        ("CONVERTIDOR", "El convertidor se detuvo."),
+        ("MEMORIA", "probablemente faltó memoria"),
+        ("INTERNO", "Falló la conversión."),
+        ("HUELLA", "no coincide con el original"),
+    ],
+)
+def test_motivo_segun_el_codigo(mundo, settings, codigo, motivo):
+    carga = _fallo_de_conversion(en_cola(mundo), settings, codigo)
+    assert motivo in carga.motivo
+    assert carga.fallos_huella == (1 if codigo == "HUELLA" else 0)
+
+
+def test_la_huella_que_vuelve_a_fallar_ya_no_se_reintenta(mundo, settings):
+    c = cliente(mundo["publicador"])
+    carga = _fallo_de_conversion(en_cola(mundo), settings, "HUELLA")
+    cola.pasada()
+    carga.refresh_from_db()
+    assert carga.estado == "FALLO" and "Octree preparado" not in carga.motivo  # no reintenta sola
+    ruta = url("reintentar", mundo, str(carga.uuid))
+    assert c.post(ruta).status_code == 200
+    assert AuditEvent.objects.get(accion="CARGA_REINTENTADA").despues == {"fallos_huella": 1}
+    carga = _fallo_de_conversion(carga, settings, "HUELLA", "x" * 900)
+    assert carga.fallos_huella == 2 and carga.motivo.endswith("«Octree preparado».")
+    assert c.post(ruta).status_code == 409
+
+
+def test_vencer_deja_registro(mundo, settings):
+    carga = en_cola(mundo)
+    Carga.objects.filter(pk=carga.pk).update(
+        estado="FALLO", actualizada=timezone.now() - timedelta(hours=73)
+    )
+    cola.pasada()
+    cola.pasada()
+    assert Carga.objects.get().estado == "VENCIDA"
+    evento = AuditEvent.objects.get(accion="CARGA_VENCIDA")
+    assert evento.antes == {"estado": "FALLO"}
+
+
+def test_una_confirmacion_a_medio_escribir_no_se_borra_y_otra_distinta_deja_atencion(
+    mundo, settings
+):
+    carga = publicada(mundo, settings)
+    confirmar(settings, f".{carga.uuid}.parcial", carga.original_sha256[:10])
+    cola.pasada()
+    carpeta = settings.CARGAS_DIR / "copia" / "confirmadas"
+    assert (carpeta / f".{carga.uuid}.parcial").is_file()
+    confirmar(settings, str(carga.uuid), "0" * 64)
+    cola.pasada()
+    carga.refresh_from_db()
+    assert carga.original_estado == "ATENCION"
+    assert (cargas.originales(carga) / "original.laz").is_file()
+    assert json.loads(pendiente_de(carga, settings).read_text("utf-8"))["formato"] == 1
 
 
 def test_copia_comprobada_borra_el_original_y_baja_la_cuota(mundo, settings):

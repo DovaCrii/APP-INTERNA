@@ -121,6 +121,8 @@ CARGA = {
     "JEJ_IFC_FUENTE_TOLERANCIAS": "FIXTURE",
     "JEJ_IFC_ELEMENTOS_POR_BLOQUE": "100",
     "JEJ_DISCO_RESERVA_GB": "1",
+    "JEJ_CONVERSION_NUBES": "1",
+    "JEJ_CONVERSION_MAX_PUNTOS": "1000",
 }
 
 
@@ -158,6 +160,9 @@ def test_carga_web_sin_algun_ajuste_no_inicia(tmp_path):
         ("JEJ_CARGA_MAX_GB", "0"),
         ("JEJ_CARGA_VENCE_H", "-1"),
         ("JEJ_IFC_TOLERANCIA_LINEAL_M", "nan"),
+        ("JEJ_CONVERSION_NUBES", "si"),
+        ("JEJ_CONVERSION_NUBES", "2"),
+        ("JEJ_CONVERSION_MAX_PUNTOS", "0"),
         ("JEJ_IFC_FUENTE_TOLERANCIAS", "ADR"),  # en PRUEBA la fuente es FIXTURE
     ):
         r = cargar({**completo, nombre: valor})

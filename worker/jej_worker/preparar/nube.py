@@ -48,6 +48,16 @@ class ErrorConversion(RuntimeError):
     """El resultado del convertidor no coincide con el origen: no se publica nada."""
 
 
+class ErrorConvertidor(ErrorConversion):
+    """El convertidor no terminó su trabajo: `codigo` es CONVERTIDOR, PLAZO o MEMORIA (lo mató el sistema)."""
+
+    def __init__(self, mensaje: str, codigo: str = "CONVERTIDOR"):
+        super().__init__(mensaje)
+        self.codigo = codigo
+
+
+SIGKILL = -9  # código de salida de un proceso matado por el sistema (en Linux, el tope de memoria)
+
 Convertir = Callable[[Path, Path, list[str]], None]
 
 
@@ -63,9 +73,14 @@ def _potreeconverter(exe: Path, plazo_s: int | None = None) -> Convertir:
                 timeout=plazo_s,
             )
         except subprocess.TimeoutExpired as e:
-            raise ErrorConversion(f"PotreeConverter superó el plazo de {plazo_s} s") from e
+            raise ErrorConvertidor(
+                f"PotreeConverter superó el plazo de {plazo_s} s", "PLAZO"
+            ) from e
         if r.returncode != 0:
-            raise ErrorConversion(f"PotreeConverter terminó con código {r.returncode}")
+            raise ErrorConvertidor(
+                f"PotreeConverter terminó con código {r.returncode}",
+                "MEMORIA" if r.returncode == SIGKILL else "CONVERTIDOR",
+            )
 
     return correr
 
@@ -393,12 +408,14 @@ def preparar(
     plazo_s: int | None = None,
     nombre_origen: str | None = None,
     al_avanzar: Callable[[str], None] | None = None,
+    max_puntos: int | None = None,
 ) -> dict:
     """Crea la carpeta `destino` (no debe existir) con el paquete completo, o nada. Devuelve el manifiesto.
 
     `unidad_lineal` = {nombre, factor_a_m, fuente}: unidad de las coordenadas del archivo original.
     `plazo_s`: segundos que puede tardar el convertidor; sin él no hay plazo y se avisa.
     `nombre_origen`: nombre del original para el manifiesto, si el archivo leído se llama distinto.
+    `max_puntos`: si se da, una nube con más puntos se rechaza tras medirla (límite del servidor).
     `al_avanzar`: recibe la etapa que empieza (MIDIENDO, AJUSTANDO, CREANDO_OCTREE, COMPROBANDO).
     """
     import numpy as np
@@ -431,6 +448,11 @@ def preparar(
     m = fuente["medidas"]
     if not m["n"]:
         raise EntradaInvalida("la nube no tiene puntos")
+    if max_puntos is not None and m["n"] > max_puntos:
+        raise EntradaInvalida(
+            f"la nube tiene {m['n']} puntos y este servidor convierte hasta {max_puntos}: prepare el "
+            "octree en la oficina y súbalo como «Octree preparado»."
+        )
     entero = np.floor(m["min"])
     extension = (
         np.rint((m["max"] - entero) / PASO_M) - np.rint((m["min"] - entero) / PASO_M)
