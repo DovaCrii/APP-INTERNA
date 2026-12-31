@@ -134,8 +134,8 @@ jobs:
           pixi run -e s1b python server/manage.py makemigrations --check --dry-run --settings=config.settings.test
 
   conversion-linux:
-    # Compuerta T0 del encargo 66: compila PotreeConverter 2.1.5 para Linux (el autor no publica ese binario) y
-    # convierte nubes FIXTURE con él. Sin continue-on-error ni retries: bloqueante.
+    # Compuerta T0 del encargo 66: compila PotreeConverter 2.1.5 con el parche de SOFOS (el autor no publica el
+    # binario de Linux) y convierte nubes FIXTURE con él. Sin continue-on-error ni retries: bloqueante.
     runs-on: ubuntu-latest
     timeout-minutes: 45 # FIXTURE operativo: aún sin tiempos observados en CI
     steps:
@@ -144,14 +144,19 @@ jobs:
         with:
           locked: true
           environments: conversion
-      - name: Compilar PotreeConverter (commit fijo)
+      - name: Compilar PotreeConverter (commit y parche fijos)
         run: pixi run --frozen -e conversion sh deploy/sofosviewer/instalacion/compilar-potree "$RUNNER_TEMP/potree"
+      - name: Controles negativos del guion (parche alterado, otro commit, quinta línea)
+        run: |
+          JEJ_POTREE_FUENTE="$RUNNER_TEMP/potree/fuente" \
+            pixi run --frozen -e conversion pytest server/tests/docs/test_compilar_potree.py -rs
       - name: Pruebas de preparación con el convertidor real
         run: |
           JEJ_POTREECONVERTER="$RUNNER_TEMP/potree/build/PotreeConverter" \
             pixi run --frozen -e conversion pytest server/tests/topo -k preparar -rs
-      - name: Medición con 20 M de puntos FIXTURE, 5 corridas
+      - name: Una corrida con 20 M de puntos FIXTURE
         run: |
           pixi run --frozen -e conversion python bench/medir_potree.py \
             --convertidor "$RUNNER_TEMP/potree/build/PotreeConverter" \
-            --puntos 20000000 --corridas 5 --carpeta "$RUNNER_TEMP/medicion"
+            --version-convertidor "$(cat "$RUNNER_TEMP/potree/build/version.txt")" \
+            --puntos 20000000 --corridas 1 --carpeta "$RUNNER_TEMP/medicion"
