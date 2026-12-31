@@ -97,7 +97,8 @@ SIN_PROYECTO = {
 DE_PROYECTO = {
     "portal:resumen", "portal:personas", "portal:personas_invitar", "portal:personas_agregar",
     "portal:personas_rol", "portal:personas_quitar", "portal:personas_otro_enlace",
-    "portal:personas_anular", "portal:personas_accesos", "visor:visor", "visor:abrir",
+    "portal:personas_anular", "portal:personas_accesos", "portal:cargar_proyecto",
+    "visor:visor", "visor:abrir",
     "visor:detalle", "visor:revision", "visor:emitir", "visor:compartir", "visor:cerrar",
     "visor:reabrir", "visor:retirar", "visor:quitar", "visor:miniatura", "visor:datos",
     "visor:carga_crear", "visor:carga_estado", "visor:carga_parte", "visor:carga_terminar",

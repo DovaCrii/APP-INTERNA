@@ -21,7 +21,7 @@
   </section>
   <section><h2 class="seccion">Mis proyectos</h2>
     {% if proyectos %}<ul class="lista">{% for p in proyectos %}
-      <li><a class="proyecto" href="{% url 'visor:visor' p.codigo %}"><span class="mono">{{ p.codigo }}</span><span class="f-txt"><b>{{ p.nombre }}</b><small>{{ p.rol|rol_viewer }}</small></span><span class="est-p">{{ p.estado }}</span></a></li>{% endfor %}
+      <li><a class="proyecto" href="{% url 'portal:cargar_proyecto' p.codigo %}"><span class="mono">{{ p.codigo }}</span><span class="f-txt"><b>{{ p.nombre }}</b><small>{{ p.rol|rol_viewer }}</small></span><span class="est-p">{{ p.estado }}</span></a></li>{% endfor %}
     </ul>{% else %}<p class="vacio">Todavía no publica en ningún proyecto.</p>{% endif %}
   </section>
 </div>

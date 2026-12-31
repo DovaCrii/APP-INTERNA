@@ -41,6 +41,7 @@ _PORTAL = [
         include(
             [
                 path("", viewer_vistas.resumen, name="resumen"),
+                path("cargar/", cargar_vistas.proyecto, name="cargar_proyecto"),
                 *RUTAS_PERSONAS,
                 path("personas/<int:mid>/accesos/", viewer_vistas.accesos, name="personas_accesos"),
             ]
