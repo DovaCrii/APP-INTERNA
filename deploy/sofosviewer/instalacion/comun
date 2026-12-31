@@ -285,7 +285,8 @@ validar_ajustes() {
 
 manage() { sh "$ENLACE/deploy/sofosviewer/sofosviewer-manage" "$@"; }
 
+# sin -S: cada reintento mientras la web arranca mostraba un «502» que parecía un error
 salud() {
-    curl -fsS -o /dev/null --retry 15 --retry-delay 2 --retry-connrefused -H "Host: $HOST" \
+    curl -fs -o /dev/null --retry 15 --retry-delay 2 --retry-connrefused -H "Host: $HOST" \
         http://127.0.0.1:8020/health/
 }

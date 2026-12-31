@@ -151,6 +151,10 @@ sudo sh ../../aislamiento.sh --sofosviewer foto <url que ya existe> | sudo tee /
 sudo sh ../../aislamiento.sh comparar /root/sofosviewer-antes/foto /root/sofosviewer-antes/despues
 ```
 
+`comparar` debe terminar en «Todo lo anterior sigue igual». Algunos servicios de Ubuntu se apagan solos al rato
+(`systemd-timedated`, que arranca el propio `preflight`, y `packagekit`): si lo que falta son **solo** esos, no es
+una falla. Si falta cualquier otra cosa, deténgase y avise.
+
 ## D. Publicar un archivo
 
 Lo habitual es subirlo en la página («Cargar»). Los pasos 12 y 13 son la vía alternativa, para un paquete preparado
