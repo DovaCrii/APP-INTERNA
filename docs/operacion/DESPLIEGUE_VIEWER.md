@@ -131,7 +131,7 @@ de superusuario ni `/admin/`.
 
 ```bash
 M=/opt/sofosviewer/deploy/sofosviewer/sofosviewer-manage
-sudo $M proyecto crear <CODIGO> --nombre "<nombre>"
+sudo $M proyecto crear <CODIGO> --nombre "<nombre>" --unidad <METRO|MILIMETRO|PIE_INTERNACIONAL|PIE_TOPOGRAFICO_EEUU> --fuente-unidad "<de dónde sale>"
 sudo $M cuenta crear <usuario> --tipo INTERNO           # muestra UNA vez la clave temporal (vence en 72 h)
 sudo $M membresia asignar <usuario> <CODIGO> ADMIN
 ```

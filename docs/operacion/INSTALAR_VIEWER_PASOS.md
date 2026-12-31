@@ -101,7 +101,7 @@ El segundo factor queda apagado (`JEJ_SEGUNDO_FACTOR=0`, decisión del dueño); 
 
 ```bash
 M=/opt/sofosviewer/deploy/sofosviewer/sofosviewer-manage
-sudo $M proyecto crear <CODIGO> --nombre "<nombre>"
+sudo $M proyecto crear <CODIGO> --nombre "<nombre>" --unidad <METRO|MILIMETRO|PIE_INTERNACIONAL|PIE_TOPOGRAFICO_EEUU> --fuente-unidad "<de dónde sale>"
 sudo $M cuenta crear <usuario> --tipo INTERNO                        # muestra la clave temporal una sola vez
 sudo $M membresia asignar <usuario> <CODIGO> ADMIN
 sudo $M visor carpeta --proyecto <CODIGO> --ruta <carpeta> --usuario <usuario>

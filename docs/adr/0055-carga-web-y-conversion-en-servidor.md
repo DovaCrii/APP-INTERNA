@@ -33,13 +33,20 @@ Reglas de la carga (detalle en la ficha): subida reanudable por partes con SHA-2
 - **0054 §14:** aprobar o rechazar una cuenta registrada es del administrador general, no de cualquier Administrador de un proyecto activo, y se puede aprobar sin proyecto.
 - **0054 §15:** el disco propio de datos en D: queda sin efecto (punto 9).
 
+## Enmienda 2026-12-31 (adenda 2 de la ficha del encargo 66)
+El dueño confirmó en el chat las tres decisiones marcadas con (D).
+
+**Unidad de las nubes, fijada en el proyecto.** La unidad y su fuente se declaran al crear el proyecto (obligatorias en SOFOS Viewer, también por comando). La carga web ya no las pide y rechaza que se envíen. Publicar una nube (conversión, octree o comando) exige el factor del proyecto. La preparación contrasta lo que declara el archivo y nunca convierte según el CRS ni valida EPSG o datum (C-15 sigue abierta). Sin unidad, el Administrador la fija una vez. (D) Con unidad, solo el administrador general la corrige, con motivo y sin nubes vigentes ni cargas sin descartar.
+
+**Organizar y centro del proyecto.** Mover o renombrar un archivo y crear o renombrar carpetas desde la web, con auditoría; no cambian versiones, emisiones, respuestas ni permisos, ni el nombre del original en la oficina. La carga guarda su destino por identificador. El nombre del proyecto se puede cambiar; el código no. La pantalla de Archivos 3D pasa a llamarse «Proyecto» y concentra cargas, archivos y acciones. (D) Al subir no se elige carpeta (nubes a «Nubes», IFC a «Modelos»; «Cargar aquí» usa la carpeta elegida). (D) Quien solo mira ve únicamente lo emitido a él: ni cargas, ni borradores, ni sus cantidades.
+
 ## Consecuencias
 - La copia en la unidad USB pasa a ser la única copia administrada del original y puede fallar o perderse. El servidor confía en que Windows calculó bien el SHA-256: no puede comprobar qué hay en la unidad.
 - Si el disco virtual de la VM es dinámico (NV), crece con las cargas en el disco del sistema del anfitrión; se revisa antes de instalar.
 - El aislamiento reduce el daño de un archivo malicioso, pero no lo elimina. La carga de disco sobre el equipo físico compartido es NV hasta medirla.
 - PostgreSQL propio queda fuera del tope del conjunto; su consumo se mide en el ensayo.
 - Quitar la condición de administrador general revoca también sus membresías ADMIN, todas o ninguna; el comando permite conservar las de proyectos nombrados (`--conservar <CODIGO>`).
-- Sin cambio de cálculo: grilla 2^-17 m, IFC en metros. Cambian el sistema operativo y el compilador; lo cubren la huella por punto y las pruebas en Linux. La unidad de una nube la declara la persona con su fuente: un error de unidad no se detecta solo.
+- Sin cambio de cálculo: grilla 2^-17 m, IFC en metros. Cambian el sistema operativo y el compilador; lo cubren la huella por punto y las pruebas en Linux. La unidad de una nube la declara el proyecto con su fuente (enmienda del 2026-12-31): si el archivo no declara CRS, un error de unidad solo se ve en las medidas.
 - No cambia `contracts/`, `reglas.py` ni `geo-core/`.
 
 ## Alternativas descartadas
@@ -49,4 +56,4 @@ Reglas de la carga (detalle en la ficha): subida reanudable por partes con SHA-2
 - Acceso global del administrador sin membresía: abriría una excepción al aislamiento.
 
 ## No decide
-Cerrar o renombrar proyectos desde la web, quitar un ADMIN desde la web, subir paquetes IFC preparados, avisos por correo, borrar originales desde la web y porcentaje exacto de conversión.
+Cerrar proyectos o cambiar su código desde la web, quitar un ADMIN desde la web, subir paquetes IFC preparados, avisos por correo, borrar originales desde la web y porcentaje exacto de conversión.
