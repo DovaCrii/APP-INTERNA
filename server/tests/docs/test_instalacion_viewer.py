@@ -25,6 +25,7 @@ GUIONES_SH = [
     VIEWER / "con-entorno-propio",
     VIEWER / "sofosviewer-manage",
     VIEWER / "comprobar-disco",
+    VIEWER / "copia-originales",
     *sorted(p for p in INSTALACION.iterdir() if p.suffix == ""),
 ]
 GUIONES_PS = sorted([*VIEWER.glob("anfitrion/*.ps1"), *VIEWER.glob("oficina/*.ps1")])
@@ -58,8 +59,8 @@ def _codigo(ruta: Path) -> str:
 
 def test_estan_todos_los_guiones():
     assert {p.name for p in INSTALACION.iterdir()} == {
-        "actualizar", "compilar", "comun", "desinstalar", "instalacion.env.ejemplo", "instalar",
-        "preflight", "preparar-disco", "publicar", "revertir",
+        "actualizar", "autorizar-copia", "compilar", "comun", "desinstalar", "instalacion.env.ejemplo",
+        "instalar", "preflight", "preparar-disco", "publicar", "revertir",
     }  # fmt: skip
     assert [p.name for p in GUIONES_PS] == [
         "1-mirar.ps1", "2-crear-disco.ps1", "empaquetar.ps1", "enviar.ps1",

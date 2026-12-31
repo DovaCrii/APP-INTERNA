@@ -1,0 +1,44 @@
+#!/bin/sh
+# Autoriza la clave publica de copia de originales (encargo 66, T12). Deja UNA sola clave, restringida a
+# copia-originales, en un authorized_keys de root. No modifica ni reinicia sshd. Repetirlo con otra clave
+# revoca la anterior. La cuenta la crea «instalar carpetas».
+# Uso: sudo sh autorizar-copia <clave.pub>
+set -eu
+export LC_ALL=C
+aqui=$(dirname -- "$0")
+. "$aqui/comun"
+
+CUENTA=sofosviewer-copia
+ORDEN="/bin/sh /opt/sofosviewer/deploy/sofosviewer/copia-originales"
+
+[ $# -eq 1 ] || uso "Uso: autorizar-copia <clave.pub>"
+exigir_root
+[ -f "$1" ] || fallar "no existe $1"
+[ "$(wc -c <"$1")" -le 1024 ] || fallar "$1 es demasiado grande para una clave publica"
+texto=$(tr -d '\r' <"$1")
+[ "$(printf '%s\n' "$texto" | grep -c .)" -eq 1 ] || fallar "$1 debe tener una sola clave"
+set -f
+tipo=$(printf '%s\n' "$texto" | awk 'NF { print $1 }')
+clave=$(printf '%s\n' "$texto" | awk 'NF { print $2 }')
+[ "$tipo" = ssh-ed25519 ] || fallar "solo se admite una clave ssh-ed25519, sin opciones delante"
+case "$clave" in AAAAC3NzaC1lZDI1NTE5AAAAI*) ;; *) fallar "la clave no es ssh-ed25519 valida" ;; esac
+case "$clave" in *[!A-Za-z0-9+/]*) fallar "la clave no es ssh-ed25519 valida" ;; esac
+[ "${#clave}" -eq 68 ] || fallar "la clave no es ssh-ed25519 valida"
+
+fila=$(getent passwd "$CUENTA") || fallar "no existe la cuenta $CUENTA (instalar carpetas)"
+hogar=$(printf '%s' "$fila" | cut -d: -f6)
+case "$hogar" in *..* | / | '') fallar "la cuenta $CUENTA no tiene una carpeta propia" ;; /*) ;; *) fallar "carpeta no valida" ;; esac
+[ -d "$hogar" ] && [ ! -L "$hogar" ] || fallar "no existe $hogar"
+
+# todo de root: la cuenta no puede cambiar su propia restriccion
+[ ! -L "$hogar/.ssh" ] || fallar "$hogar/.ssh es un enlace"
+chown root:root "$hogar"
+chmod 755 "$hogar"
+install -d -o root -g root -m 755 "$hogar/.ssh"
+nuevo=$hogar/.ssh/authorized_keys.nuevo
+rm -f -- "$nuevo"
+printf 'restrict,command="%s" ssh-ed25519 %s sofos-copia\n' "$ORDEN" "$clave" >"$nuevo"
+chown root:root "$nuevo"
+chmod 644 "$nuevo"
+mv -f -- "$nuevo" "$hogar/.ssh/authorized_keys"
+echo "Clave autorizada para $CUENTA: solo puede listar, leer y confirmar originales."
