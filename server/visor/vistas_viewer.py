@@ -111,6 +111,7 @@ def lista(request, project, rol):
     archivos = [*archivos, *retirados]  # los retirados, al final de su carpeta
     rutas = {c.pk: "/".join(s.nombre for s in c.camino) for c in carpetas}
     for c in carpetas:
+        c.ruta = rutas[c.pk]
         c.cuantos = sum(1 for a in archivos if a.carpeta_id == c.pk)
 
     filtro = request.GET.get("estado") if publica else None
@@ -118,17 +119,11 @@ def lista(request, project, rol):
         raise Http404
     pedida = request.GET.get("carpeta")
     actual = None
-    if filtro is None and pedida is not None and pedida != "todas":
+    if filtro is None and pedida not in (None, "todas"):  # sin parámetros: «Todas»
         pk = _entero(pedida)
         actual = next((c for c in carpetas if c.pk == pk), None)
         if actual is None:
             raise Http404
-    elif filtro is None and pedida is None:  # la primera con archivos vigentes; si no, con alguno
-        vigentes_en = {a.carpeta_id for a in archivos if a not in retirados}
-        actual = next(
-            (c for c in carpetas if c.pk in vigentes_en),
-            next((c for c in carpetas if c.cuantos), carpetas[0] if carpetas else None),
-        )
     vigentes = {
         p.pk: p
         for p in lecturas.paquetes_de(
@@ -201,7 +196,7 @@ def lista(request, project, rol):
                 "autor": lecturas.nombre_de(p.autor),
                 "tamano": _tamano(p.manifiesto["origen"]["tamano_bytes"]),
                 "medidas": f"Extensión: {cargar_vistas._extension(p.manifiesto)} m · Unidad: "
-                f"{p.manifiesto['origen']['unidad_lineal']['nombre']}"
+                f"{lecturas.nombre_unidad(p.manifiesto['origen']['unidad_lineal'])}"
                 if publica and estado == lecturas.EMITIR
                 else "",
                 "miniatura": lecturas.url_miniatura(p, con),
@@ -807,7 +802,7 @@ def carpeta_nueva(request, project, rol):
         padre = _carpeta(project, superior) if superior else None
         c = servicios.crear_carpeta(project, request.user, nombre, padre)
         messages.success(request, f"Carpeta «{c.nombre}» creada.")
-        return _ir_al_proyecto(project)
+        return _ir_al_proyecto(project, c.pk)
 
     datos = {
         "que": "nueva",
@@ -828,7 +823,7 @@ def carpeta_renombrar(request, project, rol, carpeta: int):
     def hacer():
         servicios.renombrar_carpeta(c, request.user, nombre)
         messages.success(request, "Carpeta renombrada.")
-        return _ir_al_proyecto(project)
+        return _ir_al_proyecto(project, c.pk)
 
     datos = {"que": "carpeta", "titulo": "Renombrar carpeta", "carpeta": c, "nombre": nombre}
     return _organizar_form(request, project, rol, datos, hacer)

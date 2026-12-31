@@ -160,7 +160,6 @@ textarea{display:block;width:100%;height:96px;resize:none;background:var(--sup-p
 .carga{flex-wrap:wrap;padding-top:8px;padding-bottom:8px;gap:8px 16px}
 .carga .f-txt{flex:1 1 160px}
 .carga .a-acc{display:flex;flex-wrap:wrap;gap:6px}
-.carga progress{width:100%;margin-top:4px;accent-color:#B72E44}
 .f-txt{display:flex;flex-direction:column;min-width:0;flex:1}
 .f-txt b{font-weight:600}
 .fila .estado{margin-top:2px}
@@ -190,6 +189,7 @@ textarea{display:block;width:100%;height:96px;resize:none;background:var(--sup-p
 .filtro b{font-size:18px}
 .filtro[aria-current]{background:var(--activo);box-shadow:inset 0 -3px 0 var(--activo-linea)}
 .proy-cuerpo{display:grid;grid-template-columns:256px minmax(0,1fr);gap:16px;align-items:start}
+.proy-cuerpo.sin-carp{grid-template-columns:minmax(0,1fr)}
 .proy-lista,.proy-carp{min-width:0}
 .proy [data-zona="cargas"]:not(:empty){margin-bottom:12px}
 .acc-carpeta{display:flex;flex-direction:column;gap:6px;margin-top:8px}
@@ -428,6 +428,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#B72E44;flex:none}
   .proy-cuerpo{display:block}
   .resumen{display:grid;grid-template-columns:1fr 1fr}
   .acc-carpeta{flex-direction:row;flex-wrap:wrap}
+  .proy-carp{margin-bottom:16px}
   .lista-arch{margin:12px 0;padding:0;background:none;border:0;box-shadow:none}
   .mas[open]{width:100%}
   .mas-menu{position:static;width:100%}
@@ -566,7 +567,11 @@ fieldset.campo{border:0;padding:0;margin-inline:0;min-width:0}
 fieldset.campo legend{margin-bottom:6px;padding:0}
 fieldset.campo .segmentos span{min-height:40px}
 .campo>label.casilla{display:flex;align-items:center;gap:10px;min-height:44px}
-progress{width:100%;max-width:360px;height:8px;margin-top:6px;accent-color:#B72E44}
+/* dibujada entera: la nativa se ve llena al 0 % sobre fondo oscuro */
+progress{-webkit-appearance:none;appearance:none;display:block;width:100%;max-width:360px;height:8px;margin-top:6px;overflow:hidden;background:var(--sup-pozo);border:1px solid var(--borde-ctl);border-radius:4px}
+progress::-webkit-progress-bar{background:var(--sup-pozo)}
+progress::-webkit-progress-value{background:var(--marca)}
+progress::-moz-progress-bar{background:var(--marca)}
 .fila.carga{flex-wrap:wrap;padding:12px 16px}
 .carga .f-txt{overflow-wrap:anywhere;min-width:200px}
 .carga .a-acc{display:flex;flex-wrap:wrap;gap:8px}

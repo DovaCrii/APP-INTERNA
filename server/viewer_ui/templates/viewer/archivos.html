@@ -21,7 +21,7 @@
 {% if publica %}<nav class="resumen" aria-label="Estado del proyecto" data-zona="resumen" data-firma="{% for r in resumen %}{{ r.cuantos }}{% if r.activo %}*{% endif %};{% endfor %}">
   {% for r in resumen %}<a class="boton borde filtro" href="{% if r.activo %}?carpeta=todas{% else %}?estado={{ r.clave }}{% endif %}"{% if r.activo %} aria-current="true"{% endif %}><b>{{ r.cuantos }}</b><span>{{ r.texto }}</span></a>{% endfor %}
 </nav>{% endif %}
-<div class="proy-cuerpo">
+<div class="proy-cuerpo{% if not carpetas %} sin-carp{% endif %}">
   <div class="proy-carp">
     {% if carpetas %}<nav class="dock carpetas" aria-label="Carpetas" data-zona="carpetas" data-firma="{{ filtro|default:'' }}|{% for c in carpetas %}{{ c.pk }}:{{ c.cuantos }};{% endfor %}">
       <h2>Carpetas</h2>
@@ -30,7 +30,7 @@
     </nav>
     <form class="sel-carpeta" method="get">
       <label for="sc">Carpeta</label>
-      <select id="sc" name="carpeta" data-navega><option value="todas"{% if not actual %} selected{% endif %}>Todas</option>{% for c in carpetas %}<option value="{{ c.pk }}"{% if c.pk == actual.pk %} selected{% endif %}>{{ c.nombre }}</option>{% endfor %}</select>
+      <select id="sc" name="carpeta" data-navega><option value="todas"{% if not actual %} selected{% endif %}>Todas</option>{% for c in carpetas %}<option value="{{ c.pk }}"{% if c.pk == actual.pk %} selected{% endif %}>{{ c.ruta }}</option>{% endfor %}</select>
       <button type="submit" class="borde" data-sin-js>Ver</button>
     </form>{% endif %}
     {% if publica and not cerrado %}<div class="acc-carpeta">
@@ -40,6 +40,7 @@
     </div>{% endif %}
   </div>
   <div class="proy-lista">
+    {% if filtro %}<p class="meta">Mostrando: {{ filtro_texto }}. <a href="?carpeta=todas">Quitar filtro</a></p>{% endif %}
     {% if carga_web %}<div data-zona="cargas" data-firma="{% for c in cargas %}{{ c.id }}:{{ c.firma }}:{{ c.recibido }};{% endfor %}">
       {% if cargas %}<h2 class="seccion">Cargas</h2>
       <ul class="lista">{% for c in cargas %}
@@ -47,7 +48,6 @@
       </ul>{% endif %}
     </div>{% endif %}
     <div data-zona="lista" data-firma="{{ filtro|default:'' }}|{% for f in filas %}{{ f.id }}:{{ f.version }}:{{ f.estado }}:{{ f.respuestas }};{% endfor %}">
-    {% if filtro %}<p class="meta">Mostrando: {{ filtro_texto }}. <a href="?carpeta=todas">Quitar filtro</a></p>{% endif %}
     {% if filas or not filtro or not cargas %}<section class="cuadro lista-arch{% if not filas %} sin{% endif %}" aria-label="Archivos">
     {% if filas %}
       <div class="cols rotulo" aria-hidden="true"><span></span><span>Archivo</span><span>Tipo</span><span>Georreferencia</span><span>Estado</span><span>Publicado</span><span>Tamaño</span><span></span></div>
@@ -65,7 +65,8 @@
       </ul>
     {% else %}
       <p class="rotulo">Archivos</p>
-      <p class="grande">{% if filtro %}No hay archivos con este estado.{% elif vacio %}Todavía no hay archivos publicados.{% elif todas %}No hay archivos.{% else %}Esta carpeta no tiene archivos.{% endif %}</p>
+      <p class="grande">{% if filtro %}No hay archivos con este estado.{% elif vacio and not publica %}No tiene archivos para revisar.{% elif vacio %}Todavía no hay archivos publicados.{% elif todas %}No hay archivos.{% else %}Esta carpeta no tiene archivos.{% endif %}</p>
+      {% if vacio and not filtro %}{% if not publica %}<p>Aparecerán aquí cuando se los emitan.</p>{% elif not cerrado %}<p>Use Cargar para subir el primero.</p>{% endif %}{% endif %}
     {% endif %}
     </section>{% endif %}
     </div>

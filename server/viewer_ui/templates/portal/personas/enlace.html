@@ -4,7 +4,8 @@
 {% block cuadro %}
 <p class="rotulo">Personas</p>
 <h1 class="destacado">Enlace creado</h1>
-<p>Envíelo solo a <strong>{{ inv.nombre }}</strong>.</p>
+<p>Envíelo solo a <strong>{{ inv.nombre }}</strong>.</p>{% if inv.rol == "REVISOR" %}
+<p>Cuando acepte, verá solo los archivos que le emita.</p>{% endif %}
 <div class="campo"><label for="enlace">Enlace de invitación</label><div class="caja-campo enlace"><input id="enlace" type="text" readonly value="{{ enlace }}"></div></div>
 <p class="advierte">{% glifo "nodisp" %}No se volverá a mostrar.</p>
 <p>Vence el {{ inv.vence|fecha_cl }} y sirve una vez.</p>

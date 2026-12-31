@@ -202,6 +202,9 @@ def crear(project, usuario, datos: dict) -> Carga:
     if es_fixture and datos.get("datos_prueba") is not True:
         raise ErrorCarga("En este entorno de prueba, confirme que son datos de prueba.")
     archivos = _archivos_declarados(tipo, datos.get("archivos"))
+    # las dos filas bloqueadas ordenan las creaciones a la vez (cuota, cargas abiertas y unidad del proyecto)
+    project = Project.objects.select_for_update(no_key=True).get(pk=project.pk)
+    User.objects.select_for_update().get(pk=usuario.pk)
     existente = buscar_carpeta(project, carpeta)
     archivo_destino = None
     if existente is not None:  # el choque de nombre se avisa antes de subir
@@ -216,9 +219,6 @@ def crear(project, usuario, datos: dict) -> Carga:
         nueva_version and archivo_destino is None
     ):  # lo movieron o renombraron desde que abrió la página
         raise ErrorCarga("Ese archivo ya no está ahí: actualice la página y vuelva a elegirlo.")
-    # las dos filas bloqueadas ordenan las creaciones a la vez (cuota, cargas abiertas y unidad del proyecto)
-    project = Project.objects.select_for_update(no_key=True).get(pk=project.pk)
-    User.objects.select_for_update().get(pk=usuario.pk)
     unidad = {}
     if tipo != Carga.IFC:
         if project.unidad is None:
@@ -264,12 +264,22 @@ def crear(project, usuario, datos: dict) -> Carga:
 
 
 def _repetida(project, carpeta: str, nombre: str) -> bool:
-    """Otra carga viva de la misma carpeta y nombre: subiría completa para fallar al publicar."""
-    clave = ([clave_nombre(p) for p in partes_de_ruta(carpeta)], clave_nombre(nombre))
-    vivas = Carga.objects.filter(project=project, estado__in=(Carga.SUBIENDO, *_CON_ORIGINAL))
+    """Otra carga viva de la misma carpeta y nombre: subiría completa para fallar al publicar. La carpeta se
+    compara por identificador (pudo cambiar de nombre); si ninguna existe todavía, por el texto."""
+
+    def destino(ruta: str, ident: int | None = None):
+        if ident is None:
+            c = buscar_carpeta(project, ruta)
+            ident = c.pk if c else None
+        return ident if ident is not None else [clave_nombre(p) for p in partes_de_ruta(ruta)]
+
+    buscado, clave = destino(carpeta), clave_nombre(nombre)
+    vivas = Carga.objects.filter(  # una versión nueva no ocupa el nombre que pudo quedar libre
+        project=project, estado__in=(Carga.SUBIENDO, *_CON_ORIGINAL), archivo_destino=None
+    )
     return any(
-        ([clave_nombre(p) for p in partes_de_ruta(c)], clave_nombre(n)) == clave
-        for c, n in vivas.values_list("carpeta", "nombre")
+        clave_nombre(n) == clave and destino(c, ident) == buscado
+        for c, ident, n in vivas.values_list("carpeta", "carpeta_destino_id", "nombre")
     )
 
 

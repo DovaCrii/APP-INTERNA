@@ -15,7 +15,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
 from projects.models import Project, ProjectParameters
-from projects.unidades import FUENTE_MAX, UNIDADES
+from projects.unidades import FUENTE_MAX, UNIDADES, mismo_factor
 
 #: nombres que Windows reserva (con o sin extensión) y nombres terminados en punto
 _NO_ES_CARPETA = re.compile(r"(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(\..*)?|.*\.", re.DOTALL)
@@ -111,6 +111,23 @@ def bloqueo_de_unidad(project) -> bool:
     )
 
 
+def _exigir_la_de_las_nubes(project, unidad: str) -> None:
+    """Al fijarla: ninguna versión de nube vigente (no solo la última) puede estar en otra unidad."""
+    from visor.lecturas_viewer import nombre_unidad  # `visor` importa este módulo
+
+    factor = UNIDADES[unidad][1]
+    manifiestos = project.archivos_visor.filter(
+        tipo="NUBE", paquetes__estado__in=("PUBLICADO", "DAÑADO")
+    ).values_list("paquetes__manifiesto", flat=True)
+    for manifiesto in manifiestos:
+        declarada = manifiesto["origen"]["unidad_lineal"]
+        if not mismo_factor(declarada["factor_a_m"], factor):
+            raise ValidationError(
+                f"Hay nubes publicadas en otra unidad ({nombre_unidad(declarada)}). "
+                "Elija esa unidad o retire esas versiones."
+            )
+
+
 @transaction.atomic
 def fijar_unidad(project, unidad: str, fuente: str, *, actor, motivo: str = "") -> Project:
     """Sin unidad la fija un administrador del proyecto, una vez; cambiarla, solo el administrador general, con
@@ -125,6 +142,8 @@ def fijar_unidad(project, unidad: str, fuente: str, *, actor, motivo: str = "") 
     ):
         raise SinPermiso("fijar la unidad del proyecto")
     unidad, fuente = _unidad_declarada(unidad, fuente, obligatoria=True)
+    if not antes[0]:
+        _exigir_la_de_las_nubes(project, unidad)
     if antes[0]:
         if bloqueo_de_unidad(project):
             raise ValidationError(MSJ_CON_NUBES)

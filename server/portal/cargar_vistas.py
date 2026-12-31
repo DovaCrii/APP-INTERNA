@@ -204,7 +204,7 @@ def _por_emitir(project) -> list[dict]:
                 "fecha": lecturas.fecha(p.fecha),
                 "autor": lecturas.nombre_de(p.autor),
                 "extension": _extension(p.manifiesto),
-                "unidad": p.manifiesto["origen"]["unidad_lineal"]["nombre"],
+                "unidad": lecturas.nombre_unidad(p.manifiesto["origen"]["unidad_lineal"]),
                 "icono": lecturas.icono_de(p.archivo.tipo),
                 "miniatura": lecturas.url_miniatura(p, con),
                 "abrir": lecturas.url_abrir(p),

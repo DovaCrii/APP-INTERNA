@@ -15,6 +15,8 @@ from jej_paquete.carpeta import EntradaInvalida
 #: Identidad numérica entre factores, no una tolerancia de ingeniería.
 TOLERANCIA_REL = 1e-9
 AVISO_ILEGIBLE = "No se pudo leer la unidad del sistema de coordenadas del archivo: no se comprobó contra la declarada."
+#: «Reintentar» repite la misma orden: el motivo dice cómo salir
+SALIDA = "Descártela y suba el archivo correcto, o pida revisar la unidad del proyecto."
 _NOMBRES = {
     1.0: "metro",
     0.001: "milímetro",
@@ -48,7 +50,7 @@ def comprobar(origen: Path, formato: str, trae_crs: bool, unidad_lineal: dict) -
     factor, proyecto = float(unidad_lineal["factor_a_m"]), str(unidad_lineal["nombre"])
     if formato == "E57":  # el E57 va en metros (ASTM E2807)
         if not math.isclose(factor, 1.0, rel_tol=TOLERANCIA_REL, abs_tol=0.0):
-            raise EntradaInvalida(f"El E57 va en metros y el proyecto usa {proyecto}.")
+            raise EntradaInvalida(f"El E57 va en metros y el proyecto usa {proyecto}. {SALIDA}")
         return []
     if not trae_crs:
         return []
@@ -62,7 +64,7 @@ def comprobar(origen: Path, formato: str, trae_crs: bool, unidad_lineal: dict) -
         partes = crs.sub_crs_list or [crs]
         if any(p.is_geographic for p in partes):
             raise EntradaInvalida(
-                f"El archivo está en coordenadas geográficas (grados) y el proyecto usa {proyecto}."
+                f"El archivo está en coordenadas geográficas (grados) y el proyecto usa {proyecto}. {SALIDA}"
             )
         ejes = [(e.unit_conversion_factor, e.unit_name) for p in partes for e in p.axis_info]
     except EntradaInvalida:
@@ -74,6 +76,6 @@ def comprobar(origen: Path, formato: str, trae_crs: bool, unidad_lineal: dict) -
     for f, nombre in ejes:
         if not math.isclose(f, factor, rel_tol=TOLERANCIA_REL, abs_tol=0.0):
             raise EntradaInvalida(
-                f"El archivo declara {_nombre(f, nombre)} y el proyecto usa {proyecto}."
+                f"El archivo declara {_nombre(f, nombre)} y el proyecto usa {proyecto}. {SALIDA}"
             )
     return []

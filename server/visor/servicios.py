@@ -52,7 +52,7 @@ def exigir_abierto(project) -> None:
 def partes_de_ruta(ruta: str) -> list[str]:
     partes = [p.strip() for p in ruta.strip().strip("/").split("/")]
     if not all(partes):
-        raise ErrorVisor(f"Ruta de carpeta no válida: {ruta!r}")
+        raise ErrorVisor(f"Ruta de carpeta no válida: «{ruta}»")
     return partes
 
 
@@ -76,14 +76,14 @@ def crear_carpeta(project, usuario, nombre: str, superior: Carpeta | None = None
     exigir_publicador(usuario, project)
     exigir_abierto(project)
     if buscar_hija(project, superior, nombre) is not None:
-        raise ErrorVisor(f"Ya existe la carpeta {nombre!r} en ese nivel.")
+        raise ErrorVisor(f"Ya existe la carpeta «{nombre}» en ese nivel.")
     try:
         with transaction.atomic():
             carpeta = Carpeta.objects.create(project=project, superior=superior, nombre=nombre)
     except ValidationError as e:
         raise ErrorVisor(" ".join(e.messages)) from e
     except IntegrityError as e:
-        raise ErrorVisor(f"Ya existe la carpeta {nombre!r} en ese nivel.") from e
+        raise ErrorVisor(f"Ya existe la carpeta «{nombre}» en ese nivel.") from e
     audit.registrar(
         "CARPETA_CREADA", "Carpeta", carpeta.pk, actor=usuario, proyecto=project,
         despues={"nombre": carpeta.nombre, "superior": carpeta.superior_id},
@@ -131,7 +131,7 @@ def renombrar_carpeta(carpeta: Carpeta, usuario, nombre: str) -> Carpeta:
         return carpeta
     otra = buscar_hija(project, carpeta.superior, nombre)
     if otra is not None and otra.pk != carpeta.pk:
-        raise ErrorVisor(f"Ya existe la carpeta {otra.nombre!r} en ese nivel.")
+        raise ErrorVisor(f"Ya existe la carpeta «{otra.nombre}» en ese nivel.")
     carpeta.nombre = nombre
     try:
         with transaction.atomic():
@@ -139,7 +139,7 @@ def renombrar_carpeta(carpeta: Carpeta, usuario, nombre: str) -> Carpeta:
     except ValidationError as e:
         raise ErrorVisor(" ".join(e.messages)) from e
     except IntegrityError as e:
-        raise ErrorVisor(f"Ya existe la carpeta {nombre!r} en ese nivel.") from e
+        raise ErrorVisor(f"Ya existe la carpeta «{nombre}» en ese nivel.") from e
     audit.registrar(
         "CARPETA_RENOMBRADA", "Carpeta", carpeta.pk, actor=usuario, proyecto=project,
         antes={"nombre": antes}, despues={"nombre": nombre},
@@ -163,7 +163,7 @@ def organizar_archivo(
         return archivo
     repetidos = ArchivoVisor.objects.filter(carpeta=carpeta, clave=clave_nombre(nombre))
     if repetidos.exclude(pk=archivo.pk).exists():
-        raise ErrorVisor(f"Ya existe {nombre!r} en esa carpeta.")
+        raise ErrorVisor(f"Ya existe «{nombre}» en esa carpeta.")
     archivo.nombre, archivo.carpeta = nombre, carpeta
     try:
         with transaction.atomic():
@@ -171,7 +171,7 @@ def organizar_archivo(
     except ValidationError as e:
         raise ErrorVisor(" ".join(e.messages)) from e
     except IntegrityError as e:
-        raise ErrorVisor(f"Ya existe {nombre!r} en esa carpeta.") from e
+        raise ErrorVisor(f"Ya existe «{nombre}» en esa carpeta.") from e
     audit.registrar(
         "ARCHIVO_ORGANIZADO", "ArchivoVisor", archivo.pk, actor=usuario, proyecto=project,
         antes=antes, despues={"nombre": archivo.nombre, "carpeta": archivo.carpeta_id},

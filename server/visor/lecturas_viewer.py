@@ -12,6 +12,7 @@ from core import formato
 from core.models import AuditEvent
 from django.db.models import Prefetch
 from django.urls import reverse
+from projects.unidades import UNIDADES, mismo_factor
 
 from visor import visibilidad
 from visor.consultas import TIPOS
@@ -26,6 +27,16 @@ def fecha(valor) -> str:
 
 def nombre_de(usuario) -> str:
     return usuario.get_full_name() or usuario.username
+
+
+def nombre_unidad(unidad_lineal: dict) -> str:
+    """El nombre se decide por el factor; uno desconocido se muestra como lo trae el manifiesto, con su factor."""
+    factor = unidad_lineal["factor_a_m"]
+    for nombre, f in UNIDADES.values():
+        if mismo_factor(factor, f):
+            return nombre
+    texto = formato.copia_tecnica(factor).replace(".", ",")
+    return f"{unidad_lineal['nombre']} ({texto} m por unidad)"
 
 
 def emision_de(paquete):

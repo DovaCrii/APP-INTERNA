@@ -85,6 +85,7 @@ def test_invitacion_solo_ofrece_publicador_y_revisor(mundo):
     datos = {"nombre": "Persona FIXTURE", "usuario": "fx-inv", "rol": "TOPOGRAFO"}
     assert c.post(invitar, datos).status_code == 422
     r = c.post(invitar, {**datos, "rol": "REVISOR"})
+    assert "Cuando acepte, verá solo los archivos que le emita." in r.content.decode()
     assert r.status_code == 200
     token = r.context["enlace"].split("?t=")[1]
     n = Client()

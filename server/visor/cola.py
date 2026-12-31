@@ -45,6 +45,8 @@ from visor.servicios import (
 )
 
 log = logging.getLogger("jej.cola")
+MSJ_SIN_DESTINO = "No se sabe a qué archivo corresponde esta versión. Descártela y súbala de nuevo."
+SALIDA_UNIDAD = "Descártela y suba el archivo correcto, o pida revisar la unidad del proyecto."
 
 ETAPAS = ("MIDIENDO", "AJUSTANDO", "CREANDO_OCTREE", "COMPROBANDO")
 #: motivo en lenguaje llano por cada código del conversor
@@ -325,6 +327,8 @@ def _publicar(carga: Carga) -> None:
                 return
             exigir_publicador(carga.autor, carga.project)
             exigir_abierto(carga.project)
+            if carga.nueva_version and carga.archivo_destino is None:  # nunca crear uno de paso
+                raise ErrorVisor(MSJ_SIN_DESTINO)
             archivo = carga.archivo_destino  # versión nueva: el mismo archivo, esté donde esté
             carpeta = archivo.carpeta if archivo else carga.carpeta_destino
             if carpeta is None:
@@ -342,6 +346,8 @@ def _publicar(carga: Carga) -> None:
             )  # fmt: skip
     except PermissionDenied:
         _fallar(carga, "Quien subió el archivo ya no puede publicar en este proyecto.")
+    except publicacion.ErrorUnidad as e:  # reintentar repite la orden: se dice qué hacer
+        _fallar(carga, f"{_limpio(e)} {SALIDA_UNIDAD}")
     except ErrorVisor as e:
         _fallar(carga, _limpio(e))
     except (OSError, ValidationError):
