@@ -59,6 +59,10 @@ El dueño aprobó un parche mínimo sobre 2.1.5 (no compila en Linux sin él). R
 - Quitar la condición de administrador general revoca también sus membresías ADMIN, todas o ninguna; el comando permite conservar las de proyectos nombrados (`--conservar <CODIGO>`).
 - Sin cambio de cálculo: grilla 2^-17 m, IFC en metros. Cambian el sistema operativo y el compilador; lo cubren la huella por punto y las pruebas en Linux. La unidad de una nube la declara el proyecto con su fuente (enmienda del 2026-12-31): si el archivo no declara CRS, un error de unidad solo se ve en las medidas.
 - No cambia `contracts/`, `reglas.py` ni `geo-core/`.
+- **Riesgo residual:** el usuario del conversor (`sofosviewer-conv`) lee todos los originales que están en el
+  servidor, de todos los proyectos, no solo el de la orden en curso. Un archivo malicioso que logre ejecutar código en
+  PDAL, IfcOpenShell o PotreeConverter podría leerlos. Lo acotan el aislamiento de la unidad (sin red, sin claves ni
+  base) y que la publicación la hace otro usuario; no lo eliminan. Se acepta mientras solo suban cuentas aprobadas.
 
 ## Alternativas descartadas
 - Convertir solo en el servidor: sin salida para nubes muy grandes y con toda la carga sobre él.

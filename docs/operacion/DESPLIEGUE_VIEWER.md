@@ -567,6 +567,9 @@ seguir, quien administra `sshd` del servidor decide si agrega `sofosviewer-copia
 .\3-preparar-copia.ps1 -Config .\copia.config.json
 ```
 
+   NV: la tarea corre con la cuenta local de la copia. No se ha comprobado en un equipo real que esa cuenta tenga el
+   permiso «Iniciar sesión como proceso por lotes»; si la tarea no arranca, revíselo antes que otra cosa.
+
 3. SERVIDOR (`<cuenta>@<servidor>:~$`): lleve **solo la clave pública** (`id_ed25519.pub`) y autorícela. Repetirlo con
    otra clave revoca la anterior.
 

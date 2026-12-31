@@ -65,6 +65,27 @@ Lista anterior a la revisión (rama del instalador; puede incluir puntos ya cubi
 
 ---
 
+# Encargo 66, T1 a T8: proyectos, subida, conversión y cola (2026-12-31)
+
+Rama local, sin push ni PR. Modelo ejecutor: `claude-sonnet-5-6`. Sección escrita después, a partir de la ficha y de
+los commits; los conteos de cada tarea no se conservaron y valen los de las corridas posteriores de este informe.
+
+| Tarea | Qué quedó | Commits |
+|---|---|---|
+| T1 | ADR 0055: carga web, proyectos desde la web, conversión en el servidor, copia nocturna y cuota | `f79fa01`, `9ce4be2`, `dfc03d4` |
+| T2 | Administrador general; solo él aprueba, rechaza e invita; comandos para nombrar y quitar | `abc2d55`, `b087ddb` |
+| T3 | Crear proyecto en la página, con sus membresías en una transacción auditada | `43275da` |
+| T4 | `Carga` y `CargaArchivo`; con la carga web encendida y un ajuste ausente no inicia | `75a7fa4` |
+| T5 | Subida reanudable por partes con huella; quien no es miembro recibe 404 | `942922f`, `3199dff` |
+| T6 | Conversor aislado con plazo, cancelación y reserva de disco | `7c87545` |
+| T7 | Cola: ordena, publica, vence, limpia y cierra la copia de originales | `d3ed7cd` |
+| T8 | Página del proyecto y subida desde el navegador; correcciones de la revisión de diseño | `cee04e0` y siguientes |
+
+- Coordenadas, unidades y precisión: T6 agrega a `preparar` dos parámetros opcionales (`nombre_origen`,
+  `al_avanzar`); ningún cálculo cambia. No se tocan `contracts/`, `reglas.py` ni `geo-core/`.
+- Límites: sin PostgreSQL, sin servidor real y sin Linux para la web y la cola.
+---
+
 # Encargo 66, T0: compuerta «PotreeConverter en Linux» (2026-12-31)
 
 - Modelo ejecutor: `claude-sonnet-5-6`. Ficha: Opus 5.6, 2026-12-31. Rama `encargo-66-potree`; local, sin push ni PR, sin CI.
@@ -229,3 +250,46 @@ PostgreSQL; las pruebas Django en Linux (WSL no tiene Django instalado fuera de 
 5. Interpretaciones a confirmar: «Administrador» es el del proyecto y cambia el sistema sin motivo; no hay forma de borrarlo; un archivo dañado no se combina; una URL con un archivo repetido se rechaza.
 6. Entró un cambio de `.github/workflows/ci.yml` con la fusión de `-potree` (trabajo `conversion-linux`); en la adenda 3 no se editó.
 7. Revisión de diseño de las capturas.
+
+---
+
+# Encargo 66: revisión de «Ver juntos» y del revisor (2026-12-31)
+
+Rama local, sin push ni PR. Modelo ejecutor: `claude-sonnet-5-6`. Reemplaza los puntos «Para Opus» 1 a 4 de la
+adenda 3.
+
+## Aplicado
+- **P1-1:** el bloqueo del sistema exige «Sí» y versión publicada o dañada en la misma versión. **P1-2:** el marco de
+  referencia es el primer archivo que abre, también si falla el primero de la lista. **P1-3:** el aviso de memoria sale
+  con un solo archivo. **P1-4:** «2 de 4 archivos» según lo abierto y, en teléfono, no se puede marcar un tercero.
+- **P2:** columna «Sistema» con «Declarar», motivo obligatorio al corregir el sistema, aviso de separación cerrable,
+  «Sistema declarado» en el panel, «Requiere atención» de Inicio con las cargas, y ajustes de texto y espaciado.
+- **Revisor:** `1-mirar.ps1` tenía dos líneas pegadas y no llegaba a mostrar la máquina; `pyproj` faltaba en el entorno
+  `conversion`; no se puede desactivar al único administrador general activo; el nombre en Windows no empieza con punto.
+
+## Coordenadas, unidades y precisión
+P1-2 cambia qué archivo da el marco cuando el primero no abre: antes los demás quedaban desplazados (40 m en la prueba
+FIXTURE); ahora coinciden dentro de 0,01 mm. No cambian `contracts/`, `reglas.py` ni `geo-core/`.
+
+## Pendiente de aprobación del dueño
+`.github/workflows/ci.yml`: el trabajo `conversion-linux` suma `unidad_declarada` al filtro de pruebas, en un commit
+aparte. El trabajo completo entró con la fusión de `-potree` y nunca se ha ejecutado.
+
+## Pruebas (local, Windows)
+| Comprobación | Resultado |
+|---|---|
+| `ruff check`, `ruff format --check`, `lint_schemas`, `tsc` | sin hallazgos |
+| `pytest -m "not e2e" server` | 3246 pasadas, 51 omitidas |
+| `pytest server/tests/viewer` (`viewer_test`) | 388 pasadas, 2 omitidas |
+| `pytest -m e2e` | 2 pasadas, 11 omitidas |
+| `test_unidad_declarada.py` (entorno `geo`) | 14 pasadas |
+| Vitest | 907 pasadas |
+| Playwright `e2e-visor`, completo | 638 pasadas |
+| Playwright `e2e-viewer` (`patio_paquetes` FIXTURE) | 8 pasadas |
+
+Capturas 1280 y 360 px regeneradas en `_continuidad/capturas_producto/juntos/`, sin desborde ni errores de página.
+
+## No probado
+PostgreSQL, Linux (el entorno `conversion` con `pyproj` solo se resolvió en el lock), CI, `e2e-gestion` en esta
+tanda (pasó 313 antes de la revisión; los cambios posteriores son de SOFOS Viewer y de `desactivar`), teléfonos
+reales y el permiso «proceso por lotes» de la cuenta de copia.
