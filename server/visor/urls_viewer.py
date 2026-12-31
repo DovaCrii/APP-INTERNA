@@ -2,11 +2,12 @@
 
 from django.urls import path
 
-from visor import entrega, miniaturas, vistas, vistas_viewer
+from visor import entrega, miniaturas, vistas, vistas_cargas, vistas_viewer
 
 app_name = "visor"
 
 _VERSION = "<int:archivo>/<int:version>/"
+_CARGA = "cargas/<uuid:uuid>/"
 
 urlpatterns = [
     path("", vistas_viewer.lista, name="visor"),
@@ -21,4 +22,11 @@ urlpatterns = [
     path(f"{_VERSION}quitar/<int:mid>/", vistas_viewer.quitar, name="quitar"),
     path("miniatura/<uuid:uuid>/", miniaturas.miniatura, name="miniatura"),
     path("datos/<uuid:uuid>/<path:ruta>", entrega.datos, name="datos"),
+    # carga desde la web (ADR 0055); con `JEJ_CARGA_WEB` apagada responden 404
+    path("cargas/", vistas_cargas.crear, name="carga_crear"),
+    path(_CARGA, vistas_cargas.estado, name="carga_estado"),
+    path(f"{_CARGA}parte/", vistas_cargas.parte, name="carga_parte"),
+    path(f"{_CARGA}terminar/", vistas_cargas.terminar, name="carga_terminar"),
+    path(f"{_CARGA}cancelar/", vistas_cargas.cancelar, name="carga_cancelar"),
+    path(f"{_CARGA}reintentar/", vistas_cargas.reintentar, name="carga_reintentar"),
 ]

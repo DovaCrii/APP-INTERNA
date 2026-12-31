@@ -285,7 +285,12 @@ class Carga(models.Model):
     NUBE, IFC, OCTREE = "NUBE", "IFC", "OCTREE"
     TIPOS = [(NUBE, "Nube"), (IFC, "Modelo IFC"), (OCTREE, "Octree preparado")]
 
-    SUBIENDO, EN_COLA, CONVIRTIENDO, PUBLICANDO = "SUBIENDO", "EN_COLA", "CONVIRTIENDO", "PUBLICANDO"
+    SUBIENDO, EN_COLA, CONVIRTIENDO, PUBLICANDO = (
+        "SUBIENDO",
+        "EN_COLA",
+        "CONVIRTIENDO",
+        "PUBLICANDO",
+    )
     PUBLICADA, FALLO, CANCELADA, VENCIDA = "PUBLICADA", "FALLO", "CANCELADA", "VENCIDA"
     ESTADOS = [
         (e, e)

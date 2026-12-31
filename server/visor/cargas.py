@@ -1,0 +1,401 @@
+"""Subida reanudable desde la web (encargo 66, T5; ADR 0055).
+
+Los archivos llegan por partes a `CARGAS_DIR/recibiendo/<uuid>/`, bajo un nombre que elige el servidor: el
+nombre que puso la persona nunca forma parte de una ruta. Aquí se comprueban permisos, límites, tipo por
+contenido y la huella de cada parte; la conversión y la publicación son de `visor.cola`.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shutil
+from datetime import timedelta
+from pathlib import Path
+
+from accounts.models import User
+from core import audit
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils import timezone
+from projects.models import Project
+
+from visor import publicacion
+from visor.models import (
+    NIVELES_MAX,
+    Carga,
+    CargaArchivo,
+    PaqueteVisor,
+    validar_nombre,
+)
+from visor.servicios import (
+    ErrorVisor,
+    buscar_carpeta,
+    exigir_abierto,
+    exigir_publicador,
+    partes_de_ruta,
+)
+
+#: Tamaño de cada parte: política de transporte (cabe en el límite de cuerpo de Django y de nginx).
+PARTE_BYTES = 4 * 1024 * 1024
+#: Exactamente estos archivos forman un octree preparado.
+OCTREE = (publicacion.MANIFIESTO, "metadata.json", "hierarchy.bin", "octree.bin")
+EXTENSIONES = {Carga.NUBE: (".las", ".laz", ".e57"), Carga.IFC: (".ifc",)}
+#: Comienzo que debe traer el contenido: la extensión sola no basta.
+MAGIA = {".las": b"LASF", ".laz": b"LASF", ".e57": b"ASTM-E57", ".ifc": b"ISO-10303-21"}
+#: Unidades que se pueden declarar. Factores exactos por definición (NIST SP 811, apéndice B): el pie
+#: internacional es 0,3048 m y el pie topográfico de EE. UU. 1200/3937 m.
+UNIDADES = {
+    "METRO": ("metro", 1.0),
+    "MILIMETRO": ("milímetro", 0.001),
+    "PIE_INTERNACIONAL": ("pie internacional", 0.3048),
+    "PIE_TOPOGRAFICO_EEUU": ("pie topográfico de EE. UU.", 1200 / 3937),
+}
+FUENTE_MAX = 200
+GB = 1024**3
+_SHA = re.compile(r"[0-9a-f]{64}", re.ASCII)
+#: estados que conservan el original en el servidor mientras la carga está viva
+_CON_ORIGINAL = (Carga.EN_COLA, Carga.CONVIRTIENDO, Carga.PUBLICANDO, Carga.FALLO)
+_ORIGINAL_EN_DISCO = (Carga.EN_SERVIDOR, Carga.CONFIRMADO, Carga.ATENCION)
+
+
+class ErrorCarga(ErrorVisor):
+    """Lo pedido no se puede hacer: `estado` es el código HTTP y `datos` lo que ayuda a seguir."""
+
+    def __init__(self, mensaje: str, estado: int = 422, **datos):
+        super().__init__(mensaje)
+        self.estado = estado
+        self.datos = datos
+
+
+def recibiendo(carga: Carga) -> Path:
+    return Path(settings.CARGAS_DIR) / "recibiendo" / str(carga.uuid)
+
+
+def originales(carga: Carga) -> Path:
+    return Path(settings.CARGAS_DIR) / "originales" / str(carga.uuid)
+
+
+def parte_bytes() -> int:
+    return min(PARTE_BYTES, settings.DATA_UPLOAD_MAX_MEMORY_SIZE)
+
+
+def _paquetes_bytes(project) -> int:
+    total = 0
+    for m in PaqueteVisor.objects.filter(archivo__project=project).values_list(
+        "manifiesto", flat=True
+    ):  # incluidos los retirados: sus archivos se conservan
+        total += sum(a["tamano_bytes"] for a in m["archivos"])
+    return total
+
+
+def uso_proyecto(project) -> int:
+    """Lo que el proyecto ocupa de su cuota: paquetes, originales guardados y cargas en curso."""
+    total = _paquetes_bytes(project)
+    vivas = Carga.objects.filter(project=project, estado__in=(Carga.SUBIENDO, *_CON_ORIGINAL))
+    con_original = Carga.objects.filter(project=project, original_estado__in=_ORIGINAL_EN_DISCO)
+    for a in CargaArchivo.objects.filter(carga__in=vivas | con_original):
+        total += a.tamano
+    return total
+
+
+def _pendiente_de_otras() -> int:
+    filas = CargaArchivo.objects.filter(carga__estado=Carga.SUBIENDO).values_list(
+        "tamano", "recibido"
+    )
+    return sum(t - r for t, r in filas)
+
+
+def libre_bytes() -> int:
+    raiz = Path(settings.CARGAS_DIR) / "recibiendo"
+    raiz.mkdir(parents=True, exist_ok=True)
+    return shutil.disk_usage(raiz).free
+
+
+def disponible_bytes() -> int:
+    """Lo que hoy se puede cargar: libre, menos la reserva y lo comprometido por cargas abiertas."""
+    reserva = (settings.DISCO_RESERVA_GB or 0) * GB
+    return max(libre_bytes() - reserva - _pendiente_de_otras(), 0)
+
+
+def _texto(datos: dict, clave: str) -> str:
+    valor = datos.get(clave, "")
+    if not isinstance(valor, str):
+        raise ErrorCarga(f"Valor no válido: {clave}.")
+    return valor.strip()
+
+
+def _limpiar_nombre(nombre: str) -> str:
+    """Nombre original para mostrar y para el manifiesto: sin barras ni caracteres de control."""
+    return re.sub(r"[/\\\x00-\x1f\x7f]", "_", nombre)[:255] or "archivo"
+
+
+def _ruta_carpeta(texto: str) -> str:
+    partes = partes_de_ruta(texto)
+    if len(partes) > NIVELES_MAX:
+        raise ErrorCarga(f"Máximo {NIVELES_MAX} niveles de carpetas.")
+    try:
+        for p in partes:
+            validar_nombre(p)
+    except ValidationError as e:
+        raise ErrorCarga(" ".join(e.messages)) from e
+    return "/".join(partes)
+
+
+def _archivos_declarados(tipo: str, lista) -> list[tuple[str, str, int]]:
+    """(ruta del servidor, nombre original, tamaño) de cada archivo declarado."""
+    if not isinstance(lista, list) or not lista:
+        raise ErrorCarga("Falta el archivo.")
+    filas = []
+    for a in lista:
+        if not isinstance(a, dict):
+            raise ErrorCarga("Lista de archivos no válida.")
+        nombre, tamano = a.get("nombre"), a.get("tamano")
+        if not isinstance(nombre, str) or type(tamano) is not int or tamano < 1:
+            raise ErrorCarga("Lista de archivos no válida.")
+        if tamano > settings.CARGA_MAX_GB * GB:
+            raise ErrorCarga(f"El máximo por archivo es {settings.CARGA_MAX_GB} GB.")
+        filas.append((nombre, tamano))
+    if tipo == Carga.OCTREE:
+        if sorted(n for n, _ in filas) != sorted(OCTREE):
+            raise ErrorCarga("El octree preparado son exactamente: " + ", ".join(OCTREE) + ".")
+        return [(n, n, t) for n, t in filas]
+    if len(filas) != 1:
+        raise ErrorCarga("Suba un solo archivo.")
+    nombre, tamano = filas[0]
+    extension = Path(nombre).suffix.lower()
+    if extension not in EXTENSIONES[tipo]:
+        raise ErrorCarga("Extensión no admitida: use " + ", ".join(EXTENSIONES[tipo]) + ".")
+    return [(f"original{extension}", _limpiar_nombre(nombre), tamano)]
+
+
+def _unidad(datos: dict) -> dict:
+    clave, fuente = _texto(datos, "unidad"), _texto(datos, "fuente_unidad")
+    if clave not in UNIDADES:
+        raise ErrorCarga("Declare la unidad de la nube.")
+    if not fuente or len(fuente) > FUENTE_MAX:
+        raise ErrorCarga(f"Indique de dónde sale la unidad (hasta {FUENTE_MAX} caracteres).")
+    nombre, factor = UNIDADES[clave]
+    return {"unidad_nombre": nombre, "unidad_factor_a_m": factor, "unidad_fuente": fuente}
+
+
+@transaction.atomic
+def crear(project, usuario, datos: dict) -> Carga:
+    exigir_publicador(usuario, project)
+    exigir_abierto(project)
+    tipo = _texto(datos, "tipo")
+    if tipo not in dict(Carga.TIPOS):
+        raise ErrorCarga("Elija el tipo de archivo.")
+    carpeta = _ruta_carpeta(_texto(datos, "carpeta"))
+    nombre = _texto(datos, "nombre")
+    try:
+        validar_nombre(nombre)
+    except ValidationError as e:
+        raise ErrorCarga(" ".join(e.messages)) from e
+    nueva_version = datos.get("nueva_version", False)
+    if type(nueva_version) is not bool:
+        raise ErrorCarga("Valor no válido: nueva_version.")
+    es_fixture = settings.ENTORNO != "PRODUCCION"
+    if es_fixture and datos.get("datos_prueba") is not True:
+        raise ErrorCarga("En este entorno de prueba, confirme que son datos de prueba.")
+    archivos = _archivos_declarados(tipo, datos.get("archivos"))
+    existente = buscar_carpeta(project, carpeta)
+    if existente is not None:  # el choque de nombre se avisa antes de subir
+        try:
+            publicacion._archivo_existente(
+                existente, nombre, "IFC" if tipo == Carga.IFC else "NUBE", nueva_version
+            )
+        except ErrorVisor as e:
+            mensaje = str(e).replace("use --nueva-version", "elija «Nueva versión»")
+            raise ErrorCarga(mensaje) from e
+    unidad = _unidad(datos) if tipo == Carga.NUBE else {}
+
+    # las dos filas bloqueadas ordenan las creaciones a la vez (cuota y cargas abiertas)
+    Project.objects.select_for_update().get(pk=project.pk)
+    User.objects.select_for_update().get(pk=usuario.pk)
+    abiertas = Carga.objects.filter(autor=usuario, estado=Carga.SUBIENDO).count()
+    if abiertas >= settings.CARGA_ABIERTAS_MAX:
+        raise ErrorCarga(
+            f"Tiene {abiertas} subidas sin terminar (máximo {settings.CARGA_ABIERTAS_MAX}). "
+            "Termine o cancele una.",
+            409,
+        )
+    total = sum(t for _, _, t in archivos)
+    if uso_proyecto(project) + total > settings.CARGA_CUOTA_PROYECTO_GB * GB:
+        raise ErrorCarga(f"Supera el espacio del proyecto ({settings.CARGA_CUOTA_PROYECTO_GB} GB).")
+    if total > disponible_bytes():
+        raise ErrorCarga("No hay espacio suficiente en el servidor.", 507)
+
+    carga = Carga.objects.create(
+        project=project, autor=usuario, tipo=tipo, carpeta=carpeta, nombre=nombre,
+        nueva_version=nueva_version, es_fixture=es_fixture, actualizada=timezone.now(), **unidad,
+    )  # fmt: skip
+    CargaArchivo.objects.bulk_create(
+        CargaArchivo(carga=carga, ruta=r, nombre_original=n, tamano=t) for r, n, t in archivos
+    )
+    audit.registrar(
+        "CARGA_CREADA", "Carga", carga.pk, actor=usuario, proyecto=project,
+        despues={"tipo": tipo, "nombre": nombre, "tamano_bytes": total},
+    )  # fmt: skip
+    return carga
+
+
+def _comprobar_contenido(carga: Carga, archivo: CargaArchivo, datos: bytes) -> None:
+    """Primera parte: el contenido debe ser de lo que dice la extensión."""
+    if carga.tipo == Carga.OCTREE:
+        return  # `publicar()` revisa el paquete completo
+    magia = MAGIA[Path(archivo.ruta).suffix]
+    if not datos.startswith(magia):
+        raise ErrorCarga("El contenido no corresponde a ese tipo de archivo.")
+
+
+def _bloqueada(carga: Carga) -> Carga:
+    return Carga.objects.select_for_update().get(pk=carga.pk)
+
+
+def recibir_parte(
+    carga: Carga, usuario, ruta: str, posicion: int, datos: bytes, sha: str, sha_anterior: str
+) -> CargaArchivo:
+    """Escribe una parte al final de lo recibido. Cualquier rechazo deja el archivo como estaba."""
+    exigir_publicador(usuario, carga.project)
+    exigir_abierto(carga.project)
+    with transaction.atomic():
+        carga = _bloqueada(carga)
+        if carga.estado != Carga.SUBIENDO:
+            raise ErrorCarga("Esta carga ya no admite datos.", 409)
+        archivo = CargaArchivo.objects.select_for_update().filter(carga=carga, ruta=ruta).first()
+        if archivo is None:
+            raise ErrorCarga("Ese archivo no es de esta carga.", 404)
+        if posicion != archivo.recibido:
+            raise ErrorCarga(
+                "La posición no corresponde a lo recibido.", 409, recibido=archivo.recibido
+            )
+        esperado = min(parte_bytes(), archivo.tamano - archivo.recibido)
+        if not esperado or len(datos) != esperado:
+            raise ErrorCarga("La parte no tiene el tamaño esperado.", recibido=archivo.recibido)
+        if not _SHA.fullmatch(sha) or hashlib.sha256(datos).hexdigest() != sha:
+            raise ErrorCarga("La parte llegó alterada.", recibido=archivo.recibido)
+        if posicion and sha_anterior != archivo.ultima_sha256:
+            raise ErrorCarga(
+                "No es el mismo archivo que se estaba subiendo.", recibido=archivo.recibido
+            )
+        if not posicion:
+            _comprobar_contenido(carga, archivo, datos)
+        _escribir(recibiendo(carga) / archivo.ruta, posicion, datos)
+        archivo.ultima_desde, archivo.ultima_sha256 = posicion, sha
+        archivo.recibido = posicion + len(datos)
+        archivo.save(update_fields=["recibido", "ultima_desde", "ultima_sha256"])
+        Carga.objects.filter(pk=carga.pk).update(actualizada=timezone.now())
+    return archivo
+
+
+def _escribir(ruta: Path, posicion: int, datos: bytes) -> None:
+    try:
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        descriptor = os.open(ruta, os.O_RDWR | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o640)
+        with os.fdopen(descriptor, "r+b") as f:
+            f.truncate(posicion)  # restos de un corte anterior
+            f.seek(posicion)
+            f.write(datos)
+            f.flush()
+            os.fsync(f.fileno())
+    except OSError as e:
+        raise ErrorCarga("No se pudo guardar en el servidor. Intente más tarde.", 507) from e
+
+
+def _cambiar(carga: Carga, desde: tuple, **cambios) -> bool:
+    """Cambia el estado solo si sigue en `desde` (la cola puede haberlo movido)."""
+    return bool(
+        Carga.objects.filter(pk=carga.pk, estado__in=desde).update(
+            actualizada=timezone.now(), **cambios
+        )
+    )
+
+
+@transaction.atomic
+def terminar(carga: Carga, usuario) -> None:
+    """Todo recibido: pasa a la cola. Repetirlo no hace nada."""
+    exigir_publicador(usuario, carga.project)
+    exigir_abierto(carga.project)
+    carga = _bloqueada(carga)
+    if carga.estado == Carga.EN_COLA:
+        return
+    if carga.estado != Carga.SUBIENDO:
+        raise ErrorCarga("Esta carga no está subiendo.", 409)
+    if any(a.recibido != a.tamano for a in carga.archivos.all()):
+        raise ErrorCarga("Todavía faltan datos por subir.", 409)
+    _cambiar(carga, (Carga.SUBIENDO,), estado=Carga.EN_COLA)
+
+
+@transaction.atomic
+def cancelar(carga: Carga, usuario) -> None:
+    """La cola borra lo recibido y detiene la conversión."""
+    exigir_publicador(usuario, carga.project)
+    abiertos = (Carga.SUBIENDO, Carga.EN_COLA, Carga.CONVIRTIENDO)
+    if not _cambiar(carga, abiertos, estado=Carga.CANCELADA, etapa="", motivo=""):
+        raise ErrorCarga("Esta carga ya no se puede cancelar.", 409)
+    audit.registrar("CARGA_CANCELADA", "Carga", carga.pk, actor=usuario, proyecto=carga.project)
+
+
+@transaction.atomic
+def reintentar(carga: Carga, usuario) -> None:
+    """Vuelve a la cola sin subir de nuevo."""
+    exigir_publicador(usuario, carga.project)
+    exigir_abierto(carga.project)
+    carga = _bloqueada(carga)
+    hay = all(
+        (recibiendo(carga) / a.ruta).is_file() or (originales(carga) / a.ruta).is_file()
+        for a in carga.archivos.all()
+    )
+    if carga.estado != Carga.FALLO or not hay:
+        raise ErrorCarga("Esta carga no se puede reintentar.", 409)
+    _cambiar(carga, (Carga.FALLO,), estado=Carga.EN_COLA, etapa="", motivo="")
+    audit.registrar("CARGA_REINTENTADA", "Carga", carga.pk, actor=usuario, proyecto=carga.project)
+
+
+def vence(carga: Carga):
+    """Cuándo se borra lo recibido si nadie hace nada, o None si no vence."""
+    if carga.estado not in (Carga.SUBIENDO, Carga.FALLO):
+        return None
+    return carga.actualizada + timedelta(hours=settings.CARGA_VENCE_H)
+
+
+def estado_de(carga: Carga) -> dict:
+    """Lo que la página necesita para mostrar avance y reanudar."""
+    limite = vence(carga)
+    return {
+        "id": str(carga.uuid),
+        "tipo": carga.tipo,
+        "nombre": carga.nombre,
+        "estado": carga.estado,
+        "etapa": carga.etapa,
+        "motivo": carga.motivo,
+        "parte_bytes": parte_bytes(),
+        "vence": limite.isoformat() if limite else None,
+        "original": carga.original_estado,
+        "archivos": [
+            {
+                "ruta": a.ruta,
+                "nombre": a.nombre_original,
+                "tamano": a.tamano,
+                "recibido": a.recibido,
+                "ultima": {"desde": a.ultima_desde, "sha256": a.ultima_sha256}
+                if a.recibido
+                else None,
+            }
+            for a in carga.archivos.order_by("pk")
+        ],
+    }
+
+
+def leer_pedido(cuerpo: bytes) -> dict:
+    try:
+        datos = json.loads(cuerpo.decode("utf-8"))
+    except (ValueError, RecursionError) as e:
+        raise ErrorCarga("Pedido no válido.", 400) from e
+    if not isinstance(datos, dict):
+        raise ErrorCarga("Pedido no válido.", 400)
+    return datos
