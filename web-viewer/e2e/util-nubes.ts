@@ -1,7 +1,7 @@
 // Nubes FIXTURE de varios niveles (octree Potree 2), fabricadas en memoria a partir del spike E66 T-D0 y servidas
 // con `page.route`. El paquete de `util-paquete` tiene solo raíz e hijo y no muestra el reparto de detalle.
 import { createHash } from "node:crypto";
-import type { Page, Route } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
 
 const PASO = 2 ** -17;
 export const ORIGEN_NUBE = [500_000, 6_300_000, 500] as const; // FIXTURE: coordenadas inventadas
@@ -141,4 +141,36 @@ export async function servirNube(page: Page, prefijo: string, clase: string, d: 
     const [desde, hasta] = [Number(rango[1]), Number(rango[2])];
     return route.fulfill({ status: 206, headers: { "Content-Range": `bytes ${desde}-${hasta}/${b.length}` }, body: b.subarray(desde, hasta + 1) });
   });
+}
+
+/** Cuadros dibujados mientras pasan `n` ciclos de animación y al menos `ms` (con SwiftShader un cuadro puede tardar). */
+export const dibujados = (page: Page, n: number, ms = 0) =>
+  page.evaluate(
+    async ([cuadros, espera]) => {
+      const esc = (window as any).__visorDatos.esc;
+      const [antes, t0] = [esc.renders as number, performance.now()];
+      for (let i = 0; i < cuadros || performance.now() - t0 < espera; i++) await new Promise(requestAnimationFrame);
+      return (esc.renders as number) - antes;
+    },
+    [n, ms],
+  );
+
+export async function enReposo(page: Page): Promise<void> {
+  await expect(page.locator("#visor")).toHaveAttribute("data-cargando", "false", { timeout: 150_000 });
+  await expect.poll(() => dibujados(page, 20), { timeout: 90_000 }).toBe(0);
+}
+
+/** Estado final válido (ficha): dentro del tope, sin detalle que recuperar, sin rechazos y sin dibujar en bucle. */
+export async function estadoValido(page: Page, tope: number): Promise<void> {
+  await enReposo(page);
+  const e = await page.evaluate(() => {
+    const m = (window as any).__visorDatos.mod;
+    // con varios archivos, los rechazos de todas las capas
+    const rechazadas = m.capas ? m.capas.reduce((n: number, c: any) => n + c.modelo.rechazadas, 0) : m.rechazadas;
+    return { suma: m.puntosCargados as number, paso: m.detalle.paso as number, piso: m.detalle.piso as number, rechazadas: rechazadas as number };
+  });
+  expect(e.suma <= tope || e.paso === 12, JSON.stringify(e)).toBe(true);
+  expect(e.paso === e.piso || e.suma >= 0.4 * tope, JSON.stringify(e)).toBe(true);
+  expect(e.rechazadas).toBe(0);
+  expect(await dibujados(page, 20, 2000)).toBe(0);
 }

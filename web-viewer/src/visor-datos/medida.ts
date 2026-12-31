@@ -8,7 +8,9 @@ import { el } from "../ui/dom";
 import { formatoEsCL, textoCopia } from "../ui/formato";
 import type { Toque } from "./modelo";
 
-export type MedicionVista = Medicion & { cod: string; visible: boolean };
+/** `entre`: sus puntos son de archivos distintos (vista conjunta). */
+export type MedicionVista = Medicion & { cod: string; visible: boolean; entre: boolean };
+export const ENTRE_ARCHIVOS = "Entre archivos: depende del sistema declarado";
 
 const SVG = "http://www.w3.org/2000/svg";
 const RADIO_EXTREMO_PX = 5;
@@ -55,7 +57,7 @@ export class Mediciones {
   agregar(t: Toque): void {
     if (!this.primero) this.primero = t;
     else {
-      this.lista.push({ ...medir(this.primero.local, t.local), cod: `M${this.siguiente++}`, visible: true });
+      this.lista.push({ ...medir(this.primero.comun ?? this.primero.local, t.comun ?? t.local), cod: `M${this.siguiente++}`, visible: true, entre: this.primero.capa !== t.capa });
       this.puntos.push([this.primero.mundo.clone(), t.mundo.clone()]);
       this.primero = null;
     }
@@ -69,7 +71,7 @@ export class Mediciones {
     if (!this.primero) return null;
     this.vivo = t ? t.mundo.clone() : null;
     this.ubicar();
-    return t ? medir(this.primero.local, t.local).L3d_m : null;
+    return t ? medir(this.primero.comun ?? this.primero.local, t.comun ?? t.local).L3d_m : null;
   }
 
   /** Cancela la medición en curso; devuelve true si había una. */
@@ -114,7 +116,7 @@ export class Mediciones {
   }
 
   texto(): string {
-    const filas = this.lista.map((m) => [m.cod, ...[m.L3d_m, m.Lh_m, m.dE_m, m.dN_m, m.dZ_m].map((v) => textoCopia(v))].join("\t"));
+    const filas = this.lista.map((m) => [m.cod, ...[m.L3d_m, m.Lh_m, m.dE_m, m.dN_m, m.dZ_m].map((v) => textoCopia(v)), ...(m.entre ? [ENTRE_ARCHIVOS] : [])].join("\t"));
     return ["N.º\tDistancia (m)\tHorizontal (m)\tΔX (m)\tΔY (m)\tΔZ (m)", ...filas].join("\n");
   }
 

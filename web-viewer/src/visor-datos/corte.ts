@@ -8,12 +8,13 @@ import type { Manifiesto } from "./manifiesto";
 import type { Modelo } from "./modelo";
 import { centroMm } from "./nube";
 
-export function marcoLocal(m: Manifiesto): MarcoEscena {
-  return new MarcoEscena({ e0_m: 0, n0_m: 0, h0_m: 0, rotacion_deg: 0, factor_escala: 1 }, centroMm(m));
+/** `centro`: el origen de la escena en mm locales; sin él, el centro de la caja del paquete. */
+export function marcoLocal(m: Manifiesto, centro: [number, number, number] = centroMm(m)): MarcoEscena {
+  return new MarcoEscena({ e0_m: 0, n0_m: 0, h0_m: 0, rotacion_deg: 0, factor_escala: 1 }, centro);
 }
 
 /** Caja del paquete, redondeada hacia afuera al milímetro. */
-export function cajaInicial(m: Manifiesto): Caja {
+export function cajaInicial(m: Pick<Manifiesto, "caja_local_m">): Caja {
   const { min, max } = m.caja_local_m;
   const abajo = (v: number) => Math.floor(v * 1000) / 1000;
   const arriba = (v: number) => Math.ceil(v * 1000) / 1000;
@@ -33,8 +34,9 @@ export class CajaCorte {
     private esc: Escena,
     private modelo: Modelo,
     m: Manifiesto,
+    centro?: [number, number, number],
   ) {
-    this.marco = marcoLocal(m);
+    this.marco = marcoLocal(m, centro);
   }
 
   /** Devuelve el motivo del rechazo, o null si quedó aplicada. */

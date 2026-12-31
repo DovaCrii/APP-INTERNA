@@ -2,7 +2,7 @@
 import { el, reemplazar } from "../ui/dom";
 import type { Falla } from "./fuente";
 
-export type Estado = Falla | "abriendo" | "sin-webgl" | "gpu";
+export type Estado = Falla | "abriendo" | "sin-webgl" | "gpu" | "sistema";
 
 export interface Salidas {
   volver: () => void;
@@ -21,6 +21,7 @@ const TEXTOS: Record<Exclude<Estado, "abriendo">, { texto: string; botones: Arra
   sesion: { texto: "Su sesión venció.", botones: [["Ingresar", "ingresar"]] },
   conexion: { texto: "Se perdió la conexión.", botones: [["Reintentar", "reintentar"]] },
   "sin-webgl": { texto: "Este navegador no puede mostrar 3D.", botones: [["Volver", "volver"]] },
+  sistema: { texto: "No se pueden ver juntos: en conjunto abarcan demasiado. Revise el sistema declarado.", botones: [["Volver", "volver"]] },
   gpu: { texto: "No se pudo recuperar la vista 3D.", botones: [["Reintentar", "reintentar"], ["Volver", "volver"]] },
 };
 

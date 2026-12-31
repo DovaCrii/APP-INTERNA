@@ -68,3 +68,9 @@ export const MINIATURA_ALTO_PX = 540;
 export const MINIATURA_ESPERA_MS = 1000;
 export const MINIATURA_MARGEN = 0.06; // aire a cada lado del modelo, como fracción de su tamaño (E59 I3)
 export const MINIATURA_RECORTE_MIN_PX = 640; // el recorte no baja de este ancho del lienzo, para no ampliar de más // carga estable antes de guardar sola la primera (D1)
+// FIXTURE de interfaz (ficha E66, adenda 3): límites de la vista conjunta. El de 8.192 m por lado es política de
+// interfaz para detectar un sistema mal declarado, no una tolerancia. El servidor comprueba los mismos.
+export const MAXIMO_ARCHIVOS = 4;
+export const MAXIMO_ARCHIVOS_TELEFONO = 2;
+export const MAXIMO_IFC = 2;
+export const LADO_CONJUNTO_MAX_M = 8192;

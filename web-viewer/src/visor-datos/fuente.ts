@@ -119,6 +119,11 @@ export class Fuente {
     }
   }
 
+  /** La persona pide reintentar tras agotarse las esperas: el aviso y la recuperación vuelven a contar. */
+  reintentar(): void {
+    this.avisada = this.agotada = false;
+  }
+
   detener(): void {
     this.detenida.abort();
   }

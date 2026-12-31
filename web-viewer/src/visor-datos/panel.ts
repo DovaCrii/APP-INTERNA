@@ -5,7 +5,7 @@ import { el, reemplazar, tablaClaveValor } from "../ui/dom";
 import { formatoEsCL, parsearEsCL } from "../ui/formato";
 import { copiarAlPortapapeles } from "../ui/portapapeles";
 import { RELIEVES, TAMANOS_PUNTO, type Relieve, type TamanoPunto } from "./config";
-import { buscar, type Conjunto, type Elemento, type Elementos } from "./elementos";
+import { buscar, type Conjunto, type Elemento, type IndiceElementos } from "./elementos";
 import type { Fondo } from "./fondo";
 import { icono } from "./iconos";
 import type { Manifiesto } from "./manifiesto";
@@ -29,8 +29,8 @@ const NOMBRE_MODO: Record<ModoColor, string> = { color: "RGB", intensidad: "Inte
 export const NOMBRE_RELIEVE: Record<Relieve, string> = { no: "No", suave: "Suave", fuerte: "Fuerte" };
 const NOMBRE_TAMANO: Record<TamanoPunto, string> = { fino: "Fino", normal: "Normal", grueso: "Grueso" };
 
-/** Devuelve la función que anota cuántos puntos hay a la vista. */
-export function pintarVista(sec: HTMLElement, v: VistaNube): (visibles: number, total: number | undefined) => void {
+/** Color (con la leyenda de altura) y tamaño de punto de una nube. `grupo` distingue los radios de cada una. */
+export function controlesNube(v: Pick<VistaNube, "modo" | "modos" | "tamano" | "alturas" | "colorear" | "dimensionar">, grupo = "modo"): Node[] {
   const leyenda = el(
     "div",
     { class: "leyenda-altura" },
@@ -39,7 +39,7 @@ export function pintarVista(sec: HTMLElement, v: VistaNube): (visibles: number, 
   );
   leyenda.hidden = v.modo !== "altura";
   const radios = v.modos.map((m) => {
-    const r = el("input", { type: "radio", name: "modo", value: m, checked: m === v.modo });
+    const r = el("input", { type: "radio", name: grupo, value: m, checked: m === v.modo });
     r.addEventListener("change", () => {
       v.colorear(m);
       leyenda.hidden = m !== "altura";
@@ -54,6 +54,17 @@ export function pintarVista(sec: HTMLElement, v: VistaNube): (visibles: number, 
     });
     return b;
   });
+  return [
+    el("h2", {}, "Color de los puntos"),
+    el("fieldset", { class: "segmentos" }, el("legend", { class: "oculto" }, "Color de los puntos"), ...radios),
+    leyenda,
+    el("h2", {}, "Tamaño de punto"),
+    el("div", { class: "fila segmentos", role: "group", "aria-label": "Tamaño de punto" }, ...tamanos),
+  ];
+}
+
+/** Relieve y rejilla visual: son de la vista entera. */
+export function controlesVista(v: Pick<VistaNube, "relieve" | "relieveDisponible" | "realzar" | "rejilla">): Array<Node | null> {
   const relieves = (Object.keys(RELIEVES) as Relieve[]).map((r) => {
     const b = el("button", { type: "button", "aria-pressed": String(r === v.relieve) }, NOMBRE_RELIEVE[r]);
     b.disabled = !v.relieveDisponible;
@@ -63,30 +74,28 @@ export function pintarVista(sec: HTMLElement, v: VistaNube): (visibles: number, 
     });
     return b;
   });
-  const interruptor = () => {
-    const f = v.rejilla!;
-    const b = el("button", { type: "button", role: "switch", class: "interruptor", "aria-checked": String(f.rejilla), "aria-label": "Rejilla visual" });
-    b.addEventListener("click", () => {
-      f.mostrarRejilla(!f.rejilla);
-      b.setAttribute("aria-checked", String(f.rejilla));
-    });
-    return el("div", { class: "fila-int" }, el("span", {}, "Rejilla visual"), b);
-  };
   const notaRelieve = v.relieveDisponible ? "Realce visual. No agrega detalle al levantamiento." : "Este equipo no permite mostrar el relieve.";
-  const aLaVista = el("p", { class: "puntos-vista" });
-  reemplazar(
-    sec,
-    el("h2", {}, "Color de los puntos"),
-    el("fieldset", { class: "segmentos" }, el("legend", { class: "oculto" }, "Color de los puntos"), ...radios),
-    leyenda,
-    el("h2", {}, "Tamaño de punto"),
-    el("div", { class: "fila segmentos", role: "group", "aria-label": "Tamaño de punto" }, ...tamanos),
+  return [
     el("h2", {}, "Relieve"),
     el("div", { class: "fila segmentos", role: "group", "aria-label": "Relieve" }, ...relieves),
     el("p", { class: "nota" }, notaRelieve),
-    v.rejilla ? interruptor() : null,
-    aLaVista,
-  );
+    v.rejilla ? interruptorRejilla(v.rejilla) : null,
+  ];
+}
+
+export function interruptorRejilla(f: Fondo): HTMLElement {
+  const b = el("button", { type: "button", role: "switch", class: "interruptor", "aria-checked": String(f.rejilla), "aria-label": "Rejilla visual" });
+  b.addEventListener("click", () => {
+    f.mostrarRejilla(!f.rejilla);
+    b.setAttribute("aria-checked", String(f.rejilla));
+  });
+  return el("div", { class: "fila-int" }, el("span", {}, "Rejilla visual"), b);
+}
+
+/** Devuelve la función que anota cuántos puntos hay a la vista. */
+export function pintarVista(sec: HTMLElement, v: VistaNube): (visibles: number, total: number | undefined) => void {
+  const aLaVista = el("p", { class: "puntos-vista" });
+  reemplazar(sec, ...controlesNube(v), ...controlesVista(v), aLaVista);
   return (visibles, total) => (aLaVista.textContent = `Puntos a la vista: ${formatoEsCL(visibles, 0)} de ${formatoEsCL(total, 0)}`);
 }
 
@@ -216,14 +225,14 @@ export function pintarAyuda(sec: HTMLElement): void {
 }
 
 /** Buscador en la sección; la ficha del elegido va en `destino`, que la página ubica. */
-export function crearElementos(sec: HTMLElement, destino: HTMLElement, elementos: Elementos, elegir: (numero: number) => void, enfocar: () => void) {
+export function crearElementos(sec: HTMLElement, destino: HTMLElement, elementos: IndiceElementos, elegir: (numero: number) => void, enfocar: () => void) {
   const campo = el("input", { type: "search", id: "buscar-elemento", placeholder: "Nombre, clase o GlobalId" });
   const rotuloCampo = el("label", { for: "buscar-elemento", class: "rotulo-campo" }, "Buscar elemento");
   const resultados = el("ul", { class: "resultados", "aria-label": "Resultados" });
   const cuenta = el("p", { role: "status", class: "oculto" });
   const ficha = destino;
   reemplazar(ficha, el("p", {}, "Elija un elemento en la escena o búsquelo."));
-  const rotulo = (e: Elemento) => `${e.nombre ?? "sin dato"} · ${e.clase_ifc}`;
+  const rotulo = (e: Elemento) => `${e.nombre ?? "sin dato"} · ${e.clase_ifc}${e.archivo ? ` · ${e.archivo}` : ""}`;
   campo.addEventListener("input", () => {
     const r = buscar(elementos.lista, campo.value);
     cuenta.textContent = campo.value.trim() ? (r.length === 1 ? "1 resultado" : `${r.length} resultados`) : "";
@@ -249,7 +258,7 @@ export function crearElementos(sec: HTMLElement, destino: HTMLElement, elementos
       el("h2", {}, e.nombre ?? "sin dato"),
       el("button", { type: "button", onclick: enfocar }, "Enfocar"),
       el("h3", {}, "Identificación"),
-      tablaClaveValor([["Clase", e.clase_ifc]], {}, true),
+      tablaClaveValor([...(e.archivo ? [["Archivo", e.archivo] as [string, string]] : []), ["Clase", e.clase_ifc]], {}, true),
       el(
         "div",
         { class: "guid" },

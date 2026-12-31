@@ -13,26 +13,31 @@ import { conUnidad, formatoEsCL } from "../ui/formato";
 import { copiarAlPortapapeles } from "../ui/portapapeles";
 import { montarArmazon } from "./armazon";
 import { Calidad } from "./calidad";
-import { ARRASTRE_MAX_PX, GPU_AVISO_MS, GPU_ESPERA_MS, MINIATURA_ESPERA_MS } from "./config";
+import { ARRASTRE_MAX_PX, GPU_AVISO_MS, GPU_ESPERA_MS, MAXIMO_ARCHIVOS, MAXIMO_ARCHIVOS_TELEFONO, MAXIMO_IFC, MINIATURA_ESPERA_MS } from "./config";
 import { cajaInicial, CajaCorte, marcoLocal } from "./corte";
 import { instalarDiagnostico } from "./diagnostico";
 import { crearEjes } from "./ejes";
-import { Elementos } from "./elementos";
+import { Elementos, type IndiceElementos } from "./elementos";
+import {
+  cajaComun, centroEnArchivo, Conjunto, direccionJuntos, IndiceConjunto, ladoExcesivo, leerConjunto, repartirLimite, separados, unirCajas,
+  type CajaM, type DatosArchivo, type DatosConjunto, type Terna,
+} from "./conjunto";
+import { crearArchivos, type FilaPanel, type PanelArchivos } from "./panel-archivos";
 import { crearEstados, type Estado } from "./estados";
 import { crearGrupo } from "./grupo";
 import { icono, type NombreIcono } from "./iconos";
 import { montarFondo } from "./fondo";
 import { crearGuia, type PasoGuia } from "./guia";
-import { ErrorDatos, Fuente, resolverBase } from "./fuente";
+import { ErrorDatos, Fuente, resolverBase, type Falla } from "./fuente";
 import { Ifc } from "./ifc";
 import { leerManifiesto, type Manifiesto } from "./manifiesto";
 import { montarMarcaAgua } from "./marca-agua";
-import { Mediciones } from "./medida";
+import { ENTRE_ARCHIVOS, Mediciones } from "./medida";
 import { capturar, crearMiniatura, guardarPrimera } from "./miniatura";
 import type { Modelo } from "./modelo";
 import { crearNav, mirarDeApertura, ndcDe, teclaDeNavegacion, tocar, type Zona } from "./navegar";
 import { abrirNube, centroMm, Nube } from "./nube";
-import { crearElementos, pintarAyuda, pintarCorte, pintarInformacion, pintarVista, toleranciaMm } from "./panel";
+import { controlesNube, controlesVista, crearElementos, pintarAyuda, pintarCorte, pintarInformacion, pintarVista, toleranciaMm } from "./panel";
 import { crearResultados, type FilaResultado } from "./resultados";
 import { crearRiel } from "./riel";
 import { instalarTactil } from "./tactil";
@@ -44,6 +49,9 @@ montarArmazon(raiz);
 const datos = raiz.dataset;
 montarMarcaAgua(raiz.querySelector("main")!, datos.marcaAgua);
 const canvas = porId<HTMLCanvasElement>("lienzo");
+/** Lo que se puede ver junto (E66): lo entrega la página ya filtrado por permiso. */
+const conj = leerConjunto(document.getElementById("visor-conjunto")?.textContent);
+const juntos = !!conj && conj.archivos.length > 1;
 
 const mismaPagina = (url: string | undefined): string | null => {
   if (!url) return null;
@@ -113,13 +121,14 @@ porId("avisos").append(avisoGpu, detalle, avisoEnlace);
 if (datos.ultima === "false") porId("avisos").append(el("p", { role: "status", class: "aviso version-nueva" }, icono("aviso"), el("a", { href: location.pathname }, "Hay una versión más nueva")));
 
 // el enlace fija la versión que se está viendo; no otorga acceso
-if (datos.version) {
+if (datos.version || juntos) {
   porId("seg-enlace").hidden = false;
   let borrar = 0;
   porId("copiar-enlace").addEventListener("click", () => {
     const enlace = new URL(location.href);
     enlace.hash = "";
-    enlace.searchParams.set("version", datos.version!);
+    // en la vista conjunta la dirección ya lleva cada archivo con su versión
+    if (datos.version) enlace.searchParams.set("version", datos.version);
     clearTimeout(borrar);
     void copiarAlPortapapeles(enlace.href).then((ok) => {
       clearTimeout(borrar);
@@ -260,7 +269,122 @@ function pintarCabecera(m: Manifiesto): void {
   porId("tira").textContent = `${tipo} · Versión ${version} · ${conUnidades}`;
 }
 
+interface VistaConjunta {
+  conjunto: Conjunto;
+  indice: IndiceConjunto | null;
+  /** Origen de la escena: centro de la caja del archivo de referencia (mm). */
+  centro: Terna;
+  /** Caja conjunta en el marco del archivo de referencia (m). */
+  caja: CajaM;
+  datos: DatosConjunto;
+  maximo: number;
+  /** En el orden de `conjunto.capas`. */
+  archivos: DatosArchivo[];
+  fuentes: Fuente[];
+  separadas: string[];
+  /** Los que la página pidió y no se pudieron abrir. */
+  sinAbrir: DatosArchivo[];
+  /** Fallas de lectura de una capa; antes de armar quedan anotadas en `pendientes`. */
+  alFallar: (id: number, falla: Falla) => void;
+  alRecuperar: (id: number) => void;
+  pendientes: Map<number, Falla>;
+}
+
+/** Varios archivos: el primero que abre fija el origen; una capa que falla no tapa a las otras. */
+async function iniciarConjunto(d: DatosConjunto): Promise<void> {
+  // aparte: la sesión puede vencer entre una espera y otra
+  const vencida = () => conError === "sesion";
+  const nombre = `${d.archivos.length} archivos`;
+  document.title = `${nombre} · SOFOS Viewer`;
+  nombrar(nombre);
+  pintarTipo("Conjunto", false);
+  porId("seg-version").hidden = true;
+  porId("tira").textContent = `Conjunto · ${nombre}`;
+  estados.abriendo(nombre);
+  let esc: Escena;
+  try {
+    esc = new Escena(canvas);
+  } catch {
+    return mostrarError("sin-webgl");
+  }
+  vigilarGpu(esc);
+  nombreArchivo = nombre;
+  const maximo = matchMedia("(max-width: 40rem)").matches ? MAXIMO_ARCHIVOS_TELEFONO : MAXIMO_ARCHIVOS;
+  const { dentro, fuera } = repartirLimite(d.archivos, maximo);
+  const vj = {
+    datos: { ...d, noCombinables: [...d.noCombinables, ...fuera.map((a) => ({ nombre: a.nombre, motivo: `En este dispositivo se muestran hasta ${maximo} archivos, con ${MAXIMO_IFC} modelos.`, abrir: a.abrir }))] },
+    maximo,
+    pendientes: new Map<number, Falla>(),
+  } as VistaConjunta;
+  vj.alFallar = (id, falla) => vj.pendientes.set(id, falla);
+  vj.alRecuperar = (id) => vj.pendientes.delete(id);
+  const leidos = await Promise.all(
+    dentro.map(async (a) => {
+      const base = resolverBase(a.base, "", location.href, false);
+      if (!base) return { a, falla: "no-disponible" as Falla };
+      const fuente = new Fuente(
+        base,
+        (e) => {
+          console.error("Datos del paquete:", e.message);
+          // la sesión vencida es de la página entera
+          if (e.falla === "sesion") mostrarError("sesion");
+          else vj.alFallar(a.id, e.falla);
+        },
+        () => vj.alRecuperar(a.id),
+      );
+      try {
+        const m = leerManifiesto(await fuente.json("paquete.json"));
+        fuente.declarar(m.archivos);
+        const elementos = m.tipo === "IFC" ? await Elementos.abrir(fuente, m.ifc!.bloque_adim) : null;
+        return { a, fuente, m, elementos };
+      } catch (e) {
+        if (!(e instanceof ErrorDatos)) console.error(e);
+        return { a, falla: e instanceof ErrorDatos ? e.falla : ("lectura" as Falla) };
+      }
+    }),
+  );
+  if (vencida()) return;
+  const buenos = leidos.flatMap((x) => (x.m ? [x] : []));
+  if (!buenos.length) return mostrarError(leidos[0]?.falla ?? "no-disponible");
+  const referencia = buenos[0].m;
+  const cajas = buenos.map((x) => cajaComun(referencia, x.m));
+  vj.caja = unirCajas(cajas);
+  if (ladoExcesivo(vj.caja)) return mostrarError("sistema");
+  vj.centro = centroEnArchivo(referencia, referencia);
+  vj.separadas = separados(cajas).map((s) => `${buenos[s.indice].a.nombre} no toca a los demás: está a ${formatoEsCL(s.m, 0)} m. Revise el sistema declarado.`);
+  vj.conjunto = new Conjunto(esc);
+  vj.archivos = [];
+  vj.fuentes = [];
+  const indice = new IndiceConjunto();
+  porId("fixture").hidden = !buenos.some((x) => x.m.es_fixture);
+  for (const { a, fuente, m, elementos } of buenos) {
+    const centro = centroEnArchivo(referencia, m);
+    const comun = { m, nombre: a.nombre, visible: true };
+    try {
+      if (m.tipo === "NUBE") vj.conjunto.agregar({ ...comun, tipo: "NUBE", modelo: await abrirNube(esc, fuente!, m, centro) });
+      else {
+        indice.agregar(vj.conjunto.capas.length, a.nombre, elementos!);
+        vj.conjunto.agregar({ ...comun, tipo: "IFC", modelo: new Ifc(esc, fuente!, m, centro) });
+      }
+      vj.archivos.push(a);
+      vj.fuentes.push(fuente!);
+    } catch (e) {
+      console.error(e);
+      leidos.push({ a, falla: "lectura" });
+    }
+  }
+  if (vencida() || !vj.conjunto.capas.length) return mostrarError(vencida() ? "sesion" : "lectura");
+  vj.indice = indice.lista.length ? indice : null;
+  vj.sinAbrir = leidos.flatMap((x) => (x.falla ? [x.a] : []));
+  try {
+    await armar(esc, vj.fuentes[0], referencia, vj.conjunto, vj.indice, vj);
+  } catch (e) {
+    if (!(e instanceof ErrorDatos)) alFallar(new ErrorDatos("lectura", String(e)));
+  }
+}
+
 async function iniciar(): Promise<void> {
+  if (juntos) return iniciarConjunto(conj!);
   const base = resolverBase(datos.base, location.search, location.href, import.meta.env.DEV);
   if (!base) return mostrarError("no-disponible");
   estados.abriendo(datos.nombre ?? "el archivo");
@@ -298,11 +422,19 @@ async function iniciar(): Promise<void> {
   }
 }
 
-async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, elementos: Elementos | null): Promise<void> {
-  const c = centroMm(m);
+async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, elementos: IndiceElementos | null, vj: VistaConjunta | null = null): Promise<void> {
+  // con un archivo, origen y caja son los suyos; en conjunto, los del archivo de referencia y la caja de todos
+  const centroEscena = vj?.centro ?? centroMm(m);
+  const cajaLocal = vj?.caja ?? m.caja_local_m;
+  const conjunto = vj?.conjunto ?? null;
+  /** Lo que dibuja puntos: la nube o el conjunto que tenga alguna. */
+  const nubes = mod instanceof Nube ? mod : conjunto?.capas.some((x) => x.tipo === "NUBE") ? conjunto : null;
+  // secciones del panel: en conjunto la primera es «Archivos» y los elementos van aparte
+  const SEC_ELEMENTOS = vj ? 6 : 0; // el 2 es el diálogo del corte (`#sec-2`)
+  const SEC_ARCHIVOS = vj ? 0 : 5;
   const caja: BBox = {
-    min: m.caja_local_m.min.map((v, i) => v * 1000 - c[i]) as BBox["min"],
-    max: m.caja_local_m.max.map((v, i) => v * 1000 - c[i]) as BBox["max"],
+    min: cajaLocal.min.map((v, i) => v * 1000 - centroEscena[i]) as BBox["min"],
+    max: cajaLocal.max.map((v, i) => v * 1000 - centroEscena[i]) as BBox["max"],
   };
   // encuadre automático: mientras la persona no mueva la cámara, se rehace al cambiar el tamaño de la escena
   let auto: { caja: BBox; pos: CadNav["pos"]; target: CadNav["target"] } | null = null;
@@ -329,7 +461,9 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
     porId("panel-titulo"),
     porId("secciones"),
     [
-      { clave: 0, nombre: elementos ? "Elementos" : "Nube", icono: elementos ? "elementos" : "nube" },
+      ...(vj
+        ? [{ clave: 0, nombre: "Archivos", icono: "nube" as const }, ...(elementos ? [{ clave: SEC_ELEMENTOS, nombre: "Elementos", icono: "elementos" as const }] : [])]
+        : [{ clave: 0, nombre: elementos ? "Elementos" : "Nube", icono: elementos ? ("elementos" as const) : ("nube" as const) }, ...(conj ? [{ clave: SEC_ARCHIVOS, nombre: "Archivos", icono: "datos" as const }] : [])]),
       { clave: 1, nombre: "Resultados", icono: "resultados" },
       { clave: 3, nombre: "Datos", icono: "datos" },
       { clave: 4, nombre: "Ayuda", icono: "ayuda" },
@@ -359,14 +493,15 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   const mediciones: Mediciones = new Mediciones(esc, porId("rotulos"), () => pintar());
   medidas = mediciones;
   const avisosMedida = (): string[] => {
-    if (mod instanceof Nube)
-      return [...(mod.cargando ? ["Puede haber más puntos por cargar."] : []), ...(mod.factorDetalle > 1 ? ["Detalle reducido: acérquese para medir."] : [])];
-    const tol = toleranciaMm(m);
-    return tol === null ? [] : [`En superficies curvas la medición puede diferir hasta ${formatoEsCL(tol, tol % 1 ? 2 : 0)} mm (triangulación).`];
+    const deNube = nubes ? [...(nubes.cargando ? ["Puede haber más puntos por cargar."] : []), ...(nubes.factorDetalle > 1 ? ["Detalle reducido: acérquese para medir."] : [])] : [];
+    if (mod instanceof Nube) return deNube;
+    const tols = (conjunto ? conjunto.capas.filter((x) => x.tipo === "IFC").map((x) => toleranciaMm(x.m)) : [toleranciaMm(m)]).filter((x): x is number => x !== null);
+    const tol = tols.length ? Math.max(...tols) : null;
+    return tol === null ? deNube : [...deNube, `En superficies curvas la medición puede diferir hasta ${formatoEsCL(tol, tol % 1 ? 2 : 0)} mm (triangulación).`];
   };
 
   // corte: la caja definida se conserva aunque se oculte desde Resultados
-  const corte = new CajaCorte(esc, mod, m);
+  const corte = new CajaCorte(esc, mod, m, centroEscena);
   let cajaCorte: Caja | null = null;
   let valoresAbiertos = false;
   const dialogoCorte = porId("sec-2");
@@ -395,7 +530,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
     formCorte.anotar(false);
     pintar();
   };
-  const formCorte = pintarCorte(dialogoCorte, cajaInicial(m), aplicarCorte, quitarCorte, () => {
+  const formCorte = pintarCorte(dialogoCorte, cajaInicial({ caja_local_m: cajaLocal }), aplicarCorte, quitarCorte, () => {
     valoresAbiertos = false;
     pintar();
     botones.cortar.focus();
@@ -410,7 +545,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
     herramienta = nueva;
     ayudaNavegar = false;
     valoresAbiertos = nueva === "cortar";
-    if (nueva === "cortar" && !cajaCorte) aplicarCorte(cajaInicial(m));
+    if (nueva === "cortar" && !cajaCorte) aplicarCorte(cajaInicial({ caja_local_m: cajaLocal }));
     canvas.classList.toggle("midiendo", nueva === "medir");
     pintar();
     if (nueva === "medir") canvas.focus();
@@ -458,7 +593,8 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
       const x = mediciones.lista.find((y) => y.cod === reciente);
       if (!x) return { ...base, paso: "1/2", texto: ["Haga clic en el primer punto", ...avisos] };
       copiarUna.textContent = "Copiar";
-      return { ...base, texto: [`${x.cod} · `, el("strong", { class: "res-guia" }, `${formatoEsCL(x.L3d_m)} m`), ". Elija otro punto o termine con Esc", ...avisos], acciones: [copiarUna] };
+      const entre = x.entre ? [el("span", { class: "aviso" }, ` ${ENTRE_ARCHIVOS}.`)] : [];
+      return { ...base, texto: [`${x.cod} · `, el("strong", { class: "res-guia" }, `${formatoEsCL(x.L3d_m)} m`), ". Elija otro punto o termine con Esc", ...entre, ...avisos], acciones: [copiarUna] };
     }
     if (herramienta === "cortar") return { herramienta: "Cortar", texto: ["Ingrese los límites de la caja"], acciones: accionesCorte, escape: true };
     if (ayudaNavegar) return { texto: [deDedos.matches ? "Un dedo para girar · dos dedos para acercar y desplazar" : "Arrastre para girar · rueda para acercar · Mayús + arrastre para desplazar"] };
@@ -484,27 +620,27 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
     const filas: FilaResultado[] = mediciones.lista.map((x, i) => ({
       codigo: x.cod,
       valor: `${formatoEsCL(x.L3d_m)} m`,
-      detalle: [par("Horizontal", x.Lh_m, "ΔZ", x.dZ_m), par("ΔX", x.dE_m, "ΔY", x.dN_m)],
+      detalle: [par("Horizontal", x.Lh_m, "ΔZ", x.dZ_m), par("ΔX", x.dE_m, "ΔY", x.dN_m), ...(x.entre ? [el("p", { class: "aviso" }, ENTRE_ARCHIVOS)] : [])],
       visible: x.visible,
       alternar: () => mediciones.alternar(i),
       enfocar: () => vista.encuadrar(mediciones.cajaDe(i)),
       borrar: () => mediciones.borrarUna(i),
     }));
     if (cajaCorte) {
-      const c = cajaCorte;
+      const cajaDeCorte = cajaCorte;
       filas.push({
         codigo: "C1",
         valor: "Caja de corte",
         visible: corte.activa,
         alternar: () => {
           if (corte.activa) corte.apagar();
-          else corte.aplicar(c);
+          else corte.aplicar(cajaDeCorte);
           marcarCorte();
           formCorte.anotar(corte.activa);
           pintar();
         },
         enfocar: () => {
-          const g = new Box3().setFromPoints(aristasCaja(c, marcoLocal(m)));
+          const g = new Box3().setFromPoints(aristasCaja(cajaDeCorte, marcoLocal(m, centroEscena)));
           vista.encuadrar({ min: g.min.toArray(), max: g.max.toArray() });
         },
         borrar: () => formCorte.apagar(),
@@ -517,9 +653,18 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   const par = (a: string, x: number, b: string, y: number) =>
     el("p", { class: "par" }, el("span", {}, `${a} ${formatoEsCL(x)}`), el("span", {}, `${b} ${formatoEsCL(y)}`));
 
-  const ultimoPunto = pintarInformacion(panel.seccion(3), m, datos.version);
+  // datos de cada archivo; en conjunto, uno bajo otro con su nombre
+  let puntoDe: Array<(t: string) => void> = [];
+  if (conjunto) {
+    const bloques = conjunto.capas.map((x, k) => {
+      const cuerpo = el("div", {});
+      puntoDe.push(pintarInformacion(cuerpo, x.m, String(vj!.archivos[k].version)));
+      return el("details", { class: "datos-archivo", open: k === 0 }, el("summary", {}, x.nombre), cuerpo);
+    });
+    panel.seccion(3).replaceChildren(...bloques);
+  } else puntoDe = [pintarInformacion(panel.seccion(3), m, datos.version)];
   pintarAyuda(panel.seccion(4));
-  const destinoMiniatura = mismaPagina(datos.miniatura);
+  const destinoMiniatura = vj ? null : mismaPagina(datos.miniatura);
   // con la vista completa: el modelo está encuadrado junto a los paneles y el recorte sigue la zona libre
   const tomarMiniatura = () => (gpu || fallo || !mod.hayDatos || mod.cargando ? null : capturar(esc, fondo, zonas()));
   if (destinoMiniatura) panel.seccion(3).prepend(crearMiniatura(destinoMiniatura, tomarMiniatura));
@@ -542,11 +687,12 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
     if (gpu) return;
     const t = tocar(esc, mod, x, y);
     if (t) {
-      const valores = t.local.map((v) => conUnidad(v, "m"));
+      // en conjunto, las coordenadas van en el marco del archivo de referencia, como el corte
+      const valores = (t.comun ?? t.local).map((v) => conUnidad(v, "m"));
       const texto = `X ${valores[0]} · Y ${valores[1]} · Z ${valores[2]}`;
       // en monoespaciada solo los valores
-      reemplazar(marco, ...["X", "Y", "Z"].flatMap((eje, i) => [`${i ? " · " : ""}${eje} `, el("span", { class: "mono" }, valores[i])]), " (locales)");
-      ultimoPunto(texto);
+      reemplazar(marco, ...["X", "Y", "Z"].flatMap((eje, i) => [`${i ? " · " : ""}${eje} `, el("span", { class: "mono" }, valores[i])]), vj ? " (locales de la referencia)" : " (locales)");
+      puntoDe[t.capa ?? 0]?.(texto);
     }
     if (herramienta === "medir") {
       if (!t) return;
@@ -556,7 +702,10 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
         reciente = mediciones.lista[mediciones.lista.length - 1].cod;
         pintar();
       }
-    } else if (elementos) seleccionar(t?.elemento ?? null);
+    } else if (elementos) {
+      const n = t?.elemento ?? null;
+      seleccionar(n === null || !vj ? n : vj.indice!.numeroDe(t!.capa!, n));
+    }
   };
 
   // táctil antes que la navegación de ratón: detiene sus eventos para que CadNav no los vea
@@ -571,7 +720,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   /** Zonas de la escena libres de docks (NDC). En teléfono los docks no la tapan: se usa entera. */
   let zonas: () => Zona[] = () => [];
   nav = crearNav(esc, mod, caja, () => zonas());
-  const fondo = montarFondo(esc, caja, c, () => nav.target);
+  const fondo = montarFondo(esc, caja, centroEscena, () => nav.target);
   const encuadrar_ = nav.encuadrar;
   nav.encuadrar = (b) => {
     encuadrar_(b);
@@ -607,21 +756,32 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
     if (abajo && Math.hypot(e.clientX - abajo[0], e.clientY - abajo[1]) < ARRASTRE_MAX_PX) elegirEn(e.clientX, e.clientY);
     abajo = null;
   });
+  const cajaElemento = (n: number): BBox | null => {
+    if (!vj) return mod instanceof Ifc ? mod.cajaDe(n) : null;
+    const o = vj.indice?.de(n);
+    const capa = o && conjunto!.capas[o.capa];
+    return capa?.tipo === "IFC" ? capa.modelo.cajaDe(o!.numero) : null;
+  };
   const enfocar = () => {
-    const b = elegido === null || !(mod instanceof Ifc) ? null : mod.cajaDe(elegido);
+    const b = elegido === null ? null : cajaElemento(elegido);
     if (b) vista.encuadrar(b);
   };
   // la ficha flota sobre la escena; en teléfono va en la sección, bajo el buscador
   const cajaFicha = porId("ficha");
   const ficha = el("div", { class: "ficha-cuerpo" });
-  const vistaElementos = elementos && crearElementos(panel.seccion(0), ficha, elementos, (n) => seleccionar(n), enfocar);
+  const vistaElementos = elementos && crearElementos(panel.seccion(SEC_ELEMENTOS), ficha, elementos, (n) => seleccionar(n), enfocar);
   function seleccionar(n: number | null): void {
     elegido = n;
     if (mod instanceof Ifc) mod.destacar(n);
+    else if (conjunto) {
+      // los números se repiten entre archivos: se destaca solo en el suyo
+      const o = n === null ? undefined : vj!.indice?.de(n);
+      conjunto.capas.forEach((x, k) => x.tipo === "IFC" && x.modelo.destacar(o?.capa === k ? o.numero : null));
+    }
     void vistaElementos?.mostrar(n);
     cajaFicha.hidden = telefono.matches || n === null;
     pintar();
-    if (n !== null && telefono.matches) abrirPestana(0);
+    if (n !== null && telefono.matches) abrirPestana(SEC_ELEMENTOS);
   }
   porId("ficha-cerrar").addEventListener("click", () => {
     seleccionar(null);
@@ -660,7 +820,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
     const tel = telefono.matches;
     if (tel) lateral.prepend(porId("riel"));
     else raiz.insertBefore(porId("riel"), lateral);
-    (tel ? panel.seccion(0) : cajaFicha).append(...(elementos ? [ficha] : []));
+    if (elementos) (tel ? panel.seccion(SEC_ELEMENTOS) : cajaFicha).append(ficha);
     cajaFicha.hidden = tel || elegido === null;
     (tel ? grupoVistas : extra).append(paralela);
     // a la vista «Iso»; el nombre accesible sigue siendo «Isométrica» y contiene lo que se lee
@@ -676,7 +836,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   acomodar();
 
   botones.paralela.setAttribute("aria-pressed", "false");
-  const fallas = m.ifc?.omitidos.filter((o) => o.codigo === "GEOMETRIA_FALLIDA").length ?? 0;
+  const fallas = (conjunto ? conjunto.capas.map((x) => x.m) : [m]).reduce((n, x) => n + (x.ifc?.omitidos.filter((o) => o.codigo === "GEOMETRIA_FALLIDA").length ?? 0), 0);
   if (fallas) {
     const texto = fallas === 1 ? "1 elemento no se pudo mostrar" : `${fallas} elementos no se pudieron mostrar`;
     porId("avisos").append(el("button", { type: "button", class: "aviso", onclick: () => (abrirPestana(3), porId("no-mostrados").focus()) }, icono("aviso"), `${texto} · Ver detalle`));
@@ -718,6 +878,170 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   }
   porId("georef-movil").addEventListener("click", () => abrirPestana(3));
 
+  // panel «Archivos» (E66): en conjunto, las capas; con un archivo, lo que se puede agregar
+  let refrescarArchivos = () => {};
+  if (conj) montarArchivos(conj);
+  function montarArchivos(entregado: DatosConjunto): void {
+    const d = vj?.datos ?? entregado;
+    const maximo = vj?.maximo ?? (telefono.matches ? MAXIMO_ARCHIVOS_TELEFONO : MAXIMO_ARCHIVOS);
+    const cargados = vj?.archivos ?? d.archivos;
+    const juntosEn = mismaPagina(d.juntos);
+    let panelArchivos: PanelArchivos;
+    const irA = (url: string | null) => {
+      if (!url) return;
+      if (!mediciones.lista.length) return location.assign(url);
+      abrirPestana(SEC_ARCHIVOS);
+      panelArchivos.confirmar(() => location.assign(url), () => copiarAlPortapapeles(mediciones.texto()));
+    };
+    const quitar = (id: number) => {
+      const resto = d.archivos.filter((a) => a.id !== id);
+      const solo = resto.length === 1 ? mismaPagina(resto[0].abrir) : null;
+      irA(solo ?? (juntosEn && direccionJuntos(juntosEn, resto)));
+    };
+    const fallaDe = new Map<number, Falla>();
+    const falladas = new Map<number, HTMLElement>();
+    const alternar = (k: number) => {
+      conjunto!.mostrar(k, !conjunto!.capas[k].visible);
+      if (elegido !== null && vj!.indice?.de(elegido)?.capa === k) seleccionar(null);
+      refrescarArchivos();
+    };
+    const extra = (k: number): Node | null => {
+      const capa = conjunto!.capas[k];
+      if (capa.tipo !== "NUBE") return null;
+      const nube = capa.modelo as Nube;
+      const { caja_local_m: cl, nube: det } = capa.m;
+      return el(
+        "details",
+        {},
+        el("summary", {}, "Color y tamaño"),
+        ...controlesNube(
+          {
+            modo: nube.modoColor,
+            modos: [...(["color", "intensidad"] as const).filter((x) => det!.atributos.includes(x)), "altura"],
+            tamano: nube.tamanoPunto,
+            alturas: [cl.min[2], cl.max[2]],
+            colorear: (x) => {
+              nube.colorear(x);
+              refrescarArchivos();
+            },
+            dimensionar: (t) => nube.dimensionar(t),
+          },
+          `modo-${k}`,
+        ),
+      );
+    };
+    const tipoDe = (x: Manifiesto) => `${x.tipo === "NUBE" ? "Nube" : "Modelo"} ${x.origen.formato}`;
+    const filas: FilaPanel[] = cargados.map((a, k) => ({
+      nombre: a.nombre,
+      version: a.version,
+      tipo: [tipoDe(vj ? conjunto!.capas[k].m : m), ...(vj && k === 0 ? ["Referencia de coordenadas"] : []), ...(vj && a.ultima === false ? ["Hay una versión más nueva"] : [])].join(" · "),
+      ...(vj
+        ? {
+            responder: mismaPagina(a.responder) ?? undefined,
+            alternar: () => alternar(k),
+            encuadrar: () => {
+              const b = cajaComun(m, conjunto!.capas[k].m);
+              vista.encuadrar({ min: b.min.map((v, i) => v * 1000 - centroEscena[i]) as BBox["min"], max: b.max.map((v, i) => v * 1000 - centroEscena[i]) as BBox["max"] });
+            },
+            quitar: () => quitar(a.id),
+            extra: extra(k),
+          }
+        : {}),
+    }));
+    const aLaVista = el("p", { class: "puntos-vista" });
+    panelArchivos = crearArchivos(panel.seccion(SEC_ARCHIVOS), {
+      filas,
+      datos: d,
+      impedimento: (a) => {
+        if (d.archivos.length >= maximo) return `Máximo ${maximo} archivos en este dispositivo.`;
+        const modelos = d.archivos.filter((x) => x.tipo === "IFC").length;
+        return a.tipo === "IFC" && modelos >= MAXIMO_IFC ? `Máximo ${MAXIMO_IFC} modelos.` : null;
+      },
+      agregar: (a) => irA(juntosEn && direccionJuntos(juntosEn, [...d.archivos, a])),
+      comunes:
+        vj && nubes
+          ? [
+              ...controlesVista({ relieve: conjunto!.relieve, relieveDisponible: conjunto!.relieveDisponible, rejilla: fondo ?? undefined, realzar: (r) => conjunto!.realzar(r) }).filter((x): x is Node => x !== null),
+              aLaVista,
+            ]
+          : [],
+    });
+    if (!vj) {
+      panelArchivos.filas[0].estado("");
+      return;
+    }
+
+    const avisoMemoria = el("p", { role: "status", class: "aviso" });
+    const avisoCapa = (id: number, texto: string, reintentar?: () => void) => {
+      falladas.get(id)?.remove();
+      const p = el("p", { role: "status", class: "aviso aviso-capa" }, icono("aviso"), texto, reintentar ? el("button", { type: "button", onclick: reintentar }, "Reintentar") : null);
+      falladas.set(id, p);
+      porId("avisos").append(p);
+    };
+    porId("avisos").append(...vj.separadas.map((t) => el("p", { role: "status", class: "aviso" }, icono("aviso"), t)));
+    for (const a of vj.sinAbrir) avisoCapa(a.id, `${a.nombre}: no se pudo cargar.`, () => irA(location.href));
+
+    const MOTIVO: Record<Exclude<Falla, "sesion" | "conexion">, string> = {
+      "no-disponible": "ya no está disponible. Se ocultó.",
+      verificacion: "no pasó la verificación. Se ocultó; avise a quien lo publicó.",
+      lectura: "no se pudo leer. Se ocultó.",
+    };
+    vj.alFallar = (id, falla) => {
+      const k = vj.archivos.findIndex((a) => a.id === id);
+      if (k < 0 || falla === "sesion") return;
+      const a = vj.archivos[k];
+      // un corte no tapa un error que no se arregla reintentando
+      if (falla === "conexion") {
+        if (fallaDe.has(id) && fallaDe.get(id) !== "conexion") return;
+        fallaDe.set(id, falla);
+        avisoCapa(id, `${a.nombre}: se perdió la conexión.`, () => {
+          vj.alRecuperar(id);
+          vj.fuentes[k].reintentar();
+          const modelo = conjunto!.capas[k].modelo as Nube | Ifc;
+          modelo.tiles.resetFailedTiles();
+          conjunto!.actualizar();
+        });
+      } else {
+        fallaDe.set(id, falla);
+        avisoCapa(id, `${a.nombre}: ${MOTIVO[falla]}`);
+        conjunto!.mostrar(k, false);
+        panelArchivos.filas[k].anular();
+        if (elegido !== null && vj.indice?.de(elegido)?.capa === k) seleccionar(null);
+        if (conjunto!.capas.every((x) => !x.visible) && vj.archivos.every((x) => fallaDe.has(x.id))) mostrarError(falla);
+      }
+      refrescarArchivos();
+    };
+    vj.alRecuperar = (id) => {
+      if (fallaDe.get(id) !== "conexion") return;
+      fallaDe.delete(id);
+      falladas.get(id)?.remove();
+      refrescarArchivos();
+    };
+
+    refrescarArchivos = () => {
+      conjunto!.capas.forEach((x, k) => {
+        const falla = fallaDe.get(vj.archivos[k].id);
+        const fila = panelArchivos.filas[k];
+        if (falla) fila.estado(falla === "conexion" ? "Sin conexión." : "No disponible.", {});
+        else fila.estado(!x.visible ? "Oculto" : x.modelo.cargando ? "Cargando…" : "Cargado");
+        fila.visible(x.visible);
+      });
+      const porAltura = conjunto!.capas.filter((x) => x.visible && x.tipo === "NUBE" && (x.modelo as Nube).modoColor === "altura").length;
+      panelArchivos.avisos(porAltura > 1 ? ["Cada nube usa su propia escala de altura."] : []);
+      const memoria = conjunto!.avisoMemoria;
+      if (!memoria) avisoMemoria.remove();
+      else {
+        const texto = memoria === "ifc" ? "El modelo puede verse incompleto: falta memoria. Oculte otro archivo." : "No cabe todo el detalle en memoria. Oculte un archivo o acérquese.";
+        if (avisoMemoria.textContent !== texto) reemplazar(avisoMemoria, icono("aviso"), texto);
+        if (!avisoMemoria.isConnected) porId("avisos").append(avisoMemoria);
+      }
+      const total = conjunto!.capas.reduce((n, x) => n + (x.m.nube?.puntos_publicados_adim ?? 0), 0);
+      aLaVista.textContent = `Puntos a la vista: ${formatoEsCL(conjunto!.puntosCargados, 0)} de ${formatoEsCL(total, 0)}`;
+    };
+    for (const [id, falla] of vj.pendientes) vj.alFallar(id, falla);
+    refrescarArchivos();
+  }
+
   // calidad adaptable: aviso con la vuelta a la completa; solo está en la página mientras la calidad esté reducida
   const textoCalidad = el("span", {});
   const avisoCalidad = el(
@@ -727,27 +1051,27 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
     textoCalidad,
     el("button", { type: "button", onclick: () => calidad.completa() }, "Usar calidad completa"),
   );
-  const calidad: Calidad = new Calidad(mod instanceof Nube ? "NUBE" : "IFC", esc.renderer.getPixelRatio(), (a, reducida) => {
+  const calidad: Calidad = new Calidad(nubes ? "NUBE" : "IFC", esc.renderer.getPixelRatio(), (a, reducida) => {
     textoCalidad.textContent = calidad.nivel === "reposo" ? "Relieve solo al detenerse, para mover mejor la vista. " : "Calidad reducida para mover mejor la vista. ";
     if (reducida) porId("avisos").append(avisoCalidad);
     else avisoCalidad.remove();
-    if (mod instanceof Nube) {
-      mod.relieveSoloQuieto = a.soloQuieto;
+    if (nubes) {
+      nubes.relieveSoloQuieto = a.soloQuieto;
       // cambiar el tope recalcula el detalle: solo si de verdad cambia
-      if (mod.topePuntos !== a.tope) mod.fijarTope(a.tope);
+      if (nubes.topePuntos !== a.tope) nubes.fijarTope(a.tope);
     }
     if (esc.renderer.getPixelRatio() !== a.densidad) {
       esc.renderer.setPixelRatio(a.densidad);
       esc.redimensionar();
     }
     mod.actualizar();
-  }, () => mod instanceof Nube && mod.relieve !== "no");
+  }, () => nubes !== null && nubes.relieve !== "no");
   let camaraDibujada = "";
   if (new URLSearchParams(location.search).get("diagnostico") === "1")
     instalarDiagnostico(panel.seccion(3), {
       esc,
       mod,
-      nube: mod instanceof Nube ? mod : null,
+      nube: nubes,
       calidad,
       encuadrar: () => vista.encuadrar(caja),
       girar: (dx) => nav.orbitar(dx, 0),
@@ -778,6 +1102,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
     detalle.textContent = cargando && visible && !fallo ? "Cargando detalle…" : "";
     raiz.dataset.cargando = String(cargando);
     anotarPuntos();
+    refrescarArchivos();
     if (mod.hayDatos) hitos.primerDato ??= performance.now();
     if (!cargando) hitos.cargaCompleta ??= performance.now();
     if (!cargando) pintar();
