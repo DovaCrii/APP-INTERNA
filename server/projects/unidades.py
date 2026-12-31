@@ -6,6 +6,8 @@ EE. UU. 1200/3937 m. No hay unidad por defecto: se declara con su fuente.
 
 from __future__ import annotations
 
+import math
+
 UNIDADES = {
     "METRO": ("metro", 1.0),
     "MILIMETRO": ("milímetro", 0.001),
@@ -14,3 +16,8 @@ UNIDADES = {
 }
 #: Largo máximo de «de dónde sale la unidad» (política de interfaz).
 FUENTE_MAX = 200
+
+
+def mismo_factor(a: float, b: float) -> bool:
+    """Identidad numérica entre factores de unidad, no una tolerancia de ingeniería."""
+    return math.isclose(a, b, rel_tol=1e-9, abs_tol=0.0)

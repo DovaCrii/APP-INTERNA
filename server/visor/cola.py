@@ -33,7 +33,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from visor import publicacion
+from visor import publicacion, sistema
 from visor.cargas import HUELLA_MAX, originales, recibiendo
 from visor.models import MENSAJE_MAX, Carga
 from visor.servicios import (
@@ -45,6 +45,8 @@ from visor.servicios import (
 )
 
 log = logging.getLogger("jej.cola")
+MSJ_SIN_DESTINO = "No se sabe a qué archivo corresponde esta versión. Descártela y súbala de nuevo."
+SALIDA_UNIDAD = "Descártela y suba el archivo correcto, o pida revisar la unidad del proyecto."
 
 ETAPAS = ("MIDIENDO", "AJUSTANDO", "CREANDO_OCTREE", "COMPROBANDO")
 #: motivo en lenguaje llano por cada código del conversor
@@ -325,6 +327,8 @@ def _publicar(carga: Carga) -> None:
                 return
             exigir_publicador(carga.autor, carga.project)
             exigir_abierto(carga.project)
+            if carga.nueva_version and carga.archivo_destino is None:  # nunca crear uno de paso
+                raise ErrorVisor(MSJ_SIN_DESTINO)
             archivo = carga.archivo_destino  # versión nueva: el mismo archivo, esté donde esté
             carpeta = archivo.carpeta if archivo else carga.carpeta_destino
             if carpeta is None:
@@ -335,6 +339,8 @@ def _publicar(carga: Carga) -> None:
                 carga.project, carga.autor, origen, carpeta, carga.nombre,
                 nueva_version=carga.nueva_version, archivo=archivo,
             )  # fmt: skip
+            if actual.en_sistema is not None:  # en la misma transacción: o los dos, o ninguno
+                sistema.anotar(paquete, actual.en_sistema, carga.autor)
             _cambiar(
                 carga, Carga.PUBLICANDO, estado=Carga.PUBLICADA, etapa="", motivo="",
                 paquete=paquete,
@@ -342,6 +348,8 @@ def _publicar(carga: Carga) -> None:
             )  # fmt: skip
     except PermissionDenied:
         _fallar(carga, "Quien subió el archivo ya no puede publicar en este proyecto.")
+    except publicacion.ErrorUnidad as e:  # reintentar repite la orden: se dice qué hacer
+        _fallar(carga, f"{_limpio(e)} {SALIDA_UNIDAD}")
     except ErrorVisor as e:
         _fallar(carga, _limpio(e))
     except (OSError, ValidationError):
@@ -354,7 +362,8 @@ def _publicar(carga: Carga) -> None:
 
 def _nombre_windows(carga: Carga) -> str:
     base = re.sub(r'[<>:"/\\|?*]', "_", carga.nombre)
-    if base.split(".")[0].strip().upper() in _RESERVADOS_WINDOWS:
+    # un punto al principio tampoco: en la copia de la oficina los parciales se llaman así
+    if base.startswith(".") or base.split(".")[0].strip().upper() in _RESERVADOS_WINDOWS:
         base = f"_{base}"
     extension = Path(carga.archivos.get().ruta).suffix
     return f"{base}_v{carga.paquete.version}_{str(carga.uuid)[:8]}{extension}"

@@ -15,7 +15,8 @@ const RAD_POR_PX = 0.006;
 export interface Diagnostico {
   esc: Escena;
   mod: Modelo;
-  nube: Nube | null;
+  /** La nube, o el conjunto de nubes. */
+  nube: Pick<Nube, "topePuntos" | "fijarTope" | "puntosCargados" | "relieve" | "relieveSoloQuieto"> | null;
   calidad: Calidad;
   encuadrar: () => void;
   girar: (dx: number) => void;

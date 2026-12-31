@@ -5,7 +5,8 @@ param([string]$VM)
 if (-not $VM) { [Console]::Error.WriteLine('Uso: 1-mirar.ps1 -VM <nombre>   (ver nombres con Get-VM)'); exit 2 }
 $ErrorActionPreference = 'Stop'
 
-$maquina = Get-VM -Name $VMWrite-Output "== Maquina"
+$maquina = Get-VM -Name $VM
+Write-Output "== Maquina"
 Write-Output ("Nombre: {0}  Estado: {1}  Generacion: {2}" -f $maquina.Name, $maquina.State, $maquina.Generation)
 $memoria = Get-VMMemory -VMName $VM
 Write-Output ("Memoria: inicial {0} GB, dinamica {1}" -f [math]::Round($memoria.Startup / 1GB, 1), $memoria.DynamicMemoryEnabled)

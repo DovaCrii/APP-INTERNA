@@ -1,15 +1,19 @@
 """La unidad declarada (la del proyecto) frente a la del archivo (ADR 0055). Datos FIXTURE.
 
-Necesita PDAL y pyproj (entorno `geo`).
+Necesita PDAL y pyproj (entornos `geo` y `conversion`). En ellos, que falte uno es una falla, no una omisión.
 """
 
+import importlib
 import json
+import os
 
 import numpy as np
 import pytest
 
-pdal = pytest.importorskip("pdal")
-pyproj = pytest.importorskip("pyproj")
+_exige = os.environ.get("PIXI_ENVIRONMENT_NAME") in ("geo", "conversion")
+_importar = importlib.import_module if _exige else pytest.importorskip
+pdal = _importar("pdal")
+pyproj = _importar("pyproj")
 from jej_paquete.carpeta import EntradaInvalida  # noqa: E402
 from jej_worker.preparar import unidad_declarada  # noqa: E402
 

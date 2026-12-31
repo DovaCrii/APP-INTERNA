@@ -12,6 +12,7 @@ import os
 import shutil
 import uuid
 from datetime import timedelta
+from types import SimpleNamespace
 
 import pytest
 from accounts.models import Membership
@@ -67,6 +68,19 @@ def publicada(mundo, settings, **cambios) -> Carga:
     carga.refresh_from_db()
     assert carga.estado == "PUBLICADA", carga.motivo
     return carga
+
+
+@pytest.mark.parametrize(
+    ("nombre", "base"), [(".oculto", "_.oculto"), ("..x", "_..x"), ("CON", "_CON"), ("a.b", "a.b")]
+)
+def test_el_nombre_en_windows_no_empieza_con_punto(nombre, base):
+    carga = SimpleNamespace(
+        nombre=nombre,
+        uuid="0" * 8,
+        paquete=SimpleNamespace(version=2),
+        archivos=SimpleNamespace(get=lambda: SimpleNamespace(ruta="original.laz")),
+    )
+    assert cola._nombre_windows(carga) == f"{base}_v2_00000000.laz"
 
 
 def orden_de(carga, settings):

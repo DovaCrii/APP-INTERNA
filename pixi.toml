@@ -76,6 +76,8 @@ cmake = "3.*"
 make = "*"
 tbb-devel = "*"
 git = "*"
+# la preparación de una nube con CRS compara su unidad con la del proyecto (`preparar/unidad_declarada.py`)
+pyproj = "*"
 
 # Mismas versiones fijas que `geo` (ADR 0048).
 [feature.conversion.pypi-dependencies]

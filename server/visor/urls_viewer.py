@@ -11,6 +11,7 @@ _CARGA = "cargas/<uuid:uuid>/"
 
 urlpatterns = [
     path("", vistas_viewer.lista, name="visor"),
+    path("juntos/", vistas_viewer.juntos, name="juntos"),
     path("<int:archivo>/", vistas.abrir, name="abrir"),
     path("<int:archivo>/detalle/", vistas_viewer.detalle, name="detalle"),
     path(f"{_VERSION}revision/", vistas_viewer.revision, name="revision"),
@@ -19,6 +20,7 @@ urlpatterns = [
     path(f"{_VERSION}cerrar/", vistas_viewer.cerrar, name="cerrar"),
     path(f"{_VERSION}reabrir/", vistas_viewer.reabrir, name="reabrir"),
     path(f"{_VERSION}retirar/", vistas_viewer.retirar, name="retirar"),
+    path(f"{_VERSION}sistema/", vistas_viewer.sistema_version, name="sistema_version"),
     path(f"{_VERSION}quitar/<int:mid>/", vistas_viewer.quitar, name="quitar"),
     path("<int:archivo>/organizar/", vistas_viewer.organizar, name="organizar"),
     path("carpetas/nueva/", vistas_viewer.carpeta_nueva, name="carpeta_nueva"),

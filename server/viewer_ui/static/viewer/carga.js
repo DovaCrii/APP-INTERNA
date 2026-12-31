@@ -446,6 +446,12 @@
       pedido.nombre = el("nombre-archivo").value.trim();
       if (!pedido.nombre) mal("nombre-archivo", "Escriba el nombre.");
     }
+    var sistema = form.querySelector("[data-sistema]");
+    if (sistema) {
+      var respuesta = sistema.querySelector("[name=en_sistema]:checked");
+      if (respuesta) pedido.en_sistema = respuesta.value === "si";
+      else mal("en-sistema", "Responda la pregunta.");
+    }
     if (form.dataset.fixture === "1") {
       pedido.datos_prueba = el("prueba").checked;
       if (!pedido.datos_prueba) mal("prueba", "Confirme que son datos de prueba.");

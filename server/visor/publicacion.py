@@ -9,19 +9,19 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 import os
 import shutil
 import stat
 import uuid
 from pathlib import Path
 
-from core import audit
+from core import audit, formato
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from jej_kernel import contratos
 from jej_paquete.carpeta import publicar as renombrar
 from projects.models import Project
+from projects.unidades import mismo_factor
 
 from visor.models import ArchivoVisor, Carpeta, PaqueteVisor, clave_nombre
 from visor.servicios import ErrorVisor, exigir_abierto, exigir_publicador
@@ -256,6 +256,10 @@ def _comprobar_entorno(manifiesto: dict, confirmo_datos_reales: bool) -> None:
         raise ErrorVisor("Es un paquete real en un entorno de prueba: use --confirmo-datos-reales.")
 
 
+class ErrorUnidad(ErrorVisor):
+    """La nube está en otra unidad que el proyecto."""
+
+
 def _comprobar_unidad(project: Project, manifiesto: dict) -> None:
     """La unidad declarada en una nube es la del proyecto (ADR 0055). En la plataforma, sin unidad no se exige."""
     if manifiesto["tipo"] != "NUBE":
@@ -266,11 +270,10 @@ def _comprobar_unidad(project: Project, manifiesto: dict) -> None:
         return
     nombre, factor = project.unidad
     declarada = manifiesto["origen"]["unidad_lineal"]
-    # identidad numérica del factor, no una tolerancia de ingeniería
-    if not math.isclose(declarada["factor_a_m"], factor, rel_tol=1e-9, abs_tol=0.0):
-        raise ErrorVisor(
-            f"La nube declara {declarada['nombre']} ({declarada['factor_a_m']} m por unidad) y el proyecto "
-            f"usa {nombre}."
+    if not mismo_factor(declarada["factor_a_m"], factor):
+        texto = formato.copia_tecnica(declarada["factor_a_m"]).replace(".", ",")
+        raise ErrorUnidad(
+            f"La nube declara {declarada['nombre']} ({texto} m por unidad) y el proyecto usa {nombre}."
         )
 
 
@@ -279,9 +282,9 @@ def _archivo_existente(carpeta: Carpeta, nombre: str, tipo: str, nueva_version: 
     if archivo is None:
         return None
     if not nueva_version:
-        raise ErrorVisor(f"Ya existe {archivo.nombre!r} en la carpeta: use --nueva-version.")
+        raise ErrorVisor(f"Ya existe «{archivo.nombre}» en la carpeta: use --nueva-version.")
     if archivo.tipo != tipo:
-        raise ErrorVisor(f"{archivo.nombre!r} es {archivo.tipo} y el paquete es {tipo}.")
+        raise ErrorVisor(f"«{archivo.nombre}» es {archivo.tipo} y el paquete es {tipo}.")
     return archivo
 
 

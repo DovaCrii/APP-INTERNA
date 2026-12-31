@@ -196,8 +196,12 @@ def desactivar(user, *, actor=None, usuario_so=None) -> None:
     )
     _bloquear_proyectos(admin_de)
     anular_invitaciones(creador=user, actor=actor, usuario_so=usuario_so)
+    # los administradores generales se bloquean juntos y en orden, como en `quitar_administrador`
+    generales = list(User.objects.select_for_update().filter(administra_viewer=True).order_by("pk"))
     user = User.objects.select_for_update().get(pk=user.pk)
     if user.is_active:
+        if user.administra_viewer and not any(u.is_active and u.pk != user.pk for u in generales):
+            raise UltimoAdmin("Es el único administrador general activo: nombre antes a otro.")
         solos = [p for p in Project.objects.filter(pk__in=admin_de) if not _hay_otro_admin(p, user)]
         if solos:
             codigos = ", ".join(sorted(p.codigo for p in solos))

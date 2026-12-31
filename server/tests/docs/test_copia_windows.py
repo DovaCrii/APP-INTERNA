@@ -260,7 +260,7 @@ function New-LocalUser { Write-Host 'LLAMADA New-LocalUser' }
 function Set-LocalUser { Write-Host 'LLAMADA Set-LocalUser' }
 function Register-ScheduledTask { Write-Host 'LLAMADA Register' }
 function icacls.exe { Write-Host 'LLAMADA icacls' }
-function Get-VM { param($Name) [pscustomobject]@{ Name = $Name; State = 'Running'; Generation = 2; ReplicationState = 'Disabled' } }
+function Get-VM { [CmdletBinding()] param($Name) [pscustomobject]@{ Name = $Name; State = 'Running'; Generation = 2; ReplicationState = 'Disabled' } }
 function Get-VMMemory { param($VMName) [pscustomobject]@{ Startup = 32GB; DynamicMemoryEnabled = $false } }
 function Get-VMScsiController { param($VMName) }
 function Get-VMHardDiskDrive { param($VMName) foreach ($r in 'C:\\fx\\sistema.vhdx', 'E:\\fx\\datos.vhdx') {
@@ -355,5 +355,7 @@ def test_preparar_se_niega(tmp_path, preparar, cambios, fx, codigo):
 def test_mirar_muestra_el_libre_de_la_unidad_de_cada_disco(tmp_path):
     r = _con_dobles(tmp_path, "1-mirar.ps1", "-VM fx")
     assert r.returncode == 0, _todo(r)
+    # la primera sección: el doble de Get-VM rechaza argumentos sobrantes
+    assert "== Maquina" in r.stdout and "Nombre: fx" in r.stdout, _todo(r)
     assert "unidad C: libre 50 GB de 100 GB" in r.stdout
     assert "unidad E: libre 50 GB de 100 GB" in r.stdout

@@ -140,6 +140,21 @@ def test_el_ultimo_admin_no_se_quita_ni_se_desactiva(proyecto, direccion):
     assert direccion.is_active and Membership.objects.get(user=direccion).rol == "ADMIN"
 
 
+@pytest.mark.parametrize("otro_activo", [None, False, True])
+def test_no_se_desactiva_al_unico_administrador_general_activo(db, otro_activo):
+    """Sin proyectos a su cargo: lo único que lo impide es ser el último administrador general."""
+    unico = cuenta("fx-general", administra_viewer=True)
+    if otro_activo is not None:
+        cuenta("fx-general-2", administra_viewer=True, is_active=otro_activo)
+    if otro_activo:
+        servicios.desactivar(unico, **SO)
+    else:
+        with pytest.raises(servicios.UltimoAdmin, match="administrador general"):
+            servicios.desactivar(unico, **SO)
+    unico.refresh_from_db()
+    assert unico.is_active is not bool(otro_activo)
+
+
 def test_un_admin_desactivado_no_cuenta_como_admin(proyecto, jefe):
     otro = cuenta("fx-apagado", proyecto=proyecto, rol="ADMIN", is_active=False)
     with pytest.raises(servicios.UltimoAdmin):

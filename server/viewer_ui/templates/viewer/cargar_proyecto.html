@@ -31,6 +31,11 @@
         {% if unidad %}<div data-solo-tipo="NUBE" hidden><p class="nota">Unidad del proyecto: <b>{{ unidad }}</b>. Fuente: {{ project.unidad_nubes_fuente }}.</p><p class="nota">Si su archivo está en otra unidad, no lo suba: avise al administrador.</p></div>
         <p class="nota" data-solo-tipo="OCTREE" hidden>Debe haberse preparado con la unidad del proyecto.</p>{% endif %}
         <p class="nota" data-solo-tipo="IFC" hidden>La unidad se lee del archivo.</p>
+        {% if project.sistema_nombre %}<fieldset class="campo" data-sistema><legend>¿Este archivo está en el sistema del proyecto?</legend>
+          <div class="segmentos"><label><input id="en-sistema" type="radio" name="en_sistema" value="si"><span>Sí</span></label><label><input type="radio" name="en_sistema" value="no"><span>No, o no lo sé</span></label></div>
+          <p class="nota">Sistema: <b>{{ project.sistema_nombre }}</b>. Fuente: {{ project.sistema_fuente }}. Solo los «Sí» se pueden ver juntos.</p>
+          <p class="nota" data-solo-tipo="IFC" hidden>Un modelo en coordenadas locales es «No, o no lo sé».</p>
+          <p class="campo-error" id="en-sistema-error" role="alert" hidden></p></fieldset>{% endif %}
         <div class="campo"><label for="archivo" data-etiqueta-archivo>Archivo</label>
           <input id="archivo" name="archivo" type="file" accept=".las,.laz,.e57" aria-describedby="archivo-nota">
           <p class="nota" id="archivo-nota" data-maximo="Máximo {{ maximo_gb }} GB por archivo.">Máximo {{ maximo_gb }} GB por archivo.</p>

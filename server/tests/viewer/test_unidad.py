@@ -8,6 +8,7 @@ from accounts.models import Membership
 from core.models import AuditEvent
 from django.core.management import CommandError, call_command
 from django.db import IntegrityError, transaction
+from django.db.models import QuerySet
 from django.urls import reverse
 from projects import services as proyectos
 from projects.models import Project
@@ -146,7 +147,7 @@ def test_la_pagina_de_carga_segun_la_unidad(mundo):
 
 def test_por_emitir_muestra_extension_y_unidad(mundo):
     html = cliente(mundo["publicador"]).get(_url("cargar_proyecto")).content.decode()
-    assert "Extensión: " in html and "Unidad: metre" in html
+    assert "Extensión: " in html and "Unidad: metro" in html
 
 
 # --- publicar ------------------------------------------------------------------------------------
@@ -167,6 +168,8 @@ def test_octree_con_otro_factor_se_rechaza_en_la_web(mundo, settings):
     cola.pasada()
     carga = Carga.objects.get(uuid=ident)
     assert carga.estado == "FALLO" and "usa metro" in carga.motivo, carga.motivo
+    assert "(0,001 m por unidad)" in carga.motivo
+    assert carga.motivo.endswith("pida revisar la unidad del proyecto."), carga.motivo
     assert PaqueteVisor.objects.count() == antes
 
 
@@ -198,6 +201,9 @@ def test_sin_unidad_no_se_publica_una_nube(mundo, settings):
 
 def test_el_administrador_fija_una_vez_y_queda_auditado(mundo):
     _sin_unidad(mundo)
+    publicacion.retirar(
+        mundo["archivo"], 1, mundo["publicador"], "FIXTURE"
+    )  # sin nubes en otra unidad
     assert _fijar(mundo["publicador"]).status_code == 403
     assert _fijar(mundo["admin"]).status_code == 302
     mundo["project"].refresh_from_db()
@@ -262,3 +268,44 @@ def test_el_corregir_unidad_solo_se_ofrece_al_general(mundo):
         user=mundo["general"], project=mundo["project"], defaults={"rol": "ADMIN"}
     )
     assert "Corregir unidad" in cliente(mundo["general"]).get(_url("datos")).content.decode()
+
+
+# --- revisión de diseño ---------------------------------------------------------------------------
+
+
+def _con_unidad_del_manifiesto(paquete, nombre, factor):
+    m = paquete.manifiesto
+    m["origen"]["unidad_lineal"] = {"nombre": nombre, "factor_a_m": factor, "fuente": "FIXTURE"}
+    # la versión es inmutable: la prueba escribe el caso heredado por debajo del modelo
+    QuerySet(PaqueteVisor).filter(pk=paquete.pk).update(manifiesto=m)
+
+
+def test_al_fijar_no_se_contradice_ninguna_nube_vigente(mundo):
+    publicacion.publicar(  # la versión 2 queda en metros y la 1, en pies
+        mundo["project"], mundo["publicador"], mundo["origen"], mundo["carpeta"], "Patio norte",
+        nueva_version=True,
+    )  # fmt: skip
+    _con_unidad_del_manifiesto(mundo["paquete"], "foot", 0.3048)
+    _sin_unidad(mundo)
+    r = _fijar(mundo["admin"], unidad="METRO")
+    assert r.status_code == 422 and "otra unidad (pie internacional)" in r.content.decode()
+    mundo["project"].refresh_from_db()
+    assert mundo["project"].unidad is None
+    assert not AuditEvent.objects.filter(accion="PROYECTO_UNIDAD_FIJADA").exists()
+    publicacion.retirar(mundo["archivo"], 1, mundo["publicador"], "FIXTURE")  # retirada no bloquea
+    assert _fijar(mundo["admin"], unidad="METRO").status_code == 302
+
+
+@pytest.mark.parametrize(
+    ("unidad", "texto"),
+    [
+        ({"nombre": "METRE", "factor_a_m": 1.0}, "metro"),
+        ({"nombre": "MILLIMETRE", "factor_a_m": 0.001}, "milímetro"),
+        ({"nombre": "centímetro", "factor_a_m": 0.01}, "centímetro (0,01 m por unidad)"),
+    ],
+)
+def test_nombre_de_la_unidad_segun_el_factor(mundo, unidad, texto):
+    _con_unidad_del_manifiesto(mundo["paquete"], unidad["nombre"], unidad["factor_a_m"])
+    for url_pagina in (_url("cargar_proyecto"), reverse("visor:visor", args=["FX-VIS"])):
+        html = cliente(mundo["publicador"]).get(url_pagina).content.decode()
+        assert f"Unidad: {texto}<" in html, url_pagina

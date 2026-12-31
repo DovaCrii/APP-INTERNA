@@ -13,6 +13,10 @@ def _validar_json(nombre_esquema: str, datos) -> None:
         raise ValidationError({"datos": errs})
 
 
+#: largo máximo del nombre del sistema de coordenadas (política de interfaz)
+SISTEMA_MAX = 100
+
+
 class Project(models.Model):
     ESTADOS = [("ACTIVO", "ACTIVO"), ("CERRADO", "CERRADO")]
     codigo = models.CharField(
@@ -26,6 +30,10 @@ class Project(models.Model):
         max_length=24, blank=True, default="", choices=[(k, v[0]) for k, v in UNIDADES.items()]
     )
     unidad_nubes_fuente = models.CharField(max_length=FUENTE_MAX, blank=True, default="")
+    #: sistema de coordenadas del proyecto (ADR 0056): nombre y fuente, los dos o ninguno. No es un CRS validado.
+    #: Se cambia con `services.fijar_sistema`.
+    sistema_nombre = models.CharField(max_length=SISTEMA_MAX, blank=True, default="")
+    sistema_fuente = models.CharField(max_length=FUENTE_MAX, blank=True, default="")
 
     class Meta:
         constraints = [
@@ -33,7 +41,12 @@ class Project(models.Model):
                 condition=Q(unidad_nubes="", unidad_nubes_fuente="")
                 | (~Q(unidad_nubes="") & ~Q(unidad_nubes_fuente="")),
                 name="proyecto_unidad_y_fuente",
-            )
+            ),
+            models.CheckConstraint(
+                condition=Q(sistema_nombre="", sistema_fuente="")
+                | (~Q(sistema_nombre="") & ~Q(sistema_fuente="")),
+                name="proyecto_sistema_y_fuente",
+            ),
         ]
 
     def __str__(self):

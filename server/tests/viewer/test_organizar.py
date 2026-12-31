@@ -55,6 +55,31 @@ def test_mover_y_renombrar_mientras_se_convierte_da_la_version_2_sin_duplicado(m
     assert [p.version for p in a.paquetes.order_by("version")] == [1, 2]
 
 
+def test_version_nueva_sin_destino_falla_y_no_crea_nada(mundo, settings):
+    carga = en_cola(mundo, carpeta="02 Nubes/Patio", nombre="Patio norte", nueva_version=True)
+    Carga.objects.filter(pk=carga.pk).update(
+        archivo_destino=None
+    )  # como una anterior a la migración
+    cola.pasada()
+    _organizar(mundo, mundo["publicador"], "Patio renombrado", mundo["carpeta"])
+    antes = (ArchivoVisor.objects.count(), PaqueteVisor.objects.count())
+    convertir(carga, settings)
+    cola.pasada()
+    carga.refresh_from_db()
+    assert carga.estado == "FALLO" and "Descártela y súbala de nuevo." in carga.motivo, carga.motivo
+    assert (ArchivoVisor.objects.count(), PaqueteVisor.objects.count()) == antes
+
+
+def test_la_carga_repetida_se_detecta_aunque_renombren_la_carpeta(mundo):
+    en_cola(mundo, carpeta="02 Nubes/Patio", nombre="Gemela")
+    servicios.renombrar_carpeta(mundo["carpeta"], mundo["publicador"], "Patio 2026")
+    c = cliente(mundo["publicador"])
+    r = crear(c, mundo, pedido(contenido(), carpeta="02 Nubes/Patio 2026", nombre="Gemela"))
+    assert r.status_code == 409, r.content
+    r = crear(c, mundo, pedido(contenido(), carpeta="02 Nubes/Otra", nombre="Gemela"))
+    assert r.status_code == 201, r.content  # control: otra carpeta sí
+
+
 def test_renombrar_la_carpeta_de_una_carga_nueva_no_la_duplica(mundo, settings):
     carga = en_cola(mundo, nombre="Patio sur")
     assert carga.carpeta_destino == mundo["carpeta"]
@@ -126,8 +151,10 @@ def test_carpetas_crear_y_renombrar_por_formulario(mundo):
     assert r.status_code == 302
     hija = Carpeta.objects.get(nombre="Hija")
     assert hija.superior == mundo["carpeta"]
+    assert r["Location"].endswith(f"?carpeta={hija.pk}")
     r = c.post(_ruta(mundo, "carpeta_renombrar", hija.pk), {"nombre": "Nieta"})
     assert r.status_code == 302 and Carpeta.objects.get(pk=hija.pk).nombre == "Nieta"
+    assert r["Location"].endswith(f"?carpeta={hija.pk}")
     assert c.post(_ruta(mundo, "carpeta_nueva"), {"nombre": "a/b"}).status_code == 422
 
 

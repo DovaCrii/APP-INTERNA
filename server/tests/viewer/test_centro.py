@@ -66,7 +66,9 @@ def test_revisor_no_ve_nada_no_emitido_ni_con_filtros(mundo, consulta):
 
 def test_revisor_sin_nada_emitido(mundo):
     html = _ver(mundo["revisor"], mundo)
-    assert "Todavía no hay archivos publicados." in html and "Patio" not in html
+    assert "No tiene archivos para revisar." in html and "Patio" not in html
+    assert "Aparecerán aquí cuando se los emitan." in html
+    assert "Todavía no hay archivos publicados." not in html
 
 
 def test_resumen_y_filtros_recorren_todas_las_carpetas(mundo):
@@ -93,8 +95,10 @@ def test_acciones_segun_rol(mundo):
     assert "Compartir proyecto" in admin and datos in admin and personas in admin
     assert "Compartir proyecto" not in publicador and datos not in publicador
     subir = reverse("portal:cargar_proyecto", args=["FX-VIS"])
+    en_carpeta = _ver(mundo["publicador"], mundo, f"?carpeta={mundo['carpeta'].pk}")
+    assert "Cargar aquí" in en_carpeta and "Renombrar carpeta" in en_carpeta
     for html in (admin, publicador):
-        assert f'href="{subir}">Cargar</a>' in html and "Cargar aquí" in html
+        assert f'href="{subir}">Cargar</a>' in html
         assert "Mover o renombrar" in html and "Retirar" in html and "Nueva carpeta" in html
     assert subir not in _ver(mundo["revisor"], mundo)
     assert "Unidad de las nubes: metro" in publicador
@@ -102,7 +106,7 @@ def test_acciones_segun_rol(mundo):
 
 def test_proyecto_cerrado_no_ofrece_cambios(mundo):
     Project.objects.filter(pk=mundo["project"].pk).update(estado="CERRADO")
-    html = _ver(mundo["admin"], mundo)
+    html = _ver(mundo["admin"], mundo, f"?carpeta={mundo['carpeta'].pk}")
     for accion in ("Cargar aquí", "Nueva carpeta", "Mover o renombrar", "Compartir proyecto"):
         assert accion not in html, accion
     assert "Datos del proyecto" in html and "Retirar" in html
@@ -117,3 +121,21 @@ def test_aviso_al_agregar_un_revisor(mundo, rol, avisa):
     assert r.status_code == 302
     textos = [str(m) for m in get_messages(r.wsgi_request)]
     assert any("cuando se lo emita" in t for t in textos) is avisa
+
+
+def test_la_entrada_muestra_todas_las_carpetas(mundo):
+    _secreto(mundo)
+    html = _ver(mundo["publicador"], mundo)
+    assert "Patio norte" in html and "Borrador oculto" in html
+    emisiones.emitir(mundo["paquete"], mundo["publicador"], [_m(mundo, "revisor")], "")
+    html = _ver(mundo["revisor"], mundo)
+    assert "Patio norte" in html and "Borrador oculto" not in html
+
+
+def test_proyecto_vacio_y_navegacion_cerrada(mundo):
+    publicacion.retirar(mundo["archivo"], 1, mundo["publicador"], "FIXTURE")
+    subir = reverse("portal:cargar_proyecto", args=["FX-VIS"])
+    nav = f'href="{subir}">'
+    assert nav in _ver(mundo["publicador"], mundo)
+    Project.objects.filter(pk=mundo["project"].pk).update(estado="CERRADO")
+    assert nav not in _ver(mundo["publicador"], mundo)

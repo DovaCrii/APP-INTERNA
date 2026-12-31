@@ -14,8 +14,8 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
-from projects.models import Project, ProjectParameters
-from projects.unidades import FUENTE_MAX, UNIDADES
+from projects.models import SISTEMA_MAX, Project, ProjectParameters
+from projects.unidades import FUENTE_MAX, UNIDADES, mismo_factor
 
 #: nombres que Windows reserva (con o sin extensión) y nombres terminados en punto
 _NO_ES_CARPETA = re.compile(r"(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(\..*)?|.*\.", re.DOTALL)
@@ -111,6 +111,23 @@ def bloqueo_de_unidad(project) -> bool:
     )
 
 
+def _exigir_la_de_las_nubes(project, unidad: str) -> None:
+    """Al fijarla: ninguna versión de nube vigente (no solo la última) puede estar en otra unidad."""
+    from visor.lecturas_viewer import nombre_unidad  # `visor` importa este módulo
+
+    factor = UNIDADES[unidad][1]
+    manifiestos = project.archivos_visor.filter(
+        tipo="NUBE", paquetes__estado__in=("PUBLICADO", "DAÑADO")
+    ).values_list("paquetes__manifiesto", flat=True)
+    for manifiesto in manifiestos:
+        declarada = manifiesto["origen"]["unidad_lineal"]
+        if not mismo_factor(declarada["factor_a_m"], factor):
+            raise ValidationError(
+                f"Hay nubes publicadas en otra unidad ({nombre_unidad(declarada)}). "
+                "Elija esa unidad o retire esas versiones."
+            )
+
+
 @transaction.atomic
 def fijar_unidad(project, unidad: str, fuente: str, *, actor, motivo: str = "") -> Project:
     """Sin unidad la fija un administrador del proyecto, una vez; cambiarla, solo el administrador general, con
@@ -125,6 +142,8 @@ def fijar_unidad(project, unidad: str, fuente: str, *, actor, motivo: str = "") 
     ):
         raise SinPermiso("fijar la unidad del proyecto")
     unidad, fuente = _unidad_declarada(unidad, fuente, obligatoria=True)
+    if not antes[0]:
+        _exigir_la_de_las_nubes(project, unidad)
     if antes[0]:
         if bloqueo_de_unidad(project):
             raise ValidationError(MSJ_CON_NUBES)
@@ -138,6 +157,63 @@ def fijar_unidad(project, unidad: str, fuente: str, *, actor, motivo: str = "") 
         "PROYECTO_UNIDAD_FIJADA", "Project", project.pk, actor, None, proyecto=project,
         antes={"unidad_nubes": antes[0], "unidad_nubes_fuente": antes[1]},
         despues={"unidad_nubes": unidad, "unidad_nubes_fuente": fuente, "motivo": motivo},
+    )  # fmt: skip
+    return project
+
+
+MSJ_CON_DECLARADOS = (
+    "Hay archivos declarados en el sistema actual: primero corrija su declaración en Detalle, retire esas "
+    "versiones o descarte esas cargas."
+)
+
+
+def bloqueo_de_sistema(project) -> bool:
+    """¿Hay versiones sin retirar o cargas vivas declaradas en el sistema del proyecto? Entonces no se cambia."""
+    # las dos condiciones van en un mismo `filter`: tienen que cumplirse sobre la misma versión
+    return (
+        project.archivos_visor.filter(
+            paquetes__declaracion_sistema__en_sistema=True,
+            paquetes__estado__in=("PUBLICADO", "DAÑADO"),
+        ).exists()
+        or project.cargas_visor.filter(
+            en_sistema=True,
+            estado__in=("SUBIENDO", "EN_COLA", "CONVIRTIENDO", "PUBLICANDO", "FALLO"),
+        ).exists()
+    )
+
+
+@transaction.atomic
+def fijar_sistema(project, nombre: str, fuente: str, *, actor, motivo: str = "") -> Project:
+    """Nombre y fuente del sistema de coordenadas (ADR 0056). Lo fija un administrador del proyecto y no cambia
+    mientras haya archivos declarados en él; corregir uno ya fijado exige motivo, que queda en la auditoría.
+    No valida EPSG, datum ni zona (C-15 sigue abierta)."""
+    project = _abierto(project)
+    if not roles.puede(rol_de(actor, project), "administracion.membresias"):
+        raise SinPermiso("fijar el sistema de coordenadas del proyecto")
+    nombre, fuente, motivo = nombre.strip(), fuente.strip(), motivo.strip()
+    errores = {}
+    if not nombre or len(nombre) > SISTEMA_MAX or "\x00" in nombre:
+        errores["sistema_nombre"] = [
+            f"Indique el nombre del sistema (hasta {SISTEMA_MAX} caracteres)."
+        ]
+    if not fuente or len(fuente) > FUENTE_MAX or "\x00" in fuente:
+        errores["sistema_fuente"] = [f"Indique de dónde sale (hasta {FUENTE_MAX} caracteres)."]
+    if errores:
+        raise ValidationError(errores)
+    antes = (project.sistema_nombre, project.sistema_fuente)
+    if antes == (nombre, fuente):
+        return project
+    if antes[0] and bloqueo_de_sistema(project):
+        raise ValidationError(MSJ_CON_DECLARADOS)
+    if antes[0] and (not motivo or len(motivo) > FUENTE_MAX or "\x00" in motivo):
+        raise ValidationError({"motivo": [f"Escriba el motivo (hasta {FUENTE_MAX} caracteres)."]})
+    project.sistema_nombre, project.sistema_fuente = nombre, fuente
+    project.save(update_fields=["sistema_nombre", "sistema_fuente"])
+    cuentas._auditar(
+        "PROYECTO_SISTEMA_FIJADO", "Project", project.pk, actor, None, proyecto=project,
+        antes={"sistema_nombre": antes[0], "sistema_fuente": antes[1]},
+        despues={"sistema_nombre": nombre, "sistema_fuente": fuente}
+        | ({"motivo": motivo} if antes[0] else {}),
     )  # fmt: skip
     return project
 

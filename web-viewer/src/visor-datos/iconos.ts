@@ -1,5 +1,6 @@
 // Íconos del visor de datos (ADR 0050): los propios de SOFOS donde existen; el resto, Tabler (ui/iconos). Un ícono, un significado.
 import oculto from "@tabler/icons/outline/eye-off.svg?raw";
+import archivos from "@tabler/icons/outline/files.svg?raw";
 import ver from "@tabler/icons/outline/eye.svg?raw";
 import ficha from "@tabler/icons/outline/file-info.svg?raw";
 import gizmo from "@tabler/icons/outline/gizmo.svg?raw";
@@ -15,7 +16,7 @@ import medir from "../ui/iconos/sofos/medir.svg?raw";
 import mod_estructura from "../ui/iconos/sofos/mod_estructura.svg?raw";
 import mod_nube from "../ui/iconos/sofos/mod_nube.svg?raw";
 
-export const PROPIOS = { encuadrar, medir, caja, mas, nube: mod_nube, elementos: mod_estructura, cota, color: color_por, limpiar, isometrica: gizmo, elegir: puntero, datos: ficha, ver, oculto } as const;
+export const PROPIOS = { encuadrar, medir, caja, mas, nube: mod_nube, elementos: mod_estructura, cota, color: color_por, limpiar, isometrica: gizmo, elegir: puntero, datos: ficha, archivos, ver, oculto } as const;
 
 export type NombreIcono = keyof typeof PROPIOS | NombreUi;
 
