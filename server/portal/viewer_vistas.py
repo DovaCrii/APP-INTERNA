@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from accounts import invitaciones, roles
+from accounts import invitaciones, roles, servicios
 from accounts.models import Membership, User
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -50,6 +50,7 @@ def inicio(request):
         "no_disponibles": listas["no_disponibles"],
         "solo_publica": _solo_publica(proyectos),
         "respondidas": listas["respondidas"],
+        "puede_cargar": servicios.cuenta_aprobada(request.user),
     }
     return render(request, "viewer/inicio.html", contexto)
 

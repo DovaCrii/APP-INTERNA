@@ -61,7 +61,7 @@
     {% if no_disponibles %}<section><h2 class="seccion">No disponibles ({{ no_disponibles|length }})</h2><ul class="lista">{% for f in no_disponibles %}{% include "viewer/_fila.html" with aviso=True %}{% endfor %}</ul></section>{% endif %}
     {% if resto.revision %}<section><h2 class="seccion">En revisión{% if tipo != "revision" %} ({{ resto.revision|length }}){% endif %}</h2><ul class="lista">{% for f in resto.revision %}{% include "viewer/_fila.html" with accion="detalle" conteo=True %}{% endfor %}</ul></section>{% endif %}
   </div>
-  {% if proyectos %}<section><h2 class="seccion">Proyectos</h2><ul class="lista">{% for p in proyectos %}
+  {% if proyectos %}<section><div class="titulo-acc"><h2 class="seccion">Proyectos</h2>{% if puede_cargar %}<a class="boton borde" href="{% url 'portal:cargar' %}">Cargar proyecto</a>{% endif %}</div><ul class="lista">{% for p in proyectos %}
     <li>{% if p.ve %}<a class="proyecto" href="{% url 'visor:visor' p.codigo %}">{% else %}<span class="proyecto">{% endif %}<span class="mono">{{ p.codigo }}</span><span class="f-txt"><b>{{ p.nombre }}</b><small>{{ p.rol|rol_viewer }}</small></span><span class="est-p">{{ p.estado }}</span>{% if p.ve %}</a>{% else %}</span>{% endif %}</li>{% endfor %}</ul></section>{% endif %}
 </div>
 {% endblock %}

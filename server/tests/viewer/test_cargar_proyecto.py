@@ -254,6 +254,19 @@ def test_quitar_al_general_anula_sus_invitaciones(mundo):
     assert invitaciones.vigente(invitaciones.huella(token)) is None
 
 
+# --- botón en Inicio -----------------------------------------------------------------------------
+
+
+def test_inicio_ofrece_cargar_solo_a_cuentas_aprobadas(mundo):
+    boton = f'class="boton borde" href="{_url("portal:cargar")}">Cargar proyecto</a>'
+    assert boton in cliente(mundo["revisor"]).get(_url("portal:inicio")).content.decode()
+    sin_proyecto = cliente(persona("fx-sin")).get(_url("portal:inicio")).content.decode()
+    assert boton not in sin_proyecto and "Cree su primer proyecto" in sin_proyecto
+    sin_aprobar = User.objects.create_user("fx-nueva", password="x", tipo=None)
+    Membership.objects.create(user=sin_aprobar, project=mundo["project"], rol="REVISOR")
+    assert boton not in cliente(sin_aprobar).get(_url("portal:inicio")).content.decode()
+
+
 # --- crear proyecto ------------------------------------------------------------------------------
 
 

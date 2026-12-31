@@ -74,6 +74,8 @@ nav.arriba a[aria-current]{background:var(--activo);border-bottom-color:var(--ac
 .destacado{font:600 32px/36px var(--titulo)}
 .titulo-pag{font:600 28px/34px var(--titulo)}
 .seccion{font:600 16px/22px var(--ui);margin-bottom:8px}
+.titulo-acc{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-bottom:8px}
+.titulo-acc .seccion{margin-bottom:0}
 .grande{font:600 16px/22px var(--ui);margin-top:12px}
 .vacio{color:var(--text-2);padding:12px 0}
 .estado{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
