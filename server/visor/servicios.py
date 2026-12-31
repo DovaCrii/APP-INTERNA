@@ -10,7 +10,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from projects.models import Project
 
-from visor.models import ArchivoVisor, Carpeta, clave_nombre
+from visor.models import ArchivoVisor, Carpeta, clave_nombre, validar_nombre
 
 
 class ErrorVisor(Exception):
@@ -104,15 +104,25 @@ def crear_ruta(project, usuario, ruta: str) -> tuple[Carpeta, int]:
     return carpeta, creadas
 
 
+def _nombre_usable(nombre: str) -> None:
+    """Antes de consultar con él: PostgreSQL no admite un NUL ni como parámetro."""
+    try:
+        validar_nombre(nombre)
+    except ValidationError as e:
+        raise ErrorVisor(" ".join(e.messages)) from e
+
+
 def _bloquear_proyecto(project, usuario) -> None:
     exigir_publicador(usuario, project)
-    Project.objects.select_for_update().get(pk=project.pk)  # mismo cerrojo que publicar
+    # mismo cerrojo que publicar; `no_key` deja pasar las claves foráneas (emitir) y evita el interbloqueo
+    Project.objects.select_for_update(no_key=True).get(pk=project.pk)
     exigir_abierto(project)
 
 
 @transaction.atomic
 def renombrar_carpeta(carpeta: Carpeta, usuario, nombre: str) -> Carpeta:
     """Solo cambia el nombre: ni versiones, emisiones, respuestas ni permisos."""
+    _nombre_usable(nombre)
     project = carpeta.project
     _bloquear_proyecto(project, usuario)
     carpeta = Carpeta.objects.select_for_update().get(pk=carpeta.pk)
@@ -142,6 +152,7 @@ def organizar_archivo(
     archivo: ArchivoVisor, usuario, nombre: str, carpeta: Carpeta
 ) -> ArchivoVisor:
     """Mueve y renombra. El nombre del original guardado en la oficina no cambia."""
+    _nombre_usable(nombre)
     project = archivo.project
     _bloquear_proyecto(project, usuario)
     if carpeta.project_id != project.pk:

@@ -105,6 +105,12 @@ def test_nombre_repetido_da_422_y_no_cambia(mundo, settings):
         servicios.renombrar_carpeta(destino, mundo["publicador"], "02 NUBES")
 
 
+def test_nombre_con_nul_da_422(mundo):
+    assert _organizar(mundo, mundo["publicador"], "a\x00b", mundo["carpeta"]).status_code == 422
+    with pytest.raises(ErrorVisor):
+        servicios.renombrar_carpeta(mundo["carpeta"], mundo["publicador"], "a\x00b")
+
+
 def test_carpeta_de_otro_proyecto_404_y_sin_permiso_403(mundo):
     ajena = Carpeta.objects.create(project=mundo["ajeno"], nombre="Ajena")
     assert _organizar(mundo, mundo["publicador"], "X", ajena).status_code == 404

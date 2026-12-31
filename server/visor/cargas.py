@@ -217,7 +217,7 @@ def crear(project, usuario, datos: dict) -> Carga:
     ):  # lo movieron o renombraron desde que abrió la página
         raise ErrorCarga("Ese archivo ya no está ahí: actualice la página y vuelva a elegirlo.")
     # las dos filas bloqueadas ordenan las creaciones a la vez (cuota, cargas abiertas y unidad del proyecto)
-    project = Project.objects.select_for_update().get(pk=project.pk)
+    project = Project.objects.select_for_update(no_key=True).get(pk=project.pk)
     User.objects.select_for_update().get(pk=usuario.pk)
     unidad = {}
     if tipo != Carga.IFC:

@@ -48,7 +48,7 @@
     </div>{% endif %}
     <div data-zona="lista" data-firma="{{ filtro|default:'' }}|{% for f in filas %}{{ f.id }}:{{ f.version }}:{{ f.estado }}:{{ f.respuestas }};{% endfor %}">
     {% if filtro %}<p class="meta">Mostrando: {{ filtro_texto }}. <a href="?carpeta=todas">Quitar filtro</a></p>{% endif %}
-    <section class="cuadro lista-arch{% if not filas %} sin{% endif %}" aria-label="Archivos">
+    {% if filas or not filtro or not cargas %}<section class="cuadro lista-arch{% if not filas %} sin{% endif %}" aria-label="Archivos">
     {% if filas %}
       <div class="cols rotulo" aria-hidden="true"><span></span><span>Archivo</span><span>Tipo</span><span>Georreferencia</span><span>Estado</span><span>Publicado</span><span>Tamaño</span><span></span></div>
       <ul>{% for f in filas %}
@@ -67,7 +67,7 @@
       <p class="rotulo">Archivos</p>
       <p class="grande">{% if filtro %}No hay archivos con este estado.{% elif vacio %}Todavía no hay archivos publicados.{% elif todas %}No hay archivos.{% else %}Esta carpeta no tiene archivos.{% endif %}</p>
     {% endif %}
-    </section>
+    </section>{% endif %}
     </div>
   </div>
 </div>

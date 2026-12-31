@@ -288,7 +288,7 @@ def _archivo_existente(carpeta: Carpeta, nombre: str, tipo: str, nueva_version: 
 def _registrar(project, usuario, carpeta, nombre, nueva_version, ident, manifiesto, sha, destino):
     with transaction.atomic():
         # el proyecto bloqueado ordena publicar, mover, renombrar y cambiar la unidad
-        project = Project.objects.select_for_update().get(pk=project.pk)
+        project = Project.objects.select_for_update(no_key=True).get(pk=project.pk)
         _comprobar_unidad(project, manifiesto)
         if destino is None:
             Carpeta.objects.select_for_update().get(pk=carpeta.pk)  # serializa las versiones
