@@ -1,0 +1,55 @@
+#!/bin/sh
+# Compila PotreeConverter 2.1.5 para Linux (encargo 66, T0): el autor solo publica el binario de Windows.
+# Se corre SIN privilegios dentro del entorno `conversion`, que trae el compilador, CMake, TBB y git:
+#
+#   pixi run --frozen -e conversion sh deploy/sofosviewer/instalacion/compilar-potree <carpeta nueva>
+#
+# Deja el ejecutable en <carpeta>/build/PotreeConverter. Funciona solo mientras exista ese entorno (TBB y la
+# biblioteca de C++ se toman de él). No modifica el código fuente y no redistribuye el binario (BSD-2-Clause).
+# ESTADO (docs/INFORME_ENCARGO66.md): la compuerta T0 no se cumple. Sin cambiar el código, 2.1.5 no compila
+# (asignaciones ambiguas en indexer.cpp); este guion se detiene ahí hasta que se decida.
+# Variable opcional COMPILAR_HILOS: compilaciones en paralelo (2 si no se declara; cada una usa mucha memoria).
+set -eu
+
+REPOSITORIO=https://github.com/potree/PotreeConverter.git
+COMMIT=c2cb61843bf2b901e8e257874b1a6dcf67792fb2 # etiqueta 2.1.5
+
+fallar() { echo "ERROR: $*" >&2; exit 1; }
+
+[ $# -eq 1 ] || { echo "Uso: compilar-potree <carpeta nueva>" >&2; exit 2; }
+[ -n "${CONDA_PREFIX:-}" ] || fallar "ejecútelo con «pixi run -e conversion»"
+for p in git cmake make ldd sha256sum; do
+    command -v "$p" >/dev/null || fallar "falta «$p»"
+done
+hilos=${COMPILAR_HILOS:-2}
+case "$hilos" in '' | *[!0-9]* | 0) fallar "COMPILAR_HILOS debe ser un entero mayor que cero" ;; esac
+[ ! -e "$1" ] || fallar "la carpeta $1 ya existe"
+
+mkdir -p "$1"
+base=$(cd "$1" && pwd)
+fuente=$base/fuente
+
+git init -q "$fuente"
+git -C "$fuente" fetch -q --depth 1 "$REPOSITORIO" "$COMMIT"
+git -C "$fuente" -c core.autocrlf=false checkout -q --detach FETCH_HEAD
+[ "$(git -C "$fuente" rev-parse HEAD)" = "$COMMIT" ] || fallar "el código obtenido no es el commit $COMMIT"
+
+# `__debugbreak` es de MSVC: se traduce por definición del preprocesador, sin tocar el código (ver PR 698 del autor).
+cmake -S "$fuente" -B "$base/build" \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_PREFIX_PATH="$CONDA_PREFIX" \
+    -DCMAKE_CXX_FLAGS="-D__debugbreak=__builtin_trap -isystem $CONDA_PREFIX/include" \
+    -DCMAKE_EXE_LINKER_FLAGS="-L$CONDA_PREFIX/lib -Wl,-rpath,$CONDA_PREFIX/lib"
+cmake --build "$base/build" --parallel "$hilos"
+
+[ -z "$(git -C "$fuente" status --porcelain)" ] || fallar "la compilación modificó el código fuente"
+binario=$base/build/PotreeConverter
+[ -x "$binario" ] || fallar "no se generó $binario"
+# Con el entorno vacío: el ejecutable debe encontrar sus bibliotecas sin activar pixi.
+enlaces=$(env -i /usr/bin/ldd "$binario") || fallar "ldd falló sobre $binario"
+printf '%s\n' "$enlaces"
+case "$enlaces" in *"not found"*) fallar "faltan bibliotecas" ;; esac
+
+echo "Commit: $COMMIT"
+echo "SHA-256 del ejecutable: $(sha256sum "$binario" | cut -d ' ' -f 1)"
+echo "Ejecutable: $binario"
