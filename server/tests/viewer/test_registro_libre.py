@@ -92,7 +92,7 @@ def test_crear_cuenta_ingresa_sin_tipo_ni_proyecto(mundo):
 SIN_PROYECTO = {
     "health", "portal:portada", "portal:ingresar", "portal:salir", "portal:invitacion",
     "portal:crear_cuenta", "portal:codigo", "portal:contrasena", "portal:segundo_factor",
-    "portal:inicio", "portal:cuenta_asignar", "portal:cuenta_rechazar",
+    "portal:inicio", "portal:cargar", "portal:cuenta_asignar", "portal:cuenta_rechazar",
 }  # fmt: skip
 DE_PROYECTO = {
     "portal:resumen", "portal:personas", "portal:personas_invitar", "portal:personas_agregar",
@@ -171,8 +171,12 @@ def test_inicio_sin_proyecto_clasificada_o_sin_correo_conserva_el_texto(mundo, t
     User.objects.filter(pk=u.pk).update(tipo=tipo, email=u.email if correo else "")
     u.refresh_from_db()
     html = cliente(u).get(reverse("portal:inicio")).content.decode()
-    assert "Todavía no tiene proyectos asignados" in html
-    assert re.search(r'Su usuario es <span class="mono">fx-nueva</span>. Indíqueselo', html)
+    if tipo == User.INTERNO:  # aprobada sin proyecto: puede crear el primero (ADR 0055)
+        assert "Cree su primer proyecto" in html
+        assert re.search(r'Su usuario es <span class="mono">fx-nueva</span>.', html)
+    else:
+        assert "Todavía no tiene proyectos asignados" in html
+        assert re.search(r'Su usuario es <span class="mono">fx-nueva</span>. Indíqueselo', html)
     assert "Su cuenta está creada" not in html
 
 

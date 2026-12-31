@@ -1,0 +1,28 @@
+{% extends "viewer/base.html" %}
+{% load viewer %}
+{% block titulo %}Cargar proyecto{% endblock %}
+{% block contenido %}
+<h1 class="oculto">Cargar proyecto</h1>
+<div class="dos">
+  <section class="cuadro">
+    <h2 class="seccion">Proyecto nuevo</h2>
+    {% for m in messages %}<p class="aviso-ok" role="status">{{ m }}</p>{% endfor %}
+    <form method="post" action="{% url 'portal:cargar' %}" novalidate data-una-vez>
+      {% csrf_token %}
+      <div class="campo{% if errores.codigo %} mal{% endif %}"><label for="codigo">Código</label>
+        <div class="caja-campo"><input id="codigo" name="codigo" type="text" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false" value="{{ datos.codigo }}" aria-describedby="codigo-ayuda{% if errores.codigo %} codigo-error{% endif %}"{% if errores.codigo %} aria-invalid="true" autofocus{% endif %}></div>
+        <p class="nota" id="codigo-ayuda">Mayúsculas, números, punto o guion. No se puede cambiar después.</p>
+        {% if errores.codigo %}<p class="campo-error" id="codigo-error" role="alert">{{ errores.codigo }}</p>{% endif %}</div>
+      <div class="campo{% if errores.nombre %} mal{% endif %}"><label for="nombre">Nombre</label>
+        <div class="caja-campo"><input id="nombre" name="nombre" type="text" maxlength="200" autocomplete="off" value="{{ datos.nombre }}"{% if errores.nombre %} aria-invalid="true" aria-describedby="nombre-error"{% if not errores.codigo %} autofocus{% endif %}{% endif %}></div>
+        {% if errores.nombre %}<p class="campo-error" id="nombre-error" role="alert">{{ errores.nombre }}</p>{% endif %}</div>
+      <div class="franja"><button type="submit" class="principal">Crear proyecto</button></div>
+    </form>
+  </section>
+  <section><h2 class="seccion">Mis proyectos</h2>
+    {% if proyectos %}<ul class="lista">{% for p in proyectos %}
+      <li><a class="proyecto" href="{% url 'visor:visor' p.codigo %}"><span class="mono">{{ p.codigo }}</span><span class="f-txt"><b>{{ p.nombre }}</b><small>{{ p.rol|rol_viewer }}</small></span><span class="est-p">{{ p.estado }}</span></a></li>{% endfor %}
+    </ul>{% else %}<p class="vacio">Todavía no publica en ningún proyecto.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

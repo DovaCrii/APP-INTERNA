@@ -5,22 +5,49 @@ Quién actúa: `actor` (persona) o `usuario_so` (comando en el servidor), como e
 
 from __future__ import annotations
 
+import re
+
 from accounts import servicios as cuentas
+from accounts.acceso import SinPermiso
+from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from projects.models import Project, ProjectParameters
+
+#: nombres que Windows reserva (con o sin extensión) y nombres terminados en punto
+_NO_ES_CARPETA = re.compile(r"(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(\..*)?|.*\.", re.DOTALL)
 
 
 @transaction.atomic
 def crear(codigo: str, nombre: str, *, actor=None, usuario_so=None) -> Project:
+    """En SOFOS Viewer (ADR 0055) deja como ADMIN a quien lo crea y a los administradores generales."""
+    if settings.SOFOS_VIEWER and actor is not None and not cuentas.cuenta_aprobada(actor):
+        raise SinPermiso("crear proyecto: cuenta sin aprobar")
+    if "\x00" in nombre:
+        raise ValidationError({"nombre": ["El nombre tiene caracteres no válidos."]})
     project = Project(codigo=codigo, nombre=nombre.strip())
     project.full_clean()
-    project.save()
+    # la copia de originales guarda cada proyecto en una carpeta de Windows con su código (ADR 0055)
+    if settings.SOFOS_VIEWER and _NO_ES_CARPETA.fullmatch(codigo):
+        raise ValidationError(
+            {"codigo": [ValidationError("Windows no admite ese código.", code="windows")]}
+        )
+    try:
+        with transaction.atomic():
+            project.save()
+    except IntegrityError:  # otra petición creó el mismo código a la vez
+        raise ValidationError(
+            {"codigo": [ValidationError("Ya existe ese código.", code="unique")]}
+        ) from None
     cuentas._auditar(
         "PROYECTO_CREADO", "Project", project.pk, actor, usuario_so, proyecto=project,
         despues={"codigo": project.codigo, "nombre": project.nombre},
     )  # fmt: skip
+    if settings.SOFOS_VIEWER:
+        cuentas.asignar_admins_de_proyecto_nuevo(
+            project, creador=actor, actor=actor, usuario_so=usuario_so
+        )
     return project
 
 

@@ -23,6 +23,11 @@
     <p class="rotulo">Proyectos</p>
     <p class="grande">Su cuenta está creada. Falta que le asignen un proyecto.</p>
     <p>Un Administrador le escribirá a {{ request.user.email }}. Confírmele su usuario: <span class="mono">{{ request.user.username }}</span>. Si el correo está mal escrito, avísele.</p>
+  {% elif not proyectos and request.user.tipo == "INTERNO" %}
+    <p class="rotulo">Proyectos</p>
+    <p class="grande">Cree su primer proyecto.</p>
+    <p>Si va a trabajar en un proyecto que ya existe, pida que lo agreguen. Su usuario es <span class="mono">{{ request.user.username }}</span>.</p>
+    <div class="pie-cuadro"><a class="boton principal" href="{% url 'portal:cargar' %}">Cree su primer proyecto</a></div>
   {% elif not proyectos %}
     <p class="rotulo">Proyectos</p>
     <p class="grande">Todavía no tiene proyectos asignados. Pida acceso al administrador.</p>

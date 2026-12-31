@@ -1,3 +1,4 @@
 {% load viewer %}<a href="{% url 'portal:inicio' %}"{% if barra.seccion == "inicio" %} aria-current="page"{% endif %}>{% icono_v "inicio" %}<span>Inicio</span></a>
+{% if request.user.tipo == "INTERNO" %}<a href="{% url 'portal:cargar' %}"{% if barra.seccion == "cargar" %} aria-current="page"{% endif %}>{% icono_v "nube" %}<span>Cargar proyecto</span></a>{% endif %}
 {% if barra.proyecto %}<a href="{% url 'visor:visor' barra.proyecto.codigo %}"{% if barra.seccion == "visor" %} aria-current="page"{% endif %}>{% icono_v "carpeta" %}<span>Archivos 3D</span></a>
 {% if barra.rol == "ADMIN" %}<a href="{% url 'portal:personas' barra.proyecto.codigo %}"{% if barra.seccion == "personas" %} aria-current="page"{% endif %}>{% icono_v "personas" %}<span>Personas</span></a>{% endif %}{% endif %}
