@@ -206,9 +206,7 @@ def fijar_sistema(project, nombre: str, fuente: str, *, actor, motivo: str = "")
     if antes[0] and bloqueo_de_sistema(project):
         raise ValidationError(MSJ_CON_DECLARADOS)
     if antes[0] and (not motivo or len(motivo) > FUENTE_MAX or "\x00" in motivo):
-        raise ValidationError(
-            {"motivo": [f"Escriba el motivo (hasta {FUENTE_MAX} caracteres)."]}
-        )
+        raise ValidationError({"motivo": [f"Escriba el motivo (hasta {FUENTE_MAX} caracteres)."]})
     project.sistema_nombre, project.sistema_fuente = nombre, fuente
     project.save(update_fields=["sistema_nombre", "sistema_fuente"])
     cuentas._auditar(
