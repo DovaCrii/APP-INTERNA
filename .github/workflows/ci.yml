@@ -153,7 +153,7 @@ jobs:
       - name: Pruebas de preparación con el convertidor real
         run: |
           JEJ_POTREECONVERTER="$RUNNER_TEMP/potree/build/PotreeConverter" \
-            pixi run --frozen -e conversion pytest server/tests/topo -k preparar -rs
+            pixi run --frozen -e conversion pytest server/tests/topo -k "preparar or unidad_declarada" -rs
       - name: Una corrida con 20 M de puntos FIXTURE
         run: |
           pixi run --frozen -e conversion python bench/medir_potree.py \

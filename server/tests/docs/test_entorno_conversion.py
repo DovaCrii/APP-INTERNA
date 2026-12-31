@@ -16,3 +16,9 @@ def test_pyproj_esta_declarado_y_en_el_lock():
     lock = (RAIZ / "pixi.lock").read_text("utf-8")
     entorno = re.search(r"^  conversion:\n(.*?)(?=^  \S|^packages:)", lock, re.M | re.S).group(1)
     assert re.search(r"/linux-64/pyproj-", entorno)
+
+
+def test_el_trabajo_de_linux_corre_la_prueba_de_la_unidad_declarada():
+    ci = (RAIZ / ".github/workflows/ci.yml").read_text("utf-8")
+    trabajo = ci[ci.index("  conversion-linux:") :]
+    assert 'server/tests/topo -k "preparar or unidad_declarada"' in trabajo
