@@ -1,9 +1,12 @@
 #!/bin/sh
 # Lo llama `instalar programa` SIN privilegios y dentro de sofosviewer.slice, parado en la carpeta de la versión.
-# npm ci y vite build ejecutan código de terceros: por eso nunca corre como root. Uso: compilar <ruta de pixi>
+# npm ci, vite build y CMake ejecutan código de terceros: por eso nunca corre como root. Uso: compilar <ruta de pixi>
 set -eu
 [ $# -eq 1 ] || { echo "Uso: compilar <ruta de pixi>" >&2; exit 2; }
 "$1" install --locked -e servidor
 "$1" run --frozen -e servidor npm-ci
 "$1" run --frozen -e servidor build-visor
 "$1" run --frozen --skip-deps -e servidor sync-estaticos
+# conversión en el servidor (ADR 0055): su entorno y PotreeConverter 2.1.5 con el parche de SOFOS
+"$1" install --locked -e conversion
+"$1" run --frozen -e conversion sh deploy/sofosviewer/instalacion/compilar-potree .potree

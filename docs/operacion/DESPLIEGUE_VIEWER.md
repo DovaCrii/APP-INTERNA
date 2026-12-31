@@ -14,8 +14,12 @@ Red privada → Tailscale :8443 → nginx propio 127.0.0.1:8020 → uvicorn 127.
                                              └ estáticos y /_paquetes/
 ```
 
-No hay servicio worker. La aplicación es la de `config.settings.viewer_prod` (ADR 0054). Tres tareas diarias
-propias: respaldo, comprobación de paquetes y control de espacio.
+No hay el worker de la plataforma. La aplicación es la de `config.settings.viewer_prod` (ADR 0054). Tres tareas
+diarias propias (respaldo, comprobación de paquetes y control de espacio) y, con la carga web (ADR 0055), dos
+servicios más: la cola y el conversor aislado.
+
+Cada bloque dice en qué equipo se escribe. Indicadores: SERVIDOR `<cuenta>@<servidor>:~$`, ANFITRIÓN
+`PS C:\Users\<usuario>>` (como administrador), OFICINA `PS <carpeta del repositorio>>`.
 
 ## 0. Reglas y requisitos
 
@@ -52,6 +56,10 @@ propias: respaldo, comprobación de paquetes y control de espacio.
 | `/srv/sofosviewer/respaldos/` | respaldos diarios | sofosviewer 700 |
 | `/srv/sofosviewer/apartado/` | lo que se aparta sin borrar | root 700 |
 | `/srv/sofosviewer/publicaciones.tsv` | registro de lo publicado | root 600 |
+| `/srv/sofosviewer/cargas/` | lo que se sube, originales, órdenes y fichas de copia | sofosviewer:sofosviewer-conv 2750 |
+| `/srv/sofosviewer/cargas/copia/{confirmadas,conexion}/` | lo que escribe la cuenta de copia | sofosviewer:sofosviewer-copia 2770 |
+| `/srv/sofosviewer/conversion/` | trabajo del conversor | sofosviewer-conv:sofosviewer 2770 |
+| `/var/lib/sofosviewer-copia/` | acceso SSH de la copia | root |
 | `/opt/sofosviewer-versiones/<commit>/` | cada versión compilada | root |
 | `/opt/sofosviewer` | enlace a la versión en uso | root |
 | `/etc/sofosviewer.env`, `/etc/sofosviewer-instalacion.env` | claves y ajustes; parámetros | root 600; 644 (sin secretos) |
@@ -59,7 +67,9 @@ propias: respaldo, comprobación de paquetes y control de espacio.
 Con `DATOS=disco`, `/srv/sofosviewer` es un disco aparte (VHDX fijo en D: del anfitrión). Con `DATOS=sistema` es una
 carpeta del disco del sistema, con la misma marca; se puede pasar después al disco (sección 9). En ambos casos, sin
 la marca los servicios y `sofosviewer-manage` no arrancan (código 78): así un disco sin montar no se llena por
-debajo. Todo el consumo de memoria y CPU queda bajo `sofosviewer.slice`, con `MEMORIA_MAX` y `CPU_MAX`.
+debajo. Las unidades `sofosviewer-*` (web, nginx, cola, conversor, tareas y compilación) quedan bajo
+`sofosviewer.slice`, con `MEMORIA_MAX` y `CPU_MAX`. **El clúster PostgreSQL propio queda fuera de ese tope.**
+El conversor tiene además topes propios, menores (`CONVERSION_*` en `instalacion.env`).
 
 ## 2. Parámetros y revisión previa
 
@@ -94,6 +104,10 @@ privilegios** (`npm ci` y `vite build` ejecutan código de terceros) dentro del 
 `instalar base` crea un clúster PostgreSQL propio y vacío en `PG_PUERTO`; nada del clúster existente se lee, cambia
 ni reinicia. La clave de la base la escribe usted.
 
+`instalar programa` y `actualizar` compilan además el entorno de conversión y PotreeConverter 2.1.5 con el parche de
+SOFOS: tarda y descarga más paquetes. Si la compilación falla, la versión anterior sigue en uso; mueva la carpeta a
+medias a `<carpeta>.fallida` y repita una vez.
+
 ## 5. Claves y ajustes
 
 `instalar ajustes` crea `/etc/sofosviewer.env` desde el ejemplo y se detiene. Complételo con `sudoedit` y repita: no
@@ -107,11 +121,11 @@ sigue mientras falte algo o quede `@HOST@`. La clave de Django se genera en el s
   rechaza publicar un paquete que la dejaría por debajo.
 - `JEJ_SEGUNDO_FACTOR=0` (decisión del dueño, 2026-12-30: «seguir sin él»): la clave sola basta para entrar, **también
   con datos reales, solo dentro de la red privada Tailscale**, hasta que el dueño decida retomarlo (ADR 0054 §15).
-  Para activarlo: `JEJ_SEGUNDO_FACTOR=1` en `/etc/sofosviewer.env` y `sudo systemctl restart sofosviewer-web`; desde
+  Para activarlo: `JEJ_SEGUNDO_FACTOR=1` en `/etc/sofosviewer.env` y `sudo sh /opt/sofosviewer/deploy/sofosviewer/instalacion/instalar encender`; desde
   entonces toda cuenta debe tener segundo factor. Antes de publicar en internet vuelve a `1`. Si falta, vale `1`.
 - `JEJ_REGISTRO_LIBRE=1` (decisión del dueño, 2026-12-30): cualquiera que llegue a la página puede crear su cuenta,
   sin ver nada hasta que se le asigne un proyecto (sección 7). Para apagar el registro, `0` y
-  `sudo systemctl restart sofosviewer-web`; las cuentas ya creadas se siguen atendiendo.
+  `sudo sh /opt/sofosviewer/deploy/sofosviewer/instalacion/instalar encender`; las cuentas ya creadas se siguen atendiendo.
   `JEJ_REGISTRO_MAX_PENDIENTES` (opcional, 20) limita las cuentas que esperan.
 - `JEJ_REGISTRO_DOMINIO`: el dominio real del correo de la oficina, sin @ (uno solo). Lo escribe quien instala, **solo
   en `/etc/sofosviewer.env`, nunca en el repositorio**. Con el registro en `1` es obligatorio: `instalar` y
@@ -121,31 +135,40 @@ sigue mientras falte algo o quede `@HOST@`. La clave de Django se genera en el s
   valor**. `JEJ_HSTS_SECONDS` debe ser 1 o más (la aplicación no admite 0 ni vacío); si hoy no se envía nada, el
   valor lo decide el dueño antes de instalar.
 - Guarde `JEJ_SECRET_KEY` y la contraseña de la base **fuera del servidor**: no van en el respaldo.
+- **Carga desde la página** (`JEJ_CARGA_WEB=1`): las variables `JEJ_CARGA_*`, `JEJ_CONVERSION_*` y `JEJ_IFC_*` son
+  obligatorias; la tabla con los valores decididos está en el paso 9 de la lista. Primera instalación con
+  `JEJ_CONVERSION_NUBES=0`: IFC y octree preparado funcionan; las nubes se activan cuando pase la comprobación de
+  200 millones de puntos (`1` y `sudo sh /opt/sofosviewer/deploy/sofosviewer/instalacion/instalar encender`).
+- **Después de cambiar `/etc/sofosviewer.env` o un límite, repita `instalar encender`**: reinicia web, nginx, cola y
+  conversor, y avisa si hay una conversión en curso. Los límites se cambian en `/etc/sofosviewer-instalacion.env`.
 - No copie el archivo de otra aplicación. `con-entorno-propio` corta el arranque si la base, el usuario o las carpetas
   no son las del viewer.
 
-## 7. Primer proyecto y primer Administrador
+## 7. Primer administrador y primer proyecto
 
-Desde un terminal interactivo (el comando lo exige para mostrar la clave temporal). En producción no hay ingreso
-de superusuario ni `/admin/`.
+En el SERVIDOR (`<cuenta>@<servidor>:~$`), desde un terminal interactivo (el comando lo exige para mostrar la clave
+temporal). En producción no hay ingreso de superusuario ni `/admin/`.
 
 ```bash
 M=/opt/sofosviewer/deploy/sofosviewer/sofosviewer-manage
-sudo $M proyecto crear <CODIGO> --nombre "<nombre>" --unidad <METRO|MILIMETRO|PIE_INTERNACIONAL|PIE_TOPOGRAFICO_EEUU> --fuente-unidad "<de dónde sale>"
 sudo $M cuenta crear <usuario> --tipo INTERNO           # muestra UNA vez la clave temporal (vence en 72 h)
-sudo $M membresia asignar <usuario> <CODIGO> ADMIN
+sudo $M cuenta administrador <usuario>
 ```
+
+El administrador general aprueba cuentas, invita y entra en todos los proyectos. El primer proyecto **se crea en la
+página** («Cargar proyecto»), con código, nombre, **unidad de las nubes** y de dónde sale. Toda cuenta aprobada puede
+crear proyectos y administra los suyos. No se puede dejar el sistema sin administrador general.
 
 Al ingresar, la persona cambia la clave (15 caracteres o más) y, con `JEJ_SEGUNDO_FACTOR=1`, activa el segundo
 factor con su teléfono; el servidor necesita la hora correcta (`timedatectl`), también para quien lo active por su
 cuenta. El ADMIN también carga y emite (ADR 0054 §8).
 
-**Cuentas creadas por la propia persona** (registro libre). Un Administrador de un proyecto activo las ve en Inicio,
+**Cuentas creadas por la propia persona** (registro libre). Solo un administrador general las ve en Inicio,
 «Cuentas por asignar». **Confirme quién es antes de asignar**: el nombre lo escribió la persona y la aplicación no
 verifica identidad. El correo es declarado, sin verificar: **escriba a ese correo y pida que le confirmen el
 usuario**; si no responde o no lo reconoce, no asigne. Una cuenta creada antes de pedir correo dice «Sin correo
 declarado»: confírmela por un medio que usted reconozca. «Asignar» le da el rol Revisor o
-Publicador en uno de sus proyectos; «Rechazar cuenta» la desactiva y ese usuario no se puede volver a registrar (se
+Publicador en un proyecto, o «Solo aprobar, sin proyecto»; «Rechazar cuenta» la desactiva y ese usuario no se puede volver a registrar (se
 reactiva con `sudo $M cuenta reactivar <usuario>`; queda de nuevo por asignar). El correo de una cuenta rechazada
 se puede volver a registrar; si después la reactiva, dos cuentas activas pueden quedar con el mismo correo.
 
@@ -154,6 +177,8 @@ se puede volver a registrar; si después la reactiva, dos cuentas activas pueden
 `instalar encender` instala unidades, slice con sus límites, nginx, logrotate y el tapado de `RESPALDOS_AJENOS`,
 enciende, espera `/health/` en `127.0.0.1:8020` y **solo imprime** la orden de Tailscale. Se niega si el 8443 ya está
 abierto a internet.
+
+SERVIDOR (`<cuenta>@<servidor>:~$`):
 
 ```bash
 systemd-analyze verify /etc/systemd/system/sofosviewer-*.service
@@ -172,6 +197,8 @@ sudo journalctl -u 'sofosviewer-*' | grep MARCA-DE-PRUEBA      # nada
 Con `RESPALDOS_AJENOS` definido, compruebe que las unidades no pueden leer esa carpeta (las dos primeras deben decir
 «Permission denied»; si un `pid` es 0, el servicio no está en marcha y la comprobación no vale):
 
+SERVIDOR (`<cuenta>@<servidor>:~$`):
+
 ```bash
 for u in web nginx; do
   pid=$(systemctl show -p MainPID --value sofosviewer-$u)
@@ -181,6 +208,8 @@ sudo -u sofosviewer ls '<carpeta ajena>'                # fuera de las unidades:
 ```
 
 Abrir en la red privada:
+
+SERVIDOR (`<cuenta>@<servidor>:~$`):
 
 ```bash
 sudo tailscale serve status                                     # antes: anote las rutas que ya hay
@@ -192,16 +221,18 @@ sudo tailscale serve --https=8443 off                           # reversa: solo 
 sintaxis cambia entre versiones: confirme con `tailscale serve --help` (NV). Después abra desde otro equipo cada ruta
 que ya existía, y al ingresar confirme que el registro de nginx muestra la IP real de la persona. Parta con dos o tres
 personas. Mida el consumo con `systemd-cgtop` y ajuste `MEMORIA_MAX`/`CPU_MAX` en
-`/etc/sofosviewer-instalacion.env`, seguido de `sudo sh .../instalar encender`.
+`/etc/sofosviewer-instalacion.env`, seguido de `sudo sh /opt/sofosviewer/deploy/sofosviewer/instalacion/instalar encender`.
 
 ## 9. Disco: pasar del sistema al disco nuevo, y ampliarlo
 
 **Del disco del sistema (`DATOS=sistema`) al disco nuevo, sin borrar el origen.** Antes: respaldo (sección 12) y
 `sudo sh preparar-disco foto`; luego cree el disco en el anfitrión. Después:
 
+SERVIDOR (`<cuenta>@<servidor>:~$`):
+
 ```bash
 sudo systemctl stop sofosviewer-web sofosviewer-nginx sofosviewer-respaldo.timer sofosviewer-verificar.timer
-sudo systemctl stop sofosviewer-disco.timer
+sudo systemctl stop sofosviewer-disco.timer sofosviewer-cola sofosviewer-conversion
 sudo mv /srv/sofosviewer /srv/sofosviewer-sistema           # los datos quedan intactos con otro nombre
 cd /opt/sofosviewer/deploy/sofosviewer/instalacion
 sudo sh preparar-disco formatear /dev/sdX --bytes <n> --lun <n>
@@ -212,6 +243,7 @@ sudo chown root:root /srv/sofosviewer-sistema && sudo chmod 700 /srv/sofosviewer
 sudoedit /etc/sofosviewer-instalacion.env                    # DATOS=disco
 sudo systemctl start sofosviewer-web sofosviewer-nginx sofosviewer-respaldo.timer sofosviewer-verificar.timer
 sudo systemctl start sofosviewer-disco.timer
+sudo sh /opt/sofosviewer/deploy/sofosviewer/instalacion/instalar encender    # vuelve a encender cola y conversor
 sudo /opt/sofosviewer/deploy/sofosviewer/sofosviewer-manage visor verificar
 ```
 
@@ -220,6 +252,8 @@ Si `formatear` se niega **antes** de formatear, devuelva el nombre (`sudo mv /sr
 
 **Si falla después de formatear** (no repita `formatear`: el disco ya tiene datos de sistema de archivos), termine a
 mano. Si la carpeta `/srv/sofosviewer` no existe, créela y protéjala (`sudo mkdir` y `sudo chattr +i`):
+
+SERVIDOR (`<cuenta>@<servidor>:~$`):
 
 ```bash
 sudo blkid /dev/sdX                        # anote el UUID
@@ -233,9 +267,11 @@ printf 'sofosviewer-datos-1\n' | sudo tee /srv/sofosviewer/.sofosviewer-disco
 **Volver al disco del sistema** después de haber usado el disco nuevo: se copia desde el disco (lo publicado desde la
 migración solo está ahí), no desde `-sistema`.
 
+SERVIDOR (`<cuenta>@<servidor>:~$`):
+
 ```bash
 sudo systemctl stop sofosviewer-web sofosviewer-nginx sofosviewer-respaldo.timer sofosviewer-verificar.timer
-sudo systemctl stop sofosviewer-disco.timer
+sudo systemctl stop sofosviewer-disco.timer sofosviewer-cola sofosviewer-conversion
 sudo cp -a /srv/sofosviewer/. /srv/sofosviewer-vuelta
 sudo diff -r /srv/sofosviewer /srv/sofosviewer-vuelta     # solo puede diferir «lost+found»
 sudo umount /srv/sofosviewer
@@ -247,6 +283,7 @@ sudo mv /srv/sofosviewer-vuelta /srv/sofosviewer
 sudoedit /etc/sofosviewer-instalacion.env                 # DATOS=sistema
 sudo systemctl start sofosviewer-web sofosviewer-nginx sofosviewer-respaldo.timer sofosviewer-verificar.timer
 sudo systemctl start sofosviewer-disco.timer
+sudo sh /opt/sofosviewer/deploy/sofosviewer/instalacion/instalar encender
 ```
 
 `/srv/sofosviewer-sistema` se borra **solo** cuando el dueño lo confirme, con los datos ya comprobados.
@@ -259,6 +296,8 @@ particiones que mover.
 
 **Preparar (PC de la oficina, no el servidor).** Necesita el comando `python -m jej_worker.preparar` (encargo 57),
 el entorno `geo` y `server` y `worker` en `PYTHONPATH`. Desde la raíz del repositorio, en PowerShell:
+
+OFICINA (`PS <carpeta del repositorio>>`):
 
 ```powershell
 $env:PYTHONPATH = "$PWD\server;$PWD\worker"
@@ -280,6 +319,8 @@ la reserva, copia a `recepcion/<n>.parcial` y renombra. `publicar` mueve el paqu
 SHA-256 y UUID en `publicaciones.tsv` y borra solo esa copia; si falla, lo devuelve a `recepcion/`. Con
 `--guardar-fuente` deja el original en `fuentes/` sin sobrescribir. Si se interrumpe, revise `entrada/` antes de
 repetir.
+
+OFICINA (`PS <carpeta del repositorio>>`):
 
 ```powershell
 .\deploy\sofosviewer\oficina\enviar.ps1 -Paquete <carpeta> -Servidor <cuenta>@<servidor> -Fuente <original>
@@ -305,6 +346,8 @@ siguiente debe fallar), respaldar y restaurar (sección 12, ensayo).
 
 Con las mismas direcciones de la primera foto, desde `~/sofos-instalador/deploy/sofosviewer/instalacion`:
 
+SERVIDOR (`<cuenta>@<servidor>:~$`):
+
 ```bash
 sudo sh ../../aislamiento.sh --sofosviewer foto <url> <url> | sudo tee /root/sofosviewer-antes/despues >/dev/null
 sudo sh ../../aislamiento.sh comparar /root/sofosviewer-antes/foto /root/sofosviewer-antes/despues
@@ -324,10 +367,13 @@ auditoría, miniaturas) y almacén, con SHA-256.
 **El respaldo NO incluye:**
 - **los paquetes de Archivos 3D** (`/srv/sofosviewer/paquetes`): la única otra copia es la de la oficina, así que
   **conserve cada paquete publicado** y su UUID (sección 10). Sin ella, lo publicado no se recupera;
-- `/etc/sofosviewer.env` (claves).
+- `/etc/sofosviewer.env` (claves);
+- las cargas (`cargas/`): conserve sus archivos originales; la copia de la sección 16 cubre los ya publicados.
 
 **Copia fuera del servidor: POR DEFINIR** (herramienta, destino y cifrado). Mientras no exista, un daño del disco
 pierde la base y sus respaldos a la vez. Trate cada respaldo como un secreto.
+
+SERVIDOR (`<cuenta>@<servidor>:~$`):
 
 ```bash
 M=/opt/sofosviewer/deploy/sofosviewer/sofosviewer-manage
@@ -338,6 +384,8 @@ sudo $M restaurar /srv/sofosviewer/respaldos/<respaldo> --solo-comprobar
 **Avisos.** Si falla el respaldo, la comprobación de paquetes o el control de espacio, `sofosviewer-aviso@` deja
 una línea de error en el registro y la unidad queda en `systemctl --failed`. **No se envía nada a nadie** (el canal
 está POR DEFINIR): revíselo al menos una vez por semana.
+
+SERVIDOR (`<cuenta>@<servidor>:~$`):
 
 ```bash
 systemctl --failed
@@ -352,6 +400,8 @@ retirar la versión o publicar una nueva. Por eso, **antes de mover o reponer ca
 **Ensayo**, sin tocar lo que está en uso. `<puerto>` es el de nuestro clúster (fila `sofosviewer` de
 `pg_lsclusters`). Restaurar solo escribe sobre una base sin tablas y un almacén vacío.
 
+SERVIDOR (`<cuenta>@<servidor>:~$`):
+
 ```bash
 sudo -u postgres createdb -p <puerto> --owner sofosviewer sofosviewer_ensayo
 sudo install -d -o sofosviewer -g sofosviewer -m 750 /srv/sofosviewer/ensayo /srv/sofosviewer/ensayo/almacen
@@ -364,6 +414,8 @@ sudo SOFOSVIEWER_ENV=/etc/sofosviewer-ensayo.env $M restaurar /srv/sofosviewer/r
 
 Ante `INTEGRIDAD_ROTA` no use esa copia: pruebe la anterior. Al terminar, borre **solo lo del ensayo**:
 
+SERVIDOR (`<cuenta>@<servidor>:~$`):
+
 ```bash
 sudo -u postgres dropdb -p <puerto> sofosviewer_ensayo
 sudo rm -rf /srv/sofosviewer/ensayo
@@ -372,6 +424,8 @@ sudo rm /etc/sofosviewer-ensayo.env
 
 **Real (recuperar un desastre).** La base y la carpeta actuales se renombran, no se borran. En un servidor nuevo,
 haga antes las secciones 2 a 5 (sin `migrate`), omita el renombrado y siga con la 8 al terminar.
+
+SERVIDOR (`<cuenta>@<servidor>:~$`):
 
 ```bash
 sudo systemctl stop sofosviewer-web sofosviewer-respaldo.timer sofosviewer-verificar.timer
@@ -385,6 +439,8 @@ sudo $M restaurar /srv/sofosviewer/respaldos/<respaldo>
 Luego reponga los paquetes. La base restaurada dice qué carpeta corresponde a cada uno (UUID, SHA-256 de
 `paquete.json`, identificador declarado al preparar, nombre y versión):
 
+SERVIDOR (`<cuenta>@<servidor>:~$`):
+
 ```bash
 sudo $M shell -c "from visor.models import PaqueteVisor as P; [print(p.uuid, p.manifiesto_sha256, p.manifiesto['id'], p.archivo.nombre, p.version) for p in P.objects.exclude(estado=P.RETIRADO)]"
 ```
@@ -392,12 +448,16 @@ sudo $M shell -c "from visor.models import PaqueteVisor as P; [print(p.uuid, p.m
 Envíe cada paquete que falte desde la oficina con `enviar.ps1` y déjelo **con el nombre de su UUID**
 (`publicaciones.tsv`, si se conservó, dice qué envío corresponde a cada UUID):
 
+SERVIDOR (`<cuenta>@<servidor>:~$`):
+
 ```bash
 sudo cp -r /srv/sofosviewer/recepcion/<n> /srv/sofosviewer/paquetes/<uuid>
 sudo chown -R sofosviewer:sofosviewer /srv/sofosviewer/paquetes/<uuid>
 ```
 
 Con **todos** repuestos:
+
+SERVIDOR (`<cuenta>@<servidor>:~$`):
 
 ```bash
 sudo $M visor verificar
@@ -407,30 +467,38 @@ sudo systemctl start sofosviewer-web sofosviewer-respaldo.timer sofosviewer-veri
 ### De FIXTURE a datos reales
 
 `PRODUCCION` rechaza paquetes FIXTURE, y los datos de prueba no se mezclan con los reales: **se parte con base y
-carpetas nuevas**. Lo de prueba se aparta, no se borra. Requiere la autorización para cargar datos reales.
+carpetas nuevas**. Lo de prueba se aparta, no se borra. Requiere la autorización para cargar datos reales. **No cambie `PRUEBA` a `PRODUCCION` sobre la base de ensayo.**
+
+SERVIDOR (`<cuenta>@<servidor>:~$`):
 
 ```bash
 sudo systemctl stop sofosviewer-web sofosviewer-nginx sofosviewer-respaldo.timer sofosviewer-verificar.timer
+sudo systemctl stop sofosviewer-cola sofosviewer-conversion
 sudo -u postgres psql -p <puerto> -d postgres -c 'ALTER DATABASE sofosviewer RENAME TO sofosviewer_fixture'
 sudo -u postgres createdb -p <puerto> --owner sofosviewer sofosviewer
 # apartado/ es de root 700: los servicios no lo leen (los respaldos llevan claves)
 sudo install -d -m 700 /srv/sofosviewer/apartado/fixture
-for c in almacen paquetes respaldos; do sudo mv /srv/sofosviewer/$c /srv/sofosviewer/apartado/fixture/$c; done
+for c in almacen paquetes respaldos cargas conversion; do sudo mv /srv/sofosviewer/$c /srv/sofosviewer/apartado/fixture/$c; done
 sudo install -d -o sofosviewer -g sofosviewer -m 750 /srv/sofosviewer/{almacen,paquetes}
 sudo install -d -o sofosviewer -g sofosviewer -m 700 /srv/sofosviewer/respaldos
-sudoedit /etc/sofosviewer.env                             # JEJ_ENTORNO=PRODUCCION
+cp /etc/sofosviewer-instalacion.env ~/instalacion.actual.env
+sudo sh /opt/sofosviewer/deploy/sofosviewer/instalacion/instalar carpetas ~/instalacion.actual.env   # recrea cargas/
+sudoedit /etc/sofosviewer.env                             # JEJ_ENTORNO=PRODUCCION y fuente citada de IFC
 sudo $M migrate
-sudo systemctl start sofosviewer-web sofosviewer-nginx sofosviewer-respaldo.timer sofosviewer-verificar.timer
+sudo sh /opt/sofosviewer/deploy/sofosviewer/instalacion/instalar encender
 ```
 
-Después repita la sección 7 (proyecto y cuentas nuevas).
+Después repita la sección 7 (cuentas nuevas; los proyectos se crean en la página). La copia de originales de
+la sección 16 se hace sobre la instalación real.
 
 ## 13. Actualizar y revertir
 
 `actualizar <tar> <sha256>` compila la versión nueva aparte (la que está en uso sigue sirviendo), comprueba los
-ajustes, detiene la web, respalda (con la web detenida no se pierden escrituras; si el respaldo falla, la vuelve a
+ajustes, detiene la web, la cola y el conversor, respalda (con la web detenida no se pierden escrituras; si el respaldo falla, la vuelve a
 encender y no actualiza), cambia el enlace, migra, copia estáticos, reinstala las unidades y comprueba `/health/`.
 Ejecútelo desde la versión nueva extraída o desde la instalada:
+
+SERVIDOR (`<cuenta>@<servidor>:~$`):
 
 ```bash
 sudo sh /opt/sofosviewer/deploy/sofosviewer/instalacion/actualizar ~/sofosviewer-<commit>.tar.gz <sha256>
@@ -443,9 +511,12 @@ antes de actualizar (sección 12) y luego cambie de versión. Cada versión comp
 
 ## 14. Si algo falla
 
+SERVIDOR (`<cuenta>@<servidor>:~$`):
+
 ```bash
 systemctl status 'sofosviewer-*'; systemctl --failed
 sudo journalctl -u sofosviewer-web --since -1h
+sudo journalctl -u sofosviewer-cola -u sofosviewer-conversion --since -1h
 sudo tail /var/log/sofosviewer-nginx/acceso.log /var/log/sofosviewer-nginx/error.log
 df -h /srv/sofosviewer
 findmnt /srv/sofosviewer                                  # con DATOS=disco debe mostrar el disco
@@ -459,13 +530,74 @@ del disco de datos: corríjalo, no cree la marca a mano si el disco no está mon
 
 Haga antes un respaldo y sáquelo de la máquina.
 
+SERVIDOR (`<cuenta>@<servidor>:~$`):
+
 ```bash
 sudo sh /opt/sofosviewer/deploy/sofosviewer/instalacion/desinstalar
 ```
 
-Pide escribir `QUITAR SOFOSVIEWER`. Quita el 8443, las unidades, el slice, logrotate y la configuración de nginx.
+Pide escribir `QUITAR SOFOSVIEWER`. Quita el 8443, las unidades, el slice, logrotate, la configuración de nginx y el acceso SSH de la copia.
 **Conserva** la base, `/srv/sofosviewer`, los archivos de variables, `fstab`, las versiones y el VHDX.
 
 **Borrado de datos: irreversible, paso aparte, a mano y solo con confirmación expresa del dueño.** Ningún guion lo
 hace. Nombre siempre el clúster `sofosviewer`; el del sistema no se toca. Termine con la foto y la comparación: todo lo
 anterior debe seguir ahí.
+
+## 16. Copia de originales a la oficina (capítulo posterior)
+
+Se activa **después** de instalar y probar. Hasta entonces los originales quedan en el servidor y cuentan en la cuota.
+Nada de esto se ha probado en equipos reales (NV).
+
+**Aviso de `AllowUsers` o `AllowGroups` del `preflight`.** No bloquea instalar; bloquea activar la copia. Antes de
+seguir, quien administra `sshd` del servidor decide si agrega `sofosviewer-copia`. Esta guía no modifica ni reinicia
+`sshd`.
+
+1. ANFITRIÓN (`PS C:\Users\<usuario>>`): mire el espacio libre de C: y de la unidad de cada disco virtual, y
+   conecte el disco de originales.
+
+```powershell
+.\1-mirar.ps1 -VM <vm>
+```
+
+2. ANFITRIÓN (`PS C:\Users\<usuario>>`, como administrador): copie `copia.config.ejemplo.json` a
+   `copia.config.json`, complete `servidor` y `hora` (sin claves) y prepare.
+
+```powershell
+.\3-preparar-copia.ps1 -Config .\copia.config.json -WhatIf
+.\3-preparar-copia.ps1 -Config .\copia.config.json
+```
+
+3. SERVIDOR (`<cuenta>@<servidor>:~$`): lleve **solo la clave pública** (`id_ed25519.pub`) y autorícela. Repetirlo con
+   otra clave revoca la anterior.
+
+```bash
+sudo sh /opt/sofosviewer/deploy/sofosviewer/instalacion/autorizar-copia <archivo.pub>
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub      # huella para comparar en el anfitrión
+```
+
+4. ANFITRIÓN (`PS C:\Users\<usuario>>`): guarde la huella y compárela con la del paso 3 (las órdenes exactas las
+   imprime `3-preparar-copia.ps1`). Compruebe además que `ssh -i <clave> sofosviewer-copia@<servidor> id` sea
+   **denegado**: si responde, Tailscale SSH está atendiendo la conexión; deténgase y consulte.
+5. Pruebe con un archivo de prueba publicado: la copia debe aparecer en `D:\SOFOS\Proyectos\<código>\` y la
+   página debe mostrar «Original guardado en la oficina».
+
+```powershell
+.\4-copiar-originales.ps1 -Config C:\ProgramData\SOFOS-copia\copia.config.json
+```
+
+6. Recién entonces, active la tarea (ANFITRIÓN).
+
+```powershell
+Enable-ScheduledTask -TaskName 'SOFOS copia de originales'
+```
+
+**Operación** (ANFITRIÓN):
+- Última corrida: `Get-ScheduledTaskInfo -TaskName 'SOFOS copia de originales'` y `D:\SOFOS\registro_copias.csv`.
+  La página muestra al administrador general la última conexión y los originales en espera.
+- Cambiar de disco: el nuevo necesita la marca `.sofos-originales` (la crea `3-preparar-copia.ps1`); sin ella no se
+  escribe. Verifique lo copiado con `4-copiar-originales.ps1 -Config <config> -Verificar`.
+- Recuperar un original: está en `D:\SOFOS\Proyectos\<código>\Nubes` o `Modelos`; se sube de nuevo como versión nueva.
+
+Revocar la clave (SERVIDOR): `sudo rm /var/lib/sofosviewer-copia/.ssh/authorized_keys`.
+
+No hay segunda copia del disco de originales decidida: si falla, solo quedan los que conserve cada persona.

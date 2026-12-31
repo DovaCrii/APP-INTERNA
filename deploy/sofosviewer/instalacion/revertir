@@ -19,9 +19,11 @@ actual=$(readlink -f "$ENLACE")
 cmp -s "$actual/.sofosviewer-migraciones" "$destino/.sofosviewer-migraciones" ||
     fallar "las migraciones son distintas: no se revierte solo el código. Restaure el respaldo (guía §12)."
 systemctl stop sofosviewer-web
+systemctl stop sofosviewer-cola sofosviewer-conversion || true
 cambiar_enlace "$destino"
 manage collectstatic --noinput --clear
 instalar_unidades
 systemctl restart sofosviewer-web sofosviewer-nginx
 salud || fallar "no responde /health/ (journalctl -u sofosviewer-web)"
+encender_cargas
 echo "Vuelta a $1."

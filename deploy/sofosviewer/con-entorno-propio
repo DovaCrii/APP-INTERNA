@@ -31,6 +31,12 @@ propia() {
 propia JEJ_STATIC_ROOT "${JEJ_STATIC_ROOT:-}"
 propia JEJ_ALMACEN_DIR "${JEJ_ALMACEN_DIR:-}"
 propia JEJ_PAQUETES_DIR "${JEJ_PAQUETES_DIR:-}"
+# las unidades, la cuenta de copia y el conversor usan estas rutas fijas
+if [ "${JEJ_CARGA_WEB:-}" = 1 ]; then
+    [ "${JEJ_CARGAS_DIR:-}" = /srv/sofosviewer/cargas ] || fallar "JEJ_CARGAS_DIR debe ser /srv/sofosviewer/cargas"
+    [ "${JEJ_CONVERSION_DIR:-}" = /srv/sofosviewer/conversion ] ||
+        fallar "JEJ_CONVERSION_DIR debe ser /srv/sofosviewer/conversion"
+fi
 
 # con la marca ausente sale 78 (disco de datos sin montar)
 sh "$(dirname -- "$0")/comprobar-montaje"

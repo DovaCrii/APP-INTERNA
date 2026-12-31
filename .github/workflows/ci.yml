@@ -132,3 +132,31 @@ jobs:
         run: |
           pixi run -e s1b python server/manage.py migrate --noinput --settings=config.settings.test
           pixi run -e s1b python server/manage.py makemigrations --check --dry-run --settings=config.settings.test
+
+  conversion-linux:
+    # Compuerta T0 del encargo 66: compila PotreeConverter 2.1.5 con el parche de SOFOS (el autor no publica el
+    # binario de Linux) y convierte nubes FIXTURE con él. Sin continue-on-error ni retries: bloqueante.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45 # FIXTURE operativo: aún sin tiempos observados en CI
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: prefix-dev/setup-pixi@ba3bb36eb2066252b2363392b7739741bb777659 # v0.8.1
+        with:
+          locked: true
+          environments: conversion
+      - name: Compilar PotreeConverter (commit y parche fijos)
+        run: pixi run --frozen -e conversion sh deploy/sofosviewer/instalacion/compilar-potree "$RUNNER_TEMP/potree"
+      - name: Controles negativos del guion (parche alterado, otro commit, quinta línea)
+        run: |
+          JEJ_POTREE_FUENTE="$RUNNER_TEMP/potree/fuente" \
+            pixi run --frozen -e conversion pytest server/tests/docs/test_compilar_potree.py -rs
+      - name: Pruebas de preparación con el convertidor real
+        run: |
+          JEJ_POTREECONVERTER="$RUNNER_TEMP/potree/build/PotreeConverter" \
+            pixi run --frozen -e conversion pytest server/tests/topo -k preparar -rs
+      - name: Una corrida con 20 M de puntos FIXTURE
+        run: |
+          pixi run --frozen -e conversion python bench/medir_potree.py \
+            --convertidor "$RUNNER_TEMP/potree/build/PotreeConverter" \
+            --version-convertidor "$(cat "$RUNNER_TEMP/potree/build/version.txt")" \
+            --puntos 20000000 --corridas 1 --carpeta "$RUNNER_TEMP/medicion"
