@@ -89,7 +89,7 @@ los commits; los conteos de cada tarea no se conservaron y valen los de las corr
 # Encargo 66, T0: compuerta «PotreeConverter en Linux» (2026-12-31)
 
 - Modelo ejecutor: `claude-sonnet-5-6`. Ficha: Opus 5.6, 2026-12-31. Rama `encargo-66-potree`; local, sin push ni PR, sin CI.
-- **Resultado: compuerta cumplida en WSL2 con el parche de 4 líneas (`2.1.5+sofos.1`).** Falta ver el trabajo de CI y el ensayo en Ubuntu desechable (T11).
+- **Resultado: compuerta cumplida en WSL2 con el parche de 4 líneas (`2.1.5+sofos.1`).** Al cierre de T0 faltaban el trabajo de CI y el ensayo en Ubuntu desechable (T11); ver «T11» más abajo.
 - Efecto en coordenadas, unidades y precisión: ninguno en el cálculo. Cambia el binario que genera el octree (compilado en Linux); la comparación de conteo y huella por punto y la escala 2^-17 siguen igual. No cambia `contracts/`, `reglas.py` ni `geo-core/`.
 - Datos: solo FIXTURE. No se usó el servidor.
 
@@ -158,7 +158,7 @@ Registrado al fusionar, en la «Enmienda 2026-12-31 (compuerta T0)» de `docs/ad
 Omitidos: `lint-ts`, Vitest y Playwright (no se tocó `web-viewer/`).
 
 ## NV
-Trabajo de CI (nunca ejecutado), ejecución en el servidor o en un Ubuntu nativo, nubes reales, nubes sobre 200 M, plazo máximo de conversión.
+Al cierre de T0 (lo posterior está en «T11»): trabajo de CI (nunca ejecutado), ejecución en el servidor o en un Ubuntu nativo, nubes reales, nubes sobre 200 M, plazo máximo de conversión.
 
 ## Cómo correrlo
 En Linux, desde la raíz del repositorio:
@@ -185,7 +185,7 @@ Rama `encargo-66-instalador`, local, sin push ni PR. Modelo ejecutor: `claude-so
 ## Qué cambió
 - Unidades nuevas `sofosviewer-cola` y `sofosviewer-conversion` (usuario `sofosviewer-conv`, sin red, claves ni base; `OOMPolicy=continue`). La web escribe solo en `cargas/recibiendo`; las demás unidades no ven `cargas` ni `conversion`.
 - `instalar carpetas` y `actualizar` crean las cuentas `sofosviewer-conv` y `sofosviewer-copia` y las carpetas. `copia/confirmadas` y `copia/conexion` son del grupo `sofosviewer-copia`: así el conversor, que comparte `sofosviewer-conv` para leer, no puede confirmar copias.
-- `instalacion.env`: cuatro `CONVERSION_*` sin valor por defecto, con rechazo si no son menores que el conjunto o nombran CPU inexistentes. `/etc/sofosviewer.env`: variables de la carga web, con `JEJ_CONVERSION_NUBES=0`.
+- `instalacion.env`: cuatro `CONVERSION_*` sin valor por defecto, con rechazo si no son menores que el conjunto o nombran CPU inexistentes. `/etc/sofosviewer.env`: variables de la carga web, con `JEJ_CONVERSION_NUBES=0` en T9 (`66cbc49` lo cambió a `1` tras el ensayo T11).
 - `compilar` instala el entorno `conversion` y ejecuta `compilar-potree` en cada versión. `actualizar` y `revertir` detienen la cola y el conversor; `preflight` avisa de la memoria y de `AllowUsers`; `desinstalar` quita `authorized_keys` de la copia.
 
 ## Coordenadas, unidades y precisión
@@ -194,7 +194,9 @@ Sin efecto. No se tocan `contracts/`, `reglas.py`, `geo-core/` ni `web-viewer/`.
 ## Pruebas (local, Windows)
 `server/tests/docs`: 378 pasadas, 7 omitidas; `ruff` sin hallazgos; `lint_schemas` 0. En WSL solo `sh -n`, `systemd-analyze verify` (sin las rutas instaladas) y `aislamiento.sh choques` con dobles.
 
-## No probado (T11)
+## No probado al cerrar T9
+Lo que T11 probó después está en «T11».
+
 Instalación real, permisos entre usuarios, `install -m 2750/2770`, sandbox de systemd (`SystemCallFilter`, `AllowedCPUs`, `PrivateNetwork`), compilación dentro de `instalar programa`, conversión con `PROJ_DATA` sin activar pixi, `preflight` completo, entrada SSH de la copia y Tailscale SSH. No hay `shellcheck`.
 
 ## T9 (correcciones de Opus) y T10. Guías
@@ -203,7 +205,7 @@ Instalación real, permisos entre usuarios, `install -m 2750/2770`, sandbox de s
   conversión a medias. Prueba con dobles: cambia la reserva, repite `encender` y el «proceso» del conversor la tiene.
 - `preflight`: `AllowUsers`/`AllowGroups` que excluye la copia es `AVISO`, no `FALTA`.
 - `INSTALAR_VIEWER_PASOS.md` y `DESPLIEGUE_VIEWER.md`: paso 10 con `cuenta administrador` y proyecto en la página;
-  primera instalación con `JEJ_CONVERSION_NUBES=0`; repetir `encender` tras cambios; compilación fallida; PostgreSQL
+  primera instalación con `JEJ_CONVERSION_NUBES=0` (reemplazado por `1` en `66cbc49`); repetir `encender` tras cambios; compilación fallida; PostgreSQL
   fuera del tope; copia de originales en la sección 16; base nueva para pasar a `PRODUCCION`.
 - Desviaciones: las guías usan `<cuenta>@<servidor>` y `PS C:\Users\<usuario>>` en vez de los nombres reales (regla de
   `DESPLIEGUE_VIEWER.md` §0: no escribir nombres reales en el repositorio). `ci.yml` y `RECORRIDO_VIEWER.md` no se tocan.
@@ -271,9 +273,11 @@ adenda 3.
 P1-2 cambia qué archivo da el marco cuando el primero no abre: antes los demás quedaban desplazados (40 m en la prueba
 FIXTURE); ahora coinciden dentro de 0,01 mm. No cambian `contracts/`, `reglas.py` ni `geo-core/`.
 
-## Pendiente de aprobación del dueño
+## CI y fusión
 `.github/workflows/ci.yml`: el trabajo `conversion-linux` suma `unidad_declarada` al filtro de pruebas, en un commit
-aparte. El trabajo completo entró con la fusión de `-potree` y nunca se ha ejecutado.
+aparte. El dueño aprobó el trabajo en el chat y el PR 55 se fusionó (`55b46c6`). Los 6 controles del PR, incluido
+`conversion-linux`, terminaron en verde. El contenido fusionado es idéntico al ensayado (`git diff 66cbc49 55b46c6`
+vacío).
 
 ## Pruebas (local, Windows)
 | Comprobación | Resultado |
@@ -293,3 +297,96 @@ Capturas 1280 y 360 px regeneradas en `_continuidad/capturas_producto/juntos/`, 
 PostgreSQL, Linux (el entorno `conversion` con `pyproj` solo se resolvió en el lock), CI, `e2e-gestion` en esta
 tanda (pasó 313 antes de la revisión; los cambios posteriores son de SOFOS Viewer y de `desactivar`), teléfonos
 reales y el permiso «proceso por lotes» de la cuenta de copia.
+
+---
+
+# Encargo 66, T11: ensayo de instalación (2026-12-31)
+
+Modelo ejecutor: `claude-sonnet-5-6`. Ubuntu 26.04 en WSL2, en una instancia desechable, con datos sintéticos. No se
+instaló ni se conectó a ningún servidor. Esta sección transcribe los informes finales del ensayo; no se repitió al
+documentarlo.
+
+## Commits ensayados
+| Tramo | Commits | Qué se probó |
+|---|---|---|
+| Primera pasada | `626d985`, actualizado a `a4f6b55` | A1 a A10, conversión y, con `a4f6b55`, fallas de memoria, plazo y disco y copia por SSH |
+| Ensayo final | `3537f9c`, actualizado a `66cbc49` | Instalación, A1 a A10 y conversión con `3537f9c`; A8 actualiza a `66cbc49` |
+
+`66cbc49` cambia las guías y `sofosviewer.env.ejemplo` (primera instalación con `JEJ_CONVERSION_NUBES=1`).
+
+## A1 a A10 (ensayo final)
+| Paso | Resultado | Evidencia |
+|---|---|---|
+| A1, preflight | Cumple | `APTO`, sin choques, hora sincronizada |
+| A2, instalación | Cumple | Carpetas, programa, base, ajustes (con `projects.0003` y `visor.0008`) y encendido |
+| A3, unidades | Cumple | `systemd-analyze verify` sin errores, 4 servicios activos sin reinicios, `/health/` correcto; el cambio de reserva 80 a 81 llega al conversor |
+| A4, recorrido | Cumple | Sistema fijado; subir sin responder da 422; IFC, octree y nubes publicados, emitidos y abiertos por el Revisor, que recibe 403 al emitir, cargar o fijar el sistema |
+| A4, «Ver juntos» | Cumple | Dos nubes con CRS: 200 para Administrador y Revisor; archivo declarado «No»: 422 con motivo; versión inexistente: 404 |
+| A5, aislamiento | Cumple | El conversor no accede a red, base, archivos de entorno ni paquetes; escribe en `conversion/`; confirmar la copia retira el original |
+| A6, reinicio | Cumple | Tras `wsl --terminate` vuelven los servicios y la carga en cola queda publicada |
+| A7, respaldo | Cumple | Restaurado en una base de ensayo (28 tablas) |
+| A8, actualizar | Cumple | `3537f9c` a `66cbc49` conserva los datos; SHA incorrecto y paquete alterado se rechazan. Solo cambiaba documentación: no ejercitó migraciones |
+| A9, desinstalar | Cumple | Sin la frase exacta no hace nada; al confirmar conserva base, datos y versiones |
+| A10, vecino | Cumple con salvedad | PostgreSQL y nginx vecinos sin reinicios; `comparar` marca `ABORTAR` solo por `ssh.service` (arrancado por la limpieza previa del ensayo) y `systemd-timedated` |
+
+Límites usados: 16 GB y 500 % para el conjunto; 12 GB, 400 % y CPU 4 a 7 para la conversión.
+
+## Conversión en las unidades reales (`JEJ_CONVERSION_NUBES=1`)
+| Archivo | Resultado |
+|---|---|
+| LAS y LAZ con EPSG:32719 | Publicados |
+| LAS, LAZ y E57 sin CRS | Publicados, 200.000 puntos cada uno |
+| LAZ en pies, proyecto en metros | Rechazado; el motivo nombra las dos unidades |
+| LAS geográfico (escala 1e-5) | Rechazado; el motivo dice que son coordenadas geográficas |
+| LAS geográfico (escala 1e-7) | Rechazado antes, por el paso de coordenadas; el motivo no menciona los grados y los muestra como metros |
+| LAZ truncado | «Falló la conversión.», sin más detalle; los servicios siguen activos |
+
+## Fallas forzadas y copia (con `a4f6b55`)
+| Caso | Resultado |
+|---|---|
+| Memoria (tope de 400 MB y 100 MB) | «La conversión se detuvo: probablemente faltó memoria.»; con 4 GB, «Reintentar» publica |
+| Plazo (3 s) | «La conversión superó el plazo máximo.»; con 21600 s, «Reintentar» publica |
+| Disco al cargar | 507, «No hay espacio suficiente en el servidor.»; no se crea la carga |
+| Disco al convertir | «La conversión se detuvo para no llenar el disco del servidor.»; con espacio, «Reintentar» publica |
+| Copia por SSH local (puerto 2222) | Órdenes ajenas, `sftp` y reenvío denegados; listar, leer y reanudar correctos; SHA falso deja `ATENCION` y conserva el original; SHA correcto deja `EN_OFICINA` y la cola lo borra; la revocación corta el acceso |
+
+En las fallas de conversión la web, nginx, la cola y el conversor siguieron activos sin reinicios, no quedaron
+carpetas ni procesos de conversión y el original se conservó.
+
+## Desviaciones del ensayo
+- El ensayo final limpió la instalación anterior en la misma instancia (no la recreó) y conservó la caché de pixi.
+- pixi 0.86.0 se copió: el paso 3 de la guía (descargarlo) no se probó.
+- `tailscale` fue un doble, la cuenta de ensayo tenía `sudo` sin clave y las pruebas web usaron un cliente HTTP.
+- En 26.04 (`sudo-rs`) la clave de la base hay que escribirla en una terminal real.
+
+## NV
+- **200 millones de puntos dentro de la instalación:** se probaron solo con el conversor (compuerta T0). Tampoco la
+  falta de memoria o disco con una nube de ese tamaño. Vigilar la primera nube grande.
+- **Memoria, plazo, disco y copia por SSH con el commit final:** no se repitieron; pasaron con `a4f6b55`.
+- Vencimiento real del plazo de 6 h (solo se bajó el valor) y disco que se llena antes de que actúe la vigilancia.
+- «Ver juntos» y el dibujo 3D en un navegador real.
+- Guiones de Windows, disco USB, Tailscale y HTTPS reales, `revertir`, `DATOS=disco`, paso de FIXTURE a datos reales y
+  arranque en la máquina virtual.
+
+## Seguimiento
+Lista de la última revisión de Opus del PR 55. No bloquea; ningún punto está implementado aquí.
+
+Primero, porque puede confundir al usuario:
+
+1. Barra inferior con sistema declarado: «Sistema declarado: <nombre> · EPSG y datum: pendientes». No quitar la
+   advertencia: C-15 sigue abierta.
+2. LAS en grados: «El archivo parece estar en grados. Expórtelo en coordenadas proyectadas, en la unidad del
+   proyecto». Afirmarlo solo si la cabecera lo declara; si no, decir que el paso de coordenadas no es compatible.
+3. LAZ dañado: «El archivo está dañado o incompleto. Vuelva a exportarlo y súbalo de nuevo».
+4. IFC sin memoria: la cabecera dice «Elementos mostrados: 2» con la escena vacía. Cambiar a «Elementos» o contar los
+   que se dibujan.
+
+Después, pulido:
+
+5. Aviso de memoria del conjunto: «Oculte otro archivo» solo si hay más de uno visible; si no, el mismo texto que con
+   un archivo.
+6. En Detalle, «Sin declarar» debe ofrecer «Declarar», no «Corregir».
+7. Avisos del visor: el de memoria y el de separación no tienen el marco del aviso de elementos y la «×» queda dentro
+   del texto. Unificarlos.
+8. Panel «Archivos»: falta espacio entre los botones y «Color y tamaño».
+9. Capturas pendientes: final del panel con 4 archivos y corrección del sistema del proyecto sin bloqueo.

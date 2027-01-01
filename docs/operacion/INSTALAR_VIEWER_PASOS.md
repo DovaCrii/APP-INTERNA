@@ -19,6 +19,9 @@ IFC y octree preparado se suben nubes LAS, LAZ y E57 y el servidor las convierte
 sintéticos). El máximo es **200 millones de puntos por nube**; por sobre eso, suba el octree preparado. Si un LAS o
 LAZ trae sistema de coordenadas en otra unidad que la del proyecto, la carga falla y dice el motivo.
 
+**No verificado (NV):** los 200 millones se probaron solo con el conversor, no dentro de la instalación. **Vigile la
+primera nube grande** (memoria, disco y tiempo) y compruebe que la web sigue respondiendo.
+
 ## A. Preparar el envío
 
 **1. OFICINA** (`PS <carpeta del repositorio>>`; raíz del repositorio, sin cambios sin guardar)
