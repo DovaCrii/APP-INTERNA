@@ -1,0 +1,27 @@
+{% extends "viewer/centrado.html" %}
+{% load viewer %}
+{% block titulo %}Unidad de las nubes {{ project.codigo }}{% endblock %}
+{% block cuadro %}
+<div class="rot-linea"><p class="rotulo">{{ project.codigo }}</p><a href="{% url 'portal:datos' project.codigo %}">‹ Datos del proyecto</a></div>
+<h1 class="destacado">{% if unidad %}Corregir unidad{% else %}Fijar unidad{% endif %}</h1>
+{% if unidad %}<p>Hoy: <b>{{ unidad }}</b>. Fuente: {{ fuente }}.</p>{% endif %}
+{% if error %}{% include "viewer/_error.html" with titulo="No se guardó el cambio." detalle=error %}{% endif %}
+{% if cerrado %}<p class="vacio">{{ cerrado }}</p>
+{% elif bloqueada %}{% include "viewer/_error.html" with titulo="No se puede corregir la unidad." detalle=mensaje_bloqueo %}
+{% elif not puede %}<p class="vacio">Solo el administrador general puede corregirla.</p>
+{% else %}
+<form method="post" novalidate data-una-vez>
+  {% csrf_token %}
+  <div class="campo{% if errores.unidad_nubes %} mal{% endif %}"><label for="unidad">Unidad de las nubes</label>
+    <select id="unidad" name="unidad"{% if errores.unidad_nubes %} aria-invalid="true" aria-describedby="unidad-error"{% endif %}><option value="">Elija la unidad</option>{% for valor, etiqueta in unidades %}<option value="{{ valor }}"{% if enviado.unidad == valor %} selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select>
+    {% if errores.unidad_nubes %}<p class="campo-error" id="unidad-error" role="alert">{{ errores.unidad_nubes }}</p>{% endif %}</div>
+  <div class="campo{% if errores.unidad_nubes_fuente %} mal{% endif %}"><label for="fuente_unidad">¿De dónde sale la unidad?</label>
+    <div class="caja-campo"><input id="fuente_unidad" name="fuente_unidad" type="text" maxlength="{{ fuente_max }}" autocomplete="off" value="{{ enviado.fuente_unidad }}"{% if errores.unidad_nubes_fuente %} aria-invalid="true" aria-describedby="fuente-error"{% endif %}></div>
+    {% if errores.unidad_nubes_fuente %}<p class="campo-error" id="fuente-error" role="alert">{{ errores.unidad_nubes_fuente }}</p>{% endif %}</div>
+  {% if unidad %}<div class="campo{% if errores.motivo %} mal{% endif %}"><label for="motivo">Motivo de la corrección</label>
+    <div class="caja-campo"><input id="motivo" name="motivo" type="text" maxlength="{{ fuente_max }}" autocomplete="off" value="{{ enviado.motivo }}"{% if errores.motivo %} aria-invalid="true" aria-describedby="motivo-error"{% endif %}></div>
+    {% if errores.motivo %}<p class="campo-error" id="motivo-error" role="alert">{{ errores.motivo }}</p>{% endif %}</div>{% endif %}
+  <div class="franja"><button type="submit" class="principal">{% if unidad %}Corregir unidad{% else %}Fijar unidad{% endif %}</button><a class="boton borde" href="{% url 'portal:datos' project.codigo %}">Cancelar</a></div>
+</form>
+{% endif %}
+{% endblock %}

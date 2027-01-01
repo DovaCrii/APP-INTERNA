@@ -14,16 +14,17 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
-from portal.acceso import vista_proyecto
+from portal.acceso import pagina_403, vista_proyecto
 from portal.formularios import FormularioInvitar, FormularioPersona, FormularioRol
 
 _con_permiso = vista_proyecto(invitaciones.PERMISO)
 
 
-def _contexto(project, rol: str, es_lista: bool = False, **extra) -> dict:
+def _contexto(user, project, rol: str, es_lista: bool = False, **extra) -> dict:
     visibles = modulos.modulos_visibles(rol, project.codigo)
     return {
         "project": project,
+        "puede_invitar": servicios.puede_invitar_cuentas(user),
         "roles": [(r, modulos.ETIQUETA_ROL[r]) for r in invitaciones.roles_ofrecidos()],
         "barra": {
             "proyecto": project,
@@ -91,7 +92,9 @@ def lista(request, project, rol):
         }
         for i in invitaciones.pendientes(project)
     ]
-    contexto = _contexto(project, rol, es_lista=True, filas=_filas(project), pendientes=pendientes)
+    contexto = _contexto(
+        request.user, project, rol, es_lista=True, filas=_filas(project), pendientes=pendientes
+    )
     return render(request, "portal/personas/lista.html", contexto)
 
 
@@ -106,7 +109,7 @@ def _errores_de(formulario) -> str:
 def _enlace(request, project, rol, inv, token):
     """El enlace se muestra una vez, en la respuesta misma: no se guarda en la sesión."""
     url = request.build_absolute_uri(reverse("portal:invitacion")) + "?t=" + token
-    contexto = _contexto(project, rol, inv=inv, enlace=url)
+    contexto = _contexto(request.user, project, rol, inv=inv, enlace=url)
     return render(request, "portal/personas/enlace.html", contexto)
 
 
@@ -127,13 +130,16 @@ def _formulario(request, project, rol, plantilla, clase, accion):
             error, estado = " ".join(e.messages), 422
     # un rechazo del servicio es del usuario pedido: la pantalla de SOFOS Viewer lo muestra junto a ese campo
     campos = campos or ({"usuario": error} if error else {})
-    contexto = _contexto(project, rol, error=error, datos=datos, campos=campos)
+    contexto = _contexto(request.user, project, rol, error=error, datos=datos, campos=campos)
     return render(request, plantilla, contexto, status=estado)
 
 
 @_con_permiso
 @require_http_methods(["GET", "HEAD", "POST"])
 def invitar(request, project, rol):
+    if not servicios.puede_invitar_cuentas(request.user):
+        return pagina_403(request)
+
     def crear(d):
         inv, token = invitaciones.crear(project, request.user, **d)
         return _enlace(request, project, rol, inv, token)
@@ -148,6 +154,10 @@ def agregar(request, project, rol):
     def sumar(d):
         invitaciones.agregar_existente(project, request.user, **d)
         messages.success(request, f"Se agregó a {d['usuario']}.")
+        if settings.SOFOS_VIEWER and d["rol"] == "REVISOR":
+            messages.info(
+                request, "Ya tiene acceso al proyecto. Verá un archivo cuando se lo emita."
+            )
         return _volver(project)
 
     plantilla = "portal/personas/agregar.html"
@@ -187,7 +197,7 @@ def cambiar_rol(request, project, rol, mid: int):
             messages.success(request, f"Rol de {m.user.username} actualizado.")
             return _volver(project)
     actual = modulos.ETIQUETA_ROL.get(m.rol, m.rol)
-    contexto = _contexto(project, rol, m=m, error=error, actual=actual)
+    contexto = _contexto(request.user, project, rol, m=m, error=error, actual=actual)
     return render(request, "portal/personas/rol.html", contexto, status=estado)
 
 
@@ -208,7 +218,7 @@ def quitar(request, project, rol, mid: int):
         messages.success(request, f"{m.user.username} ya no tiene acceso al proyecto.")
         return _volver(project)
     abiertas = servicios.incidencias_abiertas(m.user, project)
-    contexto = _contexto(project, rol, m=m, aviso=_aviso_incidencias(abiertas))
+    contexto = _contexto(request.user, project, rol, m=m, aviso=_aviso_incidencias(abiertas))
     return render(request, "portal/personas/quitar.html", contexto)
 
 
@@ -222,6 +232,8 @@ def _invitacion(project, iid: int) -> Invitacion:
 @_con_permiso
 @require_POST
 def otro_enlace(request, project, rol, iid: int):
+    if not servicios.puede_invitar_cuentas(request.user):
+        return pagina_403(request)
     inv = _invitacion(project, iid)
     try:
         nueva, token = invitaciones.rehacer(inv, request.user)

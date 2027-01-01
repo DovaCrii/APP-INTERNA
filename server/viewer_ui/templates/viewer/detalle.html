@@ -5,7 +5,7 @@
 <div class="rejilla-det">
   {% with alt="Vista de "|add:archivo.nombre %}{% if estado == "nodisp" %}{% include "viewer/_vista.html" with url=miniatura alt=alt clase="v-detalle apagada" icono=icono glifo="nodisp" %}{% else %}{% include "viewer/_vista.html" with url=miniatura alt=alt clase="v-detalle" icono=icono glifo=estado %}{% endif %}{% endwith %}
   <section class="cuadro ficha">
-    <div class="rot-linea"><p class="rotulo">Versión {{ p.version }}</p><a href="{{ lista }}?carpeta={{ archivo.carpeta_id }}">‹ Archivos 3D</a></div>
+    <div class="rot-linea"><p class="rotulo">Versión {{ p.version }}</p><a href="{{ lista }}?carpeta={{ archivo.carpeta_id }}">‹ Proyecto</a></div>
     <h1 class="destacado">{{ archivo.nombre }}</h1>
     {% if estado == "nodisp" %}
       {% include "viewer/_error.html" with titulo="No disponible: falló la verificación. Cargue una versión nueva o retire esta." detalle="" %}
@@ -18,7 +18,8 @@
       <dt>Tipo</dt><dd>{{ tipo }}</dd>
       <dt>Fecha</dt><dd class="cifra">{{ fecha }}</dd>
       <dt>Tamaño</dt><dd class="cifra">{{ tamano }}</dd>
-      <dt>Georreferencia</dt><dd>Pendiente de declarar</dd>
+      <dt>Georreferencia (EPSG y datum)</dt><dd>Pendiente de declarar</dd>
+      <dt>En el sistema del proyecto</dt><dd>{{ sistema }}{% if declarar %} <a href="{{ declarar }}">Corregir<span class="oculto"> el sistema de la versión {{ p.version }}</span></a>{% endif %}</dd>
       <dt>Aperturas</dt><dd>{{ aperturas }}</dd>
       <dt>Respuestas</dt><dd>{{ respuestas }}</dd>
     </dl>

@@ -1,4 +1,4 @@
-# Estado del proyecto (actualizado 2026-12-30, rama `encargo-60-seguridad-viewer`)
+# Estado del proyecto (actualizado 2026-12-31, rama `encargo-66-cargar-proyecto`)
 
 `origin/main` en `d82d2c3` (merge del PR 52, 2026-12-29) [H: `git log origin/main` local, 2026-12-30; sin consultar GitHub]. Los PR abiertos y la CI de esa punta son NV. Las ramas de los encargos 56 a 60 están solo en local.
 
@@ -17,6 +17,21 @@
 | linux-pg (Ubuntu) | E2E Django · `makemigrations --check` | 2 pasadas, 7 omitidas · «No changes detected» |
 
 - La causa de cada prueba omitida es NV (los logs no traen `-rs`).
+
+## Encargo 66 (cargar proyecto): rama local, sin push ni PR (2026-12-31)
+Rama `encargo-66-cargar-proyecto`, con las ramas `-copia`, `-instalador`, `-potree` y `-juntos` fusionadas.
+
+| Parte | Estado |
+|---|---|
+| T0, PotreeConverter en Linux | cumplida en WSL2 con `2.1.5+sofos.1`; trabajo de CI nunca ejecutado |
+| T1 a T8, proyectos, subida, conversión y cola | hecho y probado en Windows |
+| T9, T10, T12, T13, instalación, guías y copia de originales | hecho; nada ejecutado en el servidor ni en el anfitrión |
+| T11, ensayo en Ubuntu desechable | pendiente como criterio completo |
+| Adenda 2, unidad y centro del proyecto; adenda 3, ver archivos juntos (ADR 0056) | hecho, con las revisiones de Opus aplicadas |
+
+Pendiente: aprobación del dueño para el cambio de `ci.yml` (trabajo `conversion-linux`, commits aparte), PostgreSQL,
+Linux nativo, CI, revisión de capturas y permiso «proceso por lotes» de la cuenta de copia (NV).
+Detalle: `docs/INFORME_ENCARGO66.md`.
 
 ## Encargos 64 y 65 (templo integrado y correo de la oficina): rama local, sin push ni PR (2026-12-30)
 Rama `encargo-64-viewer-emision`: el templo de fondo (E61) y el registro libre (E62) juntos, y el registro pide un correo del dominio de `JEJ_REGISTRO_DOMINIO` (declarado, sin verificar; sin la variable la aplicación no inicia con el registro encendido). Pruebas `pg` y CI no ejecutadas; falta la revisión de Opus de las capturas. Detalle: `docs/INFORME_ENCARGO65.md`. En esa rama está además integrado el encargo 63, con las correcciones de la revisión de diseño; informe del templo en `docs/INFORME_ENCARGO61.md`.

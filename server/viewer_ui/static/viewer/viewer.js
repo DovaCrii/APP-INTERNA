@@ -18,6 +18,66 @@
     });
   }
 
+  // «Más» de cada archivo: Escape o un clic fuera lo cierran (delegado: las zonas se reemplazan al refrescar)
+  document.addEventListener("click", function (e) {
+    todos("details.mas[open]").forEach(function (m) {
+      if (!m.contains(e.target)) m.open = false;
+    });
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    todos("details.mas[open]").forEach(function (m) {
+      m.open = false;
+      m.querySelector("summary").focus();
+    });
+  });
+
+  // «Ver juntos (n)»: cuenta lo marcado y no deja pasar el máximo (el servidor lo vuelve a comprobar). Delegado y
+  // con observador: la lista se reemplaza al refrescar las cargas
+  var telefono = window.matchMedia("(max-width: 40rem)");
+  function contarJuntos() {
+    var f = document.getElementById("juntos");
+    if (!f) return;
+    var casillas = todos('input[form="juntos"]');
+    var marcadas = casillas.filter(function (c) {
+      return c.checked;
+    });
+    var modelos = marcadas.filter(function (c) {
+      return c.hasAttribute("data-modelo");
+    }).length;
+    var maximo = Number(telefono.matches ? f.dataset.maximoTelefono : f.dataset.maximo);
+    var lleno = marcadas.length >= maximo;
+    casillas.forEach(function (c) {
+      c.disabled = !c.checked && (lleno || (c.hasAttribute("data-modelo") && modelos >= Number(f.dataset.modelos)));
+    });
+    var boton = f.querySelector("[data-juntos]");
+    var texto = "Ver juntos (" + marcadas.length + ")";
+    if (boton.textContent !== texto) boton.textContent = texto;
+    // al girar el equipo puede quedar más marcado de lo que cabe
+    boton.disabled = marcadas.length < 2 || marcadas.length > maximo;
+    var nota = lleno
+      ? "Máximo " + maximo + " archivos" + (telefono.matches ? " en teléfono." : ".")
+      : casillas.some(function (c) {
+            return c.disabled;
+          })
+        ? "Máximo " + f.dataset.modelos + " modelos."
+        : marcadas.length < 2
+          ? "Marque dos o más archivos."
+          : "";
+    var donde = f.querySelector("[data-juntos-nota]");
+    if (donde.textContent !== nota) donde.textContent = nota;
+  }
+  document.addEventListener("change", function (e) {
+    if (e.target.getAttribute && e.target.getAttribute("form") === "juntos") contarJuntos();
+  });
+  telefono.addEventListener("change", contarJuntos);
+  var listaProyecto = document.querySelector(".proy-lista");
+  if (listaProyecto) {
+    contarJuntos();
+    window.addEventListener("pageshow", contarJuntos); // al volver atrás el navegador repone las marcas
+    new MutationObserver(contarJuntos).observe(listaProyecto, { childList: true, subtree: true });
+  }
+
   todos("select[data-navega]").forEach(function (s) {
     todos("[data-sin-js]", s.form).forEach(function (b) {
       b.hidden = true;

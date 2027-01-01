@@ -38,6 +38,7 @@ carpetas() {
     done
     install -d -o sofosviewer -g sofosviewer -m 700 "$DATOS_DIR/respaldos"
     install -d -o root -g root -m 700 "$DATOS_DIR/fuentes" "$DATOS_DIR/apartado"
+    cuentas_y_carpetas_de_carga
     install -o root -g root -m 644 "$1" "$INSTALACION"
     echo "Carpetas listas. Parámetros guardados en $INSTALACION."
 }
@@ -100,6 +101,7 @@ ajustes() {
             printf '\n# Dominio real del correo de la oficina, sin @ (registro libre); lo completa usted\nJEJ_REGISTRO_DOMINIO=\n' >>"$AJUSTES"
         echo "Creado $AJUSTES. AHORA complete los secretos y decisiones: sudoedit $AJUSTES"
         echo "  JEJ_SECRET_KEY, JEJ_DB_PASSWORD, JEJ_HSTS_* y, con registro libre, JEJ_REGISTRO_DOMINIO (dominio real, sin @)."
+        echo "  Con JEJ_CARGA_WEB=1, también JEJ_CARGA_*, JEJ_CONVERSION_MAX_PUNTOS y JEJ_IFC_*."
         echo "Luego repita: sudo sh instalar ajustes"
         exit 1
     fi
@@ -118,10 +120,19 @@ encender() {
     "$ENLACE/.pixi/envs/servidor/bin/nginx" -V 2>&1 | grep -q http_realip_module ||
         fallar "el nginx del entorno no trae http_realip_module"
     ! ocho443_publico || fallar "el 8443 está abierto a internet (Funnel): ciérrelo antes de encender"
+    if conversion_en_curso; then
+        echo "AVISO: hay una conversión en curso. Al reiniciar quedará como «Falló» y habrá que reintentarla."
+    fi
     instalar_unidades
     systemctl enable --now sofosviewer-web sofosviewer-nginx sofosviewer-respaldo.timer
     systemctl enable --now sofosviewer-verificar.timer sofosviewer-disco.timer
-    systemctl start sofosviewer-disco
+    systemctl start sofosviewer-disco ||
+        fallar "queda menos espacio libre que JEJ_DISCO_RESERVA_GB (journalctl -u sofosviewer-disco): los \
+servicios no se reiniciaron y los ajustes cambiados no rigen; libere espacio y repita «instalar encender»"
+    encender_cargas
+    # «enable --now» no reinicia lo que ya corre: sin esto, un ajuste o límite cambiado no llegaría al proceso
+    systemctl restart sofosviewer-web sofosviewer-nginx
+    if carga_web; then systemctl restart sofosviewer-cola sofosviewer-conversion; fi
     salud || fallar "no responde /health/ (journalctl -u sofosviewer-web -u sofosviewer-nginx)"
     echo "Encendido solo dentro del equipo (127.0.0.1:8020)."
     echo "Para abrirlo en la red privada Tailscale, ejecútelo usted:"

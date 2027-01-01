@@ -34,6 +34,27 @@ class UltimoAdmin(Exception):
     """El cambio dejaría un proyecto sin ningún ADMIN activo."""
 
 
+def es_administrador_general(user) -> bool:
+    """Administrador general de SOFOS Viewer (ADR 0055). Se lee de la base: no vale el objeto en memoria."""
+    return (
+        user is not None
+        and User.objects.filter(pk=user.pk, is_active=True, administra_viewer=True).exists()
+    )
+
+
+def cuenta_aprobada(user) -> bool:
+    """Cuenta activa y ya aprobada (INTERNO): en SOFOS Viewer puede crear proyectos (ADR 0055)."""
+    return (
+        user is not None
+        and User.objects.filter(pk=user.pk, is_active=True, tipo=User.INTERNO).exists()
+    )
+
+
+def puede_invitar_cuentas(user) -> bool:
+    """En SOFOS Viewer solo el administrador general trae gente nueva; la plataforma no cambia."""
+    return not settings.SOFOS_VIEWER or es_administrador_general(user)
+
+
 def _auditar(accion, objeto_tipo, objeto_id, actor, usuario_so, **kwargs):
     if (actor is None) == (usuario_so is None):
         raise TypeError("se exige `actor` o `usuario_so`, y solo uno")
@@ -175,8 +196,12 @@ def desactivar(user, *, actor=None, usuario_so=None) -> None:
     )
     _bloquear_proyectos(admin_de)
     anular_invitaciones(creador=user, actor=actor, usuario_so=usuario_so)
+    # los administradores generales se bloquean juntos y en orden, como en `quitar_administrador`
+    generales = list(User.objects.select_for_update().filter(administra_viewer=True).order_by("pk"))
     user = User.objects.select_for_update().get(pk=user.pk)
     if user.is_active:
+        if user.administra_viewer and not any(u.is_active and u.pk != user.pk for u in generales):
+            raise UltimoAdmin("Es el único administrador general activo: nombre antes a otro.")
         solos = [p for p in Project.objects.filter(pk__in=admin_de) if not _hay_otro_admin(p, user)]
         if solos:
             codigos = ", ".join(sorted(p.codigo for p in solos))
@@ -272,6 +297,94 @@ def asignar(user, project, rol, *, actor=None, usuario_so=None) -> tuple[Members
         despues={"usuario": user.username, "rol": rol},
     )  # fmt: skip
     return m, creada
+
+
+@transaction.atomic
+def nombrar_administrador(user, *, usuario_so) -> bool:
+    """Otorga «administrador general» y le da ADMIN en todos los proyectos. False si ya lo era."""
+    _bloquear_proyectos(Project.objects.values("pk"))  # proyectos y luego cuenta, como `asignar`
+    user = User.objects.select_for_update().get(pk=user.pk)
+    if not user.is_active:
+        raise ValidationError("La cuenta está desactivada.")
+    if user.tipo != User.INTERNO:
+        raise ValidationError("Solo una cuenta INTERNO puede ser administrador general.")
+    nueva = not user.administra_viewer
+    if nueva:
+        user.administra_viewer = True
+        user.save(update_fields=["administra_viewer"])
+        _auditar(
+            "ADMINISTRADOR_GENERAL_OTORGADO", "User", user.pk, None, usuario_so,
+            antes={"administra_viewer": False},
+            despues={"usuario": user.username, "administra_viewer": True},
+        )  # fmt: skip
+    # se repite aunque ya lo fuera: completa los proyectos que le falten
+    suyos = Membership.objects.filter(user=user, rol=roles.ADMIN).values("project_id")
+    for project in Project.objects.exclude(pk__in=suyos).order_by("pk"):
+        asignar(user, project, roles.ADMIN, usuario_so=usuario_so)
+    return nueva
+
+
+@transaction.atomic
+def quitar_administrador(user, *, conservar=(), usuario_so) -> tuple[list[str], list[str]] | None:
+    """Quita «administrador general» y todas sus membresías ADMIN, salvo las de los códigos en `conservar`.
+
+    Devuelve (códigos revocados, códigos conservados), o None si no lo era. Todo o nada: un código que no existe
+    o donde no es ADMIN, ser el único administrador general o el único ADMIN activo de un proyecto que se iba a
+    revocar (`UltimoAdmin`) no cambia nada.
+    """
+    if not User.objects.filter(pk=user.pk, administra_viewer=True).exists():
+        return None
+    _bloquear_proyectos(
+        Membership.objects.filter(user=user, rol=roles.ADMIN).values("project_id")
+    )  # proyectos y luego cuenta, como `asignar`
+    anular_invitaciones(creador=user, usuario_so=usuario_so)  # si no se puede quitar, se deshace
+    generales = list(User.objects.select_for_update().filter(administra_viewer=True).order_by("pk"))
+    propio = next((u for u in generales if u.pk == user.pk), None)
+    if propio is None:
+        return None
+    if not any(u.is_active and u.pk != propio.pk for u in generales):
+        raise UltimoAdmin("Es el único administrador general: nombre antes a otro.")
+    suyas = {
+        m.project.codigo: m.project
+        for m in Membership.objects.filter(user=propio, rol=roles.ADMIN).select_related("project")
+    }
+    if ajenos := sorted(set(conservar) - set(suyas)):
+        raise ValidationError(
+            f"No existe o no es ADMIN ahí: {', '.join(ajenos)}. No se cambió nada."
+        )
+    propio.administra_viewer = False
+    propio.save(update_fields=["administra_viewer"])
+    _auditar(
+        "ADMINISTRADOR_GENERAL_QUITADO", "User", propio.pk, None, usuario_so,
+        antes={"administra_viewer": True},
+        despues={"usuario": propio.username, "administra_viewer": False},
+    )  # fmt: skip
+    revocadas = sorted(set(suyas) - set(conservar))
+    for codigo in revocadas:
+        revocar(propio, suyas[codigo], usuario_so=usuario_so)
+    return revocadas, sorted(set(conservar))
+
+
+@transaction.atomic
+def asignar_admins_de_proyecto_nuevo(project, *, creador=None, actor=None, usuario_so=None) -> None:
+    """ADMIN de un proyecto recién creado: quien lo crea y los administradores generales (ADR 0055).
+
+    Es la única vía para ser ADMIN sin comando, y solo sirve en un proyecto sin ninguna membresía.
+    """
+    _bloquear_proyectos([project.pk])
+    if Membership.objects.filter(project=project).exists():
+        raise ValidationError("El proyecto ya tiene personas.")
+    personas = list(User.objects.filter(administra_viewer=True).order_by("pk"))
+    if creador is not None and creador.pk not in {u.pk for u in personas}:
+        personas.append(User.objects.get(pk=creador.pk))
+    for user in personas:
+        if user.tipo != User.INTERNO:
+            raise ValidationError("Solo una cuenta INTERNO puede administrar un proyecto.")
+        m = Membership.objects.create(user=user, project=project, rol=roles.ADMIN)
+        _auditar(
+            "MEMBRESIA_ASIGNADA", "Membership", m.pk, actor, usuario_so, proyecto=project,
+            despues={"usuario": user.username, "rol": roles.ADMIN},
+        )  # fmt: skip
 
 
 def incidencias_abiertas(user, project) -> int:

@@ -23,6 +23,11 @@
     <p class="rotulo">Proyectos</p>
     <p class="grande">Su cuenta está creada. Falta que le asignen un proyecto.</p>
     <p>Un Administrador le escribirá a {{ request.user.email }}. Confírmele su usuario: <span class="mono">{{ request.user.username }}</span>. Si el correo está mal escrito, avísele.</p>
+  {% elif not proyectos and request.user.tipo == "INTERNO" %}
+    <p class="rotulo">Proyectos</p>
+    <p class="grande">Cree su primer proyecto.</p>
+    <p>Si va a trabajar en un proyecto que ya existe, pida que lo agreguen. Su usuario es <span class="mono">{{ request.user.username }}</span>.</p>
+    <div class="pie-cuadro"><a class="boton principal" href="{% url 'portal:cargar' %}">Cree su primer proyecto</a></div>
   {% elif not proyectos %}
     <p class="rotulo">Proyectos</p>
     <p class="grande">Todavía no tiene proyectos asignados. Pida acceso al administrador.</p>
@@ -52,11 +57,11 @@
     {% if resto.revisar %}<section><h2 class="seccion">Otros por revisar ({{ resto.revisar|length }})</h2><ul class="lista">{% for f in resto.revisar %}{% include "viewer/_fila.html" with accion="revisar" %}{% endfor %}</ul></section>{% endif %}
     {% if respondidas %}<section><h2 class="seccion">Respondidas ({{ respondidas|length }})</h2><ul class="lista">{% for f in respondidas %}{% include "viewer/_fila.html" with accion="respondida" %}{% endfor %}</ul></section>{% endif %}
     {% if resto.emitir %}<section><h2 class="seccion">{% if tipo == "emitir" %}Otros por emitir{% else %}Por emitir{% endif %} ({{ resto.emitir|length }})</h2><ul class="lista">{% for f in resto.emitir %}{% include "viewer/_fila.html" with accion="emitir" %}{% endfor %}</ul></section>{% endif %}
-    {% if atencion %}<section><h2 class="seccion">Requiere atención ({{ atencion|length }})</h2><ul class="lista">{% for f in atencion %}{% include "viewer/_fila.html" with accion="detalle" %}{% endfor %}</ul></section>{% endif %}
+    {% if total_atencion %}<section><h2 class="seccion">Requiere atención ({{ total_atencion }})</h2><ul class="lista">{% for f in atencion %}{% include "viewer/_fila.html" with accion="detalle" %}{% endfor %}{% for p in cargas_atencion %}<li class="fila"><span class="f-txt"><b>{{ p.nombre }}: {{ p.cuantas }} carga{{ p.cuantas|pluralize }} requiere{{ p.cuantas|pluralize:"n" }} atención</b></span><a class="boton borde" href="{% url 'visor:visor' p.codigo %}?estado=atencion">Ver<span class="oculto"> cargas de {{ p.nombre }}</span></a></li>{% endfor %}</ul></section>{% endif %}
     {% if no_disponibles %}<section><h2 class="seccion">No disponibles ({{ no_disponibles|length }})</h2><ul class="lista">{% for f in no_disponibles %}{% include "viewer/_fila.html" with aviso=True %}{% endfor %}</ul></section>{% endif %}
     {% if resto.revision %}<section><h2 class="seccion">En revisión{% if tipo != "revision" %} ({{ resto.revision|length }}){% endif %}</h2><ul class="lista">{% for f in resto.revision %}{% include "viewer/_fila.html" with accion="detalle" conteo=True %}{% endfor %}</ul></section>{% endif %}
   </div>
-  {% if proyectos %}<section><h2 class="seccion">Proyectos</h2><ul class="lista">{% for p in proyectos %}
+  {% if proyectos %}<section><div class="titulo-acc"><h2 class="seccion">Proyectos</h2>{% if puede_cargar %}<a class="boton borde" href="{% url 'portal:cargar' %}">Cargar proyecto</a>{% endif %}</div><ul class="lista">{% for p in proyectos %}
     <li>{% if p.ve %}<a class="proyecto" href="{% url 'visor:visor' p.codigo %}">{% else %}<span class="proyecto">{% endif %}<span class="mono">{{ p.codigo }}</span><span class="f-txt"><b>{{ p.nombre }}</b><small>{{ p.rol|rol_viewer }}</small></span><span class="est-p">{{ p.estado }}</span>{% if p.ve %}</a>{% else %}</span>{% endif %}</li>{% endfor %}</ul></section>{% endif %}
 </div>
 {% endblock %}

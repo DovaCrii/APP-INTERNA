@@ -152,7 +152,9 @@ async function visorConContenido(page: Page, modo: "puntos" | "triangulos"): Pro
 const esMiniatura = (r: { url(): string; request(): { method(): string } }) => r.url().includes("/visor/miniatura/") && r.request().method() === "POST";
 const detalleDe = async (page: Page, nombre: string) => {
   await page.goto(`${BASE}/visor/`);
+  await page.locator("summary", { hasText: `de ${nombre}` }).click(); // «Más»
   await page.getByRole("link", { name: `Detalle de ${nombre}` }).click();
+  await page.waitForURL(/\/detalle\//); // sin esperar, `page.url()` puede devolver todavía la lista
   return page.url();
 };
 const pesos: number[] = [];
@@ -329,9 +331,9 @@ async function guardarMiniatura(page: Page, a: (typeof ARCHIVOS)[number], abrir:
   expect(await page.evaluate(async (u) => (await fetch(u, { method: "POST", headers: { "Content-Type": "image/png" }, body: "x" })).status, url)).toBe(403);
 }
 
-/** La ruta superior parte en «Archivos 3D» y nada del visor dice «Levantamiento Digital» (B3). */
+/** La ruta superior parte en «Proyecto» y nada del visor dice «Levantamiento Digital» (B3). */
 async function sinRutaDeLaPlataforma(page: Page): Promise<void> {
-  await expect(page.locator("#volver")).toHaveAttribute("aria-label", `Volver a Archivos 3D / ${PROYECTO} / ${CARPETA}`);
+  await expect(page.locator("#volver")).toHaveAttribute("aria-label", `Volver a Proyecto / ${PROYECTO} / ${CARPETA}`);
   expect(await page.content()).not.toContain("Levantamiento Digital");
 }
 
@@ -415,8 +417,15 @@ test("recorrido completo con datos FIXTURE", async ({ browser }) => {
       const contar = (r: { url(): string; method(): string }) => void (r.url().includes("/visor/miniatura/") && r.method() === "POST" && enviadas++);
       page.on("request", contar);
       await page.route(datos, (ruta) => (bloqueados++, ruta.abort()));
+      // si el visor no llega a pedir los datos, el fallo dice por qué (un error del guion no deja otra huella)
+      const errores: string[] = [];
+      const anotar = (e: Error) => void errores.push(e.message);
+      page.on("pageerror", anotar);
       await page.getByRole("link", { name: "Abrir", exact: true }).click();
-      await expect.poll(() => bloqueados).toBeGreaterThan(0);
+      // el mismo plazo que se le da al visor para abrir (`visorConContenido`): con SwiftShader en un equipo
+      // cargado el primer pedido de datos puede tardar más que el plazo por defecto
+      await expect.poll(() => (errores.length ? errores.join(" | ") : bloqueados > 0), { timeout: 90_000 }).toBe(true);
+      page.off("pageerror", anotar);
       await page.waitForTimeout(3000);
       expect(await page.evaluate((m) => (window as any).__dibujado[m] as number, a.modo)).toBeLessThanOrEqual(MINIMO[a.modo]);
       expect(enviadas).toBe(0);

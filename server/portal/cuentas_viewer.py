@@ -1,11 +1,11 @@
-"""Atender las cuentas por asignar en SOFOS Viewer (encargo 62). Solo Administradores de un proyecto activo.
+"""Atender las cuentas por asignar en SOFOS Viewer (encargo 62). Solo el administrador general (ADR 0055).
 
 Funciona con el registro libre apagado: las cuentas que ya se crearon se siguen atendiendo.
 """
 
 from __future__ import annotations
 
-from accounts import invitaciones, registro_libre
+from accounts import invitaciones, registro_libre, servicios
 from accounts.acceso import SinPermiso
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -18,15 +18,17 @@ from portal.templatetags.viewer import rol_viewer
 
 MSJ_ATENDIDA = "Esa cuenta ya fue atendida."
 MSJ_PROYECTO = "Elija un proyecto."
+#: valor del selector que aprueba la cuenta sin darle acceso a ningún proyecto
+SIN_PROYECTO = "sin"
 MSJ_ROL = "Ese rol no se puede ofrecer desde aquí."
 _BARRA = {"proyecto": None, "seccion": "inicio"}
 
 
 def _proyectos(request) -> list:
-    proyectos = registro_libre.proyectos_administrados(request.user)
-    if not proyectos:
+    """Proyectos ofrecidos al asignar (puede no haber). Quien no es administrador general: 404."""
+    if not servicios.es_administrador_general(request.user):
         raise SinAcceso
-    return proyectos
+    return registro_libre.proyectos_administrados(request.user)
 
 
 def _atendida(request):
@@ -44,18 +46,22 @@ def asignar(request, uid: int):
         return _atendida(request)
     roles_ofrecidos = invitaciones.roles_ofrecidos()
     errores, error, estado = {}, "", 200
-    elegido_p, elegido_r = "", roles_ofrecidos[0]
+    elegido_p, elegido_r = ("" if proyectos else SIN_PROYECTO), roles_ofrecidos[0]
     if request.method == "POST":
         elegido_p = request.POST.get("proyecto", "")
         elegido_r = request.POST.get("rol", "")
+        sin_proyecto = elegido_p == SIN_PROYECTO
         project = next((p for p in proyectos if str(p.pk) == elegido_p), None)
-        if project is None:
+        if project is None and not sin_proyecto:
             errores["proyecto"] = MSJ_PROYECTO
-        if elegido_r not in roles_ofrecidos:
+        if elegido_r not in roles_ofrecidos and not sin_proyecto:
             errores["rol"] = MSJ_ROL
         if not errores:
             try:
-                registro_libre.asignar(request.user, cuenta.pk, project, elegido_r)
+                if sin_proyecto:
+                    registro_libre.aprobar(request.user, cuenta.pk)
+                else:
+                    registro_libre.asignar(request.user, cuenta.pk, project, elegido_r)
             except registro_libre.YaAtendida:
                 return _atendida(request)
             except SinPermiso:
@@ -65,10 +71,12 @@ def asignar(request, uid: int):
             else:
                 nombre = cuenta.get_full_name() or cuenta.username
                 aviso = "Avísele por correo." if cuenta.email else "Avísele."
-                messages.success(
-                    request,
-                    f"{nombre} quedó en {project.codigo} como {rol_viewer(elegido_r)}. {aviso}",
+                hecho = (
+                    "quedó aprobada, sin proyecto"
+                    if sin_proyecto
+                    else f"quedó en {project.codigo} como {rol_viewer(elegido_r)}"
                 )
+                messages.success(request, f"{nombre} {hecho}. {aviso}")
                 return redirect("portal:inicio")
         estado = 422
     contexto = {
@@ -77,6 +85,7 @@ def asignar(request, uid: int):
         "cuenta": cuenta,
         "nombre": cuenta.get_full_name() or cuenta.username,
         "proyectos": proyectos,
+        "sin_proyecto": SIN_PROYECTO,
         "elegido_p": elegido_p,
         "roles": [(r, rol_viewer(r)) for r in roles_ofrecidos],
         "elegido_r": elegido_r,

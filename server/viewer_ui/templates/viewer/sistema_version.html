@@ -1,0 +1,17 @@
+{% extends "viewer/centrado.html" %}
+{% load viewer %}
+{% block titulo %}Sistema de {{ archivo.nombre }}{% endblock %}
+{% block cuadro %}
+<div class="rot-linea"><p class="rotulo">{{ archivo.nombre }} · Versión {{ p.version }}</p><a href="{{ detalle }}">‹ Detalle</a></div>
+<h1 class="destacado">Sistema del proyecto</h1>
+<p>Sistema: <b>{{ project.sistema_nombre }}</b>. Fuente: {{ project.sistema_fuente }}.</p>
+{% if error %}{% include "viewer/_error.html" with titulo="No se guardó el cambio." detalle=error %}{% endif %}
+<form method="post" novalidate data-una-vez>
+  {% csrf_token %}
+  <fieldset class="campo"><legend>¿Este archivo está en el sistema del proyecto?</legend>
+    <div class="segmentos"><label><input type="radio" name="en_sistema" value="si"{% if elegido == "si" %} checked{% endif %}><span>Sí</span></label><label><input type="radio" name="en_sistema" value="no"{% if elegido == "no" %} checked{% endif %}><span>No, o no lo sé</span></label></div></fieldset>
+  <div class="campo"><label for="motivo">Motivo</label>
+    <div class="caja-campo"><input id="motivo" name="motivo" type="text" maxlength="{{ motivo_max }}" autocomplete="off" value="{{ motivo }}"></div></div>
+  <div class="franja"><button type="submit" class="principal">Guardar</button><a class="boton borde" href="{{ detalle }}">Cancelar</a></div>
+</form>
+{% endblock %}

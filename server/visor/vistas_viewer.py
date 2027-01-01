@@ -9,21 +9,34 @@ se busca dentro del proyecto pedido. Los cambios son POST con CSRF y pasan por `
 
 from __future__ import annotations
 
+from accounts import invitaciones, roles
 from accounts.models import Membership
-from core import formato
+from core import audit, formato
 from core.entradas import tiene_caracter_no_permitido
-from django.db.models import Prefetch
+from django.conf import settings
+from django.contrib import messages
+from django.db.models import Prefetch, Q
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_safe
+from portal import cargar_vistas
 from portal.acceso import pagina_403, vista_proyecto
 
-from visor import emisiones, publicacion, visibilidad
+from visor import emisiones, entrega, publicacion, servicios, sistema, visibilidad
 from visor import lecturas_viewer as lecturas
-from visor.models import MENSAJE_MAX, ArchivoVisor, Carpeta, PaqueteVisor, Respuesta
+from visor.models import MENSAJE_MAX, ArchivoVisor, Carga, Carpeta, PaqueteVisor, Respuesta
 from visor.servicios import MSJ_CERRADO, ErrorVisor, proyecto_cerrado
-from visor.vistas import _arbol, _entero, _membresias, _tamano, _vigentes
+from visor.vistas import (
+    _arbol,
+    _entero,
+    _membresias,
+    _recursos,
+    _responder,
+    _tamano,
+    _vigentes,
+)
 
 
 def _barra(project, rol: str) -> dict:
@@ -34,53 +47,181 @@ def _publica(rol: str) -> bool:
     return not visibilidad.restringe(rol)
 
 
+#: filtros del resumen del proyecto (`?estado=`); solo quien publica
+FILTROS = (
+    ("emitir", "Por emitir"),
+    ("revision", "En revisión"),
+    ("cargando", "Cargando"),
+    ("atencion", "Requiere atención"),
+)
+#: cargas que se muestran arriba de la lista: sin terminar, fallidas o con el original sin copiar
+_EN_CURSO = (Carga.SUBIENDO, *cargar_vistas.ACTIVOS)
+#: cargas que «requieren atención»: el mismo criterio en el centro del proyecto y en Inicio
+_CON_PROBLEMA = Q(estado=Carga.FALLO) | Q(estado=Carga.PUBLICADA, original_estado=Carga.ATENCION)
+
+
+def cargas_con_problema(project) -> int:
+    if not settings.CARGA_WEB:
+        return 0
+    return Carga.objects.filter(_CON_PROBLEMA, project=project).count()
+
+
+def _cargas_del_proyecto(request, project, rol) -> list[dict]:
+    if not settings.CARGA_WEB:
+        return []
+    administra = roles.puede(rol, invitaciones.PERMISO)
+    lista = (
+        Carga.objects.filter(project=project)
+        .filter(Q(estado__in=_EN_CURSO) | _CON_PROBLEMA)
+        .select_related("autor", "paquete", "paquete__emision")
+        .prefetch_related("archivos")
+        .order_by("-creada", "-pk")
+    )
+    return [cargar_vistas._fila_carga(c, request.user, administra) for c in lista]
+
+
+def _acciones(project, a, p, estado: str, cerrado: bool) -> tuple[dict, list[dict]]:
+    """El botón principal de un archivo y lo que va en «Más», para quien publica."""
+    ruta = [project.codigo, a.pk, p.version]
+    detalle = {"url": lecturas.url_detalle(p), "texto": "Detalle"}
+    if estado == lecturas.RETIRADA:
+        return detalle, []
+    abrir = None
+    if estado != lecturas.NODISP:
+        abrir = {"url": reverse("visor:abrir", args=[project.codigo, a.pk]), "texto": "Abrir"}
+    emitir = None
+    if estado == lecturas.EMITIR and not cerrado:
+        emitir = {"url": reverse("visor:emitir", args=ruta), "texto": "Emitir"}
+    principal = emitir or abrir or detalle
+    mas = [x for x in (abrir, detalle) if x and x is not principal]
+    if not cerrado:
+        if estado == lecturas.REVISION:
+            mas.append(
+                {
+                    "url": reverse("visor:compartir", args=ruta),
+                    "texto": "Compartir con más personas",
+                }
+            )
+        organizar = reverse("visor:organizar", args=[project.codigo, a.pk])
+        mas.append({"url": organizar, "texto": "Mover o renombrar"})
+    mas.append({"url": reverse("visor:retirar", args=ruta), "texto": "Retirar"})
+    return principal, mas
+
+
 @require_safe
 @vista_proyecto("visor.ver")
 def lista(request, project, rol):
+    """El centro del proyecto: estado, carpetas, cargas y archivos. Quien solo mira ve solo lo emitido a él."""
+    publica = _publica(rol)
     carpetas = _arbol(list(Carpeta.objects.filter(project=project)))
     archivos = _vigentes(project, _membresias(request, project))
-    if not _publica(rol):  # sus carpetas y las superiores; las demás no se nombran
+    if not publica:  # sus carpetas y las superiores; las demás no se nombran
         utiles: set[int] = set()
         for c in carpetas:
             if c.pk in {a.carpeta_id for a in archivos}:
                 utiles.update(s.pk for s in c.camino)
         carpetas = [c for c in carpetas if c.pk in utiles]
-    retirados = _retirados(project) if _publica(rol) else []
+    retirados = _retirados(project) if publica else []
     archivos = [*archivos, *retirados]  # los retirados, al final de su carpeta
+    rutas = {c.pk: "/".join(s.nombre for s in c.camino) for c in carpetas}
     for c in carpetas:
+        c.ruta = rutas[c.pk]
         c.cuantos = sum(1 for a in archivos if a.carpeta_id == c.pk)
+
+    filtro = request.GET.get("estado") if publica else None
+    if filtro is not None and filtro not in dict(FILTROS):
+        raise Http404
     pedida = request.GET.get("carpeta")
-    if pedida is not None:
+    actual = None
+    if filtro is None and pedida not in (None, "todas"):  # sin parámetros: «Todas»
         pk = _entero(pedida)
         actual = next((c for c in carpetas if c.pk == pk), None)
         if actual is None:
             raise Http404
-    else:  # la primera con archivos vigentes; si no hay, la primera con alguno
-        vigentes_en = {a.carpeta_id for a in archivos if a not in retirados}
-        actual = next(
-            (c for c in carpetas if c.pk in vigentes_en),
-            next((c for c in carpetas if c.cuantos), carpetas[0] if carpetas else None),
-        )
-    de_carpeta = [a for a in archivos if actual and a.carpeta_id == actual.pk]
     vigentes = {
         p.pk: p
         for p in lecturas.paquetes_de(
-            PaqueteVisor.objects.filter(pk__in=[a.vigente.pk for a in de_carpeta])
+            PaqueteVisor.objects.filter(pk__in=[a.vigente.pk for a in archivos])
         )
     }
-    con = lecturas.con_miniatura(vigentes.values())
+    estados = {a.pk: lecturas.estado_de(vigentes[a.vigente.pk]) for a in archivos}
+    cargas = _cargas_del_proyecto(request, project, rol) if publica else []
     activo = not proyecto_cerrado(project)
+
+    if filtro:
+        orden = {c.pk: i for i, c in enumerate(carpetas)}
+        clave = {"emitir": lecturas.EMITIR, "revision": lecturas.REVISION}.get(filtro)
+        clave = lecturas.NODISP if filtro == "atencion" else clave
+        mostrados = sorted(
+            (a for a in archivos if estados[a.pk] == clave), key=lambda a: orden[a.carpeta_id]
+        )
+    elif actual is None:
+        orden = {c.pk: i for i, c in enumerate(carpetas)}
+        mostrados = sorted(archivos, key=lambda a: orden[a.carpeta_id])
+    else:
+        mostrados = [a for a in archivos if a.carpeta_id == actual.pk]
+
+    en_curso = [c for c in cargas if c["estado"] in _EN_CURSO]
+    con_problema = [c for c in cargas if c["estado"] not in _EN_CURSO]
+    visibles = {"cargando": en_curso, "atencion": con_problema, None: cargas}.get(filtro, [])
+    resumen = []
+    if publica:
+        cuenta = {
+            "emitir": sum(1 for e in estados.values() if e == lecturas.EMITIR),
+            "revision": sum(1 for e in estados.values() if e == lecturas.REVISION),
+            "cargando": len(en_curso),
+            "atencion": len(con_problema)
+            + sum(1 for e in estados.values() if e == lecturas.NODISP),
+        }
+        resumen = [
+            {"clave": k, "texto": t, "cuantos": cuenta[k], "activo": k == filtro}
+            for k, t in FILTROS
+        ]
+
+    con = lecturas.con_miniatura([vigentes[a.vigente.pk] for a in mostrados])
+    # «Ver juntos» aparece cuando hay al menos dos archivos sin retirar que la persona ve
+    hay_dos = sum(1 for e in estados.values() if e != lecturas.RETIRADA) >= 2
     filas = []
-    for a in de_carpeta:
+    for a in mostrados:
         p = vigentes[a.vigente.pk]
-        estado = lecturas.estado_de(p)
-        retirada = estado == lecturas.RETIRADA
-        mia = None if _publica(rol) else lecturas.respuesta_de(p, request.user)
-        falta = not _publica(rol) and not mia and estado == lecturas.REVISION and activo
+        estado = estados[a.pk]
+        principal, mas, revision, respondida, mia = None, [], None, False, None
+        if publica:
+            principal, mas = _acciones(project, a, p, estado, not activo)
+        else:
+            mia = lecturas.respuesta_de(p, request.user)
+            falta = not mia and estado == lecturas.REVISION and activo
+            if estado != lecturas.NODISP:
+                principal = {
+                    "url": reverse("visor:abrir", args=[project.codigo, a.pk]),
+                    "texto": "Abrir",
+                }
+            revision = lecturas.url_revision(p) if mia or falta else None
+            respondida = bool(mia)
+        falta_respuesta = not publica and not mia and estado == lecturas.REVISION and activo
+        sistema_texto = lecturas.texto_sistema(project, p)
+        declarar = (
+            reverse("visor:sistema_version", args=[project.codigo, a.pk, p.version])
+            if publica
+            and activo
+            and sistema_texto == "Sin declarar"
+            and estado != lecturas.RETIRADA
+            else ""
+        )
+        junto, motivo_junto = "", ""
+        if hay_dos and project.sistema_nombre and estado != lecturas.RETIRADA:
+            motivo_junto = lecturas.motivo_no_combinable(project, p) or ""
+            junto = "" if motivo_junto else f"{a.pk}:{p.version}"
         filas.append(
             {
+                "sistema": sistema_texto,
+                "declarar": declarar,
+                "junto": junto,
+                "motivo_junto": motivo_junto,
+                "es_modelo": a.tipo == "IFC",
                 "id": a.pk,
                 "nombre": a.nombre,
+                "carpeta": rutas.get(a.carpeta_id, "") if actual is None else "",
                 "version": p.version,
                 "tipo": lecturas.tipo_de(p),
                 "icono": lecturas.icono_de(a.tipo),
@@ -88,29 +229,46 @@ def lista(request, project, rol):
                 "publicado": lecturas.fecha(p.fecha),
                 "autor": lecturas.nombre_de(p.autor),
                 "tamano": _tamano(p.manifiesto["origen"]["tamano_bytes"]),
+                "medidas": f"Extensión: {cargar_vistas._extension(p.manifiesto)} m · Unidad: "
+                f"{lecturas.nombre_unidad(p.manifiesto['origen']['unidad_lineal'])}"
+                if publica and estado == lecturas.EMITIR
+                else "",
                 "miniatura": lecturas.url_miniatura(p, con),
-                "abrir": None
-                if estado == lecturas.NODISP or retirada
-                else reverse("visor:abrir", args=[project.codigo, a.pk]),
-                "detalle": lecturas.url_detalle(p) if _publica(rol) else None,
+                "principal": principal,
+                "mas": mas,
                 "respuestas": lecturas.conteo_respuestas(p)
-                if _publica(rol) and estado in (lecturas.REVISION, lecturas.CERRADA)
+                if publica and estado in (lecturas.REVISION, lecturas.CERRADA)
                 else "",
                 "mia": mia.get_resultado_display()
                 if mia
-                else ("Falta su respuesta" if falta else ""),
+                else ("Falta su respuesta" if falta_respuesta else ""),
                 "con_observaciones": bool(mia) and mia.resultado == Respuesta.OBSERVACIONES,
-                "respondida": bool(mia),
-                "revision": lecturas.url_revision(p) if mia or falta else None,
+                "respondida": respondida,
+                "revision": revision,
             }
         )
     contexto = {
         "barra": _barra(project, rol),
         "project": project,
+        "publica": publica,
+        "administra": roles.puede(rol, invitaciones.PERMISO),
+        "cerrado": "" if activo else MSJ_CERRADO,
+        "unidad": project.unidad[0] if project.unidad else "",
         "carpetas": carpetas,
         "actual": actual,
+        "todas": actual is None and filtro is None,
+        "filtro": filtro,
+        "filtro_texto": dict(FILTROS).get(filtro, ""),
+        "resumen": resumen,
+        "cargas": visibles,
+        "carga_web": publica and settings.CARGA_WEB,
         "filas": filas,
         "vacio": not archivos,
+        "juntos": any(f["junto"] for f in filas),
+        "sin_sistema": hay_dos and not project.sistema_nombre,
+        "maximo_juntos": lecturas.MAXIMO_ARCHIVOS,
+        "maximo_modelos": lecturas.MAXIMO_IFC,
+        "maximo_telefono": lecturas.MAXIMO_ARCHIVOS_TELEFONO,
     }
     return render(request, "viewer/archivos.html", contexto)
 
@@ -318,6 +476,10 @@ def detalle(request, project, rol, archivo: int):
     contexto.update(
         {
             "emitida": emision is not None,
+            "sistema": lecturas.texto_declaracion(project, paquete),
+            "declarar": reverse("visor:sistema_version", args=ruta)
+            if project.sistema_nombre and not proyecto_cerrado(project)
+            else None,
             "mensaje": emision.mensaje if emision else "",
             "autor": lecturas.nombre_de(autor),
             "fecha": lecturas.fecha(emision.fecha if emision else paquete.fecha),
@@ -612,3 +774,240 @@ def quitar(request, project, rol, archivo: int, version: int, mid: int):
         datos,
         lambda: emisiones.quitar_acceso(emision, request.user, membresia),
     )
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@vista_proyecto("visor.publicar")
+def sistema_version(request, project, rol, archivo: int, version: int):
+    """Declarar o corregir si esta versión está en el sistema del proyecto (ADR 0056)."""
+    a, _, paquete = _version(project, archivo, version)
+    if request.method != "POST" and (proyecto_cerrado(project) or not project.sistema_nombre):
+        return redirect(lecturas.url_detalle(paquete))
+    anterior = lecturas.declaracion_de(paquete)
+    elegido = request.POST.get("en_sistema", "")
+    if request.method != "POST" and anterior is not None:
+        elegido = "si" if anterior else "no"
+    motivo = request.POST.get("motivo", "").strip()
+    error, estado = "", 200
+    if request.method == "POST":
+        try:
+            sistema.corregir(paquete, request.user, {"si": True, "no": False}.get(elegido), motivo)
+        except ErrorVisor as e:
+            error, estado = str(e), 422
+        else:
+            return redirect(lecturas.url_detalle(paquete))
+    contexto = {
+        "barra": _barra(project, rol),
+        "project": project,
+        "archivo": a,
+        "p": paquete,
+        "elegido": elegido,
+        "motivo": motivo,
+        "motivo_max": MENSAJE_MAX,
+        "error": error,
+        "detalle": lecturas.url_detalle(paquete),
+    }
+    return render(request, "viewer/sistema_version.html", contexto, status=estado)
+
+
+# --- ver juntos (ADR 0056) ------------------------------------------------------------------------
+
+#: más direcciones que esto ni se miran (política de interfaz; el máximo real es `MAXIMO_ARCHIVOS`)
+_PEDIDOS_MAX = 16
+
+
+def _pedidos(request) -> list[tuple[int, int]]:
+    """Los `v=<archivo>:<versión>` de la dirección; 404 si alguno no tiene esa forma."""
+    pedidos = request.GET.getlist("v")
+    if len(pedidos) > _PEDIDOS_MAX:
+        raise Http404
+    salida = []
+    for texto in pedidos:
+        archivo, _, version = texto.partition(":")
+        salida.append((_entero(archivo), _entero(version)))
+    return salida
+
+
+def _impedimentos(project, elegidos) -> list[dict]:
+    """Por qué esas versiones (ya visibles para la persona) no se pueden ver juntas; vacío si se puede."""
+    salida = []
+    if len({p.archivo_id for p in elegidos}) < len(elegidos):
+        salida.append({"texto": "Un archivo solo puede estar una vez."})
+    if len(elegidos) > lecturas.MAXIMO_ARCHIVOS:
+        salida.append({"texto": f"Se pueden ver hasta {lecturas.MAXIMO_ARCHIVOS} archivos juntos."})
+    if sum(1 for p in elegidos if p.archivo.tipo == "IFC") > lecturas.MAXIMO_IFC:
+        salida.append({"texto": f"Se pueden ver hasta {lecturas.MAXIMO_IFC} modelos juntos."})
+    for p in elegidos:
+        if motivo := lecturas.motivo_no_combinable(project, p):
+            salida.append(
+                {
+                    "nombre": p.archivo.nombre,
+                    "version": p.version,
+                    "texto": motivo,
+                    "abrir": lecturas.url_abrir(p) if p.estado == PaqueteVisor.PUBLICADO else None,
+                }
+            )
+    if not salida and lecturas.caja_excesiva(elegidos):
+        salida.append(
+            {"texto": "Los archivos quedan demasiado lejos entre sí. Revise el sistema declarado."}
+        )
+    return salida
+
+
+@require_safe
+@vista_proyecto("visor.ver")
+def juntos(request, project, rol):
+    """La página del visor con varios archivos. Todo lo que no se ve responde el mismo 404, sin decir cuál."""
+    pedidos = _pedidos(request)
+    if not pedidos:
+        return _ir_al_proyecto(project)
+    membresias = _membresias(request, project)
+    visibles = lecturas.paquetes_de(
+        visibilidad.visibles(PaqueteVisor.objects.filter(archivo__project=project), membresias)
+    )
+    elegidos = []
+    for archivo, version in pedidos:
+        paquete = visibles.filter(archivo_id=archivo, version=version).first()
+        if paquete is None:
+            raise Http404
+        elegidos.append(paquete)
+    if len(elegidos) == 1:  # uno solo se abre como siempre, con su registro
+        return redirect(lecturas.url_abrir(elegidos[0]))
+    lista_url = reverse("visor:visor", args=[project.codigo])
+    if impedimentos := _impedimentos(project, elegidos):
+        contexto = {
+            "barra": _barra(project, rol),
+            "project": project,
+            "impedimentos": impedimentos,
+            "lista": lista_url,
+        }
+        return render(request, "viewer/juntos_no.html", contexto, status=422)
+
+    recursos = _recursos()
+    if recursos and request.method == "GET":  # la apertura de CADA archivo
+        for p in elegidos:
+            audit.registrar(
+                "ARCHIVO_3D_ABIERTO",
+                "ArchivoVisor",
+                p.archivo_id,
+                actor=request.user,
+                proyecto=project,
+                despues={"version": p.version},
+            )
+            entrega.marcar_abierto(request, p)
+    vigentes = [a.vigente for a in _vigentes(project, membresias)]
+    contexto = {
+        "nombre": f"{len(elegidos)} archivos",
+        "carpeta": "el proyecto",
+        "ruta": project.codigo,
+        "raiz": "Proyecto",
+        "fixture": "true" if any(p.manifiesto["es_fixture"] for p in elegidos) else "false",
+        "ultima": "true",
+        "usuario": request.user.get_username(),
+        "marca_agua": f"{request.user.get_username()} · {formato.fecha_hora_cl(timezone.now())[:10]}"
+        if visibilidad.restringe(rol)
+        else "",
+        "volver": lista_url,
+        "ingreso": reverse("portal:ingresar"),
+        "recursos": recursos,
+        "conjunto": lecturas.datos_conjunto(
+            project, vigentes, elegidos, lambda p: _responder(request, project, rol, p)
+        ),
+    }
+    return render(request, "visor/pagina.html", contexto, status=200 if recursos else 503)
+
+
+# --- organizar (adenda 2, B): formularios sin JavaScript ------------------------------------------
+
+
+def _rutas(project) -> list[tuple[int, str]]:
+    arbol = _arbol(list(Carpeta.objects.filter(project=project)))
+    return [(c.pk, "/".join(s.nombre for s in c.camino)) for c in arbol]
+
+
+def _carpeta(project, pk) -> Carpeta:
+    c = Carpeta.objects.filter(project=project, pk=pk).first()
+    if c is None:
+        raise Http404
+    return c
+
+
+def _ir_al_proyecto(project, carpeta_id=None):
+    url = reverse("visor:visor", args=[project.codigo])
+    return redirect(f"{url}?carpeta={carpeta_id}" if carpeta_id else url)
+
+
+def _organizar_form(request, project, rol, datos: dict, hacer, estado=200):
+    """GET muestra; POST ejecuta `hacer()` (que responde con una redirección). Un rechazo vuelve con 422."""
+    if proyecto_cerrado(project):
+        if request.method != "POST":
+            return _ir_al_proyecto(project)
+    error = ""
+    if request.method == "POST":
+        try:
+            return hacer()
+        except ErrorVisor as e:
+            error, estado = str(e), 422
+    contexto = {"barra": _barra(project, rol), "project": project, "error": error, **datos}
+    return render(request, "viewer/organizar.html", contexto, status=estado)
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@vista_proyecto("visor.publicar")
+def organizar(request, project, rol, archivo: int):
+    a = _archivo(project, archivo)
+    nombre = request.POST.get("nombre", a.nombre).strip()
+    elegida = _entero(request.POST["carpeta"]) if "carpeta" in request.POST else a.carpeta_id
+
+    def hacer():
+        destino = _carpeta(project, elegida)
+        servicios.organizar_archivo(a, request.user, nombre, destino)
+        messages.success(request, "Cambios guardados.")
+        return _ir_al_proyecto(project, destino.pk)
+
+    datos = {
+        "que": "archivo",
+        "titulo": "Mover o renombrar",
+        "archivo": a,
+        "nombre": nombre,
+        "carpetas": _rutas(project),
+        "elegida": elegida,
+    }
+    return _organizar_form(request, project, rol, datos, hacer)
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@vista_proyecto("visor.publicar")
+def carpeta_nueva(request, project, rol):
+    nombre = request.POST.get("nombre", "").strip()
+    superior = _entero(request.POST.get("superior", "")) if request.POST.get("superior") else None
+
+    def hacer():
+        padre = _carpeta(project, superior) if superior else None
+        c = servicios.crear_carpeta(project, request.user, nombre, padre)
+        messages.success(request, f"Carpeta «{c.nombre}» creada.")
+        return _ir_al_proyecto(project, c.pk)
+
+    datos = {
+        "que": "nueva",
+        "titulo": "Nueva carpeta",
+        "nombre": nombre,
+        "carpetas": _rutas(project),
+        "elegida": superior,
+    }
+    return _organizar_form(request, project, rol, datos, hacer)
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@vista_proyecto("visor.publicar")
+def carpeta_renombrar(request, project, rol, carpeta: int):
+    c = _carpeta(project, carpeta)
+    nombre = request.POST.get("nombre", c.nombre).strip()
+
+    def hacer():
+        servicios.renombrar_carpeta(c, request.user, nombre)
+        messages.success(request, "Carpeta renombrada.")
+        return _ir_al_proyecto(project, c.pk)
+
+    datos = {"que": "carpeta", "titulo": "Renombrar carpeta", "carpeta": c, "nombre": nombre}
+    return _organizar_form(request, project, rol, datos, hacer)

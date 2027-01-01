@@ -5,7 +5,7 @@ import { TilesRenderer } from "3d-tiles-renderer/three";
 // @ts-expect-error 0.5.5 exporta PotreePlugin en tiempo de ejecución pero no en sus tipos
 import { PotreePlugin } from "3d-tiles-renderer/three/plugins";
 import { dentroDeCaja } from "../corte/caja";
-import { siguientePaso } from "./calidad";
+import { siguientePaso, type Detalle } from "./calidad";
 import type { Escena } from "../scene/escena";
 import { BLOQUE_DETALLE_PX, DETALLE_FACTOR_PASO, RELIEVE_RADIO_PX, RELIEVES, TAMANOS_PUNTO, TOPE_PUNTOS, type Relieve, type TamanoPunto } from "./config";
 import type { Fuente } from "./fuente";
@@ -20,10 +20,18 @@ interface Meta {
   attributes: Array<{ name: string; size: number; min?: number[]; max?: number[] }>;
 }
 
-export async function abrirNube(esc: Escena, fuente: Fuente, m: Manifiesto): Promise<Nube> {
+/** Lo que deja de verse puede salir de la caché compartida (sin esto seguiría marcado como en uso). */
+export function soltarCache(tiles: TilesRenderer): void {
+  const t = tiles as unknown as { usedSet: Set<object>; lruCache: { markUnused(x: object): void } };
+  t.usedSet.forEach((x) => t.lruCache.markUnused(x));
+  t.usedSet.clear();
+}
+
+/** `centro`: punto del archivo (mm) que va al origen de la escena; sin él, el centro de su caja. */
+export async function abrirNube(esc: Escena, fuente: Fuente, m: Manifiesto, centro?: [number, number, number]): Promise<Nube> {
   const meta = (await fuente.json(m.entrada)) as Meta;
   if (meta.scale?.some((s) => s !== m.nube!.resolucion.paso_guardado_m)) throw new Error("metadata.json: escala distinta de la declarada");
-  return new Nube(esc, fuente, m, meta);
+  return new Nube(esc, fuente, m, meta, centro);
 }
 
 export class Nube implements Modelo {
@@ -34,7 +42,7 @@ export class Nube implements Modelo {
   private tamano: TamanoPunto = "normal";
   private pendiente = false;
   private tope = TOPE_PUNTOS;
-  private paso = 0;
+  private estado: Detalle = { paso: 0, piso: 0 };
   private camaraVista = "";
   private efectos: Efectos & { pointScale: number; minPointSize: number };
   private relieveElegido: Relieve = "suave";
@@ -45,12 +53,14 @@ export class Nube implements Modelo {
   private readonly rangoI: [number, number];
   private rampa = coloresRampa();
   alCambiar: () => void = () => {};
+  delegar: (() => void) | null = null;
 
   constructor(
     private esc: Escena,
     fuente: Fuente,
     private m: Manifiesto,
     meta: Meta,
+    private readonly centro: [number, number, number] = centroMm(m),
   ) {
     const rgb = meta.attributes.find((a) => a.name === "rgb");
     const intensidad = meta.attributes.find((a) => a.name === "intensity");
@@ -97,7 +107,6 @@ export class Nube implements Modelo {
       return r;
     };
 
-    const centro = centroMm(m);
     this.contenedor.scale.setScalar(1000);
     this.contenedor.position.set(-centro[0], -centro[1], -centro[2]);
     this.tiles.group.position.set(-m.origen_local_m[0], -m.origen_local_m[1], -m.origen_local_m[2]);
@@ -114,39 +123,64 @@ export class Nube implements Modelo {
 
   /** Pide recalcular el detalle en el próximo cuadro (cambió la cámara o llegó un nodo). */
   actualizar(): void {
+    if (this.delegar) return this.delegar();
     if (this.pendiente) return;
     this.pendiente = true;
     requestAnimationFrame(() => {
       this.pendiente = false;
-      const cam = this.esc.camara;
-      // en proyección paralela la biblioteca no descuenta la escala del grupo (m -> mm)
-      const base = cam instanceof THREE.OrthographicCamera ? BLOQUE_DETALLE_PX / 1000 : BLOQUE_DETALLE_PX;
-      this.tiles.errorTarget = base * this.factorDetalle;
-      this.tiles.setCamera(cam);
-      for (const otra of [this.esc.persp, this.esc.orto]) if (otra !== cam) this.tiles.deleteCamera(otra);
-      this.tiles.setResolutionFromRenderer(cam, this.esc.renderer);
-      this.contenedor.updateMatrixWorld(true);
-      this.tiles.update();
-      this.ajustarDetalle(cam);
+      this.refrescar();
+      this.ajustarDetalle(this.esc.camara);
       this.esc.pedirRender();
       this.alCambiar();
     });
   }
 
+  /** Recorre las teselas con la cámara y el paso vigentes; no decide el paso. */
+  refrescar(): void {
+    const cam = this.esc.camara;
+    // en proyección paralela la biblioteca no descuenta la escala del grupo (m -> mm)
+    const base = cam instanceof THREE.OrthographicCamera ? BLOQUE_DETALLE_PX / 1000 : BLOQUE_DETALLE_PX;
+    this.tiles.errorTarget = base * this.factorDetalle;
+    this.tiles.setCamera(cam);
+    for (const otra of [this.esc.persp, this.esc.orto]) if (otra !== cam) this.tiles.deleteCamera(otra);
+    this.tiles.setResolutionFromRenderer(cam, this.esc.renderer);
+    this.contenedor.updateMatrixWorld(true);
+    this.tiles.update();
+  }
+
+  /** En la vista conjunta el paso es común y lo fija el conjunto. */
+  fijarPaso(paso: number): void {
+    this.estado = { paso, piso: paso };
+  }
+
+  mostrar(si: boolean): void {
+    this.contenedor.visible = si;
+    if (!si) soltarCache(this.tiles);
+  }
+
+  get rechazadas(): number {
+    return (this.tiles as unknown as { stats: { refused: number } }).stats.refused;
+  }
+
   /** Recalcula el paso con lo que quedó a la vista; si cambia, se vuelve a pedir el detalle. */
   private ajustarDetalle(cam: THREE.Camera): void {
-    const vista = [...cam.matrixWorld.elements, ...cam.projectionMatrix.elements].join();
-    const movio = vista !== this.camaraVista;
+    const lienzo = this.esc.canvas;
+    const vista = [...cam.matrixWorld.elements, ...cam.projectionMatrix.elements, lienzo.clientWidth, lienzo.clientHeight].join();
+    const cambio = vista !== this.camaraVista;
     this.camaraVista = vista;
-    const paso = siguientePaso(this.paso, this.puntosCargados, this.tope, movio);
-    if (paso === this.paso) return;
-    this.paso = paso;
-    this.actualizar();
+    const antes = this.estado.paso;
+    this.estado = siguientePaso(this.estado, { puntos: this.puntosCargados, tope: this.tope, cambio, cargando: this.cargando, rechazadas: this.rechazadas });
+    // recién movida no se baja: se pide otra evaluación, ya quieta, por si no llega ningún otro aviso
+    if (this.estado.paso !== antes || (cambio && this.estado.paso > this.estado.piso)) this.actualizar();
+  }
+
+  get detalle(): Detalle {
+    return this.estado;
   }
 
   /** Cuánto se agrandó el error objetivo para respetar el tope (1 = sin reducción). */
   get factorDetalle(): number {
-    return DETALLE_FACTOR_PASO ** this.paso;
+    return DETALLE_FACTOR_PASO ** this.estado.paso;
   }
 
   get topePuntos(): number {
@@ -156,7 +190,7 @@ export class Nube implements Modelo {
   /** Cambiar el tope es otra cosa que mover la cámara: el detalle se calcula de nuevo desde el completo. */
   fijarTope(puntos: number): void {
     this.tope = puntos;
-    this.paso = 0;
+    this.estado = { paso: 0, piso: 0 };
     this.actualizar();
   }
 
@@ -171,7 +205,8 @@ export class Nube implements Modelo {
 
   private nodos(): THREE.Points[] {
     const r: THREE.Points[] = [];
-    this.tiles.group.traverseVisible((o) => o instanceof THREE.Points && r.push(o));
+    // `traverseVisible` parte en el grupo y no ve que el contenedor esté oculto
+    if (this.contenedor.visible) this.tiles.group.traverseVisible((o) => o instanceof THREE.Points && r.push(o));
     return r;
   }
 
@@ -243,7 +278,7 @@ export class Nube implements Modelo {
 
   /** Siempre un punto real del archivo: el más cercano a la cámara entre los que caen bajo el puntero. */
   elegir(rayo: THREE.Ray, radioMm: (distancia: number) => number): Toque | null {
-    const centro = centroMm(this.m);
+    const centro = this.centro;
     let mejor: Toque | null = null;
     let cerca = Infinity;
     const p = new THREE.Vector3();

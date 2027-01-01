@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import math
 
-from accounts import registro_libre
+from accounts import registro_libre, roles, servicios
 from core.modulos import ETIQUETA_ROL
 from django import template
 from django.utils.html import format_html
@@ -97,8 +97,8 @@ def estado_v(estado: str, anima: bool = False):
 
 @register.simple_tag
 def cuentas_por_asignar(user) -> list:
-    """Cuentas creadas y sin proyecto; solo para quien administra algún proyecto activo (encargo 62)."""
-    if not registro_libre.proyectos_administrados(user):
+    """Cuentas creadas y sin aprobar; solo para el administrador general (ADR 0055)."""
+    if not servicios.es_administrador_general(user):
         return []
     return list(registro_libre.pendientes())
 
@@ -115,6 +115,12 @@ def hexa(nombre: str):
         '<path d="M18 1L35 10.5V29.5L18 39L1 29.5V10.5Z"/><text x="18" y="25" text-anchor="middle">{}</text></svg>',
         iniciales(nombre),
     )
+
+
+@register.filter
+def publica(rol: str) -> bool:
+    """¿Este rol carga y organiza Archivos 3D?"""
+    return roles.puede(rol, "visor.publicar")
 
 
 @register.filter

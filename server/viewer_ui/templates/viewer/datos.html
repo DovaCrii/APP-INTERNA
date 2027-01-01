@@ -1,0 +1,24 @@
+{% extends "viewer/centrado.html" %}
+{% load viewer %}
+{% block titulo %}Datos del proyecto {{ project.codigo }}{% endblock %}
+{% block cuadro %}
+<div class="rot-linea"><p class="rotulo">{{ project.codigo }}</p><a href="{% url 'visor:visor' project.codigo %}">‹ Proyecto</a></div>
+<h1 class="destacado">Datos del proyecto</h1>
+{% for m in messages %}<p class="aviso-ok" role="status">{{ m }}</p>{% endfor %}
+{% if error %}{% include "viewer/_error.html" with titulo="No se guardó el cambio." detalle=error %}{% endif %}
+<form method="post" novalidate data-una-vez>
+  {% csrf_token %}
+  <div class="campo"><label for="nombre">Nombre</label>
+    <div class="caja-campo"><input id="nombre" name="nombre" type="text" maxlength="200" autocomplete="off" value="{{ nombre }}"{% if cerrado %} readonly{% endif %}></div></div>
+  {% if cerrado %}<p class="vacio">{{ cerrado }}</p>{% else %}<div class="franja"><button type="submit" class="principal">Guardar nombre</button></div>{% endif %}
+</form>
+<dl class="ficha-datos">
+  <dt>Unidad de las nubes</dt><dd>{% if unidad %}{{ unidad }}{% else %}Sin fijar{% endif %}</dd>
+  {% if unidad %}<dt>De dónde sale</dt><dd>{{ project.unidad_nubes_fuente }}</dd>{% endif %}
+  <dt>Sistema de coordenadas</dt><dd>{% if project.sistema_nombre %}{{ project.sistema_nombre }}{% else %}Sin fijar{% endif %}</dd>
+  {% if project.sistema_nombre %}<dt>Fuente del sistema</dt><dd>{{ project.sistema_fuente }}</dd>{% endif %}
+</dl>
+{% if not cerrado %}{% if not unidad %}<div class="franja"><a class="boton borde" href="{% url 'portal:unidad' project.codigo %}">Fijar unidad</a></div>
+{% elif general %}<div class="franja"><a class="boton borde" href="{% url 'portal:unidad' project.codigo %}">Corregir unidad</a></div>{% endif %}{% endif %}
+{% if not cerrado %}<div class="franja"><a class="boton borde" href="{% url 'portal:sistema' project.codigo %}">{% if project.sistema_nombre %}Corregir sistema{% else %}Fijar sistema{% endif %}</a></div>{% endif %}
+{% endblock %}

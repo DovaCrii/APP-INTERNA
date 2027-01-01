@@ -12,6 +12,7 @@ import json
 import math
 import struct
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 from jej_kernel import contratos
@@ -343,8 +344,14 @@ def preparar(
     tolerancia_angular_rad: float,
     fuente_tolerancias: str,
     elementos_por_bloque: int,
+    nombre_origen: str | None = None,
+    al_avanzar: Callable[[str], None] | None = None,
 ) -> dict:
-    """Crea la carpeta `destino` (no debe existir) con el paquete completo, o nada. Devuelve el manifiesto."""
+    """Crea la carpeta `destino` (no debe existir) con el paquete completo, o nada. Devuelve el manifiesto.
+
+    `nombre_origen`: nombre del original para el manifiesto, si el archivo leído se llama distinto.
+    `al_avanzar`: recibe la etapa que empieza (MIDIENDO, AJUSTANDO, COMPROBANDO).
+    """
     import ifcopenshell
     import ifcopenshell.geom
     import numpy as np
@@ -364,6 +371,8 @@ def preparar(
         raise EntradaInvalida("el rótulo FIXTURE es de paquetes FIXTURE, y solo de ellos")
     if not (isinstance(elementos_por_bloque, int) and elementos_por_bloque >= 1):
         raise EntradaInvalida("elementos_por_bloque: debe ser un entero mayor que cero")
+    avanzar = al_avanzar or (lambda etapa: None)
+    avanzar("MIDIENDO")
     try:
         modelo = ifcopenshell.open(str(origen))
     except Exception as e:
@@ -388,6 +397,7 @@ def preparar(
             {"global_id": elemento.GlobalId, "codigo": codigo, "detalle": elemento.is_a()}
         )
 
+    avanzar("AJUSTANDO")
     for elemento in candidatos:
         codigo = _codigo_por_clase(elemento)
         if codigo:
@@ -421,6 +431,7 @@ def preparar(
     maximo = np.max([e["max"] for e in publicados], axis=0)
     entero = np.floor(minimo)
 
+    avanzar("COMPROBANDO")
     destino.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destino.parent) as tmp:
         paquete = Path(tmp) / "paquete"
@@ -502,7 +513,7 @@ def preparar(
             "origen_local_m": [int(v) for v in entero],
             "caja_local_m": {"min": (minimo - entero).tolist(), "max": (maximo - entero).tolist()},
             "origen": {
-                "nombre": origen.name,
+                "nombre": nombre_origen or origen.name,
                 "formato": "IFC",
                 "sha256": cabecera.sha256_archivo(origen),
                 "tamano_bytes": origen.stat().st_size,

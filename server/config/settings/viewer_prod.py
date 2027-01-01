@@ -24,3 +24,7 @@ _factor = os.environ.get("JEJ_SEGUNDO_FACTOR", "1")
 if _factor not in ("0", "1"):
     raise ImproperlyConfigured("JEJ_SEGUNDO_FACTOR debe ser 0 o 1.")
 SEGUNDO_FACTOR_OBLIGATORIO = _factor == "1"
+
+# en el servidor, las carpetas de la carga se declaran con ruta completa (ADR 0055)
+if CARGA_WEB and not (CARGAS_DIR.is_absolute() and CONVERSION_DIR.is_absolute()):  # noqa: F405
+    raise ImproperlyConfigured("JEJ_CARGAS_DIR y JEJ_CONVERSION_DIR deben ser rutas absolutas.")

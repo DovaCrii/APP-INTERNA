@@ -5,7 +5,7 @@
 {% if perdida %}
 <div class="rev-cerrada">
   <section class="cuadro c480">
-    <div class="rot-linea"><p class="rotulo">Su respuesta</p><a href="{{ lista }}">‹ Archivos 3D</a></div>
+    <div class="rot-linea"><p class="rotulo">Su respuesta</p><a href="{{ lista }}">‹ Proyecto</a></div>
     <h1 class="oculto">Revisión cerrada</h1>
     {% include "viewer/_error.html" with titulo="La revisión se cerró y su respuesta no se guardó. Copie su texto si lo necesita." detalle="" %}
     <div class="campo"><label for="texto">Comentario</label><textarea id="texto" readonly>
@@ -17,7 +17,7 @@
   {% with alt="Vista de "|add:archivo.nombre %}{% if estado == "nodisp" %}{% include "viewer/_vista.html" with url=miniatura alt=alt clase="v-detalle apagada" icono=icono glifo="nodisp" %}{% else %}{% include "viewer/_vista.html" with url=miniatura alt=alt clase="v-detalle" icono=icono glifo=estado %}{% endif %}{% endwith %}
   <div class="col-rev">
     <section class="dock ficha-rev">
-      <div class="rot-linea"><p class="rotulo">Versión {{ p.version }}</p><a href="{{ lista }}?carpeta={{ archivo.carpeta_id }}">‹ Archivos 3D</a></div>
+      <div class="rot-linea"><p class="rotulo">Versión {{ p.version }}</p><a href="{{ lista }}?carpeta={{ archivo.carpeta_id }}">‹ Proyecto</a></div>
       <h1 class="destacado">{{ archivo.nombre }}</h1>
       {% estado_v estado %}
       {% if mensaje %}<p class="mensaje-todo">{{ mensaje }}</p>{% endif %}

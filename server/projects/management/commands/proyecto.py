@@ -1,4 +1,6 @@
-"""`manage.py proyecto crear|cerrar|cargar-parametros` (encargo 35, T5). Sin valores por defecto."""
+"""`manage.py proyecto crear|cerrar|cargar-parametros` (encargo 35, T5). Sin valores por defecto.
+
+`--unidad` y `--fuente-unidad` son obligatorios en SOFOS Viewer (ADR 0055)."""
 
 from __future__ import annotations
 
@@ -11,6 +13,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from projects import services
 from projects.models import Project
+from projects.unidades import UNIDADES
 
 
 def proyecto_existente(codigo: str) -> Project:
@@ -41,6 +44,10 @@ class Command(BaseCommand):
         crear = sub.add_parser("crear")
         crear.add_argument("codigo")
         crear.add_argument("--nombre", required=True)
+        crear.add_argument(
+            "--unidad", default="", choices=["", *UNIDADES], help="unidad de las nubes"
+        )
+        crear.add_argument("--fuente-unidad", default="", help="de dónde sale la unidad")
         sub.add_parser("cerrar").add_argument("codigo")
         cargar = sub.add_parser("cargar-parametros")
         cargar.add_argument("codigo")
@@ -50,7 +57,13 @@ class Command(BaseCommand):
         so = usuario_so()
         try:
             if accion == "crear":
-                services.crear(codigo, o["nombre"], usuario_so=so)
+                services.crear(
+                    codigo,
+                    o["nombre"],
+                    unidad=o["unidad"],
+                    fuente=o["fuente_unidad"],
+                    usuario_so=so,
+                )
                 hecho = "creado"
             elif accion == "cerrar":
                 services.cerrar(proyecto_existente(codigo), usuario_so=so)

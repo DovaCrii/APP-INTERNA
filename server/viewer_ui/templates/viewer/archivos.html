@@ -1,37 +1,82 @@
 {% extends "viewer/base.html" %}
-{% load viewer %}
-{% block titulo %}Archivos 3D {{ project.codigo }}{% endblock %}
+{% load static viewer %}
+{% block titulo %}Proyecto {{ project.codigo }}{% endblock %}
+{% block cabeza %}{% if carga_web and not cerrado %}<script src="{% static 'viewer/carga.js' %}" defer></script>{% endif %}{% endblock %}
 {% block contenido %}
-{% if carpetas %}
-<nav class="dock carpetas" aria-label="Carpetas">
-  <h2>Carpetas</h2>
-  {% for c in carpetas %}<a class="boton carp nivel-{{ c.nivel_arbol }}" href="?carpeta={{ c.pk }}"{% if c.pk == actual.pk %} aria-current="true"{% endif %}>{% icono_v "carpeta" %}<span>{{ c.nombre }}</span><small>{{ c.cuantos }}</small></a>{% endfor %}
-</nav>
-<form class="sel-carpeta" method="get">
-  <label for="sc">Carpeta</label>
-  <select id="sc" name="carpeta" data-navega>{% for c in carpetas %}<option value="{{ c.pk }}"{% if c.pk == actual.pk %} selected{% endif %}>{{ c.nombre }}</option>{% endfor %}</select>
-  <button type="submit" class="borde" data-sin-js>Ver</button>
-</form>
-{% endif %}
-<h1 class="titulo-pag t-arch">Archivos 3D</h1>
-<section class="cuadro lista-arch{% if not filas %} sin{% endif %}" aria-label="Archivos">
-{% if filas %}
-  <div class="cols rotulo" aria-hidden="true"><span></span><span>Archivo</span><span>Tipo</span><span>Georreferencia</span><span>Estado</span><span>Publicado</span><span>Tamaño</span><span></span></div>
-  <ul>{% for f in filas %}
-    <li id="archivo-{{ f.id }}" class="arch{% if f.estado == "nodisp" %} no-disp{% endif %}">
-      <span class="a-img">{% with alt="Miniatura de "|add:f.nombre %}{% include "viewer/_mini.html" with url=f.miniatura alt=alt clase="m160" icono=f.icono estado=f.estado %}{% endwith %}</span>
-      <span class="a-nom"><b>{{ f.nombre }}</b><small>Versión {{ f.version }}</small>{% if f.estado == "nodisp" %}<small class="aviso-t">No disponible: falló la verificación.</small>{% endif %}</span>
-      <span class="a-tipo">{% icono_v f.icono %}{{ f.tipo }}</span>
-      <span class="a-geo"><span class="solo-tel">Georreferencia: </span>Pendiente de declarar</span>
-      <span class="a-est">{% estado_v f.estado %}{% if f.respuestas %}<small>{{ f.respuestas }}</small>{% endif %}{% if f.mia %}<small class="con-obs">{% if f.con_observaciones %}{% icono_v "aviso" %}{% endif %}{{ f.mia }}</small>{% endif %}</span>
-      <span class="a-pub">{{ f.publicado }}<small>{{ f.autor }}</small></span>
-      <span class="a-tam">{{ f.tamano }}</span>
-      <span class="a-acc">{% if f.abrir %}<a class="boton borde" href="{{ f.abrir }}">Abrir<span class="oculto"> {{ f.nombre }}</span></a>{% endif %}{% if f.revision %}<a class="boton borde" href="{{ f.revision }}">{% if f.respondida %}Ver respuesta{% else %}Responder{% endif %}<span class="oculto"> sobre {{ f.nombre }}</span></a>{% endif %}{% if f.detalle %}<a class="boton borde" href="{{ f.detalle }}">Detalle<span class="oculto"> de {{ f.nombre }}</span></a>{% endif %}</span>
-    </li>{% endfor %}
-  </ul>
-{% else %}
-  <p class="rotulo">Archivos</p>
-  <p class="grande">{% if vacio %}Todavía no hay archivos publicados.{% else %}Esta carpeta no tiene archivos.{% endif %}</p>
-{% endif %}
-</section>
+<div class="proy"{% if carga_web %} data-carga-raiz data-api="{% url 'visor:carga_crear' project.codigo %}"{% endif %}>
+{% if carga_web %}{% csrf_token %}{% endif %}
+<header class="proy-cab">
+  <div class="proy-id">
+    <h1 class="titulo-pag">{{ project.nombre }}</h1>
+    <p class="meta"><span class="mono">{{ project.codigo }}</span> · {{ project.estado|title }} · Unidad de las nubes: {% if unidad %}{{ unidad }}{% else %}sin fijar{% endif %} · Su rol: {{ barra.rol|rol_viewer }}</p>
+  </div>
+  {% if publica %}<div class="proy-acc">
+    {% if not cerrado %}<a class="boton principal" href="{% url 'portal:cargar_proyecto' project.codigo %}">Cargar</a>{% endif %}
+    {% if administra %}{% if not cerrado %}<a class="boton borde" href="{% url 'portal:personas' project.codigo %}">Compartir proyecto</a>{% endif %}<a class="boton borde" href="{% url 'portal:datos' project.codigo %}">Datos del proyecto</a>{% endif %}
+  </div>{% endif %}
+</header>
+{% for m in messages %}<p class="aviso-ok" role="status">{{ m }}</p>{% endfor %}
+{% if cerrado %}<p class="vacio">{{ cerrado }}</p>{% endif %}
+{% if carga_web %}<div class="error" role="alert" data-error tabindex="-1" hidden>{% icono_v "aviso" %}<div><b data-error-titulo></b></div></div>{% endif %}
+{% if publica %}<nav class="resumen" aria-label="Estado del proyecto" data-zona="resumen" data-firma="{% for r in resumen %}{{ r.cuantos }}{% if r.activo %}*{% endif %};{% endfor %}">
+  {% for r in resumen %}<a class="boton borde filtro" href="{% if r.activo %}?carpeta=todas{% else %}?estado={{ r.clave }}{% endif %}"{% if r.activo %} aria-current="true"{% endif %}><b>{{ r.cuantos }}</b><span>{{ r.texto }}</span></a>{% endfor %}
+</nav>{% endif %}
+<div class="proy-cuerpo{% if not carpetas %} sin-carp{% endif %}">
+  <div class="proy-carp">
+    {% if carpetas %}<nav class="dock carpetas" aria-label="Carpetas" data-zona="carpetas" data-firma="{{ filtro|default:'' }}|{% for c in carpetas %}{{ c.pk }}:{{ c.cuantos }};{% endfor %}">
+      <h2>Carpetas</h2>
+      <a class="boton carp" href="?carpeta=todas"{% if todas %} aria-current="true"{% endif %}>{% icono_v "carpeta" %}<span>Todas</span></a>
+      {% for c in carpetas %}<a class="boton carp nivel-{{ c.nivel_arbol }}" href="?carpeta={{ c.pk }}"{% if c.pk == actual.pk %} aria-current="true"{% endif %}>{% icono_v "carpeta" %}<span>{{ c.nombre }}</span><small>{{ c.cuantos }}</small></a>{% endfor %}
+    </nav>
+    <form class="sel-carpeta" method="get">
+      <label for="sc">Carpeta</label>
+      <select id="sc" name="carpeta" data-navega><option value="todas"{% if not actual %} selected{% endif %}>Todas</option>{% for c in carpetas %}<option value="{{ c.pk }}"{% if c.pk == actual.pk %} selected{% endif %}>{{ c.ruta }}</option>{% endfor %}</select>
+      <button type="submit" class="borde" data-sin-js>Ver</button>
+    </form>{% endif %}
+    {% if publica and not cerrado %}<div class="acc-carpeta">
+      <a class="boton borde" href="{% url 'visor:carpeta_nueva' project.codigo %}">Nueva carpeta</a>
+      {% if actual %}<a class="boton borde" href="{% url 'visor:carpeta_renombrar' project.codigo actual.pk %}">Renombrar carpeta</a>
+      {% if carga_web %}<a class="boton borde" href="{% url 'portal:cargar_proyecto' project.codigo %}?carpeta={{ actual.pk }}">Cargar aquí</a>{% endif %}{% endif %}
+    </div>{% endif %}
+  </div>
+  <div class="proy-lista">
+    {% if filtro %}<p class="meta">Mostrando: {{ filtro_texto }}. <a href="?carpeta=todas">Quitar filtro</a></p>{% endif %}
+    {% if carga_web %}<div data-zona="cargas" data-firma="{% for c in cargas %}{{ c.id }}:{{ c.firma }}:{{ c.recibido }};{% endfor %}">
+      {% if cargas %}<h2 class="seccion">Cargas</h2>
+      <ul class="lista">{% for c in cargas %}
+        {% include "viewer/_carga.html" %}{% endfor %}
+      </ul>{% endif %}
+    </div>{% endif %}
+    <div data-zona="lista" data-firma="{{ filtro|default:'' }}|{% for f in filas %}{{ f.id }}:{{ f.version }}:{{ f.estado }}:{{ f.respuestas }}:{{ f.junto }};{% endfor %}">
+    {% if filas or not filtro or not cargas %}<section class="cuadro lista-arch{% if not filas %} sin{% endif %}" aria-label="Archivos">
+    {% if filas %}
+      {% if sin_sistema %}<p class="meta juntos-barra">Para ver archivos juntos, {% if administra %}<a href="{% url 'portal:datos' project.codigo %}">fije el sistema de coordenadas del proyecto</a>{% else %}el administrador debe fijar el sistema de coordenadas del proyecto{% endif %}.</p>{% endif %}
+      {% if juntos %}<form id="juntos" class="juntos-barra" method="get" action="{% url 'visor:juntos' project.codigo %}" data-maximo="{{ maximo_juntos }}" data-modelos="{{ maximo_modelos }}" data-maximo-telefono="{{ maximo_telefono }}">
+        <button type="submit" class="borde" data-juntos>Ver juntos</button>
+        <span class="meta" data-juntos-nota role="status">Marque dos o más archivos.</span>
+      </form>{% endif %}
+      <div class="cols rotulo" aria-hidden="true"><span></span><span>Archivo</span><span>Tipo</span><span>Sistema</span><span>Estado</span><span>Publicado</span><span>Tamaño</span><span></span></div>
+      <ul>{% for f in filas %}
+        <li id="archivo-{{ f.id }}" class="arch{% if f.estado == "nodisp" %} no-disp{% endif %}">
+          <span class="a-img">{% with alt="Miniatura de "|add:f.nombre %}{% include "viewer/_mini.html" with url=f.miniatura alt=alt clase="m160" icono=f.icono estado=f.estado %}{% endwith %}</span>
+          <span class="a-nom"><b>{{ f.nombre }}</b><small>Versión {{ f.version }}{% if f.carpeta %} · {{ f.carpeta }}{% endif %}</small>{% if f.medidas %}<small>{{ f.medidas }}</small>{% endif %}{% if f.estado == "nodisp" %}<small class="aviso-t">No disponible: falló la verificación.</small>{% endif %}{% if f.junto %}<label class="casilla junto"><input type="checkbox" form="juntos" name="v" value="{{ f.junto }}"{% if f.es_modelo %} data-modelo{% endif %}>Ver junto<span class="oculto"> {{ f.nombre }}</span></label>{% elif f.motivo_junto and f.estado == "nodisp" %}<small>No se puede ver junto: {{ f.motivo_junto }}</small>{% endif %}</span>
+          <span class="a-tipo">{% icono_v f.icono %}{{ f.tipo }}</span>
+          <span class="a-geo"><span class="solo-tel">Sistema: </span>{{ f.sistema }}{% if f.declarar %} <a href="{{ f.declarar }}">Declarar<span class="oculto"> sistema de {{ f.nombre }}</span></a>{% endif %}</span>
+          <span class="a-est">{% estado_v f.estado %}{% if f.respuestas %}<small>{{ f.respuestas }}</small>{% endif %}{% if f.mia %}<small class="con-obs">{% if f.con_observaciones %}{% icono_v "aviso" %}{% endif %}{{ f.mia }}</small>{% endif %}</span>
+          <span class="a-pub">{{ f.publicado }}<small>{{ f.autor }}</small></span>
+          <span class="a-tam">{{ f.tamano }}</span>
+          <span class="a-acc">{% if f.principal %}<a class="boton {% if f.principal.texto == "Emitir" %}principal{% else %}borde{% endif %}" href="{{ f.principal.url }}">{{ f.principal.texto }}<span class="oculto"> {% if f.principal.texto == "Detalle" %}de {% endif %}{{ f.nombre }}</span></a>{% endif %}{% if f.revision %}<a class="boton borde" href="{{ f.revision }}">{% if f.respondida %}Ver respuesta{% else %}Responder{% endif %}<span class="oculto"> sobre {{ f.nombre }}</span></a>{% endif %}{% if f.mas %}<details class="mas"><summary class="boton borde">Más<span class="oculto"> de {{ f.nombre }}</span></summary><div class="mas-menu dock">{% for x in f.mas %}<a class="boton" href="{{ x.url }}">{{ x.texto }}<span class="oculto"> {% if x.texto == "Detalle" %}de {% endif %}{{ f.nombre }}</span></a>{% endfor %}</div></details>{% endif %}</span>
+        </li>{% endfor %}
+      </ul>
+    {% else %}
+      <p class="rotulo">Archivos</p>
+      <p class="grande">{% if filtro %}No hay archivos con este estado.{% elif vacio and not publica %}No tiene archivos para revisar.{% elif vacio %}Todavía no hay archivos publicados.{% elif todas %}No hay archivos.{% else %}Esta carpeta no tiene archivos.{% endif %}</p>
+      {% if vacio and not filtro %}{% if not publica %}<p>Aparecerán aquí cuando se los emitan.</p>{% elif not cerrado %}<p>Use Cargar para subir el primero.</p>{% endif %}{% endif %}
+    {% endif %}
+    </section>{% endif %}
+    </div>
+  </div>
+</div>
+{% if carga_web and not cerrado %}{% include "viewer/_carga_acciones.html" %}{% endif %}
+</div>
 {% endblock %}

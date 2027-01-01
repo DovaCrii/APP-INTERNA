@@ -151,10 +151,7 @@ def test_inicio_por_rol(mundo):
     assert "Por revisar (1)" in revisor.get(inicio).content.decode()
     emisiones.responder(mundo["paquete"], mundo["revisor"], "REVISADO")
     assert "Por revisar (0)" in revisor.get(inicio).content.decode()
-    assert (
-        "Todavía no tiene proyectos asignados."
-        in cliente(persona("fx-sin")).get(inicio).content.decode()
-    )
+    assert "Cree su primer proyecto" in cliente(persona("fx-sin")).get(inicio).content.decode()
 
 
 def test_fondo_templo_solo_en_inicio_y_sin_figura(mundo):

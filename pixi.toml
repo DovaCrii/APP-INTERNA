@@ -60,11 +60,36 @@ psycopg = "*"
 psycopg-pool = "*"
 nginx = "*"
 
+# Conversión en el servidor (encargo 66, ficha E66 T0): solo Linux. Resolución propia para no mover las demás.
+# `compilar-potree` usa este entorno para construir PotreeConverter; sin CadQuery.
+[feature.conversion]
+platforms = ["linux-64"]
+
+[feature.conversion.dependencies]
+pdal = "*"
+python-pdal = "*"
+ifcopenshell = "0.8.*"
+cxx-compiler = "*"
+# GCC 14 (el del PR 698 de PotreeConverter). CMake 3: el `brotli` incluido declara un mínimo que CMake 4 rechaza.
+gxx = "14.*"
+cmake = "3.*"
+make = "*"
+tbb-devel = "*"
+git = "*"
+# la preparación de una nube con CRS compara su unidad con la del proyecto (`preparar/unidad_declarada.py`)
+pyproj = "*"
+
+# Mismas versiones fijas que `geo` (ADR 0048).
+[feature.conversion.pypi-dependencies]
+pye57 = "==0.6.0"
+pyquaternion = "==0.9.9"
+
 [environments]
 default = { features = [], solve-group = "producto" }
 servidor = { features = ["servidor"], solve-group = "producto" }
 geo = ["geo"]
 s1b = ["s1b"]
+conversion = ["conversion"]
 
 [activation.env]
 PYTHONNOUSERSITE = "1"

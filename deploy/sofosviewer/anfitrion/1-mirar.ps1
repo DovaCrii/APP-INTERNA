@@ -24,6 +24,12 @@ foreach ($d in @(Get-VMHardDiskDrive -VMName $VM)) {
     if ($d.Path) {
         $v = Get-VHD -Path $d.Path
         Write-Output ("    tipo {0}, {1} GB, en disco {2} GB" -f $v.VhdType, [math]::Round($v.Size / 1GB, 1), [math]::Round($v.FileSize / 1GB, 1))
+        # la unidad de cada disco: uno dinamico crece y puede llenarla
+        if ($d.Path -match '^([A-Za-z]):') {
+            $u = Get-Volume -DriveLetter $Matches[1]
+            Write-Output ("    unidad {0}: libre {1} GB de {2} GB" -f $Matches[1], [math]::Round($u.SizeRemaining / 1GB, 1), [math]::Round($u.Size / 1GB, 1))
+        }
+        else { Write-Output "    unidad sin letra: revise su espacio libre a mano" }
     }
 }
 

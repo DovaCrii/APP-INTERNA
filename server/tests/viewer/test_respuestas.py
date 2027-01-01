@@ -437,10 +437,10 @@ def _pagina(mundo, usuario) -> str:
     return cliente(usuario).get(url).content.decode()
 
 
-def test_la_ruta_superior_del_visor_parte_en_archivos_3d(mundo, tmp_path, settings):
+def test_la_ruta_superior_del_visor_parte_en_proyecto(mundo, tmp_path, settings):
     _instalar_visor(tmp_path, settings)
     html = _pagina(mundo, mundo["publicador"])
-    assert 'data-raiz="Archivos 3D"' in html and "Levantamiento Digital" not in html
+    assert 'data-raiz="Proyecto"' in html and "Levantamiento Digital" not in html
     settings.VISOR_EMISIONES = False  # control: la plataforma queda igual
     assert "data-raiz" not in _pagina(mundo, mundo["publicador"])
 

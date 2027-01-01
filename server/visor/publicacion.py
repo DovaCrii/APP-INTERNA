@@ -15,11 +15,13 @@ import stat
 import uuid
 from pathlib import Path
 
-from core import audit
+from core import audit, formato
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from jej_kernel import contratos
 from jej_paquete.carpeta import publicar as renombrar
+from projects.models import Project
+from projects.unidades import mismo_factor
 
 from visor.models import ArchivoVisor, Carpeta, PaqueteVisor, clave_nombre
 from visor.servicios import ErrorVisor, exigir_abierto, exigir_publicador
@@ -254,21 +256,48 @@ def _comprobar_entorno(manifiesto: dict, confirmo_datos_reales: bool) -> None:
         raise ErrorVisor("Es un paquete real en un entorno de prueba: use --confirmo-datos-reales.")
 
 
+class ErrorUnidad(ErrorVisor):
+    """La nube está en otra unidad que el proyecto."""
+
+
+def _comprobar_unidad(project: Project, manifiesto: dict) -> None:
+    """La unidad declarada en una nube es la del proyecto (ADR 0055). En la plataforma, sin unidad no se exige."""
+    if manifiesto["tipo"] != "NUBE":
+        return
+    if project.unidad is None:
+        if settings.SOFOS_VIEWER:
+            raise ErrorVisor("El proyecto no tiene fijada la unidad de las nubes.")
+        return
+    nombre, factor = project.unidad
+    declarada = manifiesto["origen"]["unidad_lineal"]
+    if not mismo_factor(declarada["factor_a_m"], factor):
+        texto = formato.copia_tecnica(declarada["factor_a_m"]).replace(".", ",")
+        raise ErrorUnidad(
+            f"La nube declara {declarada['nombre']} ({texto} m por unidad) y el proyecto usa {nombre}."
+        )
+
+
 def _archivo_existente(carpeta: Carpeta, nombre: str, tipo: str, nueva_version: bool):
     archivo = ArchivoVisor.objects.filter(carpeta=carpeta, clave=clave_nombre(nombre)).first()
     if archivo is None:
         return None
     if not nueva_version:
-        raise ErrorVisor(f"Ya existe {archivo.nombre!r} en la carpeta: use --nueva-version.")
+        raise ErrorVisor(f"Ya existe «{archivo.nombre}» en la carpeta: use --nueva-version.")
     if archivo.tipo != tipo:
-        raise ErrorVisor(f"{archivo.nombre!r} es {archivo.tipo} y el paquete es {tipo}.")
+        raise ErrorVisor(f"«{archivo.nombre}» es {archivo.tipo} y el paquete es {tipo}.")
     return archivo
 
 
-def _registrar(project, usuario, carpeta, nombre, nueva_version, ident, manifiesto, sha):
+def _registrar(project, usuario, carpeta, nombre, nueva_version, ident, manifiesto, sha, destino):
     with transaction.atomic():
-        Carpeta.objects.select_for_update().get(pk=carpeta.pk)  # serializa las versiones
-        archivo = _archivo_existente(carpeta, nombre, manifiesto["tipo"], nueva_version)
+        # el proyecto bloqueado ordena publicar, mover, renombrar y cambiar la unidad
+        project = Project.objects.select_for_update(no_key=True).get(pk=project.pk)
+        _comprobar_unidad(project, manifiesto)
+        if destino is None:
+            Carpeta.objects.select_for_update().get(pk=carpeta.pk)  # serializa las versiones
+            archivo = _archivo_existente(carpeta, nombre, manifiesto["tipo"], nueva_version)
+        else:
+            archivo = ArchivoVisor.objects.select_for_update().get(pk=destino.pk)
         if archivo is None:
             archivo = ArchivoVisor.objects.create(
                 project=project, carpeta=carpeta, nombre=nombre, tipo=manifiesto["tipo"]
@@ -301,7 +330,9 @@ def publicar(
     *,
     nueva_version: bool = False,
     confirmo_datos_reales: bool = False,
+    archivo: ArchivoVisor | None = None,
 ) -> PaqueteVisor:
+    """Con `archivo` es una versión nueva de ese archivo (por identificador): `carpeta` y `nombre` no deciden."""
     exigir_publicador(usuario, project)
     exigir_abierto(project)
     if carpeta.project_id != project.pk:
@@ -309,7 +340,11 @@ def publicar(
     origen = Path(origen)
     manifiesto, crudo = _leer_origen(origen)
     _comprobar_entorno(manifiesto, confirmo_datos_reales)
-    _archivo_existente(carpeta, nombre, manifiesto["tipo"], nueva_version)  # antes de copiar
+    _comprobar_unidad(Project.objects.get(pk=project.pk), manifiesto)
+    if archivo is None:  # antes de copiar
+        _archivo_existente(carpeta, nombre, manifiesto["tipo"], nueva_version)
+    elif archivo.project_id != project.pk or archivo.tipo != manifiesto["tipo"]:
+        raise ErrorVisor("Ese archivo no es de este proyecto o de este tipo.")
 
     ident = uuid.uuid4()
     raiz().mkdir(parents=True, exist_ok=True)
@@ -330,7 +365,9 @@ def publicar(
         renombrar(parcial, destino)
         creada = destino
         sha = hashlib.sha256(crudo).hexdigest()
-        return _registrar(project, usuario, carpeta, nombre, nueva_version, ident, manifiesto, sha)
+        return _registrar(
+            project, usuario, carpeta, nombre, nueva_version, ident, manifiesto, sha, archivo
+        )
     except BaseException as e:
         shutil.rmtree(creada, ignore_errors=True)
         if isinstance(e, IntegrityError):

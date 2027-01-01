@@ -30,7 +30,11 @@ def mundo(db, tmp_path, settings):
     settings.REGISTRO_DOMINIO = DOMINIO
     settings.REGISTRO_MAX_PENDIENTES = 20
     settings.SEGUNDO_FACTOR_OBLIGATORIO = False
-    return armar_mundo(tmp_path, settings)
+    m = armar_mundo(tmp_path, settings)
+    # aprueba, rechaza e invita solo el administrador general (ADR 0055): aquí lo es `fx-admin`
+    User.objects.filter(pk=m["admin"].pk).update(administra_viewer=True)
+    m["admin"].refresh_from_db()
+    return m
 
 
 def _datos(usuario="fx-nueva", clave=NUEVA, **extra) -> dict:
@@ -88,14 +92,18 @@ def test_crear_cuenta_ingresa_sin_tipo_ni_proyecto(mundo):
 SIN_PROYECTO = {
     "health", "portal:portada", "portal:ingresar", "portal:salir", "portal:invitacion",
     "portal:crear_cuenta", "portal:codigo", "portal:contrasena", "portal:segundo_factor",
-    "portal:inicio", "portal:cuenta_asignar", "portal:cuenta_rechazar",
+    "portal:inicio", "portal:cargar", "portal:cuenta_asignar", "portal:cuenta_rechazar",
 }  # fmt: skip
 DE_PROYECTO = {
     "portal:resumen", "portal:personas", "portal:personas_invitar", "portal:personas_agregar",
     "portal:personas_rol", "portal:personas_quitar", "portal:personas_otro_enlace",
-    "portal:personas_anular", "portal:personas_accesos", "visor:visor", "visor:abrir",
+    "portal:personas_anular", "portal:personas_accesos", "portal:cargar_proyecto",
+    "portal:datos", "portal:unidad", "portal:sistema", "visor:juntos", "visor:sistema_version",
+    "visor:visor", "visor:abrir", "visor:organizar", "visor:carpeta_nueva", "visor:carpeta_renombrar",
     "visor:detalle", "visor:revision", "visor:emitir", "visor:compartir", "visor:cerrar",
     "visor:reabrir", "visor:retirar", "visor:quitar", "visor:miniatura", "visor:datos",
+    "visor:carga_crear", "visor:carga_estado", "visor:carga_parte", "visor:carga_terminar",
+    "visor:carga_cancelar", "visor:carga_reintentar",
 }  # fmt: skip
 
 
@@ -125,6 +133,7 @@ def test_cuenta_registrada_no_alcanza_ningun_proyecto(mundo):
         "iid": 1,
         "uuid": mundo["paquete"].uuid,
         "ruta": "octree.bin",
+        "carpeta": mundo["carpeta"].pk,
     }
     patrones = dict(_rutas())
     c = cliente(_cuenta())
@@ -167,8 +176,12 @@ def test_inicio_sin_proyecto_clasificada_o_sin_correo_conserva_el_texto(mundo, t
     User.objects.filter(pk=u.pk).update(tipo=tipo, email=u.email if correo else "")
     u.refresh_from_db()
     html = cliente(u).get(reverse("portal:inicio")).content.decode()
-    assert "Todavía no tiene proyectos asignados" in html
-    assert re.search(r'Su usuario es <span class="mono">fx-nueva</span>. Indíqueselo', html)
+    if tipo == User.INTERNO:  # aprobada sin proyecto: puede crear el primero (ADR 0055)
+        assert "Cree su primer proyecto" in html
+        assert re.search(r'Su usuario es <span class="mono">fx-nueva</span>.', html)
+    else:
+        assert "Todavía no tiene proyectos asignados" in html
+        assert re.search(r'Su usuario es <span class="mono">fx-nueva</span>. Indíqueselo', html)
     assert "Su cuenta está creada" not in html
 
 

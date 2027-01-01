@@ -5,7 +5,7 @@
 <div class="rejilla-det">
   {% include "viewer/_vista.html" with url="" clase="v-detalle" glifo="retirada" %}
   <section class="cuadro ficha corta">
-    <div class="rot-linea"><p class="rotulo">Versión {{ p.version }}</p><a href="{{ lista }}?carpeta={{ archivo.carpeta_id }}">‹ Archivos 3D</a></div>
+    <div class="rot-linea"><p class="rotulo">Versión {{ p.version }}</p><a href="{{ lista }}?carpeta={{ archivo.carpeta_id }}">‹ Proyecto</a></div>
     <h1 class="destacado">{{ archivo.nombre }}</h1>
     {% estado_v "retirada" %}
     <dl class="una"><dt>Motivo</dt><dd>{{ retiro.motivo }}</dd><dt>Fecha</dt><dd class="cifra">{{ retiro.fecha }}</dd><dt>Autor</dt><dd>{{ retiro.autor }}</dd></dl>

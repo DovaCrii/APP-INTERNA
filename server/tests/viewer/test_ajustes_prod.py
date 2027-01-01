@@ -108,3 +108,62 @@ def test_viewer_prod(tmp_path):
     for valor in ("", "-1", "1,5"):
         malo = cargar({**env, "JEJ_DISCO_RESERVA_GB": valor})
         assert malo.returncode != 0 and "JEJ_DISCO_RESERVA_GB" in malo.stderr, valor
+
+
+#: valores FIXTURE de la carga web (ADR 0055): todos obligatorios con `JEJ_CARGA_WEB=1`
+CARGA = {
+    "JEJ_CARGA_MAX_GB": "1",
+    "JEJ_CARGA_CUOTA_PROYECTO_GB": "2",
+    "JEJ_CARGA_ABIERTAS_MAX": "2",
+    "JEJ_CARGA_VENCE_H": "72",
+    "JEJ_IFC_TOLERANCIA_LINEAL_M": "0.001",
+    "JEJ_IFC_TOLERANCIA_ANGULAR_RAD": "0.35",
+    "JEJ_IFC_FUENTE_TOLERANCIAS": "FIXTURE",
+    "JEJ_IFC_ELEMENTOS_POR_BLOQUE": "100",
+    "JEJ_DISCO_RESERVA_GB": "1",
+    "JEJ_CONVERSION_NUBES": "1",
+    "JEJ_CONVERSION_MAX_PUNTOS": "1000",
+}
+
+
+def test_carga_web_sin_algun_ajuste_no_inicia(tmp_path):
+    base = {k: v for k, v in os.environ.items() if not k.startswith(("JEJ_", "DJANGO_"))}
+    base.update(
+        DJANGO_SETTINGS_MODULE="config.settings.viewer",
+        PYTHONPATH=os.pathsep.join([str(SERVER), str(RAIZ / "worker")]),
+    )
+    completo = {
+        **base,
+        **CARGA,
+        "JEJ_CARGA_WEB": "1",
+        "JEJ_CARGAS_DIR": str(tmp_path / "cargas"),
+        "JEJ_CONVERSION_DIR": str(tmp_path / "conversion"),
+    }
+
+    def cargar(entorno):
+        codigo = "from django.conf import settings as s\nprint(s.CARGA_WEB)"
+        return subprocess.run(
+            [sys.executable, "-c", codigo], cwd=SERVER, env=entorno, capture_output=True,
+            text=True, timeout=120,
+        )  # fmt: skip
+
+    r = cargar(completo)
+    assert r.returncode == 0 and r.stdout.strip() == "True", r.stderr
+    for apagada in ({}, {"JEJ_CARGA_WEB": "0"}):  # apagada no exige nada
+        r = cargar({**base, **apagada})
+        assert r.returncode == 0 and r.stdout.strip() == "False", r.stderr
+    for falta in [*CARGA, "JEJ_CARGAS_DIR", "JEJ_CONVERSION_DIR"]:
+        r = cargar({k: v for k, v in completo.items() if k != falta})
+        assert r.returncode != 0 and falta in r.stderr, falta
+    for nombre, valor in (
+        ("JEJ_CARGA_WEB", "si"),
+        ("JEJ_CARGA_MAX_GB", "0"),
+        ("JEJ_CARGA_VENCE_H", "-1"),
+        ("JEJ_IFC_TOLERANCIA_LINEAL_M", "nan"),
+        ("JEJ_CONVERSION_NUBES", "si"),
+        ("JEJ_CONVERSION_NUBES", "2"),
+        ("JEJ_CONVERSION_MAX_PUNTOS", "0"),
+        ("JEJ_IFC_FUENTE_TOLERANCIAS", "ADR"),  # en PRUEBA la fuente es FIXTURE
+    ):
+        r = cargar({**completo, nombre: valor})
+        assert r.returncode != 0 and nombre in r.stderr, nombre

@@ -1,0 +1,26 @@
+{% extends "viewer/centrado.html" %}
+{% load viewer %}
+{% block titulo %}Sistema de coordenadas {{ project.codigo }}{% endblock %}
+{% block cuadro %}
+<div class="rot-linea"><p class="rotulo">{{ project.codigo }}</p><a href="{% url 'portal:datos' project.codigo %}">‹ Datos del proyecto</a></div>
+<h1 class="destacado">{% if fijado %}Corregir sistema{% else %}Fijar sistema{% endif %}</h1>
+<p>Sirve para saber qué archivos se pueden ver juntos. Es una declaración: no se comprueba contra los datos.</p>
+{% if error %}{% include "viewer/_error.html" with titulo="No se guardó el cambio." detalle=error %}{% endif %}
+{% if cerrado %}<p class="vacio">{{ cerrado }}</p>
+{% elif bloqueado %}{% include "viewer/_error.html" with titulo="No se puede corregir el sistema." detalle=mensaje_bloqueo %}
+{% else %}
+<form method="post" novalidate data-una-vez>
+  {% csrf_token %}
+  <div class="campo{% if errores.sistema_nombre %} mal{% endif %}"><label for="nombre">Nombre del sistema</label>
+    <div class="caja-campo"><input id="nombre" name="nombre" type="text" maxlength="{{ nombre_max }}" autocomplete="off" value="{{ enviado.nombre }}"{% if errores.sistema_nombre %} aria-invalid="true" aria-describedby="nombre-error"{% endif %}></div>
+    {% if errores.sistema_nombre %}<p class="campo-error" id="nombre-error" role="alert">{{ errores.sistema_nombre }}</p>{% endif %}</div>
+  <div class="campo{% if errores.sistema_fuente %} mal{% endif %}"><label for="fuente">¿De dónde sale?</label>
+    <div class="caja-campo"><input id="fuente" name="fuente" type="text" maxlength="{{ fuente_max }}" autocomplete="off" value="{{ enviado.fuente }}"{% if errores.sistema_fuente %} aria-invalid="true" aria-describedby="fuente-error"{% endif %}></div>
+    {% if errores.sistema_fuente %}<p class="campo-error" id="fuente-error" role="alert">{{ errores.sistema_fuente }}</p>{% endif %}</div>
+  {% if fijado %}<div class="campo{% if errores.motivo %} mal{% endif %}"><label for="motivo">Motivo de la corrección</label>
+    <div class="caja-campo"><input id="motivo" name="motivo" type="text" maxlength="{{ fuente_max }}" autocomplete="off" value="{{ enviado.motivo }}"{% if errores.motivo %} aria-invalid="true" aria-describedby="motivo-error"{% endif %}></div>
+    {% if errores.motivo %}<p class="campo-error" id="motivo-error" role="alert">{{ errores.motivo }}</p>{% endif %}</div>{% endif %}
+  <div class="franja"><button type="submit" class="principal">{% if fijado %}Corregir sistema{% else %}Fijar sistema{% endif %}</button><a class="boton borde" href="{% url 'portal:datos' project.codigo %}">Cancelar</a></div>
+</form>
+{% endif %}
+{% endblock %}

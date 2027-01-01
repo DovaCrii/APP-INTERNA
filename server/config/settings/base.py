@@ -148,6 +148,16 @@ INVITACION_ROLES: tuple[str, ...] | None = None  # None: los de `accounts.invita
 VISOR_EMISIONES = False  # apagado: lo publicado lo ve todo miembro con `visor.ver`
 VISOR_SIN_BAJAR = False  # apagado: los datos se revalidan y `octree.bin` se entrega entero
 
+# --- Carga desde la web (ADR 0055). Apagada salvo que SOFOS Viewer la encienda (`JEJ_CARGA_WEB=1`). Ningún límite
+# tiene valor por defecto: con la carga encendida y uno ausente, la aplicación no inicia.
+CARGA_WEB = False
+CARGAS_DIR = CONVERSION_DIR = None
+CARGA_MAX_GB = CARGA_CUOTA_PROYECTO_GB = CARGA_ABIERTAS_MAX = CARGA_VENCE_H = None
+CONVERSION_NUBES = False
+CONVERSION_MAX_PUNTOS = None
+IFC_TOLERANCIA_LINEAL_M = IFC_TOLERANCIA_ANGULAR_RAD = None
+IFC_FUENTE_TOLERANCIAS = IFC_ELEMENTOS_POR_BLOQUE = None
+
 # --- Sesión (encargo 31, T1). 12 h y cierre al cerrar el navegador: decisión D-E7 de
 # `docs/ux/FICHA_ENTRADA_NAVEGACION_V2.md` (ADR 0040 §8), «política aprobada (FIXTURE operativo)»; K1 = A la extiende
 # al Mandante. El vencimiento se fija al ingresar: abrir páginas no lo extiende (SESSION_SAVE_EVERY_REQUEST apagado).

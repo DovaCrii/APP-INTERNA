@@ -53,7 +53,7 @@ def test_las_rutas_de_otros_modulos_responden_404(mundo, ruta):
 
 def test_menu_sin_modulos_ajenos(mundo):
     html = cliente(mundo["admin"]).get(urls(mundo)["lista"]).content.decode()
-    assert "Archivos 3D" in html and "Personas" in html
+    assert "<span>Proyecto</span>" in html and "Personas" in html
     assert "Topografía" not in html and "Seguimiento" not in html
 
 
@@ -72,13 +72,20 @@ def test_ingreso_y_segundo_factor(db, settings):
     assert c.get(reverse("portal:inicio")).status_code == 200
 
 
+def _general(user) -> None:
+    """Invitar es solo del administrador general (ADR 0055)."""
+    User.objects.filter(pk=user.pk).update(administra_viewer=True)
+
+
 def test_invitacion_solo_ofrece_publicador_y_revisor(mundo):
     assert invitaciones.roles_ofrecidos() == ("REVISOR", "COORDINADOR")
+    _general(mundo["admin"])
     c = cliente(mundo["admin"])
     invitar = reverse("portal:personas_invitar", args=["FX-VIS"])
     datos = {"nombre": "Persona FIXTURE", "usuario": "fx-inv", "rol": "TOPOGRAFO"}
     assert c.post(invitar, datos).status_code == 422
     r = c.post(invitar, {**datos, "rol": "REVISOR"})
+    assert "Cuando acepte, verá solo los archivos que le emita." in r.content.decode()
     assert r.status_code == 200
     token = r.context["enlace"].split("?t=")[1]
     n = Client()
@@ -92,6 +99,8 @@ def test_invitacion_solo_ofrece_publicador_y_revisor(mundo):
 
 @pytest.mark.parametrize("vista", ["personas_invitar", "personas_agregar"])
 def test_el_rol_preseleccionado_es_revisor(mundo, settings, vista):
+    _general(mundo["admin"])
+
     def primero() -> str:
         html = cliente(mundo["admin"]).get(reverse(f"portal:{vista}", args=["FX-VIS"])).content
         selector = re.search(rb'<select id="rol".*?</select>', html, re.S)[0]

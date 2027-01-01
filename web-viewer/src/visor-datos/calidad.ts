@@ -1,11 +1,35 @@
 // Rendimiento de la vista (ficha R1). Lógica sin DOM ni three.js, probada con reloj simulado.
 import { CUADRO_LENTO_MS, DETALLE_HOLGURA, DETALLE_PASOS_MAX, ESPERA_TRAS_BAJAR_MS, NIVELES, VENTANA_CUADROS, VENTANA_CUADROS_MIN, VENTANA_MS } from "./config";
 
-/** Paso de reducción de detalle de la nube. Con la cámara quieta nunca baja, para que no oscile. */
-export function siguientePaso(paso: number, puntos: number, tope: number, movio: boolean): number {
-  if (puntos > tope) return Math.min(paso + 1, DETALLE_PASOS_MAX);
-  if (movio && paso > 0 && puntos < tope * DETALLE_HOLGURA) return paso - 1;
-  return paso;
+/** `paso`: reducción vigente. `piso`: el paso más bajo permitido hasta el próximo cambio de cámara, lienzo o nubes. */
+export interface Detalle {
+  paso: number;
+  piso: number;
+}
+
+export interface Medida {
+  /** Suma de los puntos dibujados por todas las nubes que se ven. */
+  puntos: number;
+  tope: number;
+  /** Cambió la cámara, el lienzo, la visibilidad o las nubes abiertas desde la evaluación anterior. */
+  cambio: boolean;
+  cargando: boolean;
+  /** Teselas que la caché llena no dejó pedir (`stats.refused`). */
+  rechazadas: number;
+}
+
+/**
+ * Sobre el tope sube un paso (aunque esté cargando) y ese paso queda de piso. Quieta, sin cargar y sin rechazos,
+ * baja de a uno mientras quede holgura y sin pasar del piso: así recupera el detalle sin oscilar.
+ */
+export function siguientePaso(d: Detalle, m: Medida): Detalle {
+  const piso = m.cambio ? 0 : d.piso;
+  if (m.puntos > m.tope) {
+    const paso = Math.min(d.paso + 1, DETALLE_PASOS_MAX);
+    return { paso, piso: paso };
+  }
+  const baja = !m.cambio && !m.cargando && m.rechazadas === 0 && d.paso > piso && m.puntos < m.tope * DETALLE_HOLGURA;
+  return { paso: baja ? d.paso - 1 : d.paso, piso };
 }
 
 function mediana(v: number[]): number {

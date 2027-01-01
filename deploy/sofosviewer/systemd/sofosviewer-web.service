@@ -16,6 +16,9 @@ Restart=on-failure
 ProtectSystem=strict
 ProtectHome=true
 ReadOnlyPaths=/srv/sofosviewer
+# La única carpeta que la web escribe: lo que se está subiendo (ADR 0055). La crea «instalar carpetas».
+ReadWritePaths=/srv/sofosviewer/cargas/recibiendo
+InaccessiblePaths=-/srv/sofosviewer/conversion
 InaccessiblePaths=/srv/sofosviewer/respaldos /srv/sofosviewer/entrada
 # originales, recepción y apartados: ningún servicio los lee
 InaccessiblePaths=-/srv/sofosviewer/fuentes -/srv/sofosviewer/recepcion -/srv/sofosviewer/apartado

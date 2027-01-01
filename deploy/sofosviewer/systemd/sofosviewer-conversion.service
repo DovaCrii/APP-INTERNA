@@ -1,0 +1,48 @@
+[Unit]
+Description=SOFOS Viewer: conversor aislado de las cargas web (sin red, sin claves, sin base)
+RequiresMountsFor=/srv/sofosviewer
+OnFailure=sofosviewer-aviso@%n.service
+
+[Service]
+Slice=sofosviewer.slice
+# Otro usuario: lee archivos de terceros. Solo lee cargas/ y escribe conversion/; no recibe /etc/sofosviewer.env.
+User=sofosviewer-conv
+Group=sofosviewer-conv
+WorkingDirectory=/opt/sofosviewer/server
+Environment=PYTHONPATH=/opt/sofosviewer/server:/opt/sofosviewer/worker PYTHONUTF8=1 PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
+Environment=JEJ_CARGAS_DIR=/srv/sofosviewer/cargas JEJ_CONVERSION_DIR=/srv/sofosviewer/conversion
+Environment=JEJ_POTREECONVERTER=/opt/sofosviewer/.potree/build/PotreeConverter
+Environment=PROJ_DATA=/opt/sofosviewer/.pixi/envs/conversion/share/proj
+# Plazo, reserva y versión del convertidor los pone `instalar` en sofosviewer-conversion.service.d/limites.conf,
+# junto con MemoryMax, CPUQuota y AllowedCPUs (CONVERSION_* de instalacion.env). Pausa: intervalo operacional.
+ExecStartPre=/bin/sh /opt/sofosviewer/deploy/sofosviewer/comprobar-montaje
+ExecStart=/opt/sofosviewer/.pixi/envs/conversion/bin/python -m jej_worker.conversor --pausa-s 5
+Restart=on-failure
+# si el sistema mata al convertidor por memoria, el conversor sigue y deja el motivo
+OOMPolicy=continue
+MemorySwapMax=0
+CPUWeight=idle
+IOSchedulingClass=idle
+PrivateNetwork=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/sofosviewer/conversion
+InaccessiblePaths=-/srv/sofosviewer/paquetes -/srv/sofosviewer/almacen -/srv/sofosviewer/respaldos -/srv/sofosviewer/entrada -/srv/sofosviewer/estaticos
+InaccessiblePaths=-/srv/sofosviewer/fuentes -/srv/sofosviewer/recepcion -/srv/sofosviewer/apartado
+InaccessiblePaths=-/srv/sofosviewer/cargas/recibiendo -/srv/sofosviewer/cargas/copia
+# claves, parámetros, acceso de la copia y el socket de PostgreSQL (PrivateNetwork no lo tapa)
+InaccessiblePaths=-/etc/sofosviewer.env -/etc/sofosviewer-ensayo.env -/etc/sofosviewer-instalacion.env -/var/lib/sofosviewer-copia -/run/postgresql
+# nada de la otra aplicación
+InaccessiblePaths=-/srv/plataforma -/etc/plataforma.env -/etc/plataforma-ensayo.env
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0007
+# Límites: POR DEFINIR en instalacion.env (CONVERSION_*); los escribe `instalar` en el archivo de la unidad.
+# MemoryMax=
+# CPUQuota=
+
+[Install]
+WantedBy=multi-user.target

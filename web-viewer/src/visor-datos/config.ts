@@ -16,7 +16,7 @@ export const REINTENTO_MS: readonly number[] = [1000, 2000, 4000, 8000, 16000, 3
 // fuente: `pointBudget` de Potree (potree/potree, rama develop, src/Potree.js, consultado 2026-12-29).
 export const TOPE_PUNTOS = 1_000_000;
 // FIXTURE de interfaz (ficha R1, T1): sobre el tope, el error objetivo crece √2 por paso hasta 64×;
-// baja un paso solo si la cámara se movió y quedan menos del 40 % del tope.
+// con la cámara quieta, sin carga ni rechazos, baja de a un paso mientras queden menos del 40 % del tope (ficha E66 T-D3).
 export const DETALLE_FACTOR_PASO = Math.SQRT2;
 export const DETALLE_PASOS_MAX = 12; // √2^12 = 64
 export const DETALLE_HOLGURA = 0.4;
@@ -68,3 +68,9 @@ export const MINIATURA_ALTO_PX = 540;
 export const MINIATURA_ESPERA_MS = 1000;
 export const MINIATURA_MARGEN = 0.06; // aire a cada lado del modelo, como fracción de su tamaño (E59 I3)
 export const MINIATURA_RECORTE_MIN_PX = 640; // el recorte no baja de este ancho del lienzo, para no ampliar de más // carga estable antes de guardar sola la primera (D1)
+// FIXTURE de interfaz (ficha E66, adenda 3): límites de la vista conjunta. El de 8.192 m por lado es política de
+// interfaz para detectar un sistema mal declarado, no una tolerancia. El servidor comprueba los mismos.
+export const MAXIMO_ARCHIVOS = 4;
+export const MAXIMO_ARCHIVOS_TELEFONO = 2;
+export const MAXIMO_IFC = 2;
+export const LADO_CONJUNTO_MAX_M = 8192;

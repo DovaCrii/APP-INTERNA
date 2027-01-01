@@ -310,8 +310,8 @@ def test_parametros_invalidos_no_publican_nada(tmp_path, cambio):
 
 
 def test_las_tolerancias_no_tienen_valor_por_defecto():
-    obligatorios = ifc.preparar.__kwdefaults__
-    assert obligatorios is None
+    # solo tienen valor por defecto los dos opcionales que no son de cálculo (ADR 0055)
+    assert ifc.preparar.__kwdefaults__ == {"nombre_origen": None, "al_avanzar": None}
 
 
 def test_sin_unidad_de_longitud_se_rechaza(tmp_path):
