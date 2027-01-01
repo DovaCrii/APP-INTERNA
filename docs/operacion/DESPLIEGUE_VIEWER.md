@@ -159,7 +159,7 @@ El administrador general aprueba cuentas, invita y entra en todos los proyectos.
 página** («Cargar proyecto»), con código, nombre, **unidad de las nubes** y de dónde sale. Toda cuenta aprobada puede
 crear proyectos y administra los suyos. No se puede dejar el sistema sin administrador general.
 
-Al ingresar, la persona cambia la clave (15 caracteres o más) y, con `JEJ_SEGUNDO_FACTOR=1`, activa el segundo
+Al ingresar, la persona cambia la clave (10 caracteres o más en el viewer) y, con `JEJ_SEGUNDO_FACTOR=1`, activa el segundo
 factor con su teléfono; el servidor necesita la hora correcta (`timedatectl`), también para quien lo active por su
 cuenta. El ADMIN también carga y emite (ADR 0054 §8).
 

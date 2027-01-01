@@ -12,6 +12,7 @@ from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
+from .base import AUTH_PASSWORD_VALIDATORS as _VALIDADORES
 from .base import TEMPLATES as _PLANTILLAS
 
 _SERVIDOR = Path(__file__).resolve().parents[2]
@@ -21,6 +22,11 @@ mimetypes.add_type("image/webp", ".webp")
 
 SOFOS_VIEWER = True
 TOTP_EMISOR = "SOFOS Viewer"
+#: Mínimo de la contraseña en el viewer: 10 (decisión del dueño, 2027-01-01). La plataforma sigue en 15.
+AUTH_PASSWORD_VALIDATORS = [
+    {**v, "OPTIONS": {"min_length": 10}} if v["NAME"].endswith(".MinimumLengthValidator") else v
+    for v in _VALIDADORES
+]
 #: Pantallas propias (ADR 0054): las plantillas del viewer tapan a las de la plataforma del mismo nombre.
 TEMPLATES = [{**_PLANTILLAS[0], "DIRS": [_SERVIDOR / "viewer_ui" / "templates"]}]
 STATICFILES_DIRS = [

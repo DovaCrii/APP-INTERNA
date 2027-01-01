@@ -10,6 +10,8 @@ import pytest
 from accounts import totp
 from accounts.models import Membership
 from core import audit
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.template.loader import get_template
 from django.urls import reverse
 from projects.models import Project
@@ -349,3 +351,10 @@ def test_errores_y_emisor_propios(mundo):
     assert "La solicitud no es válida." in paginas[-2]
     assert all("Levantamiento Digital" not in p and " style=" not in p for p in paginas)
     assert totp.uri("FIXTURE", "u").endswith("&issuer=SOFOS%20Viewer")
+
+
+def test_la_contrasena_del_viewer_pide_10():
+    """El viewer pide 10 caracteres; 9 no bastan (control negativo)."""
+    validate_password("Zq7-mesa!k")
+    with pytest.raises(ValidationError, match="10 caracteres"):
+        validate_password("Zq7-mesa!")

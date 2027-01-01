@@ -17,7 +17,7 @@
     </div>
     <div class="campo{% if errores.nueva %} mal{% endif %}"><label for="nueva">Contraseña nueva</label>
       <div class="caja-campo"><input id="nueva" name="nueva" type="password" autocomplete="new-password"{% if foco == "nueva" %} autofocus{% endif %}{% if errores.nueva %} aria-invalid="true" aria-describedby="nueva-ayuda nueva-error"{% else %} aria-describedby="nueva-ayuda"{% endif %}></div>
-      <p class="nota" id="nueva-ayuda">Al menos 15 caracteres. Puede ser una frase.</p>
+      <p class="nota" id="nueva-ayuda">Al menos 10 caracteres. Puede ser una frase.</p>
       {% if errores.nueva %}<p class="campo-error" id="nueva-error">{{ errores.nueva|join:" " }}</p>{% endif %}
     </div>
     <div class="campo{% if errores.repetir %} mal{% endif %}"><label for="repetir">Repita la contraseña nueva</label>
