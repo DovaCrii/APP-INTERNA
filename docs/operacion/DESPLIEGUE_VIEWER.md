@@ -567,8 +567,8 @@ seguir, quien administra `sshd` del servidor decide si agrega `sofosviewer-copia
 .\3-preparar-copia.ps1 -Config .\copia.config.json
 ```
 
-   NV: la tarea corre con la cuenta local de la copia. No se ha comprobado en un equipo real que esa cuenta tenga el
-   permiso «Iniciar sesión como proceso por lotes»; si la tarea no arranca, revíselo antes que otra cosa.
+   La tarea corre con la cuenta local de la copia. El permiso «Iniciar sesión como proceso por lotes» normalmente lo
+   concede Windows al registrar la tarea, pero una directiva puede impedirlo. NV: no se ha comprobado en un equipo real.
 
 3. SERVIDOR (`<cuenta>@<servidor>:~$`): lleve **solo la clave pública** (`id_ed25519.pub`) y autorícela. Repetirlo con
    otra clave revoca la anterior.
@@ -579,19 +579,31 @@ ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub      # huella para comparar en 
 ```
 
 4. ANFITRIÓN (`PS C:\Users\<usuario>>`): guarde la huella y compárela con la del paso 3 (las órdenes exactas las
-   imprime `3-preparar-copia.ps1`). Compruebe además que `ssh -i <clave> sofosviewer-copia@<servidor> id` sea
-   **denegado**: si responde, Tailscale SSH está atendiendo la conexión; deténgase y consulte.
-5. Pruebe con un archivo de prueba publicado: la copia debe aparecer en `D:\SOFOS\Proyectos\<código>\` y la
-   página debe mostrar «Original guardado en la oficina».
+   imprime `3-preparar-copia.ps1`). Compruebe además en el SERVIDOR que Tailscale SSH esté apagado; debe decir `false`.
+   Con `true` podría atender la conexión saltándose la restricción de la clave: deténgase y consulte.
 
-```powershell
-.\4-copiar-originales.ps1 -Config C:\ProgramData\SOFOS-copia\copia.config.json
+```bash
+sudo tailscale debug prefs | grep RunSSH
 ```
 
-6. Recién entonces, active la tarea (ANFITRIÓN).
+   En cada corrida, antes de listar, la copia pide `id` y el servidor debe negarlo. Si no lo niega, termina con
+   `CLAVE_SIN_RESTRICCION` sin listar, leer ni confirmar: desactive la tarea y consulte.
+
+5. Pruebe **con la tarea**, no a mano: `ssh` rechaza la clave si la usa otra cuenta. La primera corrida copia **todo**
+   lo pendiente, y el servidor borra los originales que queden verificados: hágala cuando el único original en espera
+   sea uno de prueba ya publicado. En el ANFITRIÓN, active, lance y revise (`LastTaskResult` 0):
 
 ```powershell
 Enable-ScheduledTask -TaskName 'SOFOS copia de originales'
+Start-ScheduledTask -TaskName 'SOFOS copia de originales'
+Get-ScheduledTaskInfo -TaskName 'SOFOS copia de originales'
+```
+
+   La copia debe aparecer en `D:\SOFOS\Proyectos\<código>\` y la página debe mostrar «Original guardado en la
+   oficina». Si falla, desactive la tarea:
+
+```powershell
+Disable-ScheduledTask -TaskName 'SOFOS copia de originales'
 ```
 
 **Operación** (ANFITRIÓN):
