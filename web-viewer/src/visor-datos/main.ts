@@ -28,6 +28,7 @@ import { crearGuia, type PasoGuia } from "./guia";
 import { ErrorDatos, Fuente, resolverBase, type Falla } from "./fuente";
 import { Ifc } from "./ifc";
 import { leerManifiesto, type Manifiesto } from "./manifiesto";
+import { condiciones } from "./notas-geo";
 import { montarMarcaAgua } from "./marca-agua";
 import { ENTRE_ARCHIVOS, Mediciones } from "./medida";
 import { capturar, crearMiniatura, guardarPrimera } from "./miniatura";
@@ -516,6 +517,14 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
     return tol === null ? deNube : [...deNube, `En superficies curvas la medición puede diferir hasta ${formatoEsCL(tol, tol % 1 ? 2 : 0)} mm (triangulación).`];
   };
 
+  /** Condiciones en el instante de la toma: quedan en la medida, no en lo que se mire después. */
+  const condicionesAlMedir = () =>
+    condiciones({
+      cargando: mod.cargando || !!nubes?.cargando,
+      detalleReducido: !!nubes && nubes.factorDetalle > 1,
+      triangulada: mod instanceof Ifc,
+    });
+
   // corte: la caja definida se conserva aunque se oculte desde Resultados
   const corte = new CajaCorte(esc, mod, m, centroEscena);
   let cajaCorte: Caja | null = null;
@@ -713,7 +722,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
     if (herramienta === "medir") {
       if (!t) return;
       const completa = mediciones.pendiente;
-      mediciones.agregar(t);
+      mediciones.agregar(t, condicionesAlMedir());
       if (completa) {
         reciente = mediciones.lista[mediciones.lista.length - 1].cod;
         pintar();

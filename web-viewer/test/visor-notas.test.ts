@@ -1,6 +1,6 @@
 // Notas (ADR 0057): cálculo puro de posiciones. Valores FIXTURE.
 import { describe, expect, it } from "vitest";
-import { aLocalM, aMundoMm, camara, numeroDeGlobalId, trasladar, ubicar, type NotaAnclada } from "../src/visor-datos/notas-geo";
+import { aLocalM, aMundoMm, camara, condiciones, numeroDeGlobalId, parDeMedida, trasladar, ubicar, type NotaAnclada } from "../src/visor-datos/notas-geo";
 
 const CENTRO_MM = [16_000.5, 16_000.25, 1_500] as const;
 const VIEJO = [500_000, 6_300_000, 500] as const;
@@ -60,5 +60,17 @@ describe("ubicación al abrir otra versión", () => {
     expect(c.posicion).toEqual(trasladar(P, VIEJO, NUEVO));
     expect(camara({ ...nota({ mismo_sistema: false }), vista }, V2)).toBeNull();
     expect(camara({ ...nota(), vista }, { version: 1, origen_local_m: VIEJO })!.posicion).toEqual(P);
+  });
+});
+
+describe("condiciones de una medida", () => {
+  it("se guardan las de cada toma, aunque después ya no rijan", () => {
+    const primera = condiciones({ cargando: true, detalleReducido: false, triangulada: false });
+    const segunda = condiciones({ cargando: false, detalleReducido: true, triangulada: false });
+    const par = parDeMedida({ local: P, avisos: primera }, { local: [1, 2, 3], avisos: segunda });
+    expect(par.puntos).toEqual([P, [1, 2, 3]]);
+    expect(par.avisos).toEqual(["CARGA_INCOMPLETA", "DETALLE_REDUCIDO"]);
+    expect(parDeMedida({ local: P, avisos: [] }, { local: P, avisos: [] }).avisos).toEqual([]);
+    expect(condiciones({ cargando: false, detalleReducido: false, triangulada: true })).toEqual(["SUPERFICIE_TRIANGULADA"]);
   });
 });

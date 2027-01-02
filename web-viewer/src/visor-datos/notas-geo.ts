@@ -74,3 +74,19 @@ export function camara(nota: NotaAnclada & { vista: NotaVisor["vista"] }, abiert
   const llevar = (p: Terna) => (nota.version === abierta.version ? p : trasladar(p, nota.origen_local_m, abierta.origen_local_m));
   return { posicion: llevar(vista.posicion_local_m), mira: llevar(vista.mira_local_m), paralela: vista.paralela };
 }
+
+/** Condiciones al tomar un punto de una medida, en el orden del contrato. */
+export function condiciones(v: { cargando: boolean; detalleReducido: boolean; triangulada: boolean }): Aviso[] {
+  return [
+    ...(v.cargando ? (["CARGA_INCOMPLETA"] as const) : []),
+    ...(v.detalleReducido ? (["DETALLE_REDUCIDO"] as const) : []),
+    ...(v.triangulada ? (["SUPERFICIE_TRIANGULADA"] as const) : []),
+  ];
+}
+
+const ORDEN: Aviso[] = ["CARGA_INCOMPLETA", "DETALLE_REDUCIDO", "SUPERFICIE_TRIANGULADA"];
+
+/** Lo que una nota guarda de una medida: los dos puntos locales y las condiciones de CUALQUIERA de las dos tomas. */
+export function parDeMedida(a: { local: Terna; avisos: Aviso[] }, b: { local: Terna; avisos: Aviso[] }): { puntos: [Terna, Terna]; avisos: Aviso[] } {
+  return { puntos: [[...a.local], [...b.local]], avisos: ORDEN.filter((x) => a.avisos.includes(x) || b.avisos.includes(x)) };
+}

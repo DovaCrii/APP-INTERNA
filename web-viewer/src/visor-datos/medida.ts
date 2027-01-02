@@ -7,9 +7,11 @@ import type { Escena } from "../scene/escena";
 import { el } from "../ui/dom";
 import { formatoEsCL, textoCopia } from "../ui/formato";
 import type { Toque } from "./modelo";
+import { parDeMedida, type Aviso, type Terna } from "./notas-geo";
 
 /** `entre`: sus puntos son de archivos distintos (vista conjunta). */
-export type MedicionVista = Medicion & { cod: string; visible: boolean; entre: boolean };
+/** `puntos` (locales del archivo, m) y `avisos` (condiciones al tomarlos) son lo que guarda una nota. */
+export type MedicionVista = Medicion & { cod: string; visible: boolean; entre: boolean; puntos: [Terna, Terna]; avisos: Aviso[] };
 export const ENTRE_ARCHIVOS = "Entre archivos: depende del sistema declarado";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -33,7 +35,7 @@ interface Trazo {
 
 export class Mediciones {
   readonly lista: MedicionVista[] = [];
-  private primero: Toque | null = null;
+  private primero: (Toque & { avisos: Aviso[] }) | null = null;
   private vivo: THREE.Vector3 | null = null;
   private puntos: Array<[THREE.Vector3, THREE.Vector3]> = [];
   private svg = nodo("svg", "trazos");
@@ -54,10 +56,10 @@ export class Mediciones {
     return this.primero !== null;
   }
 
-  agregar(t: Toque): void {
-    if (!this.primero) this.primero = t;
+  agregar(t: Toque, avisos: Aviso[] = []): void {
+    if (!this.primero) this.primero = { ...t, avisos };
     else {
-      this.lista.push({ ...medir(this.primero.comun ?? this.primero.local, t.comun ?? t.local), cod: `M${this.siguiente++}`, visible: true, entre: this.primero.capa !== t.capa });
+      this.lista.push({ ...medir(this.primero.comun ?? this.primero.local, t.comun ?? t.local), ...parDeMedida(this.primero, { ...t, avisos }), cod: `M${this.siguiente++}`, visible: true, entre: this.primero.capa !== t.capa });
       this.puntos.push([this.primero.mundo.clone(), t.mundo.clone()]);
       this.primero = null;
     }
