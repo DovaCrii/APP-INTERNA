@@ -1,0 +1,25 @@
+{
+  "schema": "jej.viewer-note/1",
+  "id": "33333333-3333-4333-8333-333333333333",
+  "es_fixture": true,
+  "paquete": {
+    "uuid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "version": 2,
+    "manifiesto_sha256": "0000000000000000000000000000000000000000000000000000000000000003",
+    "tipo": "NUBE",
+    "unidad": "m",
+    "origen_local_m": [1000, 2000, 30]
+  },
+  "texto": "Nota FIXTURE sobre una medida.",
+  "ancla": {
+    "tipo": "MEDIDA",
+    "puntos_local_m": [[0.0, 0.0, 0.0], [3.0, 4.0, 0.0]],
+    "avisos": ["DETALLE_REDUCIDO"]
+  },
+  "vista": {
+    "posicion_local_m": [5.0, 5.0, 5.0],
+    "mira_local_m": [1.5, 2.0, 0.0],
+    "paralela": false
+  },
+  "que_no_demuestra": ["Posición local del paquete: no es E/N/EL validado."]
+}

@@ -1,0 +1,27 @@
+{
+  "schema": "jej.viewer-note/1",
+  "id": "22222222-2222-4222-8222-222222222222",
+  "es_fixture": true,
+  "paquete": {
+    "uuid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "version": 1,
+    "manifiesto_sha256": "0000000000000000000000000000000000000000000000000000000000000002",
+    "tipo": "IFC",
+    "unidad": "m",
+    "origen_local_m": [0, 0, 0]
+  },
+  "texto": "Nota FIXTURE sobre un elemento.",
+  "ancla": {
+    "tipo": "ELEMENTO",
+    "punto_local_m": [1.0, 2.0, 3.0],
+    "elementos": [
+      { "global_id": "FIXTURE0000000000000B1", "clase_ifc": "IfcWall", "nombre": "Muro FIXTURE" }
+    ]
+  },
+  "vista": {
+    "posicion_local_m": [12.0, -4.0, 6.0],
+    "mira_local_m": [1.0, 2.0, 3.0],
+    "paralela": true
+  },
+  "que_no_demuestra": ["Posición local del paquete: no es E/N/EL validado."]
+}

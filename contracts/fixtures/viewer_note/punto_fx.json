@@ -1,0 +1,21 @@
+{
+  "schema": "jej.viewer-note/1",
+  "id": "11111111-1111-4111-8111-111111111111",
+  "es_fixture": true,
+  "paquete": {
+    "uuid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "version": 1,
+    "manifiesto_sha256": "0000000000000000000000000000000000000000000000000000000000000001",
+    "tipo": "NUBE",
+    "unidad": "m",
+    "origen_local_m": [1000, 2000, 30]
+  },
+  "texto": "Nota FIXTURE sobre un punto.",
+  "ancla": { "tipo": "PUNTO", "punto_local_m": [1.25, 2.5, 0.75] },
+  "vista": {
+    "posicion_local_m": [10.0, 10.0, 5.0],
+    "mira_local_m": [1.25, 2.5, 0.75],
+    "paralela": false
+  },
+  "que_no_demuestra": ["Posición local del paquete: no es E/N/EL validado."]
+}
