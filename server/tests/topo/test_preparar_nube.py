@@ -201,7 +201,7 @@ def test_mas_de_8192_m_se_rechaza_mostrando_la_extension(tmp_path):
 
 def test_paso_original_de_2_elevado_menos_17_se_rechaza(tmp_path):
     origen = _nube(tmp_path, paso=2.0**-17, desp=(0.0, 0.0, 0.0), lados=(10, 10, 1))
-    with pytest.raises(nube.EntradaInvalida, match="paso original"):
+    with pytest.raises(nube.EntradaInvalida, match="paso de coordenadas"):
         _preparar(tmp_path, origen)
 
 
