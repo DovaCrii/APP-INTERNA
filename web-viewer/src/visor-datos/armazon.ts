@@ -42,6 +42,7 @@ export function montarArmazon(raiz: HTMLElement): void {
       {},
       el("canvas", { id: "lienzo", tabindex: 0, "aria-label": AYUDA_LIENZO }),
       el("div", { id: "rotulos" }),
+      el("div", { id: "pines" }),
       el("div", { id: "ejes" }),
       el("div", { id: "estado", hidden: true }),
     ),

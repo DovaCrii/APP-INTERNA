@@ -364,3 +364,28 @@ input[type="radio"] { accent-color: var(--sel-borde); }
 #avisos .aviso-capa button { margin-left: var(--esp-3); }
 #avisos .aviso-separado button { margin-left: var(--esp-2); vertical-align: middle; min-width: var(--control-h); }
 @media (pointer: coarse) { #avisos .aviso-separado button { min-width: 2.75rem; min-height: 2.75rem; } }
+
+/* notas ancladas (ADR 0057): pines sobre la escena y panel */
+#pines { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#pines .pin { position: absolute; top: 0; left: 0; display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; min-height: 0; padding: 0; border-radius: 50%; border-color: var(--escena-resalte); background: var(--sup-flot, var(--surface)); color: var(--escena-resalte); pointer-events: auto; font-size: var(--fs-14); }
+#pines .pin.anterior { border-style: dashed; }
+#pines[data-eligiendo="true"] .pin { pointer-events: none; }
+#visor #pines .pin[aria-pressed="true"] { background: var(--sel-bg); border-width: 3px; }
+.pines-trazo { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pines-trazo line { stroke: var(--escena-resalte); stroke-width: 2.5; }
+.pines-trazo line.anterior { stroke-dasharray: 6 5; }
+@media (pointer: coarse), (max-width: 40rem) { #pines .pin { width: 2.75rem; height: 2.75rem; } }
+#secciones ul.notas { list-style: none; padding: 0; margin: var(--esp-3) 0; }
+#visor .notas .nota-fila { display: flex; flex-direction: column; align-items: flex-start; width: 100%; height: auto; padding: var(--esp-3) var(--esp-2); border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; text-align: left; overflow: hidden; }
+.nota-titulo { font-weight: 600; }
+.nota-fila .nota { overflow-wrap: anywhere; }
+.nota-extracto { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nota-texto { white-space: pre-wrap; overflow-wrap: anywhere; }
+.nota-valor { font-variant-numeric: tabular-nums; font-weight: 600; }
+.nota-form textarea, .nota-confirma textarea { width: 100%; resize: vertical; font: inherit; color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radio-2); background: var(--surface); padding: var(--esp-2); }
+#secciones .crear-nota { margin-top: var(--esp-2); }
+@media (max-width: 40rem) {
+  .nota-form .fila > .principal { flex: 1 1 100%; }
+  .nota-form .fila > button { min-height: 2.75rem; }
+  #secciones .notas .nota-fila, #secciones .fila > button, #secciones .crear-nota { min-height: 2.75rem; }
+}

@@ -225,7 +225,14 @@ export function pintarAyuda(sec: HTMLElement): void {
 }
 
 /** Buscador en la sección; la ficha del elegido va en `destino`, que la página ubica. */
-export function crearElementos(sec: HTMLElement, destino: HTMLElement, elementos: IndiceElementos, elegir: (numero: number) => void, enfocar: () => void) {
+/** «Crear nota» en la ficha (ADR 0057): solo si la página las ofrece; `motivo` lo deshabilita y lo explica. */
+export interface NotaDeElemento {
+  disponible(): boolean;
+  motivo(e: Elemento): string | null;
+  crear(e: Elemento): void;
+}
+
+export function crearElementos(sec: HTMLElement, destino: HTMLElement, elementos: IndiceElementos, elegir: (numero: number) => void, enfocar: () => void, nota?: NotaDeElemento) {
   const campo = el("input", { type: "search", id: "buscar-elemento", placeholder: "Nombre, clase o GlobalId" });
   const rotuloCampo = el("label", { for: "buscar-elemento", class: "rotulo-campo" }, "Buscar elemento");
   const resultados = el("ul", { class: "resultados", "aria-label": "Resultados" });
@@ -243,6 +250,13 @@ export function crearElementos(sec: HTMLElement, destino: HTMLElement, elementos
   });
   reemplazar(sec, rotuloCampo, campo, cuenta, resultados);
   let turno = 0;
+  const botonNota = (e: Elemento): Node[] => {
+    if (!nota?.disponible()) return [];
+    const motivo = nota.motivo(e);
+    const b = el("button", { type: "button", class: "crear-nota", onclick: () => nota.crear(e) }, "Crear nota");
+    b.disabled = motivo !== null;
+    return motivo ? [b, el("p", { class: "nota" }, motivo)] : [b];
+  };
   const mostrar = async (numero: number | null): Promise<void> => {
     const t = ++turno;
     const e = numero === null ? undefined : elementos.porNumero(numero);
@@ -257,6 +271,7 @@ export function crearElementos(sec: HTMLElement, destino: HTMLElement, elementos
       ficha,
       el("h2", {}, e.nombre ?? "sin dato"),
       el("button", { type: "button", onclick: enfocar }, "Enfocar"),
+      ...botonNota(e),
       el("h3", {}, "Identificación"),
       tablaClaveValor([...(e.archivo ? [["Archivo", e.archivo] as [string, string]] : []), ["Clase", e.clase_ifc]], {}, true),
       el(

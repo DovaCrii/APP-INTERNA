@@ -1,0 +1,289 @@
+// Notas ancladas (ADR 0057). Paquetes sintéticos (FIXTURE); el servidor de notas se simula con `page.route`.
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { GUIDS, servirPaquete } from "./util-paquete";
+
+const URL_NOTAS = "/notas/fx/";
+const TOKEN = "FIXTURE-token";
+const CAPTURAS = process.env.CAPTURAS_NOTAS;
+
+const captura = async (page: Page, nombre: string) => {
+  if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/${nombre}.png` });
+};
+
+interface Servidor {
+  notas: any[];
+  pedidos: Array<{ url: string; cuerpo: any; csrf: string | null }>;
+  crear: boolean;
+  publica: boolean;
+  /** "red": el POST no responde; un número: ese estado al pedir la lista. */
+  falla: "red" | null;
+  fallaLista: number | null;
+}
+
+const fila = (extra: Record<string, unknown>) => ({
+  id: "00000000-0000-4000-8000-000000000001",
+  codigo: "N-000001",
+  estado: "ABIERTA",
+  compartida: false,
+  propia: true,
+  rev: 1,
+  version: 2,
+  fecha: "2027-01-01 10:00",
+  texto: "Nota FIXTURE",
+  ancla: { tipo: "PUNTO", punto_local_m: [1, 1, 4] },
+  vista: { posicion_local_m: [6, -8, 12], mira_local_m: [6, 1, 2], paralela: false },
+  origen_local_m: [0, 0, 0],
+  mismo_sistema: true,
+  historial: [],
+  acciones: [],
+  autor: "revisor.fixture",
+  ...extra,
+});
+
+async function abrir(page: Page, tipo: "NUBE" | "IFC", inicial: Partial<Servidor> = {}): Promise<Servidor> {
+  const s: Servidor = { notas: [], pedidos: [], crear: true, publica: false, falla: null, fallaLista: null, ...inicial };
+  await servirPaquete(page, tipo);
+  await page.route(/\/visor\.html/, async (route) => {
+    const r = await route.fetch();
+    const html = (await r.text()).replace('<div id="visor"', `<div id="visor" data-notas="${URL_NOTAS}"`);
+    await route.fulfill({ response: r, body: html.replace("<body>", `<body><input type="hidden" name="csrfmiddlewaretoken" value="${TOKEN}">`) });
+  });
+  await page.route(`**${URL_NOTAS}**`, async (route) => {
+    const req = route.request();
+    if (req.method() === "GET") {
+      if (s.fallaLista) return route.fulfill({ status: s.fallaLista, body: "{}" });
+      return route.fulfill({ json: { version: 2, crear: s.crear, publica: s.publica, notas: s.notas } });
+    }
+    const ruta = new URL(req.url()).pathname.slice(URL_NOTAS.length);
+    const cuerpo = req.postDataJSON();
+    s.pedidos.push({ url: ruta, cuerpo, csrf: await req.headerValue("x-csrftoken") });
+    if (s.falla === "red") return route.abort();
+    if (!ruta) {
+      const acciones = cuerpo.enviar ? [] : ["editar", "enviar", "borrar"];
+      const ancla = cuerpo.ancla.elementos ? { ...cuerpo.ancla, elementos: [{ global_id: cuerpo.ancla.elementos[0].global_id, clase_ifc: "IfcColumn", nombre: "Columna C-01" }] } : cuerpo.ancla;
+      s.notas.push(fila({ id: cuerpo.id, codigo: "N-00000A", texto: cuerpo.texto, ancla, vista: cuerpo.vista, estado: cuerpo.enviar ? "ABIERTA" : "BORRADOR", acciones }));
+      return route.fulfill({ status: 201, json: { id: cuerpo.id } });
+    }
+    const [id, accion] = ruta.split("/");
+    const n = s.notas.find((x) => x.id === id);
+    if (accion === "resolver") Object.assign(n, { estado: "RESUELTA", rev: n.rev + 1, acciones: ["reabrir"] });
+    return route.fulfill({ json: { id, borrada: false } });
+  });
+  await page.goto("/visor.html?paquete=fx");
+  await expect(page.locator("#visor")).toHaveAttribute("data-cargando", "false");
+  return s;
+}
+
+const panelNotas = (page: Page) => page.locator("#sec-7");
+const abrirNotas = async (page: Page) => {
+  const b = page.locator("#riel-7");
+  if (!(await b.isVisible())) await page.locator("#btn-panel").click(); // teléfono
+  if ((await b.getAttribute("aria-pressed")) !== "true") await b.click();
+};
+
+/** Píxel de página donde se ve un punto dado en metros locales. */
+const pixel = (page: Page, local: readonly number[]) =>
+  page.evaluate((p) => {
+    const v = (window as any).__visorDatos;
+    const c = v.m.caja_local_m;
+    const w = v.nav.pos.clone().set(...p.map((x: number, i: number) => x * 1000 - ((c.min[i] + c.max[i]) / 2) * 1000));
+    w.project(v.esc.camara);
+    const r = v.esc.canvas.getBoundingClientRect();
+    return [r.left + ((w.x + 1) / 2) * r.width, r.top + ((1 - w.y) / 2) * r.height] as [number, number];
+  }, [...local]);
+
+const planta = async (page: Page) => {
+  await page.getByRole("button", { name: "Planta" }).click();
+  await expect(page.locator("#estado")).toBeHidden();
+};
+
+test("sin notas, se marca un punto, se envía con el token y queda el pin", async ({ page }) => {
+  const s = await abrir(page, "IFC");
+  await abrirNotas(page);
+  await expect(panelNotas(page)).toContainText("Todavía no hay notas. Marque un punto, un elemento o una medida.");
+  await captura(page, "vacio_1280");
+  await planta(page);
+  await panelNotas(page).getByRole("button", { name: "Nueva nota en un punto" }).click();
+  await expect(page.locator("#guia")).toContainText("Nota: toque un punto");
+  await page.mouse.click(...(await pixel(page, [1, 1, 4])));
+  await expect(panelNotas(page).getByRole("heading", { name: "Nueva nota" })).toBeVisible();
+  await expect(panelNotas(page)).toContainText("Ancla: Punto X ");
+  await page.getByLabel("Nota *").fill("<script>window.__inyectado=1</script> FIXTURE");
+  await expect(panelNotas(page)).toContainText("/ 500");
+  await captura(page, "formulario_punto_1280");
+  await panelNotas(page).getByRole("button", { name: "Enviar" }).click();
+  await expect(panelNotas(page).getByRole("heading", { name: "N-00000A · Abierta" })).toBeVisible();
+  // el texto es un dato: se muestra tal cual y no se ejecuta
+  await expect(panelNotas(page)).toContainText("<script>window.__inyectado=1</script> FIXTURE");
+  expect(await page.evaluate(() => (window as any).__inyectado)).toBeUndefined();
+  expect(s.pedidos).toHaveLength(1);
+  expect(s.pedidos[0].csrf).toBe(TOKEN);
+  expect(s.pedidos[0].cuerpo.enviar).toBe(true);
+  const ancla = s.pedidos[0].cuerpo.ancla;
+  expect(ancla.tipo).toBe("PUNTO");
+  ancla.punto_local_m.forEach((v: number, i: number) => expect(v).toBeCloseTo([1, 1, 4][i], 0));
+  await expect(page.locator("#pines .pin")).toBeVisible();
+  await expect(page.locator("#pines .pin")).toHaveAccessibleName("N-00000A, Abierta, Punto");
+  await expect(page.locator("#riel-7")).toContainText("1");
+  await captura(page, "detalle_autor_1280");
+});
+
+test("si no se envía, el texto sigue y cancelar pide confirmar", async ({ page }) => {
+  await abrir(page, "IFC", { falla: "red" });
+  await abrirNotas(page);
+  await planta(page);
+  await panelNotas(page).getByRole("button", { name: "Nueva nota en un punto" }).click();
+  await page.mouse.click(...(await pixel(page, [1, 1, 4])));
+  await page.getByLabel("Nota *").fill("Texto FIXTURE que no se pierde");
+  await panelNotas(page).getByRole("button", { name: "Enviar" }).click();
+  await expect(panelNotas(page).getByRole("alert")).toHaveText("No se envió. Su texto sigue aquí.");
+  await expect(panelNotas(page).getByRole("alert")).toBeFocused();
+  await expect(page.getByLabel("Nota *")).toHaveValue("Texto FIXTURE que no se pierde");
+  await captura(page, "error_de_envio_1280");
+  await panelNotas(page).getByRole("button", { name: "Cancelar" }).click();
+  await expect(panelNotas(page)).toContainText("¿Salir sin guardar el texto?");
+  await panelNotas(page).getByRole("button", { name: "Seguir escribiendo" }).click();
+  await expect(page.getByLabel("Nota *")).toHaveValue("Texto FIXTURE que no se pierde");
+});
+
+test("al marcar o medir, un pin no tapa el punto", async ({ page }) => {
+  await abrir(page, "IFC", { notas: [fila({})] });
+  await planta(page);
+  const pin = page.locator("#pines .pin");
+  await expect(pin).toBeVisible();
+  await page.getByRole("button", { name: "Medir" }).first().click();
+  await expect(pin).toHaveCSS("pointer-events", "none");
+  await page.keyboard.press("Escape");
+  await expect(pin).toHaveCSS("pointer-events", "auto");
+  await abrirNotas(page);
+  await panelNotas(page).getByRole("button", { name: "Nueva nota en un punto" }).click();
+  await page.mouse.click(...(await pixel(page, [1, 1, 4]))); // justo donde está el pin
+  await expect(panelNotas(page).getByRole("heading", { name: "Nueva nota" })).toBeVisible();
+});
+
+test("Esc deja de marcar sin abrir el formulario", async ({ page }) => {
+  await abrir(page, "IFC");
+  await abrirNotas(page);
+  await panelNotas(page).getByRole("button", { name: "Nueva nota en un punto" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#guia")).not.toContainText("Nota: toque un punto");
+  await expect(panelNotas(page).getByRole("heading", { name: "Nueva nota" })).toHaveCount(0);
+});
+
+test("nota desde la ficha de un elemento: solo viaja su GlobalId", async ({ page }) => {
+  const s = await abrir(page, "IFC");
+  await planta(page);
+  await page.mouse.click(...(await pixel(page, [1, 1, 4])));
+  await page.getByRole("button", { name: "Crear nota" }).click(); // la ficha del elemento
+  await expect(panelNotas(page)).toContainText("Ancla: Columna C-01 · IfcColumn");
+  await captura(page, "formulario_elemento_1280");
+  await page.getByLabel("Nota *").fill("Nota de elemento FIXTURE");
+  await panelNotas(page).getByRole("button", { name: "Guardar borrador" }).click();
+  await expect(panelNotas(page).getByRole("heading", { name: "N-00000A · Borrador" })).toBeVisible();
+  expect(s.pedidos[0].cuerpo.enviar).toBe(false);
+  expect(s.pedidos[0].cuerpo.ancla.elementos).toEqual([{ global_id: GUIDS[0] }]);
+});
+
+test("nota desde una medida: guarda los dos puntos y las condiciones", async ({ page }) => {
+  const s = await abrir(page, "IFC");
+  await planta(page);
+  await page.getByRole("button", { name: "Medir" }).first().click();
+  for (const p of [[1, 1, 4], [11, 1, 4]]) await page.mouse.click(...(await pixel(page, p)));
+  await page.locator("#riel-1").click();
+  await page.locator("#secciones").getByRole("button", { name: "Crear nota" }).click();
+  await expect(panelNotas(page)).toContainText("Ancla: Medida M1");
+  await expect(panelNotas(page)).toContainText("Aviso: superficie triangulada");
+  await captura(page, "formulario_medida_1280");
+  await page.getByLabel("Nota *").fill("Nota de medida FIXTURE");
+  await panelNotas(page).getByRole("button", { name: "Enviar" }).click();
+  await expect(panelNotas(page).locator(".nota-valor")).toContainText(" m");
+  const ancla = s.pedidos[0].cuerpo.ancla;
+  expect(ancla.avisos).toEqual(["SUPERFICIE_TRIANGULADA"]);
+  expect(ancla.puntos_local_m).toHaveLength(2);
+  await expect(page.locator(".pines-trazo line")).toHaveCount(1);
+});
+
+test("notas de la versión anterior: posición punteada, encontrado y sin ubicar; resolver según permiso", async ({ page }) => {
+  const antes = { version: 1, mismo_sistema: true };
+  await abrir(page, "IFC", {
+    publica: true,
+    notas: [
+      fila({ ...antes, id: "a", codigo: "N-00000A", texto: "punto anterior FIXTURE", acciones: ["resolver"] }),
+      fila({ ...antes, id: "b", codigo: "N-00000B", mismo_sistema: false, texto: "sin ubicar FIXTURE" }),
+      fila({ ...antes, id: "c", codigo: "N-00000C", ancla: { tipo: "ELEMENTO", elementos: [{ global_id: GUIDS[0], clase_ifc: "IfcColumn", nombre: "Columna C-01" }] } }),
+      fila({ ...antes, id: "d", codigo: "N-00000D", ancla: { tipo: "MEDIDA", puntos_local_m: [[1, 1, 4], [4, 5, 4]], avisos: [] } }),
+    ],
+  });
+  await abrirNotas(page);
+  const filas = panelNotas(page).getByRole("list", { name: "Notas" }).getByRole("listitem");
+  await expect(filas).toHaveCount(4);
+  await expect(filas.nth(0)).toContainText("◌ N-00000A · Abierta");
+  await expect(filas.nth(0)).toContainText("De la versión 1 · Posición de la versión 1 · Punto");
+  await expect(filas.nth(1)).toContainText("Sin ubicar");
+  await expect(filas.nth(2)).toContainText("Encontrado en esta versión");
+  // el punto sin sistema declarado y el elemento de otra versión no llevan pin
+  await expect(page.locator("#pines [data-nota]")).toHaveCount(2);
+  await expect(page.locator('#pines [data-nota="a"]')).toHaveClass(/anterior/);
+  await captura(page, "lista_version_anterior_1280");
+  await filas.nth(3).getByRole("button").click();
+  await expect(panelNotas(page)).toContainText("5,000 m (medido en la versión 1)");
+  await captura(page, "posicion_otra_version_1280");
+  await panelNotas(page).getByRole("button", { name: "‹ Notas" }).click();
+  await filas.nth(1).getByRole("button").click();
+  await expect(panelNotas(page).getByRole("button", { name: "Ver en la escena" })).toHaveCount(0);
+  await captura(page, "sin_ubicar_1280");
+  await panelNotas(page).getByRole("button", { name: "‹ Notas" }).click();
+  await filas.nth(0).getByRole("button").click();
+  await panelNotas(page).getByRole("button", { name: "Resolver" }).click();
+  await panelNotas(page).getByRole("button", { name: "Resolver" }).click();
+  await expect(panelNotas(page).getByRole("heading", { name: "N-00000A · Resuelta" })).toBeVisible();
+  await captura(page, "detalle_publicador_1280");
+});
+
+test("una nota compartida ajena no muestra autor ni acciones", async ({ page }) => {
+  await abrir(page, "IFC", { crear: true, notas: [fila({ autor: undefined, propia: false, compartida: true })] });
+  await abrirNotas(page);
+  await panelNotas(page).getByRole("list", { name: "Notas" }).getByRole("button").click();
+  await expect(panelNotas(page)).toContainText("Compartida por quien publica");
+  await expect(panelNotas(page)).not.toContainText("revisor.fixture");
+  await expect(panelNotas(page).getByRole("button", { name: "Resolver" })).toHaveCount(0);
+});
+
+test("si la lista falla se puede reintentar", async ({ page }) => {
+  const s = await abrir(page, "NUBE", { fallaLista: 500 });
+  await abrirNotas(page);
+  await expect(panelNotas(page).getByRole("alert")).toHaveText("No se pudieron cargar las notas.");
+  await expect(panelNotas(page).getByRole("button", { name: "Nueva nota en un punto" })).toHaveCount(0);
+  s.fallaLista = null;
+  await panelNotas(page).getByRole("button", { name: "Reintentar" }).click();
+  await expect(panelNotas(page)).toContainText("Todavía no hay notas.");
+});
+
+for (const [ancho, alto] of [[1440, 900], [768, 1024], [390, 844]] as const)
+  test(`${ancho}px: el panel de notas no desborda y pasa axe`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: alto });
+    // la cámara guardada, lejos: el punto que se marca después sigue a la vista también en pantalla angosta
+    const vista = { posicion_local_m: [6, -30, 32], mira_local_m: [6, 1, 2], paralela: false };
+    await abrir(page, "IFC", { notas: [fila({ vista, acciones: ["resolver", "descartar", "compartir"], texto: "Texto FIXTURE largo ".repeat(20).trim() })] });
+    if (ancho === 1440) await planta(page); // en pantallas chicas la vista inicial ya muestra el punto
+    await abrirNotas(page);
+    const sinDesborde = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect(await sinDesborde()).toBe(0);
+    await captura(page, `lista_${ancho}`);
+    await panelNotas(page).getByRole("list", { name: "Notas" }).getByRole("button").click();
+    expect(await sinDesborde()).toBe(0);
+    const axe = await new AxeBuilder({ page }).include("#sec-7").analyze();
+    expect(axe.violations.map((v) => v.id)).toEqual([]);
+    await captura(page, `detalle_${ancho}`);
+    if (ancho === 390) {
+      const alturas = await panelNotas(page).locator("button:visible").evaluateAll((b) => b.map((x) => x.getBoundingClientRect().height));
+      expect(Math.min(...alturas)).toBeGreaterThanOrEqual(44);
+    }
+    await panelNotas(page).getByRole("button", { name: "‹ Notas" }).click();
+    await panelNotas(page).getByRole("button", { name: "Nueva nota en un punto" }).click();
+    await page.mouse.click(...(await pixel(page, [1, 1, 4])));
+    await page.getByLabel("Nota *").fill("FIXTURE");
+    expect(await sinDesborde()).toBe(0);
+    await captura(page, `formulario_${ancho}`);
+  });
