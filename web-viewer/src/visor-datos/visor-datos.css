@@ -178,10 +178,18 @@ input[type="search"] { width: 100%; }
 footer { grid-area: mar; display: flex; align-items: center; gap: var(--esp-5); padding: 0 var(--esp-5); border-top: 1px solid var(--border-panel); background: var(--surface-2); font-size: var(--fs-12); white-space: nowrap; overflow: hidden; }
 #georef-movil { border: 0; background: transparent; min-height: 0; padding: 0; font-size: var(--fs-12); display: none; }
 footer > #georef ~ * { flex: none; }
-/* con sistema declarado solo se recorta su nombre; en teléfono #georef sigue oculto */
+/* con sistema declarado ceden, en orden: marco y unidad, el sistema y el archivo de referencia; nunca la advertencia ni X, Y, Z */
+.coord-ref { display: inline-block; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 @media (min-width: 40.01rem) {
   #georef.con-sistema { display: flex; align-items: center; min-width: 0; white-space: pre; }
+  #georef.con-sistema > svg { flex: none; }
   .georef-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (min-width: 40.01rem) and (max-width: 63.99rem) {
+  #georef.con-sistema ~ .ancho:not(#coordenadas) { display: none; }
+  .coord-ref { max-width: 6rem; }
+  /* sin sistema, «Georreferencia: pendiente de declarar» ya cubre EPSG y datum */
+  #georef:not(.con-sistema) ~ :is(#epsg, #datum) { display: none; }
 }
 
 @media (max-width: 40rem) {

@@ -102,9 +102,9 @@ pintarTipo(datos.tipo, datos.fixture === "true");
 // con sistema declarado, la advertencia lo nombra; EPSG y datum siguen pendientes (C-15)
 const sistema = datos.sistema || conj?.sistema;
 if (sistema) {
-  // solo el nombre se recorta si no cabe; EPSG y datum ya los dice la advertencia
+  // se recorta el bloque del sistema; la advertencia, nunca
   porId("georef").classList.add("con-sistema");
-  reemplazar(porId("georef"), icono("aviso"), "Sistema declarado: ", el("span", { class: "georef-nombre", title: sistema }, sistema), " · EPSG y datum: pendientes");
+  reemplazar(porId("georef"), icono("aviso"), el("span", { class: "georef-nombre", title: sistema }, `Sistema declarado: ${sistema}`), " · EPSG y datum: pendientes");
   reemplazar(porId("georef-movil"), icono("aviso"), "Sistema declarado · EPSG y datum: pendientes");
   porId("epsg").hidden = porId("datum").hidden = true;
 }
@@ -749,7 +749,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
       const valores = (t.comun ?? t.local).map((v) => conUnidad(v, "m"));
       const texto = `X ${valores[0]} · Y ${valores[1]} · Z ${valores[2]}`;
       // en monoespaciada solo los valores
-      reemplazar(marco, ...["X", "Y", "Z"].flatMap((eje, i) => [`${i ? " · " : ""}${eje} `, el("span", { class: "mono" }, valores[i])]), vj ? ` (locales de ${vj.referencia.nombre})` : " (locales)");
+      reemplazar(marco, ...["X", "Y", "Z"].flatMap((eje, i) => [`${i ? " · " : ""}${eje} `, el("span", { class: "mono" }, valores[i])]), ...(vj ? [" (locales de ", el("span", { class: "coord-ref", title: vj.referencia.nombre }, vj.referencia.nombre), ")"] : [" (locales)"]));
       puntoDe[t.capa ?? 0]?.(texto);
     }
     if (notas?.marcando) {

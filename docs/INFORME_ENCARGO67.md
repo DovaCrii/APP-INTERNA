@@ -38,12 +38,14 @@ Reenviar un borrador ya guardado lo envía; un texto sin guardar no se reemplaza
 - O1: los avisos vacíos no ocupan separación y la «×» va sin borde. O2: Datos dice «Elementos».
 - Sin aplicar: O3 (campo en solo lectura durante el envío).
 - O4, seguimiento sin implementar: un LAZ dañado que se lee sin error podría publicarse con puntos falsos, porque la huella compara contra la misma lectura [E]. En la comprobación manual, la nube de 100.000 puntos se leyó sin error y solo la detuvo el máximo por lado. Estudiar el contraste de conteo y caja con la cabecera.
-- **Para Opus (sin corregir, falta definición):** a 768 px, con un nombre de 100 caracteres y un punto elegido en la vista conjunta, el nombre se recorta por completo y la advertencia se monta unos 86 px sobre «Marco: sin dato» (medido en Chrome; lo anticipó el `reviewer`). A 1024, 1280 y 360 px no ocurre. La ficha no dice qué cede en anchos intermedios.
+- T1b (corregido, ficha de Opus): de 40,01 a 63,99rem, con sistema declarado, ceden «Marco» y «Unidad», el bloque «Sistema declarado: nombre» se recorta y el archivo de referencia lleva ancho máximo. Con nombre de 100 caracteres y punto elegido, a 641, 768, 1023, 1024 y 1280 px la advertencia no se monta y X, Y, Z se ven completas. Con `X 12.345,678 m` en los tres ejes tampoco hay recorte (a 641 px el nombre queda en 0 px de ancho). Control negativo: sin la regla de «Marco» y «Unidad», el caso de 768 px falla (`Expected: hidden`, `Received: visible`).
+- T1b, caso vecino sin sistema declarado: se recortaban las coordenadas (293 px de desborde a 768 px). Se ocultan «EPSG» y «Datum vertical» en el mismo rango. A 1023 px caben; control negativo sin la regla: falla.
+- **Para Opus (sin corregir, falta definición):** sin sistema declarado y con punto elegido en la vista conjunta, el desborde sigue en 45 px a 768 px, 113 px a 700 px y 172 px a 641 px (a 768 px se corta el nombre del archivo de referencia; X, Y, Z se ven con esos valores). Con `12.345,678 m` sube a 158 px a 768 px y se corta Z. Además, a 1024 px (fuera del rango) desborda 37 px, y 150 px con valores largos.
 
 ## Límites
 - Estabilidad del GlobalId entre dos exportaciones reales: NV.
 - PostgreSQL, Linux, CI, teléfono físico y lector de pantalla: NV.
-- Barra inferior a 768 px con sistema declarado: advertencia montada (ver «Revisión de diseño y cierre»).
+- Barra inferior sin sistema declarado: coordenadas recortadas bajo 813 px aprox. [E] y desde 1024 px (ver «Revisión de diseño y cierre»). Medido solo en Chrome sobre Windows.
 
 ## Pruebas (2027-01-02, Windows 11, sin `pixi run`; entorno de e41)
 - `ruff check`, `ruff format --check`, `lint_schemas` (0 hallazgos), `tsc --noEmit`, `gen_visor_fx.py` y `vite build` sin cambios en el árbol.

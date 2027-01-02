@@ -389,8 +389,11 @@ for (const sistema of ["Sistema FIXTURE", undefined])
 
 const NOMBRE_LARGO = "Sistema FIXTURE ".padEnd(100, "x"); // 100 es el máximo del nombre
 
-test("nombre de sistema largo: se recorta él y se ven las coordenadas y la advertencia", async ({ page }) => {
-  await abrir(page, [nube([0, 0, 0]), nube([40, 0, 0])], { sistema: NOMBRE_LARGO });
+/** Pulsa el primer punto conocido, en planta: llena las coordenadas de la barra. */
+async function elegirPunto(page: Page): Promise<void> {
+  // de 40 a 64rem las vistas están tras «Vistas»
+  const vistas = page.locator("#herramientas").getByRole("button", { name: "Vistas" });
+  if (await vistas.isVisible()) await vistas.click();
   await page.getByRole("button", { name: "Planta" }).click();
   await enReposo(page);
   const xy = await page.evaluate((mm) => {
@@ -401,21 +404,47 @@ test("nombre de sistema largo: se recorta él y se ven las coordenadas y la adve
   }, verdad(CONOCIDOS[0], [0, 0, 0]));
   await page.mouse.click(...xy);
   await expect(page.locator("#coordenadas")).toContainText("locales de FIXTURE 1");
-  const barra = await page.evaluate(() => {
-    const limite = document.querySelector("footer")!.getBoundingClientRect().right;
-    const nombre = document.querySelector<HTMLElement>(".georef-nombre")!;
-    const coordenadas = document.querySelector<HTMLElement>("#coordenadas")!;
-    const rango = document.createRange();
-    rango.selectNodeContents(document.querySelector("#georef")!.lastChild!);
-    return {
-      recortado: nombre.scrollWidth > nombre.clientWidth,
-      titulo: nombre.title,
-      advertencia: rango.getBoundingClientRect().right <= nombre.parentElement!.getBoundingClientRect().right + 0.5,
-      coordenadas: coordenadas.getBoundingClientRect().right <= limite && coordenadas.scrollWidth <= coordenadas.clientWidth + 1,
-    };
+}
+
+for (const ancho of [641, 768, 1023, 1024, 1280])
+  test(`nombre de sistema largo a ${ancho} px: ceden marco, unidad y el nombre; se ven las coordenadas y la advertencia`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 720 });
+    await abrir(page, [nube([0, 0, 0]), nube([40, 0, 0])], { sistema: NOMBRE_LARGO });
+    await elegirPunto(page);
+    for (const dato of [page.locator("footer > .ancho", { hasText: "Marco:" }), page.locator("#unidad")]) await expect(dato).toBeVisible({ visible: ancho >= 1024 });
+    const barra = await page.evaluate(() => {
+      const pie = document.querySelector("footer")!;
+      const limite = pie.getBoundingClientRect().right;
+      const nombre = document.querySelector<HTMLElement>(".georef-nombre")!;
+      const georef = nombre.parentElement!;
+      const coordenadas = document.querySelector<HTMLElement>("#coordenadas")!;
+      const rango = document.createRange();
+      rango.selectNodeContents(georef.lastChild!);
+      const fin = rango.getBoundingClientRect().right;
+      let sigue = georef.nextElementSibling!;
+      while (!sigue.getClientRects().length) sigue = sigue.nextElementSibling!;
+      return {
+        recortado: nombre.scrollWidth > nombre.clientWidth,
+        nombreVisible: nombre.getBoundingClientRect().width > 0,
+        titulo: nombre.title,
+        advertencia: fin <= georef.getBoundingClientRect().right + 0.5 && fin <= sigue.getBoundingClientRect().left + 0.5,
+        coordenadas: coordenadas.getBoundingClientRect().right <= limite && coordenadas.scrollWidth <= coordenadas.clientWidth + 1,
+        sinDesborde: pie.scrollWidth <= pie.clientWidth,
+      };
+    });
+    // a 641 px no se exige que quede ancho para el nombre
+    expect(barra).toEqual({ recortado: true, nombreVisible: ancho === 641 ? barra.nombreVisible : true, titulo: NOMBRE_LARGO, advertencia: true, coordenadas: true, sinDesborde: true });
   });
-  expect(barra).toEqual({ recortado: true, titulo: NOMBRE_LARGO, advertencia: true, coordenadas: true });
-});
+
+for (const ancho of [768, 1023, 1024])
+  test(`sin sistema declarado a ${ancho} px: EPSG y datum ceden bajo 64rem`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 720 });
+    await abrir(page, [nube([0, 0, 0]), nube([40, 0, 0])]);
+    await elegirPunto(page);
+    for (const id of ["#epsg", "#datum"]) await expect(page.locator(id)).toBeVisible({ visible: ancho >= 1024 });
+    // a 768 px las coordenadas todavía se recortan (pendiente de definición): solo se exige que quepan a 1023
+    if (ancho === 1023) expect(await page.locator("footer").evaluate((f) => f.scrollWidth <= f.clientWidth)).toBe(true);
+  });
 
 test.describe("teléfono con sistema declarado", () => {
   test.use({ viewport: { width: 360, height: 780 } });
