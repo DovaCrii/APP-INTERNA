@@ -36,6 +36,8 @@ EXTENSION_MAX_M = 8192.0  # el convertidor usa max(paso, lado / 2^30): sobre est
 ERROR_MAX_MM = 0.01
 ARCHIVOS_POTREE = ("metadata.json", "hierarchy.bin", "octree.bin")
 MANIFIESTO = "paquete.json"
+MSJ_DANADO = "El archivo está dañado o incompleto. Vuelva a exportarlo y súbalo de nuevo."
+MSJ_PASO = "El paso de coordenadas del archivo no es compatible."
 CLASES_RUIDO = (7, 18)  # ruido bajo y ruido alto (tabla de clases de la especificación LAS)
 PUNTOS_POR_BLOQUE = 1_000_000  # solo acota la memoria; no afecta el resultado
 QUE_NO_DEMUESTRA = (
@@ -230,15 +232,27 @@ def _fuente_las(origen: Path, factor: float) -> dict:
     try:
         h = cabecera.leer_cabecera(origen)
     except cabecera.ErrorCabecera as e:
-        raise EntradaInvalida(str(e)) from e
+        if origen.suffix.lower() != ".laz":
+            raise EntradaInvalida(str(e)) from e
+        log.warning("LAZ ilegible: %s", e)
+        raise EntradaInvalida(MSJ_DANADO) from e
     if h["formato"] not in ("LAS", "LAZ"):
         raise EntradaInvalida(f"formato no admitido: {h['formato']} (solo LAS, LAZ o E57)")
     escala_orig, desp_orig = np.array(h["escala"]), np.array(h["desplazamiento"])
+    trae_crs = bool(h["crs_declarado"]["epsg"] or h["crs_declarado"]["wkt"])
     if not (escala_orig * factor > PASO_M).all():
-        raise EntradaInvalida(
-            f"paso original {(escala_orig * factor).tolist()} m: debe ser mayor que 2^-17 m"
+        log.warning(
+            "paso original %s m: debe ser mayor que 2^-17 m", (escala_orig * factor).tolist()
         )
-    m = _medir(origen, factor)
+        en_grados = trae_crs and unidad_declarada.declara_grados(origen)
+        raise EntradaInvalida(unidad_declarada.MSJ_GRADOS if en_grados else MSJ_PASO)
+    try:
+        m = _medir(origen, factor)
+    except RuntimeError as e:  # PDAL no pudo leer los puntos
+        if h["formato"] != "LAZ":
+            raise
+        log.warning("LAZ ilegible: %s", e)
+        raise EntradaInvalida(MSJ_DANADO) from e
 
     def a_grilla(trabajo: Path, entero) -> tuple[Path, dict]:
         grilla_laz = trabajo / "grilla.laz"
@@ -254,7 +268,7 @@ def _fuente_las(origen: Path, factor: float) -> dict:
         "formato": h["formato"],
         "sha256": h["sha256"],
         "tamano_bytes": h["tamano_bytes"],
-        "trae_crs": bool(h["crs_declarado"]["epsg"] or h["crs_declarado"]["wkt"]),
+        "trae_crs": trae_crs,
         "original": {
             "paso_m": (escala_orig * factor).tolist(),
             "desplazamiento_m": (desp_orig * factor).tolist(),
