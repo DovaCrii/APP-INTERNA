@@ -34,6 +34,12 @@ with open(os.environ["SSH_LOG_FX"], "a", encoding="utf-8") as f:
 if os.environ.get("HUELLA_FX"):
     sys.stderr.write("Host key verification failed.\\n")
     sys.exit(255)
+if pedido == "id" and os.environ.get("ID_FX") == "responde":
+    sys.stdout.write("uid=1001(fixture)\\n")
+    sys.exit(0)
+if pedido == "id" and os.environ.get("ID_FX") == "otro-error":
+    sys.stderr.write("orden no encontrada\\n")
+    sys.exit(1)
 if os.environ.get("SIN_CONFIRMAR_FX") and pedido.startswith("confirmar"):
     sys.exit(255)
 entorno = dict(os.environ, SSH_ORIGINAL_COMMAND=pedido)
@@ -215,6 +221,23 @@ def test_huella_de_servidor_distinta_no_copia(oficina):
     assert not (oficina.destino / "Proyectos").exists()
 
 
+@pytest.mark.parametrize("respuesta", ["responde", "otro-error"])
+def test_si_la_clave_no_esta_restringida_no_copia(oficina, respuesta):
+    oficina.servidor.publicar(UNO)
+    r = oficina.correr(ID_FX=respuesta)
+    assert r.returncode == 1 and "CLAVE_SIN_RESTRICCION" in r.stderr, _todo(r)
+    assert len(oficina.llamadas()) == 1 and len(oficina.llamadas("id")) == 1
+    assert oficina.confirmada(UNO) is None and not (oficina.destino / "Proyectos").exists()
+    assert oficina.resultados() == ["CLAVE_SIN_RESTRICCION"]
+
+
+def test_primero_comprueba_la_restriccion_y_despues_lista(oficina):
+    oficina.servidor.publicar(UNO)
+    assert oficina.correr().returncode == 0
+    primeras = oficina.llamadas()[:2]
+    assert primeras[0].endswith("@fx.invalid id") and primeras[1].endswith("@fx.invalid listar")
+
+
 @pytest.mark.parametrize(
     "cambios",
     [
@@ -359,3 +382,39 @@ def test_mirar_muestra_el_libre_de_la_unidad_de_cada_disco(tmp_path):
     assert "== Maquina" in r.stdout and "Nombre: fx" in r.stdout, _todo(r)
     assert "unidad C: libre 50 GB de 100 GB" in r.stdout
     assert "unidad E: libre 50 GB de 100 GB" in r.stdout
+
+
+def test_la_prueba_impresa_activa_lanza_y_permite_desactivar():
+    texto = (ANFITRION / "3-preparar-copia.ps1").read_text("ascii")
+    assert 0 <= texto.find("Enable-ScheduledTask") < texto.find("Start-ScheduledTask")
+    assert "Disable-ScheduledTask" in texto
+    # la tarea sigue naciendo desactivada
+    assert "-MultipleInstances IgnoreNew -Disable" in texto
+
+
+# --- regla de OpenSSH para Windows sobre la clave privada, con una clave temporal ---
+
+SISTEMA32 = Path(os.environ.get("SystemRoot", "C:/Windows")) / "System32"
+KEYGEN = SISTEMA32 / "OpenSSH" / "ssh-keygen.exe"
+
+
+def _sistema(*orden) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [str(x) for x in orden], stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=60
+    )  # fmt: skip
+
+
+@pytest.mark.skipif(not KEYGEN.is_file(), reason="sin el OpenSSH de Windows")
+def test_openssh_rechaza_una_clave_que_otra_cuenta_puede_leer(tmp_path):
+    clave = tmp_path / "clave_fixture"
+    assert _sistema(KEYGEN, "-q", "-t", "ed25519", "-N", "", "-f", clave).returncode == 0
+    yo = _sistema(SISTEMA32 / "whoami.exe", "/user", "/fo", "csv", "/nh").stdout.strip().split(",")[-1].strip('"')
+    icacls = SISTEMA32 / "icacls.exe"
+    assert _sistema(icacls, clave, "/inheritance:r", "/grant:r", f"*{yo}:F").returncode == 0
+    # control positivo: solo el usuario actual
+    r = _sistema(KEYGEN, "-y", "-f", clave)
+    assert r.returncode == 0, _todo(r)
+    # control negativo: el grupo Usuarios tambien puede leerla
+    assert _sistema(icacls, clave, "/grant", "*S-1-5-32-545:R").returncode == 0
+    r = _sistema(KEYGEN, "-y", "-f", clave)
+    assert r.returncode != 0 and "permissions" in r.stderr.lower(), _todo(r)
