@@ -178,9 +178,10 @@ export function toleranciaMm(m: Manifiesto): number | null {
 }
 
 /** Devuelve la función que anota el último punto elegido. */
-export function pintarInformacion(sec: HTMLElement, m: Manifiesto, version?: string): (punto: string) => void {
+export function pintarInformacion(sec: HTMLElement, m: Manifiesto, version?: string, sistema?: string): (punto: string) => void {
   const punto = el("span", {}, "sin dato");
-  const marco = tablaClaveValor([["Georreferencia", "pendiente de declarar"], ["Marco", "sin dato"], ["EPSG", "sin dato"], ["Datum vertical", "sin dato"], ["Unidad", "m"]], {}, true);
+  const georef: Array<[string, string]> = sistema ? [["Sistema declarado", sistema], ["Georreferencia", "EPSG y datum pendientes"]] : [["Georreferencia", "pendiente de declarar"]];
+  const marco = tablaClaveValor([...georef, ["Marco", "sin dato"], ["EPSG", "sin dato"], ["Datum vertical", "sin dato"], ["Unidad", "m"]], {}, true);
   const ultimo = el("p", {}, "Último punto elegido (m locales): ", punto);
   const filas: Array<[string, string]> = [["Tipo", `${m.tipo === "NUBE" ? "Nube" : "Modelo"} ${m.origen.formato}`], ["Versión", version ?? "sin dato"], ["Original", m.origen.nombre], ["SHA-256", m.origen.sha256]];
   const extra: Node[] = [];
@@ -191,7 +192,7 @@ export function pintarInformacion(sec: HTMLElement, m: Manifiesto, version?: str
     const fallas = de("GEOMETRIA_FALLIDA");
     const sinCaras = de("SIN_TRIANGULOS");
     const n = (lista: unknown[]) => formatoEsCL(lista.length, 0);
-    filas.push(["Mostrados", formatoEsCL(m.ifc.elementos_publicados_adim, 0)], ["Con falla", n(fallas)], ["Sin caras (ejes, anotaciones)", n(sinCaras)], ["Huecos", n(de("HUECO"))], ["Espacios", n(de("ESPACIO"))]);
+    filas.push(["Elementos", formatoEsCL(m.ifc.elementos_publicados_adim, 0)], ["Con falla", n(fallas)], ["Sin caras (ejes, anotaciones)", n(sinCaras)], ["Huecos", n(de("HUECO"))], ["Espacios", n(de("ESPACIO"))]);
     const tol = toleranciaMm(m);
     if (tol !== null) extra.push(el("h2", {}, "Precisión de curvas"), el("p", {}, `Desviación pedida: hasta ${formatoEsCL(tol, tol % 1 ? 2 : 0)} mm.`));
     const listado = (titulo: string, id: string, omitidos: typeof fallas) =>
@@ -205,7 +206,7 @@ export function pintarInformacion(sec: HTMLElement, m: Manifiesto, version?: str
     marco,
     ultimo,
     tablaClaveValor(filas, {}, true),
-    m.origen.trae_crs ? el("p", { class: "aviso" }, "El archivo trae un sistema de coordenadas. No se usa hasta que una persona lo declare.") : null,
+    m.origen.trae_crs ? el("p", { class: "aviso" }, `El archivo trae un sistema de coordenadas. ${sistema ? "No se comparó con el sistema declarado." : "No se usa hasta que una persona lo declare."}`) : null,
     ...extra,
     el("h2", {}, "Qué no demuestra"),
     el("ul", {}, ...m.que_no_demuestra.map((t) => el("li", {}, t))),

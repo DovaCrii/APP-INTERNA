@@ -289,6 +289,8 @@ test("cajas que no se tocan: aviso con la distancia; más de 8.192 m: se rechaza
   await expect(page.locator("#avisos")).toContainText("FIXTURE 1 y FIXTURE 2 no se tocan: están a 68 m. Si deberían coincidir, revise el sistema declarado.");
   const separacion = page.locator("#avisos .aviso-separado");
   await expect(separacion).toHaveCSS("border-top-style", "solid");
+  // los avisos vacíos no corren al primero
+  expect((await separacion.boundingBox())!.x).toBe((await page.locator("#avisos").boundingBox())!.x);
   // la «×» va después del texto, no dentro
   const fuera = await separacion.evaluate((p) => {
     const r = document.createRange();
@@ -375,7 +377,59 @@ for (const sistema of ["Sistema FIXTURE", undefined])
     await expect(barra).toHaveText(sistema ? `Sistema declarado: ${sistema} · EPSG y datum: pendientes` : "Georreferencia: pendiente de declarar");
     await expect(barra).toHaveClass(/aviso/);
     await expect(barra.locator("svg")).toHaveCount(1);
+    for (const id of ["#epsg", "#datum"]) await expect(page.locator(id)).toBeVisible({ visible: !sistema });
+    await expect(page.locator("#georef-movil")).toHaveText(sistema ? "Sistema declarado · EPSG y datum: pendientes" : "Georreferencia: pendiente");
+    const datos = page.locator("#sec-3 .datos-archivo").first().locator("table").first().locator("td");
+    await expect(datos.first()).toHaveText(sistema ? "Sistema declarado" : "Georreferencia");
+    await expect(datos.nth(1)).toHaveText(sistema ?? "pendiente de declarar");
   });
+
+const NOMBRE_LARGO = "Sistema FIXTURE ".padEnd(100, "x"); // 100 es el máximo del nombre
+
+test("nombre de sistema largo: se recorta él y se ven las coordenadas y la advertencia", async ({ page }) => {
+  await abrir(page, [nube([0, 0, 0]), nube([40, 0, 0])], { sistema: NOMBRE_LARGO });
+  await page.getByRole("button", { name: "Planta" }).click();
+  await enReposo(page);
+  const xy = await page.evaluate((mm) => {
+    const v = (window as any).__visorDatos;
+    const w = v.nav.pos.clone().set(...mm).project(v.esc.camara);
+    const r = v.esc.canvas.getBoundingClientRect();
+    return [r.left + ((w.x + 1) / 2) * r.width, r.top + ((1 - w.y) / 2) * r.height] as [number, number];
+  }, verdad(CONOCIDOS[0], [0, 0, 0]));
+  await page.mouse.click(...xy);
+  await expect(page.locator("#coordenadas")).toContainText("locales de FIXTURE 1");
+  const barra = await page.evaluate(() => {
+    const limite = document.querySelector("footer")!.getBoundingClientRect().right;
+    const nombre = document.querySelector<HTMLElement>(".georef-nombre")!;
+    const coordenadas = document.querySelector<HTMLElement>("#coordenadas")!;
+    const rango = document.createRange();
+    rango.selectNodeContents(document.querySelector("#georef")!.lastChild!);
+    return {
+      recortado: nombre.scrollWidth > nombre.clientWidth,
+      titulo: nombre.title,
+      advertencia: rango.getBoundingClientRect().right <= nombre.parentElement!.getBoundingClientRect().right + 0.5,
+      coordenadas: coordenadas.getBoundingClientRect().right <= limite && coordenadas.scrollWidth <= coordenadas.clientWidth + 1,
+    };
+  });
+  expect(barra).toEqual({ recortado: true, titulo: NOMBRE_LARGO, advertencia: true, coordenadas: true });
+});
+
+test.describe("teléfono con sistema declarado", () => {
+  test.use({ viewport: { width: 360, height: 780 } });
+  test("el botón se ve completo y lleva al nombre en Datos", async ({ page }) => {
+    await abrir(page, [nube([0, 0, 0]), nube([40, 0, 0])], { sistema: NOMBRE_LARGO });
+    const boton = page.locator("#georef-movil");
+    await expect(boton).toHaveText("Sistema declarado · EPSG y datum: pendientes");
+    const caja = (await boton.boundingBox())!;
+    expect(caja.x + caja.width).toBeLessThanOrEqual(360);
+    expect(await page.locator("footer").evaluate((f) => f.scrollWidth <= f.clientWidth)).toBe(true);
+    await expect(page.locator("#georef")).toBeHidden();
+    await boton.click();
+    await expect(page.locator("#sec-3").getByText(NOMBRE_LARGO).first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= 360)).toBe(true);
+    if (process.env.CAPTURAS_DETALLES) await page.screenshot({ path: `${process.env.CAPTURAS_DETALLES}/360_10_datos_con_sistema.png` });
+  });
+});
 
 test("panel Archivos: aire entre los botones y «Color y tamaño»", async ({ page }) => {
   await abrir(page, [nube([0, 0, 0]), nube([40, 0, 0])]);
@@ -393,4 +447,5 @@ test("un solo archivo declarado: la barra inferior lo dice", async ({ page }) =>
   });
   await page.goto("/visor.html?paquete=fx");
   await expect(page.locator("#georef")).toHaveText("Sistema declarado: Sistema FIXTURE · EPSG y datum: pendientes");
+  await expect(page.locator("#sec-3")).toContainText("Sistema declaradoSistema FIXTUREGeorreferenciaEPSG y datum pendientes");
 });

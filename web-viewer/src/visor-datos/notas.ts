@@ -267,7 +267,14 @@ export function crearNotas(e: EntornoNotas) {
     }
     if (r.estado === 0) return errar(enviar ? "No se envió. Su texto sigue aquí." : "No se guardó. Su texto sigue aquí.");
     // al emitirse la versión siguiente, la anterior se cierra mientras se escribe
-    if (r.estado === 404) return errar("La revisión se cerró o ya no tiene acceso. No se guardó: copie su texto si lo necesita.");
+    if (r.estado === 404) {
+      // con la lista al día y sin el borrador, no se afirma que se borró: también pudo retirarse su versión de origen
+      const alDia = b.existente !== null && (await cargar());
+      if (borrador !== b) return;
+      if (alDia && !lista?.notas.some((n) => n.id === b.id))
+        return errar("Este borrador ya no está disponible: puede haberse borrado en otra pestaña o equipo. No se guardó: copie su texto si lo necesita.");
+      return errar("La revisión se cerró o ya no tiene acceso. No se guardó: copie su texto si lo necesita.");
+    }
     if (r.estado === 401) return errar("Su sesión venció. No se guardó: copie su texto antes de ingresar de nuevo.");
     if (r.estado === 409) {
       // sin la lista al día no se afirma qué hay guardado

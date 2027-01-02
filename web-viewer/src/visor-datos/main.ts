@@ -101,7 +101,13 @@ function pintarTipo(tipo: string | undefined, fixture: boolean): void {
 pintarTipo(datos.tipo, datos.fixture === "true");
 // con sistema declarado, la advertencia lo nombra; EPSG y datum siguen pendientes (C-15)
 const sistema = datos.sistema || conj?.sistema;
-if (sistema) reemplazar(porId("georef"), icono("aviso"), `Sistema declarado: ${sistema} · EPSG y datum: pendientes`);
+if (sistema) {
+  // solo el nombre se recorta si no cabe; EPSG y datum ya los dice la advertencia
+  porId("georef").classList.add("con-sistema");
+  reemplazar(porId("georef"), icono("aviso"), "Sistema declarado: ", el("span", { class: "georef-nombre", title: sistema }, sistema), " · EPSG y datum: pendientes");
+  reemplazar(porId("georef-movil"), icono("aviso"), "Sistema declarado · EPSG y datum: pendientes");
+  porId("epsg").hidden = porId("datum").hidden = true;
+}
 porId("tira").textContent = [datos.tipo, `Versión ${version}`].filter(Boolean).join(" · ");
 
 porId("usuario").textContent = datos.usuario ?? "";
@@ -702,11 +708,11 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   if (conjunto) {
     const bloques = conjunto.capas.map((x, k) => {
       const cuerpo = el("div", {});
-      puntoDe.push(pintarInformacion(cuerpo, x.m, String(vj!.archivos[k].version)));
+      puntoDe.push(pintarInformacion(cuerpo, x.m, String(vj!.archivos[k].version), sistema));
       return el("details", { class: "datos-archivo", open: k === 0 }, el("summary", {}, x.nombre), cuerpo);
     });
     panel.seccion(3).replaceChildren(...bloques);
-  } else puntoDe = [pintarInformacion(panel.seccion(3), m, datos.version)];
+  } else puntoDe = [pintarInformacion(panel.seccion(3), m, datos.version, sistema)];
   pintarAyuda(panel.seccion(4));
   const destinoMiniatura = vj ? null : mismaPagina(datos.miniatura);
   // con la vista completa: el modelo está encuadrado junto a los paneles y el recorte sigue la zona libre

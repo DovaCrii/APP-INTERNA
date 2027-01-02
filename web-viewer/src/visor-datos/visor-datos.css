@@ -77,6 +77,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 #avisos { grid-area: esc; align-self: start; justify-self: start; z-index: 2; display: flex; flex-wrap: wrap; gap: var(--esp-3); margin: var(--esp-3); pointer-events: none; }
 #avisos > * { pointer-events: auto; margin: 0; background: var(--surface); }
+/* los avisos vacíos no ocupan separación y el lector de pantalla los sigue anunciando */
+#avisos > :empty { position: absolute; }
 #avisos .detalle:not(:empty), #avisos .aviso-enlace:not(:empty), #avisos .aviso-gpu:not(:empty) { border: 1px solid var(--border-panel); border-radius: var(--radio-2); padding: 0 var(--esp-3); white-space: nowrap; }
 #avisos .aviso-calidad { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2); border: 1px solid var(--border-panel); border-radius: var(--radio-2); padding: 0 var(--esp-3); }
 @media (pointer: coarse) { #avisos .aviso-calidad button { min-height: 2.75rem; } }
@@ -175,6 +177,12 @@ input[type="search"] { width: 100%; }
 
 footer { grid-area: mar; display: flex; align-items: center; gap: var(--esp-5); padding: 0 var(--esp-5); border-top: 1px solid var(--border-panel); background: var(--surface-2); font-size: var(--fs-12); white-space: nowrap; overflow: hidden; }
 #georef-movil { border: 0; background: transparent; min-height: 0; padding: 0; font-size: var(--fs-12); display: none; }
+footer > #georef ~ * { flex: none; }
+/* con sistema declarado solo se recorta su nombre; en teléfono #georef sigue oculto */
+@media (min-width: 40.01rem) {
+  #georef.con-sistema { display: flex; align-items: center; min-width: 0; white-space: pre; }
+  .georef-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
 
 @media (max-width: 40rem) {
   .solo-telefono { order: 0; }
@@ -365,7 +373,7 @@ input[type="radio"] { accent-color: var(--sel-borde); }
 .archivos .fila + details { margin-top: var(--esp-3); }
 #secciones .archivos h2 { font-size: var(--fs-13); }
 #avisos .aviso-capa button { margin-left: var(--esp-3); }
-#avisos .aviso-separado button { flex: none; margin-left: var(--esp-3); min-width: var(--control-h); }
+#avisos .aviso-separado button { border: 0; flex: none; margin-left: var(--esp-3); min-width: var(--control-h); }
 @media (pointer: coarse) { #avisos .aviso-separado button { min-width: 2.75rem; min-height: 2.75rem; } }
 
 /* notas ancladas (ADR 0057): pines sobre la escena y panel */
