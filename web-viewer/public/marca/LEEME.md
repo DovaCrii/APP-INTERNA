@@ -11,7 +11,7 @@ Solo estos dos archivos: el repositorio es público y no incluye nada más del k
 Los SVG llevan `xmlns="http://www.w3.org/2000/svg"`: es un espacio de nombres, no una petición de red.
 
 ## Reglas de uso (de `README_USO.md` del kit)
-- **Claro u oscuro:** versión **claro** sobre fondos claros; versión **oscuro** sobre fondos oscuros. En el visor: favicon claro; cabecera (siempre azul oscuro en ambos temas) con el ícono oscuro. La cabecera de gestión también usa el ícono oscuro.
+- **Claro u oscuro:** versión **claro** sobre fondos claros; versión **oscuro** sobre fondos oscuros. En el visor: favicon claro; cabecera (siempre azul oscuro en ambos temas) con el ícono oscuro. La cabecera de gestión también usa el ícono oscuro. En SOFOS Viewer, las pantallas de entrada y cuenta usan el ícono oscuro a 32 px (ADR 0050, enmienda 2027-01-01).
 - **Tamaño mínimo:** el sello completo 120 px; bajo eso se usa el **ícono** (aquí 28 px).
 - **Espacio libre:** alrededor, al menos el alto de la banda del nombre.
 - **No deformar ni cambiar los colores** (Blue Marble: océano #0B3D6E / #0B2F57, azul #1F6FA8, atmósfera #58B7E6 / #EAF4FB, tierra #2A9D8F). Sin sombras ni efectos.
