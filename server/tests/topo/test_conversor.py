@@ -101,6 +101,61 @@ def test_salida_sin_motivo_solo_sigkill_es_memoria(cfg, monkeypatch, salida, cod
     assert resultado(cfg, ruta)["ok"] is False
 
 
+def _caida(cfg, monkeypatch, salida, *, etapa="MIDIENDO", error=None, **cambios) -> str:
+    """El hijo FIXTURE muere con `salida` dejando la etapa (y el error) que se pidan."""
+    ruta, _ = orden(cfg, **cambios)
+    trabajo = cfg["conversion"] / ruta.stem
+
+    class Muerto:
+        returncode = salida
+
+        def __init__(self, *a, **k):
+            if etapa:
+                (trabajo / "avance.json").write_text(json.dumps({"etapa": etapa}), "utf-8")
+            if error:
+                (trabajo / "error.json").write_text(json.dumps(error), "utf-8")
+            (trabajo / "resto.bin").write_bytes(b"FIXTURE")
+
+        def poll(self):
+            return salida
+
+    monkeypatch.setattr(conversor.subprocess, "Popen", Muerto)
+    codigo = conversor.atender(cfg, hijo(_MUERE))["codigo"]
+    assert resultado(cfg, ruta)["ok"] is False
+    assert restos(cfg, ruta) <= {"avance.json", "resultado.json"}
+    return codigo
+
+
+_CAIDAS = (-11, -7, 0xC0000005, 0xC0000374)
+
+
+@pytest.mark.parametrize("salida", _CAIDAS)
+def test_caida_leyendo_un_laz_es_lectura(cfg, monkeypatch, salida):
+    assert _caida(cfg, monkeypatch, salida) == "LECTURA"
+
+
+@pytest.mark.parametrize(
+    ("salida", "cambios"),
+    [
+        (-11, {"etapa": "AJUSTANDO"}),
+        (-11, {"etapa": None}),
+        (-11, {"archivo": "original.las"}),
+        (-11, {"archivo": "original.e57"}),
+        (-11, {"tipo": "IFC", "archivo": "original.ifc"}),
+        (1, {}),
+        (-6, {}),
+    ],
+)
+def test_otra_caida_sigue_siendo_interna(cfg, monkeypatch, salida, cambios):
+    assert _caida(cfg, monkeypatch, salida, **cambios) == "INTERNO"
+
+
+def test_sigkill_leyendo_sigue_siendo_memoria_y_el_error_registrado_manda(cfg, monkeypatch):
+    assert _caida(cfg, monkeypatch, -9) == "MEMORIA"
+    error = {"codigo": "ENTRADA", "detalle": "FIXTURE"}
+    assert _caida(cfg, monkeypatch, -11, error=error) == "ENTRADA"
+
+
 @pytest.mark.parametrize(("salida", "codigo"), [(-9, "MEMORIA"), (3, "CONVERTIDOR")])
 def test_codigo_del_convertidor(tmp_path, monkeypatch, salida, codigo):
     from jej_worker.preparar import nube

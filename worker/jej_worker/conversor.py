@@ -35,6 +35,8 @@ log = logging.getLogger("jej.conversor")
 VIGILANCIA_S = 0.5
 GB = 1024**3
 _SIGKILL = -9  # salida de un proceso matado por el sistema (en Linux, el tope de memoria)
+#: violación de memoria al leer (SIGSEGV, SIGBUS y los dos códigos de Windows); SIGABRT no: puede ser memoria
+_CAIDA_LECTURA = (-11, -7, 0xC0000005, 0xC0000374)
 _ARCHIVO = re.compile(r"original\.(las|laz|e57|ifc)", re.ASCII)
 #: lo que queda en la carpeta de una conversión fallida
 _QUEDA = ("avance.json", "resultado.json")
@@ -183,6 +185,18 @@ def _terminar_grupo(proceso: subprocess.Popen) -> None:
     proceso.wait()
 
 
+def _cayo_leyendo(salida: int, ruta_orden: Path, trabajo: Path) -> bool:
+    """Caída nativa del lector de un LAZ; lo que no se pueda leer no se atribuye."""
+    if salida not in _CAIDA_LECTURA:
+        return False
+    try:
+        orden = leer_orden(ruta_orden)
+        etapa = json.loads((trabajo / "avance.json").read_text(encoding="utf-8"))["etapa"]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+    return orden["tipo"] == "NUBE" and orden["archivo"].endswith(".laz") and etapa == "MIDIENDO"
+
+
 def supervisar(comando: list[str], ruta_orden: Path, trabajo: Path, cfg: dict) -> dict:
     """Corre `comando` vigilando cancelación, plazo y disco. Devuelve el resultado, ya sin restos."""
     proceso = subprocess.Popen(comando, start_new_session=True, stdin=subprocess.DEVNULL)
@@ -212,7 +226,13 @@ def supervisar(comando: list[str], ruta_orden: Path, trabajo: Path, cfg: dict) -
             resultado = {"ok": False, "codigo": error["codigo"], "detalle": error["detalle"]}
         except (OSError, ValueError, KeyError, TypeError):
             # sin motivo registrado: solo un SIGKILL se atribuye al tope de memoria
-            codigo = "MEMORIA" if proceso.returncode == _SIGKILL else "INTERNO"
+            log.warning("%s: salió sin motivo, código %s", ruta_orden.stem, proceso.returncode)
+            if proceso.returncode == _SIGKILL:
+                codigo = "MEMORIA"
+            elif _cayo_leyendo(proceso.returncode, ruta_orden, trabajo):
+                codigo = "LECTURA"
+            else:
+                codigo = "INTERNO"
             resultado = {"ok": False, "codigo": codigo, "detalle": ""}
     if not resultado["ok"]:
         _limpiar(trabajo)
