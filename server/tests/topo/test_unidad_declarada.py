@@ -6,6 +6,8 @@ Necesita PDAL y pyproj (entornos `geo` y `conversion`). En ellos, que falte uno 
 import importlib
 import json
 import os
+import subprocess
+import sys
 
 import numpy as np
 import pytest
@@ -15,6 +17,7 @@ _importar = importlib.import_module if _exige else pytest.importorskip
 pdal = _importar("pdal")
 pyproj = _importar("pyproj")
 from jej_paquete.carpeta import EntradaInvalida  # noqa: E402
+from jej_worker import conversor  # noqa: E402
 from jej_worker.preparar import nube, unidad_declarada  # noqa: E402
 
 from tests.topo.test_preparar_nube import UNIDAD_M, _nube, _preparar  # noqa: E402
@@ -162,12 +165,37 @@ def test_sin_grados_declarados_solo_dice_que_el_paso_no_es_compatible(tmp_path, 
     assert "grados" not in motivo
 
 
+# El lector nativo puede caerse con un LAZ cortado en vez de lanzar (visto en Linux): se prepara en un
+# proceso aparte, como en producción, donde el supervisor informa esa caída como «LECTURA».
+_HIJO = """
+import pathlib, sys
+import django
+django.setup()
+from jej_paquete.carpeta import EntradaInvalida
+from tests.topo.test_preparar_nube import _preparar
+try:
+    _preparar(pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]))
+except EntradaInvalida as e:
+    pathlib.Path(sys.argv[3]).write_text(str(e), encoding="utf-8")
+"""
+
+
 @pytest.mark.parametrize("parte", [0.999, 0.5, 0.05, 0.01])
 def test_laz_truncado_dice_que_esta_danado(tmp_path, parte):
     origen = _nube(tmp_path)
     datos = origen.read_bytes()
     origen.write_bytes(datos[: int(len(datos) * parte)])
-    assert _motivo(tmp_path, origen) == nube.MSJ_DANADO
+    motivo = tmp_path / "motivo.txt"
+    hijo = subprocess.run(
+        [sys.executable, "-c", _HIJO, str(tmp_path), str(origen), str(motivo)],
+        env=os.environ | {"PYTHONPATH": os.pathsep.join(sys.path)},
+        timeout=120,
+    )
+    if hijo.returncode in conversor._CAIDA_LECTURA:
+        return
+    assert hijo.returncode == 0
+    assert motivo.read_text(encoding="utf-8") == nube.MSJ_DANADO
+    assert not (tmp_path / "salida" / "paq").exists()
 
 
 def test_solo_el_laz_se_da_por_danado(tmp_path, monkeypatch):
