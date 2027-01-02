@@ -8,6 +8,8 @@ export interface FilaResultado {
   /** Líneas bajo el valor (componentes de una medida). */
   detalle?: Node[];
   visible: boolean;
+  /** Solo en medidas de un mismo archivo con notas disponibles (ADR 0057). */
+  crearNota?(): void;
   alternar(): void;
   enfocar(): void;
   borrar(): void;
@@ -47,6 +49,7 @@ export function crearResultados(sec: HTMLElement, acciones: { medir: () => void;
               boton(`Borrar ${f.codigo}`, "borrar", f.borrar),
             ),
             ...(f.detalle ?? []),
+            ...(f.crearNota ? [el("button", { type: "button", class: "crear-nota", "data-k": `Nota ${f.codigo}`, onclick: () => f.crearNota!() }, "Crear nota")] : []),
           ),
         ),
       );

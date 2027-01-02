@@ -178,9 +178,10 @@ export function toleranciaMm(m: Manifiesto): number | null {
 }
 
 /** Devuelve la función que anota el último punto elegido. */
-export function pintarInformacion(sec: HTMLElement, m: Manifiesto, version?: string): (punto: string) => void {
+export function pintarInformacion(sec: HTMLElement, m: Manifiesto, version?: string, sistema?: string): (punto: string) => void {
   const punto = el("span", {}, "sin dato");
-  const marco = tablaClaveValor([["Georreferencia", "pendiente de declarar"], ["Marco", "sin dato"], ["EPSG", "sin dato"], ["Datum vertical", "sin dato"], ["Unidad", "m"]], {}, true);
+  const georef: Array<[string, string]> = sistema ? [["Sistema declarado", sistema], ["Georreferencia", "EPSG y datum pendientes"]] : [["Georreferencia", "pendiente de declarar"]];
+  const marco = tablaClaveValor([...georef, ["Marco", "sin dato"], ["EPSG", "sin dato"], ["Datum vertical", "sin dato"], ["Unidad", "m"]], {}, true);
   const ultimo = el("p", {}, "Último punto elegido (m locales): ", punto);
   const filas: Array<[string, string]> = [["Tipo", `${m.tipo === "NUBE" ? "Nube" : "Modelo"} ${m.origen.formato}`], ["Versión", version ?? "sin dato"], ["Original", m.origen.nombre], ["SHA-256", m.origen.sha256]];
   const extra: Node[] = [];
@@ -191,7 +192,7 @@ export function pintarInformacion(sec: HTMLElement, m: Manifiesto, version?: str
     const fallas = de("GEOMETRIA_FALLIDA");
     const sinCaras = de("SIN_TRIANGULOS");
     const n = (lista: unknown[]) => formatoEsCL(lista.length, 0);
-    filas.push(["Mostrados", formatoEsCL(m.ifc.elementos_publicados_adim, 0)], ["Con falla", n(fallas)], ["Sin caras (ejes, anotaciones)", n(sinCaras)], ["Huecos", n(de("HUECO"))], ["Espacios", n(de("ESPACIO"))]);
+    filas.push(["Elementos", formatoEsCL(m.ifc.elementos_publicados_adim, 0)], ["Con falla", n(fallas)], ["Sin caras (ejes, anotaciones)", n(sinCaras)], ["Huecos", n(de("HUECO"))], ["Espacios", n(de("ESPACIO"))]);
     const tol = toleranciaMm(m);
     if (tol !== null) extra.push(el("h2", {}, "Precisión de curvas"), el("p", {}, `Desviación pedida: hasta ${formatoEsCL(tol, tol % 1 ? 2 : 0)} mm.`));
     const listado = (titulo: string, id: string, omitidos: typeof fallas) =>
@@ -205,7 +206,7 @@ export function pintarInformacion(sec: HTMLElement, m: Manifiesto, version?: str
     marco,
     ultimo,
     tablaClaveValor(filas, {}, true),
-    m.origen.trae_crs ? el("p", { class: "aviso" }, "El archivo trae un sistema de coordenadas. No se usa hasta que una persona lo declare.") : null,
+    m.origen.trae_crs ? el("p", { class: "aviso" }, `El archivo trae un sistema de coordenadas. ${sistema ? "No se comparó con el sistema declarado." : "No se usa hasta que una persona lo declare."}`) : null,
     ...extra,
     el("h2", {}, "Qué no demuestra"),
     el("ul", {}, ...m.que_no_demuestra.map((t) => el("li", {}, t))),
@@ -225,7 +226,14 @@ export function pintarAyuda(sec: HTMLElement): void {
 }
 
 /** Buscador en la sección; la ficha del elegido va en `destino`, que la página ubica. */
-export function crearElementos(sec: HTMLElement, destino: HTMLElement, elementos: IndiceElementos, elegir: (numero: number) => void, enfocar: () => void) {
+/** «Crear nota» en la ficha (ADR 0057): solo si la página las ofrece; `motivo` lo deshabilita y lo explica. */
+export interface NotaDeElemento {
+  disponible(): boolean;
+  motivo(e: Elemento): string | null;
+  crear(e: Elemento): void;
+}
+
+export function crearElementos(sec: HTMLElement, destino: HTMLElement, elementos: IndiceElementos, elegir: (numero: number) => void, enfocar: () => void, nota?: NotaDeElemento) {
   const campo = el("input", { type: "search", id: "buscar-elemento", placeholder: "Nombre, clase o GlobalId" });
   const rotuloCampo = el("label", { for: "buscar-elemento", class: "rotulo-campo" }, "Buscar elemento");
   const resultados = el("ul", { class: "resultados", "aria-label": "Resultados" });
@@ -243,6 +251,13 @@ export function crearElementos(sec: HTMLElement, destino: HTMLElement, elementos
   });
   reemplazar(sec, rotuloCampo, campo, cuenta, resultados);
   let turno = 0;
+  const botonNota = (e: Elemento): Node[] => {
+    if (!nota?.disponible()) return [];
+    const motivo = nota.motivo(e);
+    const b = el("button", { type: "button", class: "crear-nota", onclick: () => nota.crear(e) }, "Crear nota");
+    b.disabled = motivo !== null;
+    return motivo ? [b, el("p", { class: "nota" }, motivo)] : [b];
+  };
   const mostrar = async (numero: number | null): Promise<void> => {
     const t = ++turno;
     const e = numero === null ? undefined : elementos.porNumero(numero);
@@ -257,6 +272,7 @@ export function crearElementos(sec: HTMLElement, destino: HTMLElement, elementos
       ficha,
       el("h2", {}, e.nombre ?? "sin dato"),
       el("button", { type: "button", onclick: enfocar }, "Enfocar"),
+      ...botonNota(e),
       el("h3", {}, "Identificación"),
       tablaClaveValor([...(e.archivo ? [["Archivo", e.archivo] as [string, string]] : []), ["Clase", e.clase_ifc]], {}, true),
       el(

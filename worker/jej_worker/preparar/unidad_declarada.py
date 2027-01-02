@@ -17,6 +17,10 @@ TOLERANCIA_REL = 1e-9
 AVISO_ILEGIBLE = "No se pudo leer la unidad del sistema de coordenadas del archivo: no se comprobó contra la declarada."
 #: «Reintentar» repite la misma orden: el motivo dice cómo salir
 SALIDA = "Descártela y suba el archivo correcto, o pida revisar la unidad del proyecto."
+MSJ_GRADOS = (
+    "El archivo parece estar en grados. Expórtelo en coordenadas proyectadas, "
+    "en la unidad del proyecto."
+)
 _NOMBRES = {
     1.0: "metro",
     0.001: "milímetro",
@@ -45,6 +49,17 @@ def _wkt(origen: Path) -> str:
     return srs.get("compoundwkt") or srs.get("wkt") or ""
 
 
+def declara_grados(origen: Path) -> bool:
+    """Solo `True` si el CRS del archivo se lee y es geográfico: ante la duda, no se afirma."""
+    try:
+        from pyproj import CRS
+
+        crs = CRS.from_wkt(_wkt(origen))
+        return any(p.is_geographic for p in crs.sub_crs_list or [crs])
+    except Exception:  # sin CRS o ilegible
+        return False
+
+
 def comprobar(origen: Path, formato: str, trae_crs: bool, unidad_lineal: dict) -> list[str]:
     """Lanza `EntradaInvalida` si el archivo contradice la unidad declarada; devuelve avisos para el manifiesto."""
     factor, proyecto = float(unidad_lineal["factor_a_m"]), str(unidad_lineal["nombre"])
@@ -63,9 +78,7 @@ def comprobar(origen: Path, formato: str, trae_crs: bool, unidad_lineal: dict) -
         crs = CRS.from_wkt(texto)
         partes = crs.sub_crs_list or [crs]
         if any(p.is_geographic for p in partes):
-            raise EntradaInvalida(
-                f"El archivo está en coordenadas geográficas (grados) y el proyecto usa {proyecto}. {SALIDA}"
-            )
+            raise EntradaInvalida(MSJ_GRADOS)
         ejes = [(e.unit_conversion_factor, e.unit_name) for p in partes for e in p.axis_info]
     except EntradaInvalida:
         raise

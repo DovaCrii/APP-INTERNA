@@ -28,6 +28,11 @@
       </dl>
       {% if abrir %}<div class="acciones"><a class="boton {% if solo_lectura %}principal{% else %}borde{% endif %}" href="{{ abrir }}">Abrir<span class="oculto"> {{ archivo.nombre }}</span></a></div>{% endif %}
     </section>
+    {% if notas.enviadas or notas.borradores %}<section class="dock ficha-rev" aria-labelledby="sus-notas">
+      <h2 class="seccion" id="sus-notas">Sus notas</h2>
+      {% if notas.borradores %}<p class="advertencia">{% if notas.borradores == 1 %}Tiene 1 borrador de nota sin enviar.{% else %}Tiene {{ notas.borradores }} borradores de nota sin enviar.{% endif %} Quien publica no {% if notas.borradores == 1 %}lo{% else %}los{% endif %} ve.</p>{% endif %}
+      {% for n in notas.enviadas %}<p class="resultado"><b>{{ n.codigo }}</b><span class="meta">{{ n.estado }}</span></p><p class="mensaje-todo">{{ n.texto }}</p>{% endfor %}
+    </section>{% endif %}
     <section class="cuadro resp" aria-labelledby="su-respuesta">
       <h2 class="seccion" id="su-respuesta">Su respuesta</h2>
       {% if confirmacion %}<p class="aviso-ok" role="status">{{ confirmacion }}</p>{% endif %}

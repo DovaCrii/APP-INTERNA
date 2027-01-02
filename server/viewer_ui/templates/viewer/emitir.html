@@ -9,6 +9,7 @@
     {% if revisores and not compartir %}<div class="dock al-emitir" id="al-emitir" data-version="{{ p.version }}">
       <h2 class="seccion">Al emitir</h2>
       {% if cierra %}<p>La versión {{ cierra|join:", " }} se cerrará como reemplazada. Las respuestas se conservan.</p>{% endif %}
+      {% if notas_anteriores %}<p>{% if notas_anteriores == 1 %}Hay 1 nota abierta de versiones anteriores. No se cierra sola.{% else %}Hay {{ notas_anteriores }} notas abiertas de versiones anteriores. No se cierran solas.{% endif %}</p>{% endif %}
       <p data-veran aria-live="polite">{% if n == 0 %}Aún no elige quién la verá.{% elif n == 1 %}1 persona verá la versión {{ p.version }}.{% else %}{{ n }} personas verán la versión {{ p.version }}.{% endif %}</p>
     </div>{% endif %}
   </div>

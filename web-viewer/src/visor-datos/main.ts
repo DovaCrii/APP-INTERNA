@@ -28,6 +28,9 @@ import { crearGuia, type PasoGuia } from "./guia";
 import { ErrorDatos, Fuente, resolverBase, type Falla } from "./fuente";
 import { Ifc } from "./ifc";
 import { leerManifiesto, type Manifiesto } from "./manifiesto";
+import { crearNotas, type Notas } from "./notas";
+import { condiciones, type Terna as TernaLocal } from "./notas-geo";
+import { crearPines } from "./pines";
 import { montarMarcaAgua } from "./marca-agua";
 import { ENTRE_ARCHIVOS, Mediciones } from "./medida";
 import { capturar, crearMiniatura, guardarPrimera } from "./miniatura";
@@ -49,6 +52,8 @@ const canvas = porId<HTMLCanvasElement>("lienzo");
 /** Lo que se puede ver junto (E66): lo entrega la página ya filtrado por permiso. */
 const conj = leerConjunto(document.getElementById("visor-conjunto")?.textContent);
 const juntos = !!conj && conj.archivos.length > 1;
+/** Notas (ADR 0057): «Nota» en la lista de secciones, fuera de los índices de las demás. */
+const SEC_NOTAS = 7;
 
 const mismaPagina = (url: string | undefined): string | null => {
   if (!url) return null;
@@ -94,6 +99,15 @@ function pintarTipo(tipo: string | undefined, fixture: boolean): void {
   porId("fixture").hidden = !fixture;
 }
 pintarTipo(datos.tipo, datos.fixture === "true");
+// con sistema declarado, la advertencia lo nombra; EPSG y datum siguen pendientes (C-15)
+const sistema = datos.sistema || conj?.sistema;
+if (sistema) {
+  // se recorta el bloque del sistema; la advertencia, nunca
+  porId("georef").classList.add("con-sistema");
+  reemplazar(porId("georef"), icono("aviso"), el("span", { class: "georef-nombre", title: sistema }, `Sistema declarado: ${sistema}`), " · EPSG y datum: pendientes");
+  reemplazar(porId("georef-movil"), icono("aviso"), "Sistema declarado · EPSG y datum: pendientes");
+  porId("epsg").hidden = porId("datum").hidden = true;
+}
 porId("tira").textContent = [datos.tipo, `Versión ${version}`].filter(Boolean).join(" · ");
 
 porId("usuario").textContent = datos.usuario ?? "";
@@ -258,7 +272,7 @@ function pintarCabecera(m: Manifiesto): void {
   const [plural, singular] = nube ? ["puntos", "punto"] : ["elementos", "elemento"];
   const n = nube ? m.nube?.puntos_publicados_adim : m.ifc?.elementos_publicados_adim;
   const cantidad = formatoEsCL(n, 0); // ausente: «sin dato», nunca 0
-  const rotulo = nube ? "PUNTOS" : "ELEMENTOS MOSTRADOS";
+  const rotulo = nube ? "PUNTOS" : "ELEMENTOS"; // los del archivo, no los que caben en memoria
   porId("cantidad-rotulo").textContent = rotulo;
   porId("cantidad").textContent = cantidad;
   porId("seg-cantidad").hidden = false;
@@ -472,6 +486,11 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   const ancho = matchMedia("(min-width: 90rem)");
   let seccion = 0;
   let abierto = true;
+  // con un archivo, la página trae la dirección de sus notas; en «ver juntos» la sección explica que no hay
+  const urlNotas = vj ? null : mismaPagina(datos.notas);
+  let notas: Notas | null = null;
+  /** Dónde se hizo clic sobre el elemento elegido: la nota de elemento lo guarda. */
+  let ultimoToque: { numero: number; local: TernaLocal } | null = null;
   const panel = crearRiel(
     porId("riel"),
     porId("panel-titulo"),
@@ -480,6 +499,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
       ...(vj
         ? [{ clave: 0, nombre: "Archivos", icono: "archivos" as const }, ...(elementos ? [{ clave: SEC_ELEMENTOS, nombre: "Elementos", icono: "elementos" as const }] : [])]
         : [{ clave: 0, nombre: elementos ? "Elementos" : "Nube", icono: elementos ? ("elementos" as const) : ("nube" as const) }, ...(conj ? [{ clave: SEC_ARCHIVOS, nombre: "Archivos", icono: "archivos" as const }] : [])]),
+      ...(urlNotas || vj ? [{ clave: SEC_NOTAS, nombre: "Notas", icono: "nota" as const }] : []),
       { clave: 1, nombre: "Resultados", icono: "resultados" },
       { clave: 3, nombre: "Datos", icono: "datos" },
       { clave: 4, nombre: "Ayuda", icono: "ayuda" },
@@ -515,6 +535,14 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
     const tol = tols.length ? Math.max(...tols) : null;
     return tol === null ? deNube : [...deNube, `En superficies curvas la medición puede diferir hasta ${formatoEsCL(tol, tol % 1 ? 2 : 0)} mm (triangulación).`];
   };
+
+  /** Condiciones en el instante de la toma: quedan en la medida, no en lo que se mire después. */
+  const condicionesAlMedir = () =>
+    condiciones({
+      cargando: mod.cargando || !!nubes?.cargando,
+      detalleReducido: !!nubes && nubes.factorDetalle > 1,
+      triangulada: mod instanceof Ifc,
+    });
 
   // corte: la caja definida se conserva aunque se oculte desde Resultados
   const corte = new CajaCorte(esc, mod, m, centroEscena);
@@ -555,6 +583,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   /** Cambia de herramienta; pedir la activa la deja en «Elegir». */
   function usar(h: typeof herramienta): void {
     if (h === "medir" && gpu) return;
+    notas?.cancelarMarcado(false);
     const nueva = h === herramienta ? "elegir" : h;
     if (nueva !== "medir") mediciones.cancelar();
     else reciente = null;
@@ -568,6 +597,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   }
   /** Esc: primero el punto pendiente, después la herramienta y al final la selección. */
   const escapar = () => {
+    if (notas?.cancelarMarcado()) return;
     if (mediciones.cancelar()) return;
     if (herramienta !== "elegir") {
       usar("elegir");
@@ -602,6 +632,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   const accionesCorte = [btnValores, accion("Restablecer", () => formCorte.restablecer()), accion("Apagar corte", () => formCorte.apagar())];
 
   function pasoActual(): PasoGuia | null {
+    if (notas?.marcando) return { texto: ["Nota: toque un punto"], acciones: [salirNota], escape: true };
     const avisos = avisosMedida().map((a) => el("span", { class: "aviso" }, ` ${a}`));
     if (herramienta === "medir") {
       const base = { herramienta: "Medir" as const, escape: true };
@@ -618,6 +649,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
     return null;
   }
 
+  const salirNota = el("button", { type: "button", onclick: () => void notas?.cancelarMarcado() }, "Salir");
   let resultados: ReturnType<typeof crearResultados> | null = null;
   /** Barra, guía, diálogo del corte y Resultados salen del mismo estado. */
   function pintar(): void {
@@ -638,6 +670,8 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
       valor: `${formatoEsCL(x.L3d_m)} m`,
       detalle: [par("Horizontal", x.Lh_m, "ΔZ", x.dZ_m), par("ΔX", x.dE_m, "ΔY", x.dN_m), ...(x.entre ? [el("p", { class: "aviso" }, ENTRE_ARCHIVOS)] : [])],
       visible: x.visible,
+      // una medida entre archivos no es de ninguna versión: no admite nota
+      ...(notas?.puedeCrear && !x.entre ? { crearNota: () => notas!.nuevaMedida(x) } : {}),
       alternar: () => mediciones.alternar(i),
       enfocar: () => vista.encuadrar(mediciones.cajaDe(i)),
       borrar: () => mediciones.borrarUna(i),
@@ -674,11 +708,11 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   if (conjunto) {
     const bloques = conjunto.capas.map((x, k) => {
       const cuerpo = el("div", {});
-      puntoDe.push(pintarInformacion(cuerpo, x.m, String(vj!.archivos[k].version)));
+      puntoDe.push(pintarInformacion(cuerpo, x.m, String(vj!.archivos[k].version), sistema));
       return el("details", { class: "datos-archivo", open: k === 0 }, el("summary", {}, x.nombre), cuerpo);
     });
     panel.seccion(3).replaceChildren(...bloques);
-  } else puntoDe = [pintarInformacion(panel.seccion(3), m, datos.version)];
+  } else puntoDe = [pintarInformacion(panel.seccion(3), m, datos.version, sistema)];
   pintarAyuda(panel.seccion(4));
   const destinoMiniatura = vj ? null : mismaPagina(datos.miniatura);
   // con la vista completa: el modelo está encuadrado junto a los paneles y el recorte sigue la zona libre
@@ -699,27 +733,40 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   };
 
   const marco = porId("coordenadas");
-  const elegirEn = (x: number, y: number) => {
+  /** El pin bajo el puntero; al medir o marcar un punto, ninguno. */
+  const pinEn = (x: number, y: number, dedo = false) => (herramienta === "medir" || notas?.marcando ? null : pines.en(x, y, dedo));
+  const abrirNota = (id: string) => {
+    abrirPestana(SEC_NOTAS);
+    notas!.elegir(id);
+  };
+  const elegirEn = (x: number, y: number, dedo = false) => {
     if (gpu) return;
+    const pin = pinEn(x, y, dedo);
+    if (pin) return abrirNota(pin.id);
     const t = tocar(esc, mod, x, y);
     if (t) {
       // en conjunto, las coordenadas van en el marco del archivo de referencia, como el corte
       const valores = (t.comun ?? t.local).map((v) => conUnidad(v, "m"));
       const texto = `X ${valores[0]} · Y ${valores[1]} · Z ${valores[2]}`;
       // en monoespaciada solo los valores
-      reemplazar(marco, ...["X", "Y", "Z"].flatMap((eje, i) => [`${i ? " · " : ""}${eje} `, el("span", { class: "mono" }, valores[i])]), vj ? ` (locales de ${vj.referencia.nombre})` : " (locales)");
+      reemplazar(marco, ...["X", "Y", "Z"].flatMap((eje, i) => [`${i ? " · " : ""}${eje} `, el("span", { class: "mono" }, valores[i])]), ...(vj ? [" (locales de ", el("span", { class: "coord-ref", title: vj.referencia.nombre }, vj.referencia.nombre), ")"] : [" (locales)"]));
       puntoDe[t.capa ?? 0]?.(texto);
+    }
+    if (notas?.marcando) {
+      if (t) notas.recibirPunto(t);
+      return;
     }
     if (herramienta === "medir") {
       if (!t) return;
       const completa = mediciones.pendiente;
-      mediciones.agregar(t);
+      mediciones.agregar(t, condicionesAlMedir());
       if (completa) {
         reciente = mediciones.lista[mediciones.lista.length - 1].cod;
         pintar();
       }
     } else if (elementos) {
       const n = t?.elemento ?? null;
+      ultimoToque = t && n !== null ? { numero: n, local: t.local } : null;
       seleccionar(n === null || !vj ? n : vj.indice!.numeroDe(t!.capa!, n));
     }
   };
@@ -731,7 +778,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
     orbitar: (dx, dy) => (nav.orbitar(dx, dy), finAyuda()),
     panear: (dx, dy) => (nav.panear(dx, dy), finAyuda()),
     zoom: (f, x, y) => (nav.zoom(f, ndcDe(canvas, x, y)), finAyuda()),
-    tocar: elegirEn,
+    tocar: (x, y) => elegirEn(x, y, true),
   });
   /** Zonas de la escena libres de docks (NDC). En teléfono los docks no la tapan: se usa entera. */
   let zonas: () => Zona[] = () => [];
@@ -768,6 +815,13 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
         guia.leer(largo === null ? "" : `${formatoEsCL(largo)} m`);
       });
   });
+  const senalarPin = (pin: { nombre: string } | null) => {
+    canvas.style.cursor = pin ? "pointer" : "";
+    if (pin) canvas.title = pin.nombre;
+    else canvas.removeAttribute("title");
+  };
+  canvas.addEventListener("pointermove", (e) => senalarPin(e.buttons || e.pointerType !== "mouse" ? null : pinEn(e.clientX, e.clientY)));
+  canvas.addEventListener("pointerleave", () => senalarPin(null));
   canvas.addEventListener("pointerup", (e) => {
     if (abajo && Math.hypot(e.clientX - abajo[0], e.clientY - abajo[1]) < ARRASTRE_MAX_PX) elegirEn(e.clientX, e.clientY);
     abajo = null;
@@ -785,7 +839,13 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   // la ficha flota sobre la escena; en teléfono va en la sección, bajo el buscador
   const cajaFicha = porId("ficha");
   const ficha = el("div", { class: "ficha-cuerpo" });
-  const vistaElementos = elementos && crearElementos(panel.seccion(SEC_ELEMENTOS), ficha, elementos, (n) => seleccionar(n), enfocar);
+  const vistaElementos =
+    elementos &&
+    crearElementos(panel.seccion(SEC_ELEMENTOS), ficha, elementos, (n) => seleccionar(n), enfocar, {
+      disponible: () => !!notas?.puedeCrear,
+      motivo: (x) => notas!.motivoElemento(x),
+      crear: (x) => notas!.nuevaElemento(x, ultimoToque?.numero === x.numero ? ultimoToque.local : null),
+    });
   function seleccionar(n: number | null): void {
     elegido = n;
     if (mod instanceof Ifc) mod.destacar(n);
@@ -895,7 +955,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   porId("georef-movil").addEventListener("click", () => abrirPestana(3));
 
   // aviso de memoria: uno solo, con varios archivos o con uno
-  const avisoMemoria = el("p", { role: "status", class: "aviso" });
+  const avisoMemoria = el("p", { role: "status", class: "aviso aviso-memoria" });
   function avisarMemoria(texto: string | null): void {
     if (!texto) return avisoMemoria.remove();
     if (avisoMemoria.textContent !== texto) reemplazar(avisoMemoria, icono("aviso"), texto);
@@ -1075,7 +1135,15 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
       const porAltura = conjunto!.capas.filter((x) => x.visible && x.tipo === "NUBE" && (x.modelo as Nube).modoColor === "altura").length;
       panelArchivos.avisos(porAltura > 1 ? ["Cada nube usa su propia escala de altura."] : []);
       const memoria = conjunto!.avisoMemoria;
-      avisarMemoria(memoria === "ifc" ? "El modelo puede verse incompleto: falta memoria. Oculte otro archivo." : memoria === "nube" ? "No cabe todo el detalle en memoria. Oculte un archivo o acérquese." : null);
+      // «Oculte otro archivo» solo si queda alguno que ocultar; si no, el texto de un archivo
+      const varios = conjunto!.capas.filter((x) => x.visible).length > 1;
+      avisarMemoria(
+        memoria === "ifc"
+          ? `El modelo puede verse incompleto: falta memoria${varios ? ". Oculte otro archivo." : " en este equipo."}`
+          : memoria === "nube"
+            ? `No cabe todo el detalle en memoria. ${varios ? "Oculte un archivo o acérquese." : "Acérquese."}`
+            : null,
+      );
       const total = conjunto!.capas.reduce((n, x) => n + (x.m.nube?.puntos_publicados_adim ?? 0), 0);
       aLaVista.textContent = `Puntos a la vista: ${formatoEsCL(conjunto!.puntosCargados, 0)} de ${formatoEsCL(total, 0)}`;
     };
@@ -1122,8 +1190,50 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
       hitos,
     });
 
+  const pines = crearPines(porId("pines"), esc, abrirNota); // con teclado, el botón del pin
+  let creaba = false;
+  if (vj) panel.seccion(SEC_NOTAS).replaceChildren(el("p", {}, "Abra un archivo solo para ver o crear notas."));
+  else if (urlNotas) {
+    notas = crearNotas({
+      sec: panel.seccion(SEC_NOTAS),
+      url: urlNotas,
+      origenLocalM: m.origen_local_m,
+      centroMm: centroEscena,
+      elementos: elementos?.lista ?? null,
+      camaraActual: () => ({ posicion: nav.pos.toArray(), mira: nav.target.toArray(), paralela: nav.esOrtografica }),
+      aplicarCamara: (p, objetivo, paralela) => nav.aplicarVista(p, objetivo, paralela),
+      enfocarElemento: (n) => {
+        const b = cajaElemento(n);
+        if (b) vista.encuadrar(b);
+      },
+      resaltar: (n) => void (mod instanceof Ifc && mod.destacar(n ?? elegido)),
+      pines: (lista, sel) => pines.pintar(lista, sel),
+      contar: (n) => panel.contar(SEC_NOTAS, n),
+      abrirPanel: () => verPanel(true, SEC_NOTAS),
+      plegarPanel: () => {
+        // bajo 64rem el panel tapa la escena
+        if (!matchMedia("(max-width: 63.99rem)").matches) return;
+        verPanel(false);
+        canvas.focus();
+      },
+      cambio: () => {
+        pintar();
+        // la ficha abierta gana o pierde «Crear nota» cuando llega la lista
+        if (creaba !== notas!.puedeCrear) {
+          creaba = notas!.puedeCrear;
+          if (elegido !== null) void vistaElementos?.mostrar(elegido);
+        }
+      },
+    });
+    panel.seccion(SEC_NOTAS).addEventListener("keydown", (e) => {
+      if (e.key === "Escape") notas!.cancelarMarcado();
+    });
+    void notas.cargar();
+  }
+
   const ejes = crearEjes(porId("ejes"));
   esc.alRender = () => {
+    pines.ubicar();
     const vistaCamara = [...esc.camara.matrixWorld.elements, ...esc.camara.projectionMatrix.elements].join();
     const movio = vistaCamara !== camaraDibujada && camaraDibujada !== "" && document.visibilityState !== "hidden";
     camaraDibujada = vistaCamara;

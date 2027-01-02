@@ -1,0 +1,13 @@
+[
+  { "nombre": "sin_ancla", "base": "elemento_fx.json", "ruta": "/ancla" },
+  { "nombre": "ancla_de_otro_tipo", "base": "elemento_fx.json", "ruta": "/ancla/tipo", "valor": "LINEA" },
+  { "nombre": "global_id_nulo", "base": "elemento_fx.json", "ruta": "/ancla/elementos/0/global_id", "valor": null },
+  { "nombre": "elemento_en_una_nube", "base": "elemento_fx.json", "ruta": "/paquete/tipo", "valor": "NUBE" },
+  { "nombre": "tres_puntos_en_una_medida", "base": "medida_fx.json", "ruta": "/ancla/puntos_local_m/-", "valor": [1.0, 1.0, 1.0] },
+  { "nombre": "medida_sin_avisos", "base": "medida_fx.json", "ruta": "/ancla/avisos" },
+  { "nombre": "origen_no_entero", "base": "punto_fx.json", "ruta": "/paquete/origen_local_m/0", "valor": 1000.5 },
+  { "nombre": "unidad_distinta_de_metro", "base": "punto_fx.json", "ruta": "/paquete/unidad", "valor": "mm" },
+  { "nombre": "texto_vacio", "base": "punto_fx.json", "ruta": "/texto", "valor": "" },
+  { "nombre": "estado_presente", "base": "punto_fx.json", "ruta": "/estado", "valor": "ABIERTA" },
+  { "nombre": "que_no_demuestra_vacio", "base": "punto_fx.json", "ruta": "/que_no_demuestra", "valor": [] }
+]

@@ -26,6 +26,7 @@ interface Extra {
   sinEsperar?: boolean;
   agregables?: unknown[];
   noCombinables?: unknown[];
+  sistema?: string;
 }
 
 async function abrir(page: Page, pedidos: Pedido[], extra: Extra = {}): Promise<void> {
@@ -38,6 +39,7 @@ async function abrir(page: Page, pedidos: Pedido[], extra: Extra = {}): Promise<
     archivos: pedidos.map((p, k) => ({ id: k + 1, version: 1, nombre: `FIXTURE ${k + 1}`, tipo: p.clase === "ifc" ? "IFC" : "NUBE", base: `/conj/${k}/`, abrir: `/visor.html?solo=${k + 1}` })),
     agregables: extra.agregables ?? [],
     noCombinables: extra.noCombinables ?? [],
+    sistema: extra.sistema,
   };
   await page.route(/\/visor\.html(\?.*)?$/, async (route) => {
     const r = await route.fetch();
@@ -206,6 +208,14 @@ test("caché llena: avisa de la nube y se quita al volver la caché normal", asy
   await visor(page, "(() => { const c = __visorDatos.mod.capas[0].modelo.tiles.lruCache; window.__cache = [c.maxBytesSize, c.minBytesSize, c.minSize]; Object.assign(c, { maxBytesSize: 4e6, minBytesSize: 3e6, minSize: 0 }); __visorDatos.mod.fijarTope(4000000); })()");
   await zoom(page, 0.5);
   await expect(aviso).toBeVisible({ timeout: 60_000 });
+  // con el marco del aviso de elementos
+  await expect(page.locator("#avisos .aviso-memoria")).toHaveCSS("border-top-style", "solid");
+  // sin nada que ocultar, el texto es el de un solo archivo
+  await abrirArchivos(page);
+  await page.getByRole("button", { name: "Ocultar FIXTURE 2" }).click();
+  await expect(page.locator("#avisos .aviso-memoria")).toHaveText("No cabe todo el detalle en memoria. Acérquese.");
+  await page.getByRole("button", { name: "Mostrar FIXTURE 2" }).click();
+  await expect(aviso).toBeVisible();
   await visor(page, "(() => { const c = __visorDatos.mod.capas[0].modelo.tiles.lruCache; [c.maxBytesSize, c.minBytesSize, c.minSize] = window.__cache; __visorDatos.mod.fijarTope(1000000); })()");
   await zoom(page, 2);
   await expect(aviso).toHaveCount(0, { timeout: 60_000 });
@@ -277,6 +287,18 @@ test("agregar y quitar recargan con la dirección nueva; con medidas, advierte a
 test("cajas que no se tocan: aviso con la distancia; más de 8.192 m: se rechaza", async ({ page }) => {
   await abrir(page, [nube([0, 0, 0]), nube([100, 0, 0])]);
   await expect(page.locator("#avisos")).toContainText("FIXTURE 1 y FIXTURE 2 no se tocan: están a 68 m. Si deberían coincidir, revise el sistema declarado.");
+  const separacion = page.locator("#avisos .aviso-separado");
+  await expect(separacion).toHaveCSS("border-top-style", "solid");
+  // los avisos vacíos no corren al primero
+  expect((await separacion.boundingBox())!.x).toBe((await page.locator("#avisos").boundingBox())!.x);
+  // la «×» va después del texto, no dentro
+  const fuera = await separacion.evaluate((p) => {
+    const r = document.createRange();
+    const texto = [...p.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!;
+    r.selectNodeContents(texto);
+    return p.querySelector("button")!.getBoundingClientRect().left - r.getBoundingClientRect().right;
+  });
+  expect(fuera).toBeGreaterThanOrEqual(0);
   await page.getByRole("button", { name: "Cerrar aviso" }).click();
   await expect(page.locator("#avisos")).not.toContainText("no se tocan");
   await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -346,4 +368,116 @@ test.describe("teléfono", () => {
     await expect(page.getByRole("heading", { name: "No se muestran en este dispositivo" })).toBeVisible();
     await expect(page.getByText("Máximo 2 archivos. Quite uno para agregar otro.")).toHaveCount(1);
   });
+});
+
+for (const sistema of ["Sistema FIXTURE", undefined])
+  test(`barra inferior ${sistema ? "con" : "sin"} sistema declarado: la advertencia sigue`, async ({ page }) => {
+    await abrir(page, [nube([0, 0, 0]), nube([40, 0, 0])], { sistema });
+    const barra = page.locator("#georef");
+    await expect(barra).toHaveText(sistema ? `Sistema declarado: ${sistema} · EPSG y datum: pendientes` : "Georreferencia: pendiente de declarar");
+    await expect(barra).toHaveClass(/aviso/);
+    await expect(barra.locator("svg")).toHaveCount(1);
+    for (const id of ["#epsg", "#datum"]) await expect(page.locator(id)).toBeVisible({ visible: !sistema });
+    await expect(page.locator("#georef-movil")).toHaveText(sistema ? "Sistema declarado · EPSG y datum: pendientes" : "Georreferencia: pendiente");
+    const datos = page.locator("#sec-3 .datos-archivo").first().locator("table").first().locator("td");
+    await expect(datos.first()).toHaveText(sistema ? "Sistema declarado" : "Georreferencia");
+    await expect(datos.nth(1)).toHaveText(sistema ?? "pendiente de declarar");
+    await expect(page.locator("#sec-3 .datos-archivo").first().locator("p.aviso")).toHaveText(
+      `El archivo trae un sistema de coordenadas. ${sistema ? "No se comparó con el sistema declarado." : "No se usa hasta que una persona lo declare."}`,
+    );
+  });
+
+const NOMBRE_LARGO = "Sistema FIXTURE ".padEnd(100, "x"); // 100 es el máximo del nombre
+
+/** Pulsa el primer punto conocido, en planta: llena las coordenadas de la barra. */
+async function elegirPunto(page: Page): Promise<void> {
+  // de 40 a 64rem las vistas están tras «Vistas»
+  const vistas = page.locator("#herramientas").getByRole("button", { name: "Vistas" });
+  if (await vistas.isVisible()) await vistas.click();
+  await page.getByRole("button", { name: "Planta" }).click();
+  await enReposo(page);
+  const xy = await page.evaluate((mm) => {
+    const v = (window as any).__visorDatos;
+    const w = v.nav.pos.clone().set(...mm).project(v.esc.camara);
+    const r = v.esc.canvas.getBoundingClientRect();
+    return [r.left + ((w.x + 1) / 2) * r.width, r.top + ((1 - w.y) / 2) * r.height] as [number, number];
+  }, verdad(CONOCIDOS[0], [0, 0, 0]));
+  await page.mouse.click(...xy);
+  await expect(page.locator("#coordenadas")).toContainText("locales de FIXTURE 1");
+}
+
+for (const ancho of [641, 768, 1023, 1024, 1280])
+  test(`nombre de sistema largo a ${ancho} px: ceden marco, unidad y el nombre; se ven las coordenadas y la advertencia`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 720 });
+    await abrir(page, [nube([0, 0, 0]), nube([40, 0, 0])], { sistema: NOMBRE_LARGO });
+    await elegirPunto(page);
+    for (const dato of [page.locator("footer > .ancho", { hasText: "Marco:" }), page.locator("#unidad")]) await expect(dato).toBeVisible({ visible: ancho >= 1024 });
+    const barra = await page.evaluate(() => {
+      const pie = document.querySelector("footer")!;
+      const limite = pie.getBoundingClientRect().right;
+      const nombre = document.querySelector<HTMLElement>(".georef-nombre")!;
+      const georef = nombre.parentElement!;
+      const coordenadas = document.querySelector<HTMLElement>("#coordenadas")!;
+      const rango = document.createRange();
+      rango.selectNodeContents(georef.lastChild!);
+      const fin = rango.getBoundingClientRect().right;
+      let sigue = georef.nextElementSibling!;
+      while (!sigue.getClientRects().length) sigue = sigue.nextElementSibling!;
+      return {
+        recortado: nombre.scrollWidth > nombre.clientWidth,
+        nombreVisible: nombre.getBoundingClientRect().width > 0,
+        titulo: nombre.title,
+        advertencia: fin <= georef.getBoundingClientRect().right + 0.5 && fin <= sigue.getBoundingClientRect().left + 0.5,
+        coordenadas: coordenadas.getBoundingClientRect().right <= limite && coordenadas.scrollWidth <= coordenadas.clientWidth + 1,
+        sinDesborde: pie.scrollWidth <= pie.clientWidth,
+      };
+    });
+    // a 641 px no se exige que quede ancho para el nombre
+    expect(barra).toEqual({ recortado: true, nombreVisible: ancho === 641 ? barra.nombreVisible : true, titulo: NOMBRE_LARGO, advertencia: true, coordenadas: true, sinDesborde: true });
+  });
+
+for (const ancho of [768, 1023, 1024])
+  test(`sin sistema declarado a ${ancho} px: EPSG y datum ceden bajo 64rem`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 720 });
+    await abrir(page, [nube([0, 0, 0]), nube([40, 0, 0])]);
+    await elegirPunto(page);
+    for (const id of ["#epsg", "#datum"]) await expect(page.locator(id)).toBeVisible({ visible: ancho >= 1024 });
+    // a 768 px las coordenadas todavía se recortan (pendiente de definición): solo se exige que quepan a 1023
+    if (ancho === 1023) expect(await page.locator("footer").evaluate((f) => f.scrollWidth <= f.clientWidth)).toBe(true);
+  });
+
+test.describe("teléfono con sistema declarado", () => {
+  test.use({ viewport: { width: 360, height: 780 } });
+  test("el botón se ve completo y lleva al nombre en Datos", async ({ page }) => {
+    await abrir(page, [nube([0, 0, 0]), nube([40, 0, 0])], { sistema: NOMBRE_LARGO });
+    const boton = page.locator("#georef-movil");
+    await expect(boton).toHaveText("Sistema declarado · EPSG y datum: pendientes");
+    const caja = (await boton.boundingBox())!;
+    expect(caja.x + caja.width).toBeLessThanOrEqual(360);
+    expect(await page.locator("footer").evaluate((f) => f.scrollWidth <= f.clientWidth)).toBe(true);
+    await expect(page.locator("#georef")).toBeHidden();
+    await boton.click();
+    await expect(page.locator("#sec-3").getByText(NOMBRE_LARGO).first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= 360)).toBe(true);
+    if (process.env.CAPTURAS_DETALLES) await page.screenshot({ path: `${process.env.CAPTURAS_DETALLES}/360_10_datos_con_sistema.png` });
+  });
+});
+
+test("panel Archivos: aire entre los botones y «Color y tamaño»", async ({ page }) => {
+  await abrir(page, [nube([0, 0, 0]), nube([40, 0, 0])]);
+  await abrirArchivos(page);
+  const fila = (await page.locator("#secciones .archivos li").first().locator("> .fila").boundingBox())!;
+  const detalle = (await page.locator("#secciones .archivos li").first().locator("> details").boundingBox())!;
+  expect(detalle.y - (fila.y + fila.height)).toBeGreaterThanOrEqual(6);
+});
+
+test("un solo archivo declarado: la barra inferior lo dice", async ({ page }) => {
+  await servirPaquete(page, "NUBE");
+  await page.route(/\/visor\.html(\?.*)?$/, async (route) => {
+    const r = await route.fetch();
+    await route.fulfill({ response: r, body: (await r.text()).replace('<div id="visor"', '<div id="visor" data-sistema="Sistema FIXTURE"') });
+  });
+  await page.goto("/visor.html?paquete=fx");
+  await expect(page.locator("#georef")).toHaveText("Sistema declarado: Sistema FIXTURE · EPSG y datum: pendientes");
+  await expect(page.locator("#sec-3")).toContainText("Sistema declaradoSistema FIXTUREGeorreferenciaEPSG y datum pendientes");
 });

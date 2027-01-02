@@ -24,6 +24,15 @@ def test_regenerar_da_el_mismo_texto():
     assert gen.generar(ESQUEMA) == ESCRITO, "ejecute: pixi run gen-tipos-visor"
 
 
+def test_los_tipos_de_la_nota_salen_de_su_contrato():
+    esquema = json.loads(gen.ENTRADA_NOTA.read_text(encoding="utf-8"))
+    texto = gen.generar(esquema, nombre=gen.NOMBRE_NOTA, origen="viewer-note-1")
+    assert texto == gen.SALIDA_NOTA.read_text(encoding="utf-8"), "ejecute: pixi run gen-tipos-visor"
+    copia = deepcopy(esquema)
+    copia["properties"]["texto"] = {"type": "number"}
+    assert gen.generar(copia, nombre=gen.NOMBRE_NOTA, origen="viewer-note-1") != texto
+
+
 def test_las_condiciones_de_la_raiz_quedan_listadas():
     assert ESCRITO.count("//   allOf[") == len(ESQUEMA["allOf"])
 

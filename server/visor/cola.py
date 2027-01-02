@@ -60,6 +60,7 @@ MOTIVOS = {
     "INTERRUMPIDA": "La conversión se interrumpió, por ejemplo por un reinicio.",
     "CANCELADA": "La conversión se canceló.",
     "INTERNO": "Falló la conversión.",
+    "LECTURA": "La lectura del archivo se detuvo: probablemente está dañado. Vuelva a exportarlo y súbalo de nuevo.",
 }
 #: topes de lectura de lo que escribe otro usuario (política, no valor de ingeniería)
 _JSON_MAX = 64 * 1024

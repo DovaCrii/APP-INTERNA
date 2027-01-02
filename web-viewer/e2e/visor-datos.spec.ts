@@ -701,7 +701,7 @@ for (const tipo of ["NUBE", "IFC"] as const) {
         await expect(page.locator("#tira")).toBeHidden();
         await expect(page.locator("#tipo")).toHaveText(nombreTipo);
         await expect(page.locator("#cantidad")).toHaveText(n);
-        await expect(page.locator("#cantidad-rotulo")).toHaveText(tipo === "NUBE" ? "PUNTOS" : "ELEMENTOS MOSTRADOS");
+        await expect(page.locator("#cantidad-rotulo")).toHaveText(tipo === "NUBE" ? "PUNTOS" : "ELEMENTOS");
         await expect(page.locator("#version .fecha")).toBeVisible({ visible: ancho >= 1280 });
         await expect(page.locator("#volver .ruta")).toBeVisible({ visible: ancho >= 1024 });
         await expect(page.locator("#copiar-enlace span")).toBeVisible({ visible: ancho >= 1440 });

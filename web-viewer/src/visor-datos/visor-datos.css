@@ -77,9 +77,13 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 #avisos { grid-area: esc; align-self: start; justify-self: start; z-index: 2; display: flex; flex-wrap: wrap; gap: var(--esp-3); margin: var(--esp-3); pointer-events: none; }
 #avisos > * { pointer-events: auto; margin: 0; background: var(--surface); }
+/* los avisos vacíos no ocupan separación y el lector de pantalla los sigue anunciando */
+#avisos > :empty { position: absolute; }
 #avisos .detalle:not(:empty), #avisos .aviso-enlace:not(:empty), #avisos .aviso-gpu:not(:empty) { border: 1px solid var(--border-panel); border-radius: var(--radio-2); padding: 0 var(--esp-3); white-space: nowrap; }
 #avisos .aviso-calidad { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2); border: 1px solid var(--border-panel); border-radius: var(--radio-2); padding: 0 var(--esp-3); }
 @media (pointer: coarse) { #avisos .aviso-calidad button { min-height: 2.75rem; } }
+/* memoria y separación: el marco del aviso de elementos; la «×» va en su propia columna, fuera del texto */
+#avisos .aviso-memoria, #avisos .aviso-separado { display: flex; align-items: center; min-height: var(--control-h); border: 1px solid var(--border-strong); border-radius: var(--radio-2); padding: 0 var(--esp-3); }
 #secciones .diag-salida { width: 100%; resize: vertical; border: 1px solid var(--border-strong); border-radius: var(--radio-2); background: var(--surface); color: var(--text); }
 #avisos .version-nueva a { display: inline-flex; align-items: center; min-height: var(--control-h); padding: 0 var(--esp-3); border: 1px solid var(--border-panel); border-radius: var(--radio-2); white-space: nowrap; color: inherit; }
 
@@ -173,6 +177,20 @@ input[type="search"] { width: 100%; }
 
 footer { grid-area: mar; display: flex; align-items: center; gap: var(--esp-5); padding: 0 var(--esp-5); border-top: 1px solid var(--border-panel); background: var(--surface-2); font-size: var(--fs-12); white-space: nowrap; overflow: hidden; }
 #georef-movil { border: 0; background: transparent; min-height: 0; padding: 0; font-size: var(--fs-12); display: none; }
+footer > #georef ~ * { flex: none; }
+/* con sistema declarado ceden, en orden: marco y unidad, el sistema y el archivo de referencia; nunca la advertencia ni X, Y, Z */
+.coord-ref { display: inline-block; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+@media (min-width: 40.01rem) {
+  #georef.con-sistema { display: flex; align-items: center; min-width: 0; white-space: pre; }
+  #georef.con-sistema > svg { flex: none; }
+  .georef-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (min-width: 40.01rem) and (max-width: 63.99rem) {
+  #georef.con-sistema ~ .ancho:not(#coordenadas) { display: none; }
+  .coord-ref { max-width: 6rem; }
+  /* sin sistema, «Georreferencia: pendiente de declarar» ya cubre EPSG y datum */
+  #georef:not(.con-sistema) ~ :is(#epsg, #datum) { display: none; }
+}
 
 @media (max-width: 40rem) {
   .solo-telefono { order: 0; }
@@ -360,7 +378,32 @@ input[type="radio"] { accent-color: var(--sel-borde); }
 .archivos p { margin: var(--esp-1) 0; }
 .archivos li.apagado h3 { color: var(--text-muted); }
 .archivos details summary { min-height: var(--objetivo-min); cursor: pointer; }
+.archivos .fila + details { margin-top: var(--esp-3); }
 #secciones .archivos h2 { font-size: var(--fs-13); }
 #avisos .aviso-capa button { margin-left: var(--esp-3); }
-#avisos .aviso-separado button { margin-left: var(--esp-2); vertical-align: middle; min-width: var(--control-h); }
+#avisos .aviso-separado button { border: 0; flex: none; margin-left: var(--esp-3); min-width: var(--control-h); }
 @media (pointer: coarse) { #avisos .aviso-separado button { min-width: 2.75rem; min-height: 2.75rem; } }
+
+/* notas ancladas (ADR 0057): pines sobre la escena y panel */
+#pines { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#pines .pin { position: absolute; top: 0; left: 0; display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; min-height: 0; padding: 0; border-radius: 50%; border-color: var(--escena-resalte); background: var(--sup-flot, var(--surface)); color: var(--escena-resalte); pointer-events: none; font-size: var(--fs-14); }
+#pines .pin.anterior { border-style: dashed; }
+#visor #pines .pin[aria-pressed="true"] { background: var(--sel-bg); border-width: 3px; }
+.pines-trazo { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pines-trazo line { stroke: var(--escena-resalte); stroke-width: 2.5; }
+.pines-trazo line.anterior { stroke-dasharray: 6 5; }
+#sec-7 .fila { gap: 0.5rem; margin-top: 0.5rem; }
+#secciones ul.notas { list-style: none; padding: 0; margin: var(--esp-3) 0; }
+#visor .notas .nota-fila { display: flex; flex-direction: column; align-items: flex-start; width: 100%; height: auto; padding: var(--esp-3) var(--esp-2); border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; text-align: left; overflow: hidden; }
+.nota-titulo { font-weight: 600; }
+.nota-fila .nota { overflow-wrap: anywhere; }
+.nota-extracto { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nota-texto { white-space: pre-wrap; overflow-wrap: anywhere; }
+.nota-valor { font-variant-numeric: tabular-nums; font-weight: 600; }
+.nota-form textarea, .nota-confirma textarea { width: 100%; resize: vertical; font: inherit; color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radio-2); background: var(--surface); padding: var(--esp-2); }
+#secciones .crear-nota { margin-top: var(--esp-2); }
+@media (max-width: 40rem) {
+  .nota-form .fila > .principal { flex: 1 1 100%; }
+  .nota-form .fila > button { min-height: 2.75rem; }
+  #secciones .notas .nota-fila, #secciones .fila > button, #secciones .crear-nota { min-height: 2.75rem; }
+}

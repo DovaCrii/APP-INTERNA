@@ -435,3 +435,29 @@ def test_inicio_cuenta_las_cargas_con_problema_como_el_centro(mundo, settings):
     assert re.search(r"<b>1</b><span>Requiere atención</span>", centro)
     # control: quien solo revisa no las ve
     assert "requiere atención" not in cliente(mundo["revisor"]).get(inicio).content.decode()
+
+
+def test_detalle_ofrece_declarar_solo_sin_respuesta(mundo):
+    con_sistema(mundo)
+    a = mundo["paquete"]
+    c = cliente(mundo["publicador"])
+    url = reverse("visor:detalle", args=["FX-VIS", a.archivo_id])
+    html = c.get(url).content.decode()
+    assert '">Declarar<span' in html and '">Corregir<span' not in html
+    sistema.anotar(a, False, mundo["publicador"])
+    html = c.get(url).content.decode()
+    assert '">Corregir<span' in html and '">Declarar<span' not in html
+
+
+@pytest.mark.parametrize("respuesta", [True, False, None])
+def test_la_pagina_del_visor_nombra_el_sistema_solo_si_la_version_esta_en_el(mundo, respuesta):
+    con_sistema(mundo)
+    a = mundo["paquete"]
+    if respuesta is not None:
+        sistema.anotar(a, respuesta, mundo["publicador"])
+    html = (
+        cliente(mundo["publicador"])
+        .get(reverse("visor:abrir", args=["FX-VIS", a.archivo_id]))
+        .content.decode()
+    )
+    assert (f'data-sistema="{SISTEMA}"' in html) is (respuesta is True)

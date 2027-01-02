@@ -275,6 +275,105 @@ class Respuesta(models.Model):
         raise ErrorInmutable("las respuestas no se borran")
 
 
+class _NotasFijas(models.QuerySet):
+    def update(self, **kwargs):
+        raise ErrorInmutable("update masivo prohibido")
+
+    def delete(self):
+        raise ErrorInmutable("las notas no se borran en bloque")
+
+
+class Nota(models.Model):
+    """Nota anclada a una versión (ADR 0057). `documento` cumple `viewer-note-1`.
+
+    Enviada, no cambian `documento`, `paquete` ni `autor`; solo se borra un borrador.
+    """
+
+    BORRADOR, ABIERTA, RESUELTA, DESCARTADA = "BORRADOR", "ABIERTA", "RESUELTA", "DESCARTADA"
+    ESTADOS = [(e, e) for e in (BORRADOR, ABIERTA, RESUELTA, DESCARTADA)]
+
+    uuid = models.UUIDField(unique=True, editable=False)  # lo genera el navegador
+    paquete = models.ForeignKey(PaqueteVisor, on_delete=models.PROTECT, related_name="notas")
+    autor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    documento = models.JSONField()
+    estado = models.CharField(max_length=10, choices=ESTADOS, default=BORRADOR)
+    compartida = models.BooleanField(default=False)
+    rev = models.PositiveIntegerField(default=1)
+    creada = models.DateTimeField(auto_now_add=True)
+    enviada_en = models.DateTimeField(null=True, blank=True)
+
+    objects = _NotasFijas.as_manager()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(estado__in=["BORRADOR", "ABIERTA", "RESUELTA", "DESCARTADA"]),
+                name="nota_estado_valido",
+            ),
+            models.CheckConstraint(
+                condition=Q(estado="BORRADOR", enviada_en__isnull=True)
+                | (~Q(estado="BORRADOR") & Q(enviada_en__isnull=False)),
+                name="nota_borrador_sin_envio",
+            ),
+            models.CheckConstraint(
+                condition=~Q(estado="BORRADOR") | Q(compartida=False),
+                name="nota_borrador_no_se_comparte",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self._state.adding:
+            self._exigir_documento()
+        else:
+            previo = Nota.objects.values("documento", "enviada_en").get(pk=self.pk)
+            _exigir_iguales(self, ("uuid", "paquete_id", "autor_id"))
+            if previo["documento"] != self.documento:
+                if previo["enviada_en"] is not None:
+                    raise ErrorInmutable("una nota enviada no cambia")
+                self._exigir_documento()
+        super().save(*args, **kwargs)
+
+    def _exigir_documento(self) -> None:
+        if errores := contratos.errores("viewer-note-1", self.documento):
+            raise ValidationError({"documento": errores})
+
+    def delete(self, *args, **kwargs):
+        if Nota.objects.values_list("estado", flat=True).get(pk=self.pk) != self.BORRADOR:
+            raise ErrorInmutable("solo se borra un borrador")
+        return super().delete(*args, **kwargs)
+
+
+class _EventosFijos(models.QuerySet):
+    def update(self, **kwargs):
+        raise ErrorInmutable("update masivo prohibido")
+
+    def delete(self):
+        raise ErrorInmutable("el historial no se borra")
+
+
+class EventoNota(models.Model):
+    """Historial de una nota enviada (ADR 0057). Inmutable; empieza con ENVIADA."""
+
+    ENVIADA, RESUELTA, DESCARTADA = "ENVIADA", "RESUELTA", "DESCARTADA"
+    REABIERTA, COMPARTIDA, NO_COMPARTIDA = "REABIERTA", "COMPARTIDA", "NO_COMPARTIDA"
+
+    nota = models.ForeignKey(Nota, on_delete=models.PROTECT, related_name="eventos")
+    autor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    accion = models.CharField(max_length=13)
+    texto = models.CharField(max_length=MENSAJE_MAX, blank=True)
+    fecha = models.DateTimeField(auto_now_add=True)
+
+    objects = _EventosFijos.as_manager()
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ErrorInmutable("el historial no cambia")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ErrorInmutable("el historial no se borra")
+
+
 class DeclaracionSistema(models.Model):
     """Respuesta a «¿Este archivo está en el sistema del proyecto?» de UNA versión (ADR 0056).
 

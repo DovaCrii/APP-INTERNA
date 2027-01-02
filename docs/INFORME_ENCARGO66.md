@@ -401,6 +401,22 @@ Después, pulido:
 8. Panel «Archivos»: falta espacio entre los botones y «Color y tamaño».
 9. Capturas pendientes: final del panel con 4 archivos y corrección del sistema del proyecto sin bloqueo.
 
+### Aplicado el 2027-01-02 (rama `encargo-67-notas-viewer`)
+Modelo ejecutor: `claude-sonnet-5-6`. Puntos 2 y 3: rama `viewer-detalles-carga`. Puntos 1 y 4 a 9:
+
+- 1: la advertencia de la barra inferior nombra el sistema solo si la versión se declaró en él (`data-sistema` en la
+  página del visor; en la vista conjunta, el bloque `visor-conjunto`). No cambian los datos «Marco», «EPSG» y «Datum
+  vertical: sin dato», ni el botón corto del teléfono. La revisión de cierre del encargo 67 (T1) cambió después
+  esto último: ver `docs/INFORME_ENCARGO67.md`.
+- 4: la cabecera dice «Elementos» (primera de las dos opciones de la lista).
+- 5 a 8: aplicados. 9: capturas a 1280 y 360 px en `_continuidad/capturas_producto/detalles/` (fuera del repositorio).
+- Sin migraciones ni cambios en `contracts/`, `reglas.py` o `geo-core/`; sin efecto en coordenadas, unidades ni
+  precisión.
+- Verificación conjunta con el encargo 67 y `viewer-detalles-carga` (local, Windows, 2027-01-02): `ruff`, formato,
+  `lint_schemas`, `tsc` y compilación sin hallazgos; `pytest -m "not e2e"` 3274 pasadas y 51 omitidas; `tests/viewer`
+  452 y 2 omitidas; topo en `geo` 482 y 7 omitidas; `-m e2e` 2 y 11 omitidas; Vitest 914; Playwright del visor 671,
+  de gestión 313 y de SOFOS Viewer 15. PostgreSQL, Linux y CI son NV.
+
 # Encargo 66: instalación en el servidor (2027-01-01)
 
 Registro de lo informado por quien instaló, en el servidor real (Ubuntu 26.04.1). Commit `55b46c6`, paquete

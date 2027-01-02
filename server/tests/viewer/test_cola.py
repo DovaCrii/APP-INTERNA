@@ -280,6 +280,7 @@ def _fallo_de_conversion(carga, settings, codigo, detalle="detalle FIXTURE"):
         ("CONVERTIDOR", "El convertidor se detuvo."),
         ("MEMORIA", "probablemente faltó memoria"),
         ("INTERNO", "Falló la conversión."),
+        ("LECTURA", "probablemente está dañado"),
         ("HUELLA", "no coincide con el original"),
     ],
 )

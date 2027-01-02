@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jej:schema:viewer-note:1",
+  "title": "Nota anclada a una versión de un archivo del visor (ADR 0057)",
+  "$comment": "Contenido de la nota. Estado, autor, fechas, historial y permisos viven en el servidor. Las coordenadas son locales del paquete, en metros desde origen_local_m: no son E/N/EL validados. Los largos de una medida se calculan desde sus puntos y no se guardan. El servidor completa paquete, es_fixture, clase_ifc y nombre, y comprueba que los números sean finitos y que global_id sea único en el paquete.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "es_fixture", "paquete", "texto", "ancla", "vista", "que_no_demuestra"],
+  "properties": {
+    "schema": { "const": "jej.viewer-note/1" },
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "es_fixture": { "type": "boolean" },
+    "paquete": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["uuid", "version", "manifiesto_sha256", "tipo", "unidad", "origen_local_m"],
+      "properties": {
+        "uuid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "version": { "type": "integer", "minimum": 1 },
+        "manifiesto_sha256": { "$ref": "urn:jej:schema:common:1#/$defs/sha256" },
+        "tipo": { "enum": ["NUBE", "IFC"] },
+        "unidad": { "const": "m" },
+        "origen_local_m": {
+          "$ref": "urn:jej:schema:common:1#/$defs/vec3",
+          "items": { "type": "integer" }
+        }
+      }
+    },
+    "texto": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "Mismo límite de interfaz que los mensajes del visor."
+    },
+    "ancla": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tipo"],
+      "properties": {
+        "tipo": { "enum": ["PUNTO", "ELEMENTO", "MEDIDA"] },
+        "punto_local_m": {
+          "$ref": "urn:jej:schema:common:1#/$defs/vec3",
+          "description": "En ELEMENTO es opcional: dónde se hizo clic."
+        },
+        "elementos": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "description": "Uno en v1. Ampliarlo requiere aprobación.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["global_id", "clase_ifc", "nombre"],
+            "properties": {
+              "global_id": { "type": "string", "pattern": "^[0-9A-Za-z_$]{22}$" },
+              "clase_ifc": { "type": "string", "minLength": 1 },
+              "nombre": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "puntos_local_m": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": { "$ref": "urn:jej:schema:common:1#/$defs/vec3" }
+        },
+        "avisos": {
+          "type": "array",
+          "uniqueItems": true,
+          "description": "Condiciones al medir.",
+          "items": { "enum": ["CARGA_INCOMPLETA", "DETALLE_REDUCIDO", "SUPERFICIE_TRIANGULADA"] }
+        }
+      }
+    },
+    "vista": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["posicion_local_m", "mira_local_m", "paralela"],
+      "properties": {
+        "posicion_local_m": { "$ref": "urn:jej:schema:common:1#/$defs/vec3" },
+        "mira_local_m": { "$ref": "urn:jej:schema:common:1#/$defs/vec3" },
+        "paralela": { "type": "boolean" }
+      }
+    },
+    "que_no_demuestra": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "ancla": { "properties": { "tipo": { "const": "PUNTO" } } } } },
+      "then": {
+        "properties": {
+          "ancla": {
+            "required": ["punto_local_m"],
+            "properties": { "elementos": false, "puntos_local_m": false, "avisos": false }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "ancla": { "properties": { "tipo": { "const": "ELEMENTO" } } } } },
+      "then": {
+        "properties": {
+          "paquete": { "properties": { "tipo": { "const": "IFC" } } },
+          "ancla": {
+            "required": ["elementos"],
+            "properties": { "puntos_local_m": false, "avisos": false }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "ancla": { "properties": { "tipo": { "const": "MEDIDA" } } } } },
+      "then": {
+        "properties": {
+          "ancla": {
+            "required": ["puntos_local_m", "avisos"],
+            "properties": { "punto_local_m": false, "elementos": false }
+          }
+        }
+      }
+    }
+  ]
+}

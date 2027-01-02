@@ -425,6 +425,9 @@ def revision(request, project, rol, archivo: int, version: int):
             request.GET.get("ok") if mia else None, ""
         ),
         "resultados": Respuesta.RESULTADOS,
+        "notas": lecturas.mis_notas(
+            paquete, Membership.objects.get(user=request.user, project=project)
+        ),
         "elegido": elegido,
         "texto": texto,
         "mensaje_max": MENSAJE_MAX,
@@ -493,6 +496,7 @@ def detalle(request, project, rol, archivo: int):
             "respuestas": "Sin emitir"
             if emision is None
             else (lecturas.conteo_respuestas(paquete) or "Sin personas"),
+            "notas": lecturas.conteo_notas(paquete),
             "personas": personas,
             "con_acceso": m > 0,
             "reemplazada": reemplazada,
@@ -634,6 +638,7 @@ def _formulario_emision(request, project, rol, a, versiones, paquete, compartir:
         "mensaje_max": MENSAJE_MAX,
         "error": error,
         "cierra": sorted(cierra),
+        "notas_anteriores": lecturas.abiertas_anteriores(paquete),
         "es_admin": rol == "ADMIN",
         "miniatura": lecturas.url_miniatura(paquete, lecturas.con_miniatura([paquete])),
         "icono": lecturas.icono_de(a.tipo),

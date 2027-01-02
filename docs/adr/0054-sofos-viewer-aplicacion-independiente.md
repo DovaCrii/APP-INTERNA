@@ -48,3 +48,5 @@
 
 ## No decide
 Los límites de CPU y memoria, avisos y copia externa de p340; la publicación a internet (requiere autorización aparte); el retiro del código de AeroGeo; la carga web, crear proyectos desde la web, convertir originales en el servidor, notas sobre el 3D e hilos de comentarios y descargas.
+
+Las notas ancladas sobre el 3D las decide después el ADR 0057.

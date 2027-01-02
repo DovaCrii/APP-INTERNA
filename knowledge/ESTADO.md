@@ -18,6 +18,9 @@
 
 - La causa de cada prueba omitida es NV (los logs no traen `-rs`).
 
+## Encargo 67 (notas ancladas en SOFOS Viewer, ADR 0057): rama local, sin push ni PR (2027-01-01)
+Rama `encargo-67-notas-viewer`: contrato `viewer-note-1`, notas sobre punto, elemento o medida con permisos por revisor, panel y pines en el visor, y avisos en las páginas de revisión. Correcciones de diseño C1 a C5 y cierre de revisión T1 a T4 aplicados (2027-01-02); falta que el dueño confirme que compartir una nota muestra su historial sin nombres (opción A). PostgreSQL, CI y uso con GlobalId de exportaciones reales son NV. Detalle: `docs/INFORME_ENCARGO67.md`.
+
 ## SOFOS Viewer en el servidor (2027-01-01)
 - PR 55 (encargo 66) fusionado como `55b46c6`; el trabajo de CI (`conversion-linux`) fue aprobado [informado; no se consultó GitHub].
 - Instalación en el servidor hecha el 2027-01-01 con `55b46c6`, publicada solo en la red privada [informado por quien instaló]. Detalle: `docs/INFORME_ENCARGO66.md`.

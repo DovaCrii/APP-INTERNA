@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from visor import entrega, miniaturas, vistas, vistas_cargas, vistas_viewer
+from visor import entrega, miniaturas, vistas, vistas_cargas, vistas_notas, vistas_viewer
 
 app_name = "visor"
 
@@ -22,6 +22,9 @@ urlpatterns = [
     path(f"{_VERSION}retirar/", vistas_viewer.retirar, name="retirar"),
     path(f"{_VERSION}sistema/", vistas_viewer.sistema_version, name="sistema_version"),
     path(f"{_VERSION}quitar/<int:mid>/", vistas_viewer.quitar, name="quitar"),
+    # notas ancladas (ADR 0057)
+    path(f"{_VERSION}notas/", vistas_notas.coleccion, name="notas"),
+    path(f"{_VERSION}notas/<uuid:uuid>/<str:accion>/", vistas_notas.accion, name="nota_accion"),
     path("<int:archivo>/organizar/", vistas_viewer.organizar, name="organizar"),
     path("carpetas/nueva/", vistas_viewer.carpeta_nueva, name="carpeta_nueva"),
     path(
