@@ -299,4 +299,5 @@ Implementado con Sonnet 5.6 sobre fichas de Opus; sin push ni PR. Sin efecto en 
 - Contraseña del viewer: mínimo 10 (decisión del dueño); la plataforma sigue en 15.
 - Ingreso: encabezado SOFOS + «Viewer», «VIEWER» bajo la ilustración y sección Levantamiento Digital (ADR 0050, enmienda 2027-01-01). Prueba nueva `web-viewer/e2e-viewer/entrada-marca.spec.ts`.
 - Desviación: el `margin-bottom` de la ficha no sube «Viewer» (la línea base flex de una imagen es su borde); se usa `top` de -16 y -12 px.
-- Pendiente: revisión de las capturas por Opus (`_continuidad/capturas_producto/ingreso/`). No probado: Linux, CI, teléfonos reales, `e2e-viewer` completo.
+- Opus aprobó el diseño con una corrección (esquinas carmesí fijas al panel), aplicada. En Invitación, el aviso del segundo factor solo aparece si es obligatorio (viewer; la plantilla de la plataforma no se tocó).
+- No probado: Linux, CI, teléfonos reales, `e2e-viewer` completo.

@@ -19,7 +19,7 @@
 - La causa de cada prueba omitida es NV (los logs no traen `-rs`).
 
 ## Clave de 10 y marca en el ingreso de SOFOS Viewer: rama `viewer-clave-10`, sin push ni PR (2027-01-01)
-Mínimo de contraseña del viewer = 10 (plataforma: 15) y marca en las pantallas de entrada y cuenta (ADR 0050, enmienda 2027-01-01). Pendiente la revisión de capturas por Opus. Detalle: `docs/INFORME_ENCARGO66.md`.
+Mínimo de contraseña del viewer = 10 (plataforma: 15) y marca en las pantallas de entrada y cuenta (ADR 0050, enmienda 2027-01-01). Diseño aprobado por Opus, con su corrección aplicada. Detalle: `docs/INFORME_ENCARGO66.md`.
 
 ## Encargo 66 (cargar proyecto): rama local, sin push ni PR (2026-12-31)
 Rama `encargo-66-cargar-proyecto`, con las ramas `-copia`, `-instalador`, `-potree` y `-juntos` fusionadas.

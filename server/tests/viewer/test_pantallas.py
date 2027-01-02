@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 import pytest
-from accounts import totp
+from accounts import invitaciones, totp
 from accounts.models import Membership
 from core import audit
 from django.contrib.auth.password_validation import validate_password
@@ -381,3 +381,20 @@ def test_la_contrasena_del_viewer_pide_10():
     validate_password("Zq7-mesa!k")
     with pytest.raises(ValidationError, match="10 caracteres"):
         validate_password("Zq7-mesa!")
+
+
+@pytest.mark.parametrize("obligatorio", [True, False])
+def test_la_invitacion_anuncia_el_segundo_factor_solo_si_es_obligatorio(
+    mundo, settings, obligatorio
+):
+    settings.SEGUNDO_FACTOR_OBLIGATORIO = obligatorio
+    # invita solo el administrador general (ADR 0055)
+    type(mundo["admin"]).objects.filter(pk=mundo["admin"].pk).update(administra_viewer=True)
+    mundo["admin"].refresh_from_db()
+    _, token = invitaciones.crear(
+        mundo["project"], mundo["admin"], nombre="Invitada FIXTURE", usuario="fx-invitada",
+        rol="REVISOR",
+    )  # fmt: skip
+    html = Client().get(reverse("portal:invitacion"), {"t": token}, follow=True).content.decode()
+    assert "fx-invitada" in html  # control: es el formulario, no «este enlace no sirve»
+    assert ("Después activará el segundo factor" in html) is obligatorio

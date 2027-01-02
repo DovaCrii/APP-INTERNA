@@ -29,6 +29,6 @@
     <button type="button" class="boton texto" data-mostrar="password repetir" aria-label="Mostrar contraseñas" hidden>Mostrar</button>
     <button type="submit" class="principal ancho-total">Crear cuenta</button>
   </form>
-  <p class="nota">Después activará el segundo factor con su teléfono.</p>
+  {% if factor_obligatorio %}<p class="nota">Después activará el segundo factor con su teléfono.</p>{% endif %}
 {% endif %}
 {% endblock %}
