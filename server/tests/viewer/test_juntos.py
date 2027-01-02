@@ -455,7 +455,9 @@ def test_la_pagina_del_visor_nombra_el_sistema_solo_si_la_version_esta_en_el(mun
     a = mundo["paquete"]
     if respuesta is not None:
         sistema.anotar(a, respuesta, mundo["publicador"])
-    html = cliente(mundo["publicador"]).get(
-        reverse("visor:abrir", args=["FX-VIS", a.archivo_id])
-    ).content.decode()
+    html = (
+        cliente(mundo["publicador"])
+        .get(reverse("visor:abrir", args=["FX-VIS", a.archivo_id]))
+        .content.decode()
+    )
     assert (f'data-sistema="{SISTEMA}"' in html) is (respuesta is True)
