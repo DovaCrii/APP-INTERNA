@@ -31,7 +31,7 @@ from visor.models import (
 )
 from visor.servicios import MSJ_CERRADO, ErrorVisor, proyecto_cerrado
 
-MSJ_CAMBIO = "La nota cambió. Revise la versión actual."
+MSJ_CAMBIO = "La nota cambió. Revise su estado actual."
 MSJ_NO_PUEDE = "No puede hacer eso con esta nota."
 MSJ_NO_CREA = "No puede crear notas en esta versión."
 MSJ_SIN_TEXTO = "Escriba la nota."

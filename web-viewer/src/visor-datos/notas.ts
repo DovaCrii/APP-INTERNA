@@ -61,6 +61,10 @@ export function crearNotas(e: EntornoNotas) {
   /** Confirmación o texto pedido por una acción del detalle. */
   let pide: AccionNota | null = null;
   let mensaje = "";
+  /** Comentario o motivo a medio escribir de la acción pedida; `sobrante`, el que ya no se puede enviar. */
+  let escrito = "";
+  let sobrante = "";
+  let ocupado = false;
 
   const alerta = el("p", { role: "alert", class: "aviso", tabindex: "-1" });
   const errar = (t: string) => {
@@ -128,6 +132,7 @@ export function crearNotas(e: EntornoNotas) {
   function elegir(id: string | null): void {
     elegida = id;
     pide = null;
+    sobrante = "";
     errar("");
     const n = lista?.notas.find((x) => x.id === id);
     if (n) ver(n);
@@ -257,15 +262,19 @@ export function crearNotas(e: EntornoNotas) {
       return;
     }
     if (r.estado === 0) return errar(enviar ? "No se envió. Su texto sigue aquí." : "No se guardó. Su texto sigue aquí.");
+    // al emitirse la versión siguiente, la anterior se cierra mientras se escribe
+    if (r.estado === 404) return errar("La revisión se cerró o ya no tiene acceso. No se guardó: copie su texto si lo necesita.");
+    if (r.estado === 401) return errar("Su sesión venció. No se guardó: copie su texto antes de ingresar de nuevo.");
     if (r.estado === 409) {
       await cargar();
       const actual = lista?.notas.find((n) => n.id === b.id);
       // el texto escrito se conserva; antes de pisar nada se muestra lo guardado
       if (actual?.acciones.includes("editar")) {
         b.existente = { rev: actual.rev };
-        return errar(`${r.mensaje} Guardado ahora: «${actual.texto}». Su texto sigue aquí.`);
+        return errar(`La nota cambió en otra pestaña o equipo. Guardado ahora: «${actual.texto}». Su texto sigue aquí; si guarda o envía, reemplazará lo guardado.`);
       }
-      if (actual) return errar(`La nota ${actual.codigo} ya se envió con otro texto. Su texto sigue aquí: cópielo si lo necesita y cancele.`);
+      if (actual && actual.estado !== "BORRADOR") return errar(`La nota ${actual.codigo} ya se envió y no se puede cambiar. Su texto sigue aquí: cópielo si lo necesita.`);
+      if (actual) return errar("Este borrador ya no se puede editar. Su texto sigue aquí: cópielo si lo necesita.");
     }
     errar(r.mensaje);
   }
@@ -273,21 +282,37 @@ export function crearNotas(e: EntornoNotas) {
   // --- acciones del detalle ---------------------------------------------------------------------------------
 
   async function hacer(n: NotaFila, accion: AccionNota, texto?: string): Promise<void> {
+    if (ocupado) return;
+    ocupado = true;
     errar("");
+    sobrante = "";
+    const botones = [...e.sec.querySelectorAll("button")].filter((x) => !x.disabled);
+    botones.forEach((x) => (x.disabled = true));
     const r = await actuar(e.url, n.id, accion, { rev: n.rev, ...(texto === undefined ? {} : { texto }) });
+    ocupado = false;
+    botones.forEach((x) => (x.disabled = false));
     if (r.ok) {
       pide = null;
+      escrito = "";
       if (accion === "borrar") elegida = null;
       await cargar();
       e.sec.querySelector<HTMLElement>(`[data-k='${accion}'], [data-k='volver'], [data-k='nueva']`)?.focus();
       return;
     }
-    if (r.estado === 409 || r.estado === 404) await cargar();
+    if (r.estado === 409 || r.estado === 404) {
+      await cargar();
+      // si la acción ya no está permitida, su formulario se cierra y lo escrito queda a la vista
+      if (pide && !lista?.notas.find((x) => x.id === n.id)?.acciones.includes(pide)) {
+        pide = null;
+        sobrante = escrito;
+        pintar();
+      }
+    }
     errar(r.estado === 0 ? "No se pudo completar. Revise la conexión." : r.mensaje);
   }
 
   const CONFIRMA: Partial<Record<AccionNota, [string, string]>> = {
-    compartir: ["Los revisores de la versión verán esta nota, sin su autor.", "Compartir"],
+    compartir: ["", "Compartir"], // el texto nombra la versión de origen
     dejar: ["Los demás revisores dejarán de verla.", "Dejar de compartir"],
     borrar: ["El borrador no se puede recuperar.", "Borrar borrador"],
   };
@@ -296,19 +321,23 @@ export function crearNotas(e: EntornoNotas) {
   function pedido(n: NotaFila, accion: AccionNota): HTMLElement {
     const cancelar = boton("Cancelar", () => {
       pide = null;
+      escrito = "";
       errar("");
       pintar();
       e.sec.querySelector<HTMLElement>(`[data-k='${accion}']`)?.focus();
     });
     const confirma = CONFIRMA[accion];
-    if (confirma) return el("div", { class: "nota-confirma" }, el("p", {}, confirma[0]), el("div", { class: "fila" }, boton(confirma[1], () => void hacer(n, accion)), cancelar));
+    if (confirma) return el("div", { class: "nota-confirma" }, el("p", {}, accion === "compartir" ? `Los revisores de la versión ${n.version} verán esta nota y su historial, con los comentarios, sin el nombre del autor.` : confirma[0]), el("div", { class: "fila" }, boton(confirma[1], () => void hacer(n, accion)), cancelar));
     const obligatorio = accion === "descartar";
     const campo = el("textarea", { id: "nota-accion", rows: "3", maxlength: String(TEXTO_MAX) });
+    campo.value = escrito;
+    campo.addEventListener("input", () => (escrito = campo.value));
     return el(
       "div",
       { class: "nota-confirma" },
       el("label", { for: "nota-accion", class: "rotulo-campo" }, obligatorio ? "Motivo *" : "Comentario (opcional)"),
       campo,
+      n.compartida ? el("p", { class: "nota" }, `Los revisores de la versión ${n.version} verán este texto.`) : null,
       el(
         "div",
         { class: "fila" },
@@ -320,6 +349,8 @@ export function crearNotas(e: EntornoNotas) {
       ),
     );
   }
+
+  const textoSobrante = (): Node[] => (sobrante ? [el("p", { class: "nota" }, "Texto que escribió:"), el("p", { class: "nota-texto nota-sobrante" }, sobrante)] : []);
 
   function detalle(n: NotaFila): Node[] {
     const u = dondeEsta(n);
@@ -335,8 +366,9 @@ export function crearNotas(e: EntornoNotas) {
       el("p", { class: "nota-texto" }, n.texto),
       el("p", { class: "nota" }, `${n.autor ?? "Compartida por quien publica"} · ${n.fecha}`),
       el("p", { class: "nota" }, "Posiciones locales del paquete, en metros."),
-      ...(u.tipo === "sin_ubicar" ? [] : [el("div", { class: "fila" }, boton("Ver en la escena", () => ver(n)))]),
+      ...(u.tipo === "sin_ubicar" ? [] : [el("div", { class: "fila" }, boton("Ver en la escena", () => (e.plegarPanel(), ver(n))))]),
       alerta,
+      ...textoSobrante(),
       pide
         ? pedido(n, pide)
         : el(
@@ -349,6 +381,7 @@ export function crearNotas(e: EntornoNotas) {
                   if (a === "editar") return editar(n);
                   if (a === "reabrir" || a === "enviar") return void hacer(n, a);
                   pide = a;
+                  escrito = sobrante = "";
                   errar("");
                   pintar();
                   e.sec.querySelector<HTMLElement>(".nota-confirma textarea, .nota-confirma button")?.focus();
@@ -392,6 +425,7 @@ export function crearNotas(e: EntornoNotas) {
         ? [el("div", { class: "fila segmentos", role: "group", "aria-label": "Filtro de notas" }, opcion("abiertas", `Abiertas ${nAbiertas}`), opcion("todas", `Todas ${todas.length}`))]
         : []),
       alerta,
+      ...textoSobrante(),
       !todas.length
         ? el("p", {}, lista!.crear ? "Todavía no hay notas. Marque un punto, un elemento o una medida." : "Todavía no hay notas.")
         : filas.length

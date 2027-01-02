@@ -644,8 +644,6 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   let resultados: ReturnType<typeof crearResultados> | null = null;
   /** Barra, guía, diálogo del corte y Resultados salen del mismo estado. */
   function pintar(): void {
-    // al elegir un punto (medir o nota) los pines no deben tapar la escena
-    porId("pines").dataset.eligiendo = String(herramienta === "medir" || !!notas?.marcando);
     botones.elegir.setAttribute("aria-pressed", String(herramienta === "elegir"));
     botones.medir.setAttribute("aria-pressed", String(herramienta === "medir"));
     botones.cortar.setAttribute("aria-pressed", String(herramienta === "cortar"));
@@ -726,8 +724,16 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   };
 
   const marco = porId("coordenadas");
+  /** El pin bajo el puntero; al medir o marcar un punto, ninguno. */
+  const pinEn = (x: number, y: number) => (herramienta === "medir" || notas?.marcando ? null : pines.en(x, y));
+  const abrirNota = (id: string) => {
+    abrirPestana(SEC_NOTAS);
+    notas!.elegir(id);
+  };
   const elegirEn = (x: number, y: number) => {
     if (gpu) return;
+    const pin = pinEn(x, y);
+    if (pin) return abrirNota(pin.id);
     const t = tocar(esc, mod, x, y);
     if (t) {
       // en conjunto, las coordenadas van en el marco del archivo de referencia, como el corte
@@ -800,6 +806,13 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
         guia.leer(largo === null ? "" : `${formatoEsCL(largo)} m`);
       });
   });
+  const senalarPin = (pin: { nombre: string } | null) => {
+    canvas.style.cursor = pin ? "pointer" : "";
+    if (pin) canvas.title = pin.nombre;
+    else canvas.removeAttribute("title");
+  };
+  canvas.addEventListener("pointermove", (e) => senalarPin(e.buttons || e.pointerType !== "mouse" ? null : pinEn(e.clientX, e.clientY)));
+  canvas.addEventListener("pointerleave", () => senalarPin(null));
   canvas.addEventListener("pointerup", (e) => {
     if (abajo && Math.hypot(e.clientX - abajo[0], e.clientY - abajo[1]) < ARRASTRE_MAX_PX) elegirEn(e.clientX, e.clientY);
     abajo = null;
@@ -1160,10 +1173,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
       hitos,
     });
 
-  const pines = crearPines(porId("pines"), esc, (id) => {
-    abrirPestana(SEC_NOTAS);
-    notas!.elegir(id);
-  });
+  const pines = crearPines(porId("pines"), esc, abrirNota); // con teclado, el botón del pin
   let creaba = false;
   if (vj) panel.seccion(SEC_NOTAS).replaceChildren(el("p", {}, "Abra un archivo solo para ver o crear notas."));
   else if (urlNotas) {
@@ -1184,7 +1194,10 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
       contar: (n) => panel.contar(SEC_NOTAS, n),
       abrirPanel: () => verPanel(true, SEC_NOTAS),
       plegarPanel: () => {
-        if (telefono.matches) verPanel(false);
+        // bajo 64rem el panel tapa la escena
+        if (!matchMedia("(max-width: 63.99rem)").matches) return;
+        verPanel(false);
+        canvas.focus();
       },
       cambio: () => {
         pintar();

@@ -20,7 +20,10 @@ export function crearPines(capa: HTMLElement, esc: Escena, elegir: (id: string) 
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("class", "pines-trazo");
-  let pines: Array<Pin & { boton: HTMLButtonElement }> = [];
+  /** `centro`: píxeles dentro de la capa; null si no se ve. */
+  let pines: Array<Pin & { boton: HTMLButtonElement; centro: { x: number; y: number } | null }> = [];
+  // los pines no reciben el puntero (la rueda y el arrastre van al visor): el clic se resuelve por distancia
+  const dedos = matchMedia("(pointer: coarse), (max-width: 40rem)");
   let elegido: string | null = null;
 
   /** Píxeles del punto; null si queda detrás de la cámara o fuera de la escena. */
@@ -38,6 +41,7 @@ export function crearPines(capa: HTMLElement, esc: Escena, elegir: (id: string) 
     for (const pin of pines) {
       const [a, b = a] = pin.puntos.map((p) => new THREE.Vector3(...p));
       const medio = proyectar(a.clone().add(b).multiplyScalar(0.5));
+      pin.centro = medio;
       pin.boton.hidden = !medio;
       if (medio) pin.boton.style.transform = `translate(${medio.x}px, ${medio.y}px) translate(-50%, -50%)`;
       if (pin.id !== elegido || pin.puntos.length < 2) continue;
@@ -56,6 +60,7 @@ export function crearPines(capa: HTMLElement, esc: Escena, elegir: (id: string) 
       const activo = document.activeElement instanceof HTMLElement && capa.contains(document.activeElement) ? document.activeElement.dataset.nota : undefined;
       pines = lista.map((p) => ({
         ...p,
+        centro: null,
         boton: el(
           "button",
           { type: "button", class: `pin${p.anterior ? " anterior" : ""}`, "data-nota": p.id, "aria-label": p.nombre, title: p.nombre, "aria-pressed": String(p.id === seleccionado), onclick: () => elegir(p.id) },
@@ -67,5 +72,16 @@ export function crearPines(capa: HTMLElement, esc: Escena, elegir: (id: string) 
       if (activo) pines.find((p) => p.id === activo)?.boton.focus();
     },
     ubicar,
+    /** El pin visible más cercano al puntero, o null. */
+    en(clientX: number, clientY: number): { id: string; nombre: string } | null {
+      const caja = capa.getBoundingClientRect();
+      let cerca: { id: string; nombre: string } | null = null;
+      let radio = dedos.matches ? 22 : 14;
+      for (const p of pines) {
+        const d = p.centro ? Math.hypot(clientX - caja.left - p.centro.x, clientY - caja.top - p.centro.y) : Infinity;
+        if (d <= radio) [cerca, radio] = [p, d];
+      }
+      return cerca;
+    },
   };
 }

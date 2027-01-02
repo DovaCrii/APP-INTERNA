@@ -46,7 +46,7 @@ def test_revision_muestra_solo_lo_propio_y_avisa_borradores(client, mundo):
     html = pagina(client, mundo, mundo["revisor"], "visor:revision")
     assert "&lt;script&gt;mia FIXTURE&lt;/script&gt;" in html
     assert notas.codigo_de(mia) in html
-    assert "Tiene 1 borrador de nota sin enviar." in html
+    assert "Tiene 1 borrador de nota sin enviar. Quien publica no lo ve." in html
     # control negativo: ni texto, ni código, ni conteo de B (tampoco en Inicio)
     inicio = client.get(reverse("portal:inicio")).content.decode()
     for pagina_html in (html, inicio):
@@ -70,3 +70,10 @@ def test_emitir_avisa_las_abiertas_de_versiones_anteriores(client, mundo):
     crear(mundo, mundo["revisor_b"], texto="Tres FIXTURE")
     html = pagina(client, mundo, mundo["publicador"], "visor:emitir", version=2)
     assert "Hay 2 notas abiertas de versiones anteriores. No se cierran solas." in html
+
+
+def test_con_dos_borradores_la_revision_habla_en_plural(client, mundo):
+    for texto in ("Uno FIXTURE", "Dos FIXTURE"):
+        crear(mundo, mundo["revisor"], texto=texto, enviar=False)
+    html = pagina(client, mundo, mundo["revisor"], "visor:revision")
+    assert "Tiene 2 borradores de nota sin enviar. Quien publica no los ve." in html

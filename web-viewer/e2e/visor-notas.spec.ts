@@ -19,6 +19,9 @@ interface Servidor {
   /** "red": el POST no responde; un número: ese estado al pedir la lista. */
   falla: "red" | null;
   fallaLista: number | null;
+  /** Respuesta propia a un POST (puede cambiar `notas` antes); null sigue con la simulada. */
+  responder?: (ruta: string, cuerpo: any) => { status: number; error?: string } | null;
+  demora?: number;
 }
 
 const fila = (extra: Record<string, unknown>) => ({
@@ -59,6 +62,9 @@ async function abrir(page: Page, tipo: "NUBE" | "IFC", inicial: Partial<Servidor
     const cuerpo = req.postDataJSON();
     s.pedidos.push({ url: ruta, cuerpo, csrf: await req.headerValue("x-csrftoken") });
     if (s.falla === "red") return route.abort();
+    if (s.demora) await new Promise((listo) => setTimeout(listo, s.demora));
+    const propia = s.responder?.(ruta, cuerpo);
+    if (propia) return route.fulfill({ status: propia.status, json: { error: propia.error ?? "FIXTURE" } });
     if (!ruta) {
       const acciones = cuerpo.enviar ? [] : ["editar", "enviar", "borrar"];
       const ancla = cuerpo.ancla.elementos ? { ...cuerpo.ancla, elementos: [{ global_id: cuerpo.ancla.elementos[0].global_id, clase_ifc: "IfcColumn", nombre: "Columna C-01" }] } : cuerpo.ancla;
@@ -147,21 +153,203 @@ test("si no se envía, el texto sigue y cancelar pide confirmar", async ({ page 
   await expect(page.getByLabel("Nota *")).toHaveValue("Texto FIXTURE que no se pierde");
 });
 
-test("al marcar o medir, un pin no tapa el punto", async ({ page }) => {
+const nav = (page: Page) => page.evaluate(() => {
+  const v = (window as any).__visorDatos.nav;
+  return { distancia: v.distancia as number, pos: v.pos.toArray() as number[] };
+});
+const centro = async (page: Page, s = "#pines .pin") => {
+  const c = (await page.locator(s).first().boundingBox())!;
+  return [c.x + c.width / 2, c.y + c.height / 2] as const;
+};
+const elegida = (page: Page) => panelNotas(page).getByRole("heading", { name: "N-000001 · Abierta" });
+
+test("los pines no bloquean la navegación: rueda y arrastre llegan al visor; clic y Enter eligen", async ({ page }) => {
   await abrir(page, "IFC", { notas: [fila({})] });
   await planta(page);
   const pin = page.locator("#pines .pin");
-  await expect(pin).toBeVisible();
-  await page.getByRole("button", { name: "Medir" }).first().click();
   await expect(pin).toHaveCSS("pointer-events", "none");
+  await expect(pin).toHaveCSS("width", "28px");
+  let [x, y] = await centro(page);
+  await page.mouse.move(x, y);
+  await expect(page.locator("#lienzo")).toHaveCSS("cursor", "pointer");
+  await expect(page.locator("#lienzo")).toHaveAttribute("title", "N-000001, Abierta, Punto");
+  await page.mouse.move(x + 200, y + 150);
+  await expect(page.locator("#lienzo")).not.toHaveAttribute("title");
+  const antes = await nav(page);
+  await page.mouse.move(x, y);
+  await page.mouse.wheel(0, -200);
+  await expect.poll(async () => (await nav(page)).distancia).not.toBeCloseTo(antes.distancia, 3);
+  await expect(pin).toBeVisible();
+  [x, y] = await centro(page);
+  const quieto = await nav(page);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 90, y + 60, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await nav(page)).pos).not.toEqual(quieto.pos);
+  await expect(elegida(page)).toHaveCount(0);
+  await planta(page);
+  await page.mouse.click(...(await centro(page)));
+  await expect(elegida(page)).toBeVisible();
+  await panelNotas(page).getByRole("button", { name: "‹ Notas" }).click();
+  await pin.focus();
+  await page.keyboard.press("Enter");
+  await expect(elegida(page)).toBeVisible();
+});
+
+test("al medir o marcar, el clic sobre un pin toma el punto", async ({ page }) => {
+  await abrir(page, "IFC", { notas: [fila({})] });
+  await planta(page);
+  await page.getByRole("button", { name: "Medir" }).first().click();
+  await page.mouse.click(...(await centro(page)));
+  await page.mouse.click(...(await pixel(page, [11, 1, 4])));
+  expect(await page.evaluate(() => (window as any).__visorDatos.mediciones.lista.length)).toBe(1);
+  await expect(elegida(page)).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await expect(pin).toHaveCSS("pointer-events", "auto");
   await abrirNotas(page);
   await panelNotas(page).getByRole("button", { name: "Nueva nota en un punto" }).click();
-  await page.mouse.click(...(await pixel(page, [1, 1, 4]))); // justo donde está el pin
+  await page.mouse.click(...(await centro(page)));
   await expect(panelNotas(page).getByRole("heading", { name: "Nueva nota" })).toBeVisible();
 });
 
+test.describe("toque", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  test("un toque a 18 px del centro del pin elige la nota", async ({ page }) => {
+    await abrir(page, "IFC", { notas: [fila({})] });
+    await expect(page.locator("#pines .pin")).toBeVisible();
+    const [x, y] = await centro(page);
+    await page.touchscreen.tap(x + 18, y);
+    await expect(elegida(page)).toBeVisible();
+  });
+});
+
+const borrador = () => fila({ estado: "BORRADOR", acciones: ["editar", "enviar", "borrar"], texto: "Guardado FIXTURE" });
+const ESCRITO = "Escrito FIXTURE que no se pierde";
+const abrirDetalle = async (page: Page) => {
+  await abrirNotas(page);
+  const todas = panelNotas(page).getByRole("button", { name: /^Todas/ });
+  await todas.click();
+  await panelNotas(page).getByRole("list", { name: "Notas" }).getByRole("button").first().click();
+};
+
+const CONFLICTOS = [
+  ["editable", { texto: "De otra pestaña FIXTURE", rev: 2 }, "La nota cambió en otra pestaña o equipo. Guardado ahora: «De otra pestaña FIXTURE». Su texto sigue aquí; si guarda o envía, reemplazará lo guardado."],
+  ["ya enviada", { estado: "ABIERTA", acciones: ["descartar"], rev: 2 }, "La nota N-000001 ya se envió y no se puede cambiar. Su texto sigue aquí: cópielo si lo necesita."],
+  ["borrador cerrado", { acciones: ["borrar"], rev: 2 }, "Este borrador ya no se puede editar. Su texto sigue aquí: cópielo si lo necesita."],
+] as const;
+for (const [caso, cambio, mensaje] of CONFLICTOS)
+  test(`409 al guardar, ${caso}`, async ({ page }) => {
+    const s = await abrir(page, "IFC", { notas: [borrador()] });
+    s.responder = () => {
+      Object.assign(s.notas[0], cambio);
+      return { status: 409 };
+    };
+    await abrirDetalle(page);
+    await panelNotas(page).getByRole("button", { name: "Editar" }).click();
+    await page.getByLabel("Nota *").fill(ESCRITO);
+    await panelNotas(page).getByRole("button", { name: "Guardar borrador" }).click();
+    await expect(panelNotas(page).getByRole("alert")).toHaveText(mensaje);
+    await expect(page.getByLabel("Nota *")).toHaveValue(ESCRITO);
+    await captura(page, `409_${caso.replace(" ", "_")}_1280`);
+  });
+
+for (const [status, mensaje] of [
+  [404, "La revisión se cerró o ya no tiene acceso. No se guardó: copie su texto si lo necesita."],
+  [401, "Su sesión venció. No se guardó: copie su texto antes de ingresar de nuevo."],
+] as const)
+  test(`${status} al enviar: lo dice y no pierde el texto`, async ({ page }) => {
+    await abrir(page, "IFC", { responder: () => ({ status }) });
+    await abrirNotas(page);
+    await planta(page);
+    await panelNotas(page).getByRole("button", { name: "Nueva nota en un punto" }).click();
+    await page.mouse.click(...(await pixel(page, [1, 1, 4])));
+    await page.getByLabel("Nota *").fill(ESCRITO);
+    await panelNotas(page).getByRole("button", { name: "Enviar" }).click();
+    await expect(panelNotas(page).getByRole("alert")).toHaveText(mensaje);
+    await expect(page.getByLabel("Nota *")).toHaveValue(ESCRITO);
+    await captura(page, `${status}_al_enviar_1280`);
+  });
+
+test("un 409 al cerrar conserva el motivo; si ya no se puede, queda a la vista", async ({ page }) => {
+  const s = await abrir(page, "IFC", { publica: true, notas: [fila({ acciones: ["resolver", "descartar"] })] });
+  s.responder = () => {
+    s.notas[0].rev = 2;
+    return { status: 409, error: "La nota cambió. Revise su estado actual." };
+  };
+  await abrirDetalle(page);
+  await panelNotas(page).getByRole("button", { name: "Descartar" }).click();
+  await page.getByLabel("Motivo *").fill("Motivo FIXTURE");
+  await panelNotas(page).getByRole("button", { name: "Descartar" }).click();
+  await expect(panelNotas(page).getByRole("alert")).toHaveText("La nota cambió. Revise su estado actual.");
+  await expect(page.getByLabel("Motivo *")).toHaveValue("Motivo FIXTURE");
+  s.responder = () => {
+    Object.assign(s.notas[0], { estado: "RESUELTA", rev: 3, acciones: ["reabrir"] });
+    return { status: 409, error: "La nota cambió. Revise su estado actual." };
+  };
+  await panelNotas(page).getByRole("button", { name: "Descartar" }).click();
+  await expect(page.getByLabel("Motivo *")).toHaveCount(0);
+  await expect(panelNotas(page).getByRole("alert")).toHaveText("La nota cambió. Revise su estado actual.");
+  await expect(panelNotas(page).locator(".nota-sobrante")).toHaveText("Motivo FIXTURE");
+});
+
+test("doble clic en «Reabrir» envía un solo pedido", async ({ page }) => {
+  const s = await abrir(page, "IFC", { publica: true, demora: 300, notas: [fila({ estado: "RESUELTA", acciones: ["reabrir"] })] });
+  await abrirDetalle(page);
+  await panelNotas(page).getByRole("button", { name: "Reabrir" }).dblclick();
+  await expect.poll(() => s.pedidos.length).toBe(1);
+  await page.waitForTimeout(600);
+  expect(s.pedidos).toHaveLength(1);
+});
+
+test("antes de compartir y de cerrar una compartida se dice quién lo verá", async ({ page }) => {
+  await abrir(page, "IFC", { publica: true, notas: [fila({ version: 1, compartida: true, acciones: ["resolver", "compartir"] })] });
+  await abrirDetalle(page);
+  await panelNotas(page).getByRole("button", { name: "Compartir" }).click();
+  await expect(panelNotas(page)).toContainText("Los revisores de la versión 1 verán esta nota y su historial, con los comentarios, sin el nombre del autor.");
+  await captura(page, "confirmar_compartir_1280");
+  await panelNotas(page).getByRole("button", { name: "Cancelar" }).click();
+  await panelNotas(page).getByRole("button", { name: "Resolver" }).click();
+  await expect(panelNotas(page)).toContainText("Los revisores de la versión 1 verán este texto.");
+});
+
+test("768px: «Ver en la escena» pliega el panel y deja el pin a la vista; Esc cancela el marcado", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  const vista = { posicion_local_m: [6, -30, 32], mira_local_m: [6, 1, 2], paralela: false };
+  await abrir(page, "IFC", { notas: [fila({ vista })] });
+  await abrirDetalle(page);
+  await panelNotas(page).getByRole("button", { name: "Ver en la escena" }).click();
+  await expect(page.locator("#panel")).toBeHidden();
+  await expect(page.locator("#lienzo")).toBeFocused();
+  await expect(page.locator("#pines .pin")).toBeVisible();
+  const [x, y] = await centro(page);
+  expect(await page.evaluate(([a, b]) => !!document.elementFromPoint(a, b)?.closest("#panel, #riel"), [x, y])).toBe(false);
+  await captura(page, "ver_en_la_escena_768");
+  await page.locator("#riel-7").click();
+  await expect(elegida(page)).toBeVisible();
+  await panelNotas(page).getByRole("button", { name: "‹ Notas" }).click();
+  await panelNotas(page).getByRole("button", { name: "Nueva nota en un punto" }).click();
+  await expect(page.locator("#panel")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#guia")).not.toContainText("Nota: toque un punto");
+  await expect(page.locator("#panel")).toBeVisible();
+});
+
+for (const [ancho, alto] of [[1440, 900], [768, 1024], [390, 844]] as const)
+  test(`${ancho}px: las filas de botones de Notas quedan separadas`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await abrir(page, "IFC", { publica: true, notas: [fila({ acciones: ["resolver", "descartar", "compartir"] })] });
+    await abrirNotas(page);
+    const separacion = async (arriba: string, abajo: string) => {
+      const a = (await panelNotas(page).getByRole("button", { name: arriba }).boundingBox())!;
+      const b = (await panelNotas(page).getByRole("button", { name: abajo }).boundingBox())!;
+      return b.y - (a.y + a.height);
+    };
+    const nueva = (await panelNotas(page).getByRole("button", { name: "Nueva nota en un punto" }).boundingBox())!;
+    const filtro = (await panelNotas(page).getByRole("group", { name: "Filtro de notas" }).boundingBox())!;
+    expect(filtro.y - (nueva.y + nueva.height)).toBeGreaterThanOrEqual(7.9);
+    await panelNotas(page).getByRole("list", { name: "Notas" }).getByRole("button").click();
+    expect(await separacion("Ver en la escena", "Resolver")).toBeGreaterThanOrEqual(7.9);
+  });
 test("otra ancla no pisa el texto escrito sin confirmar", async ({ page }) => {
   await abrir(page, "IFC");
   await planta(page);
@@ -266,6 +454,7 @@ test("una nota compartida ajena no muestra autor ni acciones", async ({ page }) 
   await expect(panelNotas(page)).toContainText("Compartida por quien publica");
   await expect(panelNotas(page)).not.toContainText("revisor.fixture");
   await expect(panelNotas(page).getByRole("button", { name: "Resolver" })).toHaveCount(0);
+  await captura(page, "compartida_otro_revisor_1280");
 });
 
 test("si la lista falla se puede reintentar", async ({ page }) => {

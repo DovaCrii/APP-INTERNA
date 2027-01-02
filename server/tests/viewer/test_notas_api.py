@@ -172,3 +172,24 @@ def test_la_pagina_lleva_data_notas(mundo, monkeypatch):
 
 def test_la_plataforma_no_tiene_estas_rutas():
     assert not any("notas" in str(p.pattern) for p in urls_plataforma.urlpatterns)
+
+
+def test_la_compartida_llega_con_historial_sin_nombres_y_otro_revisor_no_la_cierra(mundo):
+    nota = crear(mundo, mundo["revisor"], texto="Compartida FIXTURE")
+    actuar(mundo, mundo["publicador"], nota, "resolver", texto="Comentario de cierre FIXTURE")
+    nota.refresh_from_db()
+    actuar(mundo, mundo["publicador"], nota, "reabrir")
+    nota.refresh_from_db()
+    actuar(mundo, mundo["publicador"], nota, "compartir")
+    c = cliente(mundo["revisor_b"])
+    r = c.get(_url(mundo))
+    (fila,) = r.json()["notas"]
+    assert "Comentario de cierre FIXTURE" in [h["texto"] for h in fila["historial"]]
+    assert all(set(h) == {"accion", "texto", "fecha"} for h in fila["historial"])
+    for usuario in ("revisor", "publicador"):
+        assert mundo[usuario].username not in r.content.decode()
+    antes = nota.eventos.count()
+    for accion in ("resolver", "descartar"):
+        url = _url(mundo, None, "visor:nota_accion", nota.uuid, accion)
+        assert _post(c, url, {"rev": fila["rev"], "texto": "FIXTURE"}).status_code == 422, accion
+    assert nota.eventos.count() == antes

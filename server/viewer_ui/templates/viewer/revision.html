@@ -30,7 +30,7 @@
     </section>
     {% if notas.enviadas or notas.borradores %}<section class="dock ficha-rev" aria-labelledby="sus-notas">
       <h2 class="seccion" id="sus-notas">Sus notas</h2>
-      {% if notas.borradores %}<p class="advertencia">{% if notas.borradores == 1 %}Tiene 1 borrador de nota sin enviar.{% else %}Tiene {{ notas.borradores }} borradores de nota sin enviar.{% endif %} Quien publica no los ve.</p>{% endif %}
+      {% if notas.borradores %}<p class="advertencia">{% if notas.borradores == 1 %}Tiene 1 borrador de nota sin enviar.{% else %}Tiene {{ notas.borradores }} borradores de nota sin enviar.{% endif %} Quien publica no {% if notas.borradores == 1 %}lo{% else %}los{% endif %} ve.</p>{% endif %}
       {% for n in notas.enviadas %}<p class="resultado"><b>{{ n.codigo }}</b><span class="meta">{{ n.estado }}</span></p><p class="mensaje-todo">{{ n.texto }}</p>{% endfor %}
     </section>{% endif %}
     <section class="cuadro resp" aria-labelledby="su-respuesta">
