@@ -127,10 +127,19 @@ textarea{display:block;width:100%;height:96px;resize:none;background:var(--sup-p
 .arte.escena{position:absolute;inset:0;pointer-events:none}
 .arte.escena canvas{display:block;width:100%;height:100%}
 .tarjeta{position:absolute;right:40px;top:50%;translate:0 -50%;width:360px;padding:28px}
-.marca{display:flex;align-items:center;gap:10px}
-.marca img{height:44px}
-.marca b{font:600 22px/1 var(--titulo)}
-.tarjeta h1{font:600 28px/34px var(--titulo);margin-top:16px}
+.marca{display:flex;align-items:baseline;gap:10px;height:70px;background:linear-gradient(var(--marca),var(--marca)) left bottom/56px 2px no-repeat,linear-gradient(var(--borde),var(--borde)) left bottom/100% 1px no-repeat}
+.marca img{flex:none;height:56px;width:auto}
+/* top: las letras SOFOS terminan 16 px sobre el borde del logo (154 de 214); la línea base flex de una imagen es su borde */
+.marca b{position:relative;top:-16px;font:600 29px/1 var(--titulo);color:var(--text);white-space:nowrap}
+.tarjeta h1{font:600 24px/30px var(--titulo);margin-top:20px}
+.tarjeta button.texto{justify-content:flex-start;padding:0;border-inline-width:0}
+.area{display:flex;align-items:center;gap:12px;margin-top:20px;padding-top:16px;border-top:1px solid var(--borde)}
+.area img{flex:none;width:32px;height:32px}
+.area span{display:flex;flex-direction:column;min-width:0}
+.area b{font:600 13px/18px var(--ui)}
+.arte-nombre{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;animation:aparece 700ms ease-out both}
+.arte-nombre text{font:600 24px var(--titulo);fill:var(--text)}
+@media (max-width:1179px),(max-height:599px){.arte-nombre{display:none}}
 .tarjeta .bajada{margin-top:8px;color:var(--text-2)}
 .tarjeta .error{margin:16px 0 0}
 .ancho-total{width:100%;height:44px;margin-top:20px}
@@ -408,7 +417,6 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#B72E44;flex:none}
   .con-imagen .tarjeta,.con-escena .tarjeta{position:relative;right:auto;top:auto;translate:none;margin:294px 12px 16px;width:auto;padding:20px}
   .con-escena .tarjeta{margin-top:268px}
   .arte.escena{height:292px;bottom:auto}
-  .marca img{height:34px}
   .pie-ingreso{display:none}
 
   .banda{min-height:0;padding:200px 12px 0}
@@ -583,3 +591,10 @@ progress::-moz-progress-bar{background:var(--marca)}
 /* «Ver juntos» (ADR 0056) */
 .juntos-barra{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:0;padding:8px 12px}
 .casilla.junto{display:flex;align-items:center;gap:10px;min-height:44px;width:max-content}
+/* encabezado de marca en pantallas estrechas o bajas */
+@media (max-width:359px),(min-width:760px) and (max-height:719px){
+  .marca{height:56px;gap:8px}
+  .marca img{height:44px}
+  .marca b{top:-12px;font-size:23px}
+}
+@media (min-width:760px) and (max-height:719px){#ingreso .tarjeta{padding-block:20px}}

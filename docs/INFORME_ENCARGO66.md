@@ -293,3 +293,10 @@ Capturas 1280 y 360 px regeneradas en `_continuidad/capturas_producto/juntos/`, 
 PostgreSQL, Linux (el entorno `conversion` con `pyproj` solo se resolvió en el lock), CI, `e2e-gestion` en esta
 tanda (pasó 313 antes de la revisión; los cambios posteriores son de SOFOS Viewer y de `desactivar`), teléfonos
 reales y el permiso «proceso por lotes» de la cuenta de copia.
+
+## Posterior (2027-01-01): clave de 10 y marca en el ingreso (rama `viewer-clave-10`)
+Implementado con Sonnet 5.6 sobre fichas de Opus; sin push ni PR. Sin efecto en coordenadas, unidades, precisión ni contratos.
+- Contraseña del viewer: mínimo 10 (decisión del dueño); la plataforma sigue en 15.
+- Ingreso: encabezado SOFOS + «Viewer», «VIEWER» bajo la ilustración y sección Levantamiento Digital (ADR 0050, enmienda 2027-01-01). Prueba nueva `web-viewer/e2e-viewer/entrada-marca.spec.ts`.
+- Desviación: el `margin-bottom` de la ficha no sube «Viewer» (la línea base flex de una imagen es su borde); se usa `top` de -16 y -12 px.
+- Pendiente: revisión de las capturas por Opus (`_continuidad/capturas_producto/ingreso/`). No probado: Linux, CI, teléfonos reales, `e2e-viewer` completo.

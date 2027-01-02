@@ -2,10 +2,11 @@
 {% load static %}
 {% block marco %}
 <main id="ingreso" class="con-imagen">
-  <div class="arte filosofos"><img src="{% static 'viewer/inicio_sofos_v04.png' %}" alt="Filósofos reunidos en torno a una mesa, con planos de ingeniería antigua y un modelo de cañerías" width="1464" height="1074"></div>
+  <div class="arte filosofos"><img src="{% static 'viewer/inicio_sofos_v04.png' %}" alt="Filósofos reunidos en torno a una mesa, con planos de ingeniería antigua y un modelo de cañerías" width="1464" height="1074"><svg class="arte-nombre" viewBox="0 0 1464 1074" aria-hidden="true" focusable="false"><text x="713" y="1044" textLength="147">VIEWER</text></svg></div>
   <section class="cuadro tarjeta" aria-label="Ingreso">
-    <p class="rotulo">SOFOS Viewer</p>
+    <p class="marca"><img src="{% static 'ui/marca/sofos_atlas_horizontal_oscuro.svg' %}" alt="SOFOS" width="181" height="56"> <b>Viewer</b></p>
     {% block contenido %}{% endblock %}
+    <p class="area"><img src="{% static 'ui/marca/LD_icono_oscuro.svg' %}" alt="" width="32" height="32"><span><b>Levantamiento Digital</b><small>Captura de Realidad y Modelamiento</small></span></p>
   </section>
   {% if entorno_prueba %}<p class="pie-ingreso">Entorno de prueba · datos sintéticos</p>{% endif %}
 </main>
