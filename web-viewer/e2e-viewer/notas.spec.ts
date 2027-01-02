@@ -11,11 +11,12 @@ import { armarPaquete } from "../e2e/util-paquete";
 
 const RAIZ = fileURLToPath(new URL("../..", import.meta.url));
 const CLAVE = process.env.JEJ_FX_CLAVE!;
-const PROYECTO = "FX-P1";
+// proyecto y cuentas propios: la suite comparte un servidor y el recorrido crea los suyos en FX-P1
+const PROYECTO = "FX-NOTAS";
 const BASE = `/proyectos/${PROYECTO}`;
 const CARPETA = "01 Notas FX";
 const NOMBRE = "Modelo de notas FX";
-const EN = ["--proyecto", PROYECTO, "--usuario", "fx-publicador"];
+const EN = ["--proyecto", PROYECTO, "--usuario", "fx-notas-publica"];
 
 function manage(...args: string[]): void {
   execFileSync(process.env.JEJ_PYTHON ?? "python", ["manage.py", ...args], {
@@ -35,9 +36,9 @@ function manage(...args: string[]): void {
 const CUENTAS = `
 import os
 from accounts import servicios
-from projects.models import Project
-p = Project.objects.get(codigo="${PROYECTO}")
-for usuario, nombre, rol in (("fx-publicador", "Publicadora FIXTURE", "COORDINADOR"), ("fx-revisor", "Ana Soto FX", "REVISOR")):
+from projects import services
+p = services.crear("${PROYECTO}", "Notas FX", unidad="METRO", fuente="FIXTURE sintética", usuario_so="viewer-fx")
+for usuario, nombre, rol in (("fx-notas-publica", "Publica Notas FX", "COORDINADOR"), ("fx-notas-revisa", "Revisa Notas FX", "REVISOR")):
     u = servicios.crear_con_clave(usuario, os.environ["JEJ_FX_CLAVE"], nombre=nombre, usuario_so="viewer-fx")
     servicios.asignar(u, p, rol, usuario_so="viewer-fx")
 `;
@@ -97,8 +98,8 @@ test("una nota de la versión 1 sigue a la vista en la 2", async ({ browser }) =
   const publicar = (...extra: string[]) => manage("visor", "publicar", origen, ...EN, "--carpeta", CARPETA, "--nombre", NOMBRE, ...extra);
   publicar();
 
-  const publicador = await persona(browser, "fx-publicador");
-  const revisor = await persona(browser, "fx-revisor");
+  const publicador = await persona(browser, "fx-notas-publica");
+  const revisor = await persona(browser, "fx-notas-revisa");
 
   let detalle = "";
   const emitir = async (version: number) => {
@@ -110,7 +111,7 @@ test("una nota de la versión 1 sigue a la vista en la 2", async ({ browser }) =
     await publicador.goto(`${detalle}?version=${version}`);
     await publicador.getByRole("link", { name: "Emitir", exact: true }).click();
     if (version === 2) await expect(publicador.locator("#al-emitir")).toContainText("Hay 1 nota abierta de versiones anteriores. No se cierra sola.");
-    await publicador.getByRole("checkbox", { name: /Ana Soto FX/ }).check();
+    await publicador.getByRole("checkbox", { name: /Revisa Notas FX/ }).check();
     await publicador.getByRole("button", { name: "Emitir a 1 persona" }).click();
     await publicador.waitForURL(/\/detalle\//);
   };
