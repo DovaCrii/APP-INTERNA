@@ -262,14 +262,15 @@ for (const [caso, cambio, mensaje] of CONFLICTOS)
     await captura(page, `409_${caso.replace(" ", "_")}_1280`);
   });
 
-for (const [caso, fallaLista, mensaje] of [
+for (const [caso, fallaLista, mensaje, sigue] of [
+  ["sigue en la lista", null, "La revisión se cerró o ya no tiene acceso. No se guardó: copie su texto si lo necesita.", true],
   ["ya no está en la lista", null, "Este borrador ya no está disponible: puede haberse borrado en otra pestaña o equipo. No se guardó: copie su texto si lo necesita."],
   ["y la lista también da 404", 404, "La revisión se cerró o ya no tiene acceso. No se guardó: copie su texto si lo necesita."],
 ] as const)
   test(`404 al guardar, el borrador ${caso}`, async ({ page }) => {
     const s = await abrir(page, "IFC", { notas: [borrador()] });
     s.responder = () => {
-      s.notas.length = 0;
+      if (!sigue) s.notas.length = 0;
       s.fallaLista = fallaLista;
       return { status: 404 };
     };

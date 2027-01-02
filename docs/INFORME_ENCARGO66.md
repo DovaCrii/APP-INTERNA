@@ -406,7 +406,8 @@ Modelo ejecutor: `claude-sonnet-5-6`. Puntos 2 y 3: rama `viewer-detalles-carga`
 
 - 1: la advertencia de la barra inferior nombra el sistema solo si la versión se declaró en él (`data-sistema` en la
   página del visor; en la vista conjunta, el bloque `visor-conjunto`). No cambian los datos «Marco», «EPSG» y «Datum
-  vertical: sin dato», ni el botón corto del teléfono.
+  vertical: sin dato», ni el botón corto del teléfono. La revisión de cierre del encargo 67 (T1) cambió después
+  esto último: ver `docs/INFORME_ENCARGO67.md`.
 - 4: la cabecera dice «Elementos» (primera de las dos opciones de la lista).
 - 5 a 8: aplicados. 9: capturas a 1280 y 360 px en `_continuidad/capturas_producto/detalles/` (fuera del repositorio).
 - Sin migraciones ni cambios en `contracts/`, `reglas.py` o `geo-core/`; sin efecto en coordenadas, unidades ni
@@ -415,7 +416,6 @@ Modelo ejecutor: `claude-sonnet-5-6`. Puntos 2 y 3: rama `viewer-detalles-carga`
   `lint_schemas`, `tsc` y compilación sin hallazgos; `pytest -m "not e2e"` 3274 pasadas y 51 omitidas; `tests/viewer`
   452 y 2 omitidas; topo en `geo` 482 y 7 omitidas; `-m e2e` 2 y 11 omitidas; Vitest 914; Playwright del visor 671,
   de gestión 313 y de SOFOS Viewer 15. PostgreSQL, Linux y CI son NV.
-- Para Opus: con sistema declarado la barra repite «EPSG» y «Datum vertical»; el teléfono no nombra el sistema.
 
 # Encargo 66: instalación en el servidor (2027-01-01)
 

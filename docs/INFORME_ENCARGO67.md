@@ -22,18 +22,28 @@ Reenviar un borrador ya guardado lo envía; un texto sin guardar no se reemplaza
 - «Notas» de Detalle cuenta las creadas en esa versión.
 - `e2e-viewer/notas.spec.ts` usa un paquete IFC sintético; no necesita `JEJ_VIEWER_PAQUETES`.
 
-## Correcciones de diseño de Opus (C1 a C6)
+## Correcciones de diseño de Opus (C1 a C5; C6: verificación y cierre)
 - C1: los pines no reciben el puntero; el clic se resuelve por distancia (14 px; 22 px con puntero táctil, toque o hasta 40rem). Rueda y arrastre sobre un pin llegan al visor.
 - C2: mensajes por caso (409, 404, 401), el comentario o motivo se conserva y los botones quedan deshabilitados durante el pedido.
 - C3: antes de compartir se avisa que los revisores de la versión verán la nota, su historial y los comentarios, sin el nombre del autor. Se aplicó la opción A (el comportamiento del servidor). **Pendiente: confirmación del dueño.**
 - C4: bajo 64rem, «Ver en la escena» y «Nueva nota en un punto» pliegan el panel y pasan el foco al lienzo; 8 px entre filas de botones.
 - C5: singular y plural del aviso de borradores.
 - Tras la revisión: la respuesta de una nota no toca el formulario de otra, el pin de la nota abierta no borra lo escrito y, si falla la recarga tras un 409, no se afirma qué quedó guardado.
-- Observaciones sin aplicar: si el borrador se borró en otra pestaña, el 404 dice «La revisión se cerró o ya no tiene acceso» (texto fijado por la ficha; requiere que Opus defina otro).
+- C6 (ficha original de correcciones): verificación y cierre, es decir, suite completa sobre el árbol final, prueba de relieve repetida, capturas, `/verificar-cambios` y subagente `reviewer`.
+
+## Revisión de diseño y cierre (T1 a T4, O1 y O2)
+- T1: con sistema declarado, la barra oculta «EPSG» y «Datum vertical» y recorta solo el nombre; el teléfono dice «Sistema declarado · EPSG y datum: pendientes»; Datos nombra el sistema y, si el archivo trae uno, dice que no se comparó.
+- T2: el 404 al guardar un borrador que ya no está en la lista lo dice, sin afirmar que se borró; los demás 404 no cambian.
+- T3: motivo nuevo «LECTURA» cuando el proceso cae por violación de memoria al leer un LAZ; el código de salida queda en el registro. Comprobación manual en Windows con nubes FIXTURE de 20.000 y 500.000 puntos dañadas a mitad: salida 3221225477 (`0xC0000005`) y «LECTURA». La página no se recorrió a mano (el texto del motivo lo cubre `test_cola.py`). Linux: NV.
+- O1: los avisos vacíos no ocupan separación y la «×» va sin borde. O2: Datos dice «Elementos».
+- Sin aplicar: O3 (campo en solo lectura durante el envío).
+- O4, seguimiento sin implementar: un LAZ dañado que se lee sin error podría publicarse con puntos falsos, porque la huella compara contra la misma lectura [E]. En la comprobación manual, la nube de 100.000 puntos se leyó sin error y solo la detuvo el máximo por lado. Estudiar el contraste de conteo y caja con la cabecera.
+- **Para Opus (sin corregir, falta definición):** a 768 px, con un nombre de 100 caracteres y un punto elegido en la vista conjunta, el nombre se recorta por completo y la advertencia se monta unos 86 px sobre «Marco: sin dato» (medido en Chrome; lo anticipó el `reviewer`). A 1024, 1280 y 360 px no ocurre. La ficha no dice qué cede en anchos intermedios.
 
 ## Límites
 - Estabilidad del GlobalId entre dos exportaciones reales: NV.
 - PostgreSQL, Linux, CI, teléfono físico y lector de pantalla: NV.
+- Barra inferior a 768 px con sistema declarado: advertencia montada (ver «Revisión de diseño y cierre»).
 
 ## Pruebas (2027-01-02, Windows 11, sin `pixi run`; entorno de e41)
 - `ruff check`, `ruff format --check`, `lint_schemas` (0 hallazgos), `tsc --noEmit`, `gen_visor_fx.py` y `vite build` sin cambios en el árbol.
@@ -44,5 +54,12 @@ Reenviar un borrador ya guardado lo envía; un texto sin guardar no se reemplaza
 - Playwright de SOFOS Viewer (`playwright.viewer.config.ts`): 9 de 9, con `carga`, `inicio-templo`, `notas` y `recorrido`, sobre una copia de los paquetes FIXTURE del patio. Antes hubo que dar a `notas.spec.ts` proyecto y cuentas propios.
 - Playwright del visor completo (`047e2d2`): 666 pasadas, 1 fallida: la prueba nueva de pines apuntaba antes de que el pin se recolocara. Corregida solo la prueba; `visor-notas` repetido 5 veces: 145 de 145.
 - `visor-relieve.spec.ts:175` con `--repeat-each=20`: la primera vez 19 de 20 (`expect(await lado()).toBeGreaterThan(1)`, recibido 1, línea 189); la traza de esa corrida no se conservó. Repetida: 20 de 20 en la rama y 20 de 20 en `55b46c6`. Causa: NV. No se subieron tiempos ni se agregaron reintentos.
+
+### Verificación final tras T1 a T4 (2027-01-02, mismo entorno)
+- `ruff check`, formato, `lint_schemas`, `gen_visor_fx.py`, `tsc` y `vite build`: sin hallazgos.
+- `pytest -m "not e2e"` 3286 pasadas y 51 omitidas; `tests/viewer` 453 y 2 omitidas; topo en `geo` 494 y 7 omitidas; `-m e2e` 2 y 11 omitidas; Vitest 914.
+- Playwright del visor completo 676 de 676; `visor-relieve.spec.ts:175` 20 de 20; gestión 313 (configuración temporal); SOFOS Viewer 15 de 15.
+- `reviewer` sobre el diff de la tanda: apto con observaciones; se agregaron las pruebas que faltaban (404 con el borrador presente y aviso de CRS).
+- Capturas regeneradas: `notas/` completas y `detalles/` 01, más Datos a 360 px con sistema (`360_10`).
 
 Capturas a 1440, 768, 390 y 1280 px (datos FIXTURE, fuera del repositorio): `_continuidad/capturas_producto/notas/`.

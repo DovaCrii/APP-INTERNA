@@ -382,6 +382,9 @@ for (const sistema of ["Sistema FIXTURE", undefined])
     const datos = page.locator("#sec-3 .datos-archivo").first().locator("table").first().locator("td");
     await expect(datos.first()).toHaveText(sistema ? "Sistema declarado" : "Georreferencia");
     await expect(datos.nth(1)).toHaveText(sistema ?? "pendiente de declarar");
+    await expect(page.locator("#sec-3 .datos-archivo").first().locator("p.aviso")).toHaveText(
+      `El archivo trae un sistema de coordenadas. ${sistema ? "No se comparó con el sistema declarado." : "No se usa hasta que una persona lo declare."}`,
+    );
   });
 
 const NOMBRE_LARGO = "Sistema FIXTURE ".padEnd(100, "x"); // 100 es el máximo del nombre
