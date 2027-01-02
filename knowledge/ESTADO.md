@@ -1,6 +1,6 @@
-# Estado del proyecto (actualizado 2026-12-31, rama `encargo-66-cargar-proyecto`)
+# Estado del proyecto (actualizado 2027-01-01, rama `viewer-clave-10`)
 
-`origin/main` en `d82d2c3` (merge del PR 52, 2026-12-29) [H: `git log origin/main` local, 2026-12-30; sin consultar GitHub]. Los PR abiertos y la CI de esa punta son NV. Las ramas de los encargos 56 a 60 están solo en local.
+`origin/main` en `55b46c6` (merge del PR 55, 2027-01-01) [H: `git log origin/main` local; sin consultar GitHub]. Los demás PR abiertos y la CI de esa punta son NV.
 
 ## Línea base vigente
 Última CI verde de `main`: run `51598696552` sobre `eb36765` (PR 42, 2026-12-24), 4 jobs verdes; conteos copiados de los logs de esos jobs [H]. **No incluye los PR 43 y 44**: la CI de `2290fa3` y `12c70cb` estaba en curso al escribir esto. Es UNA corrida, no una garantía de estabilidad.
@@ -20,20 +20,31 @@
 
 ## Encargo 67 (notas ancladas en SOFOS Viewer, ADR 0057): rama local, sin push ni PR (2027-01-01)
 Rama `encargo-67-notas-viewer`: contrato `viewer-note-1`, notas sobre punto, elemento o medida con permisos por revisor, panel y pines en el visor, y avisos en las páginas de revisión. Correcciones de diseño C1 a C6 aplicadas (2027-01-02); falta que el dueño confirme que compartir una nota muestra su historial sin nombres (opción A). PostgreSQL, CI y uso con GlobalId de exportaciones reales son NV. Detalle: `docs/INFORME_ENCARGO67.md`.
-## Encargo 66 (cargar proyecto): rama local, sin push ni PR (2026-12-31)
+
+## SOFOS Viewer en el servidor (2027-01-01)
+- PR 55 (encargo 66) fusionado como `55b46c6`; el trabajo de CI (`conversion-linux`) fue aprobado [informado; no se consultó GitHub].
+- Instalación en el servidor hecha el 2027-01-01 con `55b46c6`, publicada solo en la red privada [informado por quien instaló]. Detalle: `docs/INFORME_ENCARGO66.md`.
+- La rama `viewer-clave-10` integra la clave de 10, la marca del ingreso y `encargo-66-informe-ensayo` (informe del ensayo, registro de la instalación y corrección de la prueba de la copia nocturna); sin push ni PR.
+- Pendiente: actualizar el servidor con esta rama (tras fusionarla; `actualizar`, guía `DESPLIEGUE_VIEWER.md` §13), activar la copia nocturna y probar una conversión real de nube en el servidor (NV).
+
+## Clave de 10 y marca en el ingreso de SOFOS Viewer: rama `viewer-clave-10`, sin push ni PR (2027-01-01)
+Mínimo de contraseña del viewer = 10 (plataforma: 15) y marca en las pantallas de entrada y cuenta (ADR 0050, enmienda 2027-01-01). Diseño aprobado por Opus, con su corrección aplicada. Detalle: `docs/INFORME_ENCARGO66.md`.
+
+## Encargo 66 (cargar proyecto): fusionado con el PR 55 (`55b46c6`); estado al 2026-12-31
 Rama `encargo-66-cargar-proyecto`, con las ramas `-copia`, `-instalador`, `-potree` y `-juntos` fusionadas.
 
 | Parte | Estado |
 |---|---|
-| T0, PotreeConverter en Linux | cumplida en WSL2 con `2.1.5+sofos.1`; trabajo de CI nunca ejecutado |
+| T0, PotreeConverter en Linux | cumplida en WSL2 con `2.1.5+sofos.1`; job de CI aprobado [informado] |
 | T1 a T8, proyectos, subida, conversión y cola | hecho y probado en Windows |
-| T9, T10, T12, T13, instalación, guías y copia de originales | hecho; nada ejecutado en el servidor ni en el anfitrión |
-| T11, ensayo en Ubuntu desechable | pendiente como criterio completo |
+| T9, T10, T12, T13, instalación, guías y copia de originales | hecho; instalación ejecutada en el servidor el 2027-01-01; nada en el anfitrión |
+| T11, ensayo en Ubuntu desechable | hecho el 2026-12-31 (WSL2), con los límites NV del informe |
 | Adenda 2, unidad y centro del proyecto; adenda 3, ver archivos juntos (ADR 0056) | hecho, con las revisiones de Opus aplicadas |
 
-Pendiente: aprobación del dueño para el cambio de `ci.yml` (trabajo `conversion-linux`, commits aparte), PostgreSQL,
-Linux nativo, CI, revisión de capturas y permiso «proceso por lotes» de la cuenta de copia (NV).
+Pendiente (NV): respaldo y restauración en el servidor, revisión de capturas y permiso «proceso por lotes» de la
+cuenta de copia.
 Detalle: `docs/INFORME_ENCARGO66.md`.
+Corrección 2027-01-01: defectos de la prueba de la copia nocturna corregidos (la tarea comprueba la restricción de la clave y se prueba con la propia tarea). La activación real de la copia sigue pendiente (NV).
 
 ## Encargos 64 y 65 (templo integrado y correo de la oficina): rama local, sin push ni PR (2026-12-30)
 Rama `encargo-64-viewer-emision`: el templo de fondo (E61) y el registro libre (E62) juntos, y el registro pide un correo del dominio de `JEJ_REGISTRO_DOMINIO` (declarado, sin verificar; sin la variable la aplicación no inicia con el registro encendido). Pruebas `pg` y CI no ejecutadas; falta la revisión de Opus de las capturas. Detalle: `docs/INFORME_ENCARGO65.md`. En esa rama está además integrado el encargo 63, con las correcciones de la revisión de diseño; informe del templo en `docs/INFORME_ENCARGO61.md`.

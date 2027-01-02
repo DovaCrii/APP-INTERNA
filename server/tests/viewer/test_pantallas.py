@@ -7,10 +7,13 @@ import re
 from pathlib import Path
 
 import pytest
-from accounts import totp
+from accounts import invitaciones, totp
 from accounts.models import Membership
 from core import audit
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.template.loader import get_template
+from django.test import Client
 from django.urls import reverse
 from projects.models import Project
 from visor import emisiones, publicacion
@@ -255,9 +258,20 @@ def test_accesos_solo_para_quien_administra(mundo):
     assert admin.get(_accesos(mundo, propia.pk)).status_code == 404
 
 
+def _marca_de_ingreso(html):
+    """Marca SOFOS arriba y Levantamiento Digital al final del panel (ADR 0050, enmienda de ingreso)."""
+    assert html.count("Levantamiento Digital") == 1
+    assert "ui/marca/LD_icono_oscuro.svg" in html and "sofos_atlas_horizontal_oscuro.svg" in html
+    assert 'alt="SOFOS"' in html and html.count("<h1") == 1
+    assert html.index('class="marca"') < html.index("<h1")
+    assert html.index('class="area"') > html.rindex("</form>")
+
+
 def test_ingreso_404_y_recursos_propios(mundo, client):
     ingreso = client.get(reverse("portal:ingresar")).content.decode()
-    assert "viewer/inicio_sofos_v04.png" in ingreso and "Levantamiento Digital" not in ingreso
+    assert "viewer/inicio_sofos_v04.png" in ingreso
+    _marca_de_ingreso(ingreso)
+    assert 'class="arte-nombre"' in ingreso
     r = cliente(mundo["revisor"]).get("/proyectos/FX-VIS/visor/999999/detalle-no/")
     assert r.status_code == 404
     html = r.content.decode()
@@ -321,7 +335,18 @@ def test_cuenta_con_las_pantallas_del_viewer(mundo):
     c = cliente(mundo["publicador"])
     for nombre in ("contrasena", "segundo_factor"):
         html = c.get(reverse(f"portal:{nombre}")).content.decode()
-        assert "viewer/inicio_sofos_v04.png" in html and "Levantamiento Digital" not in html
+        assert "viewer/inicio_sofos_v04.png" in html
+        _marca_de_ingreso(html)
+    # control negativo: Inicio no nombra a Levantamiento Digital
+    assert "Levantamiento Digital" not in c.get(reverse("portal:inicio")).content.decode()
+
+
+def test_crear_cuenta_marca_y_orden_de_notas(mundo, settings):
+    settings.REGISTRO_LIBRE = True
+    settings.REGISTRO_DOMINIO = "oficina.invalid"  # FIXTURE: dominio reservado
+    html = Client().get(reverse("portal:crear_cuenta")).content.decode()
+    _marca_de_ingreso(html)
+    assert html.index("Un Administrador le escribirá") < html.index("Ya tengo cuenta")
 
 
 def test_la_pagina_500_es_la_del_viewer():
@@ -349,3 +374,27 @@ def test_errores_y_emisor_propios(mundo):
     assert "La solicitud no es válida." in paginas[-2]
     assert all("Levantamiento Digital" not in p and " style=" not in p for p in paginas)
     assert totp.uri("FIXTURE", "u").endswith("&issuer=SOFOS%20Viewer")
+
+
+def test_la_contrasena_del_viewer_pide_10():
+    """El viewer pide 10 caracteres; 9 no bastan (control negativo)."""
+    validate_password("Zq7-mesa!k")
+    with pytest.raises(ValidationError, match="10 caracteres"):
+        validate_password("Zq7-mesa!")
+
+
+@pytest.mark.parametrize("obligatorio", [True, False])
+def test_la_invitacion_anuncia_el_segundo_factor_solo_si_es_obligatorio(
+    mundo, settings, obligatorio
+):
+    settings.SEGUNDO_FACTOR_OBLIGATORIO = obligatorio
+    # invita solo el administrador general (ADR 0055)
+    type(mundo["admin"]).objects.filter(pk=mundo["admin"].pk).update(administra_viewer=True)
+    mundo["admin"].refresh_from_db()
+    _, token = invitaciones.crear(
+        mundo["project"], mundo["admin"], nombre="Invitada FIXTURE", usuario="fx-invitada",
+        rol="REVISOR",
+    )  # fmt: skip
+    html = Client().get(reverse("portal:invitacion"), {"t": token}, follow=True).content.decode()
+    assert "fx-invitada" in html  # control: es el formulario, no «este enlace no sirve»
+    assert ("Después activará el segundo factor" in html) is obligatorio

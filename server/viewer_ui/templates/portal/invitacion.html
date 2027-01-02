@@ -19,7 +19,7 @@
     {% csrf_token %}
     <div class="campo{% if errores.password %} mal{% endif %}"><label for="password">Contraseña</label>
       <div class="caja-campo"><input id="password" name="password" type="password" autocomplete="new-password"{% if foco == "password" %} autofocus{% endif %}{% if errores.password %} aria-invalid="true" aria-describedby="ayuda password-error"{% else %} aria-describedby="ayuda"{% endif %}></div>
-      <p class="nota" id="ayuda">Al menos 15 caracteres. Puede ser una frase.</p>
+      <p class="nota" id="ayuda">Al menos 10 caracteres. Puede ser una frase.</p>
       {% if errores.password %}<p class="campo-error" id="password-error">{{ errores.password|join:" " }}</p>{% endif %}
     </div>
     <div class="campo{% if errores.repetir %} mal{% endif %}"><label for="repetir">Repita la contraseña</label>
@@ -29,6 +29,6 @@
     <button type="button" class="boton texto" data-mostrar="password repetir" aria-label="Mostrar contraseñas" hidden>Mostrar</button>
     <button type="submit" class="principal ancho-total">Crear cuenta</button>
   </form>
-  <p class="nota">Después activará el segundo factor con su teléfono.</p>
+  {% if factor_obligatorio %}<p class="nota">Después activará el segundo factor con su teléfono.</p>{% endif %}
 {% endif %}
 {% endblock %}

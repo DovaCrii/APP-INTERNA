@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from accounts import invitaciones
 from core import modulos
+from django.conf import settings
 from django.contrib.auth import login
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
@@ -66,6 +67,7 @@ def aceptar(request):
         "inv": inv,
         "rol": modulos.ETIQUETA_ROL.get(inv.rol, inv.rol),
         "errores": errores,
+        "factor_obligatorio": settings.SEGUNDO_FACTOR_OBLIGATORIO,
         "foco": "password" if "password" in errores else "repetir" if errores else "",
     }
     return render(request, "portal/invitacion.html", contexto, status=estado)

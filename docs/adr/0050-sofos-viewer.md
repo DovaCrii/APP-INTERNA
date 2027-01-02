@@ -76,3 +76,8 @@ Vale solo para la aplicación viewer; en la plataforma este ADR sigue como está
 3. **Emisor del segundo factor.** «SOFOS Viewer».
 4. **Rojo de marca (§6).** `#D44959` deja de ser solo del logo: se usa en esquinas, trazos y la tubería, nunca en texto.
 5. **Letra (§7).** Los títulos usan Bahnschrift del sistema, sin copiar ni publicar la fuente; en teléfono, Inter. El resto de §7 no cambia.
+
+## Enmienda 2027-01-01 (dueño): marca en el ingreso
+Vale solo para las pantallas de entrada y cuenta del viewer (Ingresar, Crear cuenta, Invitación, Código, Contraseña y Segundo factor). Reemplaza en ellas lo que la enmienda anterior decía en el punto 2.
+1. **Levantamiento Digital** se nombra, con su ícono de 32 px, al final del panel de esas pantallas. Inicio, el visor y los errores siguen sin nombrarlo. El emisor del segundo factor no cambia.
+2. **Encabezado.** El panel lleva el logo horizontal SOFOS (oscuro) y «Viewer»; la ilustración muestra «VIEWER» bajo el logo dibujado (texto superpuesto, sin editar el PNG), desde 1180 × 600.

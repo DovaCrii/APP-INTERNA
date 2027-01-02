@@ -192,7 +192,7 @@ def test_inicio_sin_proyecto_clasificada_o_sin_correo_conserva_el_texto(mundo, t
 @pytest.mark.parametrize(
     ("usuario", "clave", "texto"),
     [
-        ("fx-nueva", "FIXTURE-14-car", "15"),
+        ("fx-nueva", "Fx7-ok-62", "10 caracteres"),  # 9: el viewer pide 10
         ("fx-nueva", "1q2w3e4r5t6y7u8i9o0p", "común"),
         ("fx-nueva", "4815162342481516", "numérica"),
         ("maria.fixture.gonzalez", "maria.fixture.gonzalez1", "similar"),
