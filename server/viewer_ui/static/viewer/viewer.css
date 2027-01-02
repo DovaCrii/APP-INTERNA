@@ -560,6 +560,9 @@ span.mini{display:flex}
   .col-vista .vista.trazos .sin-mini{top:12px;bottom:auto}}
 /* tarjetas de ingreso largas (segundo factor, contraseña): se desplazan sin salir de la pantalla */
 #ingreso .tarjeta{max-height:calc(100% - 32px);overflow:auto}
+/* esquinas como fondo: no se desplazan con el contenido */
+#ingreso .tarjeta{--m:linear-gradient(var(--marca),var(--marca));background:var(--m) left top/14px 2px no-repeat,var(--m) left top/2px 14px no-repeat,var(--m) right bottom/14px 2px no-repeat,var(--m) right bottom/2px 14px no-repeat,var(--surface)}
+#ingreso .tarjeta::before,#ingreso .tarjeta::after{content:none}
 .tarjeta .clave{margin:8px 0;font-size:16px;overflow-wrap:anywhere}
 .tarjeta ol{list-style:decimal;padding-left:18px;margin-top:12px}
 .tarjeta ol li+li{margin-top:8px}

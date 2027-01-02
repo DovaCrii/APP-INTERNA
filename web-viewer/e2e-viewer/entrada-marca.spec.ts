@@ -58,6 +58,11 @@ for (const [ancho, alto, conNombre] of [[1440, 900, true], [1024, 768, false], [
     }
     expect(orden).toEqual([...orden].sort((a, b) => a - b));
 
+    // esquinas como fondo del panel, no como elementos que se desplazan con el contenido
+    const esquinas = await page.locator(".tarjeta").evaluate((t) => [getComputedStyle(t, "::after").content, getComputedStyle(t).backgroundImage]);
+    expect(esquinas[0]).toBe("none");
+    expect(esquinas[1].split("linear-gradient(").length - 1).toBe(4);
+
     expect(await page.locator("#ingreso").evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
     expect(errores).toEqual([]);
     expect(await page.evaluate(() => (window as any).__csp as string[])).toEqual([]);
