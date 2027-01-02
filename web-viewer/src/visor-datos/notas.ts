@@ -149,7 +149,25 @@ export function crearNotas(e: EntornoNotas) {
 
   // --- formulario -------------------------------------------------------------------------------------------
 
-  function formulario(ancla: unknown, descripcion: string[]): void {
+  /** Con texto sin guardar se pide confirmar antes de reemplazar el formulario. */
+  function antesDeReemplazar(seguir: () => void): void {
+    if (marcando) {
+      marcando = false;
+      e.cambio();
+    }
+    if (!sucio()) return seguir();
+    e.abrirPanel();
+    pintar();
+    vistaFormulario!.querySelector<HTMLButtonElement>("[data-k='cancelar']")!.click();
+    vistaFormulario!.querySelector<HTMLButtonElement>("[data-k='salir']")!.onclick = () => {
+      borrador = null;
+      seguir();
+    };
+  }
+
+  const formulario = (ancla: unknown, descripcion: string[]) => antesDeReemplazar(() => nuevoFormulario(ancla, descripcion));
+
+  function nuevoFormulario(ancla: unknown, descripcion: string[]): void {
     const c = e.camaraActual();
     borrador = {
       id: nuevoId(),
@@ -163,6 +181,7 @@ export function crearNotas(e: EntornoNotas) {
   }
 
   function editar(n: NotaFila): void {
+    // solo se llega desde el detalle, que no convive con un formulario abierto
     borrador = { id: n.id, ancla: n.ancla, descripcion: [`Ancla: ${nombreAncla(n.ancla)}`], vista: n.vista, texto: n.texto, existente: { rev: n.rev } };
     abrirFormulario();
   }
@@ -188,10 +207,10 @@ export function crearNotas(e: EntornoNotas) {
       reemplazar(
         confirmar,
         el("p", {}, "¿Salir sin guardar el texto?"),
-        el("div", { class: "fila" }, boton("Salir sin guardar", cerrarFormulario), boton("Seguir escribiendo", () => ((confirmar.hidden = true), texto.focus()))),
+        el("div", { class: "fila" }, boton("Salir sin guardar", cerrarFormulario, { "data-k": "salir" }), boton("Seguir escribiendo", () => ((confirmar.hidden = true), texto.focus()))),
       );
       confirmar.querySelector("button")!.focus();
-    });
+    }, { "data-k": "cancelar" });
     vistaFormulario = el(
       "div",
       { class: "nota-form" },
@@ -241,12 +260,12 @@ export function crearNotas(e: EntornoNotas) {
     if (r.estado === 409) {
       await cargar();
       const actual = lista?.notas.find((n) => n.id === b.id);
-      // el texto escrito se conserva; el próximo intento va sobre la versión vigente
-      if (actual?.acciones.includes("editar")) b.existente = { rev: actual.rev };
-      else {
-        b.id = nuevoId();
-        b.existente = null;
+      // el texto escrito se conserva; antes de pisar nada se muestra lo guardado
+      if (actual?.acciones.includes("editar")) {
+        b.existente = { rev: actual.rev };
+        return errar(`${r.mensaje} Guardado ahora: «${actual.texto}». Su texto sigue aquí.`);
       }
+      if (actual) return errar(`La nota ${actual.codigo} ya se envió con otro texto. Su texto sigue aquí: cópielo si lo necesita y cancele.`);
     }
     errar(r.mensaje);
   }
@@ -408,10 +427,10 @@ export function crearNotas(e: EntornoNotas) {
     e.cambio();
   }
 
-  function dejarDeMarcar(): boolean {
+  function dejarDeMarcar(volver = true): boolean {
     if (!marcando) return false;
     marcando = false;
-    e.abrirPanel();
+    if (volver) e.abrirPanel();
     e.cambio();
     return true;
   }

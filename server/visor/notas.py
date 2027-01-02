@@ -150,8 +150,17 @@ def leer_json(cuerpo: bytes) -> dict:
             raise ErrorVisor(MSJ_FORMATO)
         return valor
 
+    def entero(texto: str) -> int:
+        finito(texto)  # un entero que no cabe en float64 sería Infinity en el navegador
+        return int(texto)
+
     try:
-        datos = json.loads(cuerpo.decode("utf-8"), parse_constant=rechazar, parse_float=finito)
+        datos = json.loads(
+            cuerpo.decode("utf-8"),
+            parse_constant=rechazar,
+            parse_float=finito,
+            parse_int=entero,
+        )
     except (UnicodeDecodeError, ValueError, RecursionError) as e:
         raise ErrorVisor(MSJ_FORMATO) from e
     if not isinstance(datos, dict):
@@ -294,6 +303,13 @@ def crear(paquete: PaqueteVisor, membresia: Membership, usuario, pedido: dict) -
         repetida = _documento(paquete, identificador, pedido)
         if repetida != previa.documento:
             raise NotaCambiada(MSJ_CAMBIO)
+        # se guardó como borrador y la respuesta se perdió: el «Enviar» siguiente sí envía
+        if enviar and previa.estado == Nota.BORRADOR:
+            ctx = contexto(membresia, paquete.archivo.project)
+            if "enviar" not in acciones_de(previa, ctx):
+                raise ErrorVisor(MSJ_NO_PUEDE)
+            previa.rev += 1
+            _enviar(previa, usuario)
         return previa, False
 
     ctx = contexto(membresia, paquete.archivo.project)

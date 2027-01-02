@@ -162,6 +162,24 @@ test("al marcar o medir, un pin no tapa el punto", async ({ page }) => {
   await expect(panelNotas(page).getByRole("heading", { name: "Nueva nota" })).toBeVisible();
 });
 
+test("otra ancla no pisa el texto escrito sin confirmar", async ({ page }) => {
+  await abrir(page, "IFC");
+  await planta(page);
+  await page.mouse.click(...(await pixel(page, [1, 1, 4])));
+  const crearNota = page.getByRole("button", { name: "Crear nota" });
+  await crearNota.click();
+  await page.getByLabel("Nota *").fill("Texto FIXTURE a medias");
+  await page.locator("#riel").getByRole("button", { name: /^Elementos/ }).click();
+  await crearNota.click();
+  await expect(panelNotas(page)).toContainText("¿Salir sin guardar el texto?");
+  await panelNotas(page).getByRole("button", { name: "Seguir escribiendo" }).click();
+  await expect(page.getByLabel("Nota *")).toHaveValue("Texto FIXTURE a medias");
+  await page.locator("#riel").getByRole("button", { name: /^Elementos/ }).click();
+  await crearNota.click();
+  await panelNotas(page).getByRole("button", { name: "Salir sin guardar" }).click();
+  await expect(page.getByLabel("Nota *")).toHaveValue("");
+});
+
 test("Esc deja de marcar sin abrir el formulario", async ({ page }) => {
   await abrir(page, "IFC");
   await abrirNotas(page);

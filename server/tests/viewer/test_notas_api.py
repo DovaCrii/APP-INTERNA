@@ -104,7 +104,7 @@ def test_sin_sesion_401_y_sin_csrf_403(mundo):
     assert not Nota.objects.exists()
 
 
-@pytest.mark.parametrize("numero", ["NaN", "Infinity", "-Infinity", "1e999"])
+@pytest.mark.parametrize("numero", ["NaN", "Infinity", "-Infinity", "1e999", "1" + "0" * 400])
 def test_numeros_no_finitos_son_422(mundo, numero):
     cuerpo = json.dumps(pedido()).replace("1.25", numero)
     assert numero in cuerpo

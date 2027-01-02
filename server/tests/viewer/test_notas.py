@@ -321,3 +321,16 @@ def test_proyecto_cerrado_es_solo_lectura(mundo):
     with pytest.raises(ErrorVisor, match="cerrado"):
         actuar(mundo, mundo["publicador"], nota, "resolver")
     assert textos(mundo, mundo["publicador"]) == ["Nota FIXTURE"]
+
+
+def test_reenviar_un_borrador_ya_guardado_lo_envia(mundo):
+    emitir(mundo)
+    usuario = mundo["revisor"]
+    m = membresia(mundo, usuario)
+    uno = pedido(enviar=False)
+    nota, _ = notas.crear(mundo["paquete"], m, usuario, dict(uno))
+    assert nota.estado == Nota.BORRADOR
+    for _ in range(2):  # repetirlo no duplica el envío
+        otra, creada = notas.crear(mundo["paquete"], m, usuario, {**uno, "enviar": True})
+        assert not creada and otra.pk == nota.pk and otra.estado == Nota.ABIERTA
+    assert otra.rev == 2 and list(otra.eventos.values_list("accion", flat=True)) == ["ENVIADA"]

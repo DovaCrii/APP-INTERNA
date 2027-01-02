@@ -574,7 +574,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   /** Cambia de herramienta; pedir la activa la deja en «Elegir». */
   function usar(h: typeof herramienta): void {
     if (h === "medir" && gpu) return;
-    notas?.cancelarMarcado();
+    notas?.cancelarMarcado(false);
     const nueva = h === herramienta ? "elegir" : h;
     if (nueva !== "medir") mediciones.cancelar();
     else reciente = null;
