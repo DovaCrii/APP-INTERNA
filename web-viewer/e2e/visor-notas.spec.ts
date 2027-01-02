@@ -158,8 +158,17 @@ const nav = (page: Page) => page.evaluate(() => {
   return { distancia: v.distancia as number, pos: v.pos.toArray() as number[] };
 });
 const centro = async (page: Page, s = "#pines .pin") => {
-  const c = (await page.locator(s).first().boundingBox())!;
-  return [c.x + c.width / 2, c.y + c.height / 2] as const;
+  const leer = async () => {
+    const c = (await page.locator(s).first().boundingBox())!;
+    return [c.x + c.width / 2, c.y + c.height / 2] as const;
+  };
+  // el pin se recoloca al dibujar: tras mover la cámara se espera a que quede quieto
+  for (let antes = await leer(); ; ) {
+    await page.waitForTimeout(200);
+    const ahora = await leer();
+    if (ahora[0] === antes[0] && ahora[1] === antes[1]) return ahora;
+    antes = ahora;
+  }
 };
 const elegida = (page: Page) => panelNotas(page).getByRole("heading", { name: "N-000001 · Abierta" });
 
