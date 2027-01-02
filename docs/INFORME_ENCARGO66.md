@@ -390,3 +390,33 @@ Después, pulido:
    del texto. Unificarlos.
 8. Panel «Archivos»: falta espacio entre los botones y «Color y tamaño».
 9. Capturas pendientes: final del panel con 4 archivos y corrección del sistema del proyecto sin bloqueo.
+
+# Encargo 66: instalación en el servidor (2027-01-01)
+
+Registro de lo informado por quien instaló, en el servidor real (Ubuntu 26.04.1). Commit `55b46c6`, paquete
+verificado por SHA-256. Modelo que redacta: `claude-sonnet-5-6`; no accedió al servidor.
+
+## Resultado
+| Paso | Resultado |
+|---|---|
+| `preflight` | `APTO` |
+| Foto antes y después, `comparar` | «todo lo anterior sigue igual»; solo agregados propios: clúster en 5433, 8020 y 8021, 8443 solo en la red privada (sin Funnel) y unidades `sofosviewer` |
+| Programa | compilado, PotreeConverter `2.1.5+sofos.1` |
+| Base | migrada |
+| Servicios | web y nginx activos |
+| Acceso | cuenta de administrador creada; la página abre por la red privada |
+
+## Ajustes
+`JEJ_IFC_ELEMENTOS_POR_BLOQUE=500`: valor de prueba, sin medir.
+
+## Tropiezos (corregidos en `INSTALAR_VIEWER_PASOS.md`)
+`pixi` antes del `preflight`; `cd` a la carpeta `instalacion` (la foto con ruta relativa falló sin aviso y quedó como
+hecha); clave de la base solo con letras y números; edición de `/etc/sofosviewer.env`; HSTS igual al que ya envía el
+host; el usuario de ingreso es el nombre de cuenta.
+
+## NV
+- Conversión de una nube en el servidor.
+- Copia nocturna de originales a Windows.
+- Respaldo y restauración en el servidor.
+- Confirmación en el navegador, por el dueño de AeroControl, de que su aplicación sigue igual.
+- Teléfonos.
