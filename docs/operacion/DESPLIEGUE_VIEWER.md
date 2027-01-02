@@ -591,7 +591,8 @@ sudo tailscale debug prefs | grep RunSSH
 
 5. Pruebe **con la tarea**, no a mano: `ssh` rechaza la clave si la usa otra cuenta. La primera corrida copia **todo**
    lo pendiente, y el servidor borra los originales que queden verificados: hágala cuando el único original en espera
-   sea uno de prueba ya publicado. En el ANFITRIÓN, active, lance y revise (`LastTaskResult` 0):
+   sea uno de prueba ya publicado. En el ANFITRIÓN, active, lance y revise; al terminar, `LastTaskResult` 0 (267009: en
+   curso):
 
 ```powershell
 Enable-ScheduledTask -TaskName 'SOFOS copia de originales'

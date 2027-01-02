@@ -408,7 +408,12 @@ def _sistema(*orden) -> subprocess.CompletedProcess:
 def test_openssh_rechaza_una_clave_que_otra_cuenta_puede_leer(tmp_path):
     clave = tmp_path / "clave_fixture"
     assert _sistema(KEYGEN, "-q", "-t", "ed25519", "-N", "", "-f", clave).returncode == 0
-    yo = _sistema(SISTEMA32 / "whoami.exe", "/user", "/fo", "csv", "/nh").stdout.strip().split(",")[-1].strip('"')
+    yo = (
+        _sistema(SISTEMA32 / "whoami.exe", "/user", "/fo", "csv", "/nh")
+        .stdout.strip()
+        .split(",")[-1]
+        .strip('"')
+    )
     icacls = SISTEMA32 / "icacls.exe"
     assert _sistema(icacls, clave, "/inheritance:r", "/grant:r", f"*{yo}:F").returncode == 0
     # control positivo: solo el usuario actual

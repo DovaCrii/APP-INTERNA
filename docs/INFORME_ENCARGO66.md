@@ -420,3 +420,25 @@ host; el usuario de ingreso es el nombre de cuenta.
 - Respaldo y restauración en el servidor.
 - Confirmación en el navegador, por el dueño de AeroControl, de que su aplicación sigue igual.
 - Teléfonos.
+
+# Encargo 66: corrección de la prueba de la copia nocturna (2027-01-01)
+Ejecutado por Sonnet 5.6 con ficha de Opus; decisión del usuario: la primera corrida se hace cuando el único original
+en espera sea el de prueba.
+
+- **Defectos.** La prueba manual indicada no podía funcionar (OpenSSH para Windows rechaza la clave si la usa otra
+  cuenta) y se pedía probar una tarea desactivada. El «Permission denied» de `ssh -i <clave> ... id` no demostraba que
+  actuara la orden fija. Ambos por lectura del código y de la fuente de OpenSSH, no ejecutados en el anfitrión.
+- **Corrección.** `4-copiar-originales.ps1` pide `id` antes de listar y exige que la orden fija lo niegue
+  (`CLAVE_SIN_RESTRICCION` si no; cuesta una conexión más por corrida). `3-preparar-copia.ps1` y la guía indican
+  activar, lanzar, revisar y desactivar si falla. La tarea sigue naciendo desactivada; permisos y dueño de la clave, sin
+  cambios.
+- **Pruebas.** Con doble de `ssh` y una clave temporal para la regla de permisos de OpenSSH.
+- **Modelo:** `claude-sonnet-5-6`. **Archivos:** `3-preparar-copia.ps1`, `4-copiar-originales.ps1`,
+  `DESPLIEGUE_VIEWER.md`, `test_copia_windows.py`, este informe y `knowledge/ESTADO.md`. La hoja de trabajo de la
+  activación se actualizó fuera del repositorio.
+- **Resultados (Windows, entorno `e41`).** `ruff check` y `lint_schemas` sin hallazgos; `pytest -m "not e2e"` 3250 y 53
+  omitidas; visor 388 y 2 omitidas; `pytest -m e2e` 2 y 11 omitidas. No corridos: lint y pruebas de TypeScript (no se
+  tocó `web-viewer/` y el árbol no tiene `node_modules`).
+- **Sin efecto** en coordenadas, unidades ni precisión.
+- **NV.** Cuenta local, dueño de la clave en el anfitrión, permiso por lotes, arranque de la tarea, SSH desde Windows y
+  Tailscale. La activación real sigue pendiente.
