@@ -18,6 +18,8 @@
 
 - La causa de cada prueba omitida es NV (los logs no traen `-rs`).
 
+## Encargo 67 (notas ancladas en SOFOS Viewer, ADR 0057): rama local, sin push ni PR (2027-01-01)
+Rama `encargo-67-notas-viewer`: contrato `viewer-note-1`, notas sobre punto, elemento o medida con permisos por revisor, panel y pines en el visor, y avisos en las páginas de revisión. PostgreSQL, CI y uso con GlobalId de exportaciones reales son NV. Detalle: `docs/INFORME_ENCARGO67.md`.
 ## Encargo 66 (cargar proyecto): rama local, sin push ni PR (2026-12-31)
 Rama `encargo-66-cargar-proyecto`, con las ramas `-copia`, `-instalador`, `-potree` y `-juntos` fusionadas.
 
