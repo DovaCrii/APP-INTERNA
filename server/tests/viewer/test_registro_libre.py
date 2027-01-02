@@ -103,7 +103,7 @@ DE_PROYECTO = {
     "visor:detalle", "visor:revision", "visor:emitir", "visor:compartir", "visor:cerrar",
     "visor:reabrir", "visor:retirar", "visor:quitar", "visor:miniatura", "visor:datos",
     "visor:carga_crear", "visor:carga_estado", "visor:carga_parte", "visor:carga_terminar",
-    "visor:carga_cancelar", "visor:carga_reintentar",
+    "visor:carga_cancelar", "visor:carga_reintentar", "visor:notas", "visor:nota_accion",
 }  # fmt: skip
 
 
@@ -134,6 +134,7 @@ def test_cuenta_registrada_no_alcanza_ningun_proyecto(mundo):
         "uuid": mundo["paquete"].uuid,
         "ruta": "octree.bin",
         "carpeta": mundo["carpeta"].pk,
+        "accion": "resolver",
     }
     patrones = dict(_rutas())
     c = cliente(_cuenta())
