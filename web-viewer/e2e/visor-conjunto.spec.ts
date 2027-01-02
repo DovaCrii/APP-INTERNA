@@ -26,6 +26,7 @@ interface Extra {
   sinEsperar?: boolean;
   agregables?: unknown[];
   noCombinables?: unknown[];
+  sistema?: string;
 }
 
 async function abrir(page: Page, pedidos: Pedido[], extra: Extra = {}): Promise<void> {
@@ -38,6 +39,7 @@ async function abrir(page: Page, pedidos: Pedido[], extra: Extra = {}): Promise<
     archivos: pedidos.map((p, k) => ({ id: k + 1, version: 1, nombre: `FIXTURE ${k + 1}`, tipo: p.clase === "ifc" ? "IFC" : "NUBE", base: `/conj/${k}/`, abrir: `/visor.html?solo=${k + 1}` })),
     agregables: extra.agregables ?? [],
     noCombinables: extra.noCombinables ?? [],
+    sistema: extra.sistema,
   };
   await page.route(/\/visor\.html(\?.*)?$/, async (route) => {
     const r = await route.fetch();
@@ -206,6 +208,14 @@ test("caché llena: avisa de la nube y se quita al volver la caché normal", asy
   await visor(page, "(() => { const c = __visorDatos.mod.capas[0].modelo.tiles.lruCache; window.__cache = [c.maxBytesSize, c.minBytesSize, c.minSize]; Object.assign(c, { maxBytesSize: 4e6, minBytesSize: 3e6, minSize: 0 }); __visorDatos.mod.fijarTope(4000000); })()");
   await zoom(page, 0.5);
   await expect(aviso).toBeVisible({ timeout: 60_000 });
+  // con el marco del aviso de elementos
+  await expect(page.locator("#avisos .aviso-memoria")).toHaveCSS("border-top-style", "solid");
+  // sin nada que ocultar, el texto es el de un solo archivo
+  await abrirArchivos(page);
+  await page.getByRole("button", { name: "Ocultar FIXTURE 2" }).click();
+  await expect(page.locator("#avisos .aviso-memoria")).toHaveText("No cabe todo el detalle en memoria. Acérquese.");
+  await page.getByRole("button", { name: "Mostrar FIXTURE 2" }).click();
+  await expect(aviso).toBeVisible();
   await visor(page, "(() => { const c = __visorDatos.mod.capas[0].modelo.tiles.lruCache; [c.maxBytesSize, c.minBytesSize, c.minSize] = window.__cache; __visorDatos.mod.fijarTope(1000000); })()");
   await zoom(page, 2);
   await expect(aviso).toHaveCount(0, { timeout: 60_000 });
@@ -277,6 +287,16 @@ test("agregar y quitar recargan con la dirección nueva; con medidas, advierte a
 test("cajas que no se tocan: aviso con la distancia; más de 8.192 m: se rechaza", async ({ page }) => {
   await abrir(page, [nube([0, 0, 0]), nube([100, 0, 0])]);
   await expect(page.locator("#avisos")).toContainText("FIXTURE 1 y FIXTURE 2 no se tocan: están a 68 m. Si deberían coincidir, revise el sistema declarado.");
+  const separacion = page.locator("#avisos .aviso-separado");
+  await expect(separacion).toHaveCSS("border-top-style", "solid");
+  // la «×» va después del texto, no dentro
+  const fuera = await separacion.evaluate((p) => {
+    const r = document.createRange();
+    const texto = [...p.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!;
+    r.selectNodeContents(texto);
+    return p.querySelector("button")!.getBoundingClientRect().left - r.getBoundingClientRect().right;
+  });
+  expect(fuera).toBeGreaterThanOrEqual(0);
   await page.getByRole("button", { name: "Cerrar aviso" }).click();
   await expect(page.locator("#avisos")).not.toContainText("no se tocan");
   await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -346,4 +366,31 @@ test.describe("teléfono", () => {
     await expect(page.getByRole("heading", { name: "No se muestran en este dispositivo" })).toBeVisible();
     await expect(page.getByText("Máximo 2 archivos. Quite uno para agregar otro.")).toHaveCount(1);
   });
+});
+
+for (const sistema of ["Sistema FIXTURE", undefined])
+  test(`barra inferior ${sistema ? "con" : "sin"} sistema declarado: la advertencia sigue`, async ({ page }) => {
+    await abrir(page, [nube([0, 0, 0]), nube([40, 0, 0])], { sistema });
+    const barra = page.locator("#georef");
+    await expect(barra).toHaveText(sistema ? `Sistema declarado: ${sistema} · EPSG y datum: pendientes` : "Georreferencia: pendiente de declarar");
+    await expect(barra).toHaveClass(/aviso/);
+    await expect(barra.locator("svg")).toHaveCount(1);
+  });
+
+test("panel Archivos: aire entre los botones y «Color y tamaño»", async ({ page }) => {
+  await abrir(page, [nube([0, 0, 0]), nube([40, 0, 0])]);
+  await abrirArchivos(page);
+  const fila = (await page.locator("#secciones .archivos li").first().locator("> .fila").boundingBox())!;
+  const detalle = (await page.locator("#secciones .archivos li").first().locator("> details").boundingBox())!;
+  expect(detalle.y - (fila.y + fila.height)).toBeGreaterThanOrEqual(6);
+});
+
+test("un solo archivo declarado: la barra inferior lo dice", async ({ page }) => {
+  await servirPaquete(page, "NUBE");
+  await page.route(/\/visor\.html(\?.*)?$/, async (route) => {
+    const r = await route.fetch();
+    await route.fulfill({ response: r, body: (await r.text()).replace('<div id="visor"', '<div id="visor" data-sistema="Sistema FIXTURE"') });
+  });
+  await page.goto("/visor.html?paquete=fx");
+  await expect(page.locator("#georef")).toHaveText("Sistema declarado: Sistema FIXTURE · EPSG y datum: pendientes");
 });

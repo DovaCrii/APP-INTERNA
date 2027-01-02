@@ -80,6 +80,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 #avisos .detalle:not(:empty), #avisos .aviso-enlace:not(:empty), #avisos .aviso-gpu:not(:empty) { border: 1px solid var(--border-panel); border-radius: var(--radio-2); padding: 0 var(--esp-3); white-space: nowrap; }
 #avisos .aviso-calidad { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2); border: 1px solid var(--border-panel); border-radius: var(--radio-2); padding: 0 var(--esp-3); }
 @media (pointer: coarse) { #avisos .aviso-calidad button { min-height: 2.75rem; } }
+/* memoria y separación: el marco del aviso de elementos; la «×» va en su propia columna, fuera del texto */
+#avisos .aviso-memoria, #avisos .aviso-separado { display: flex; align-items: center; min-height: var(--control-h); border: 1px solid var(--border-strong); border-radius: var(--radio-2); padding: 0 var(--esp-3); }
 #secciones .diag-salida { width: 100%; resize: vertical; border: 1px solid var(--border-strong); border-radius: var(--radio-2); background: var(--surface); color: var(--text); }
 #avisos .version-nueva a { display: inline-flex; align-items: center; min-height: var(--control-h); padding: 0 var(--esp-3); border: 1px solid var(--border-panel); border-radius: var(--radio-2); white-space: nowrap; color: inherit; }
 
@@ -360,9 +362,10 @@ input[type="radio"] { accent-color: var(--sel-borde); }
 .archivos p { margin: var(--esp-1) 0; }
 .archivos li.apagado h3 { color: var(--text-muted); }
 .archivos details summary { min-height: var(--objetivo-min); cursor: pointer; }
+.archivos .fila + details { margin-top: var(--esp-3); }
 #secciones .archivos h2 { font-size: var(--fs-13); }
 #avisos .aviso-capa button { margin-left: var(--esp-3); }
-#avisos .aviso-separado button { margin-left: var(--esp-2); vertical-align: middle; min-width: var(--control-h); }
+#avisos .aviso-separado button { flex: none; margin-left: var(--esp-3); min-width: var(--control-h); }
 @media (pointer: coarse) { #avisos .aviso-separado button { min-width: 2.75rem; min-height: 2.75rem; } }
 
 /* notas ancladas (ADR 0057): pines sobre la escena y panel */

@@ -299,4 +299,9 @@ def abrir(request, project, rol, archivo: int):
         contexto["notas"] = reverse("visor:notas", args=[project.codigo, a.pk, paquete.version])
     if settings.VISOR_EMISIONES:  # «Agregar» otro archivo al que se está viendo (ADR 0056)
         contexto["conjunto"] = _conjunto_de_uno(request, project, rol, paquete)
+        # el sistema del proyecto, solo si esta versión se declaró en él
+        from visor import lecturas_viewer as lecturas  # solo existe en SOFOS Viewer
+
+        if project.sistema_nombre and lecturas.declaracion_de(paquete):
+            contexto["sistema"] = project.sistema_nombre
     return render(request, "visor/pagina.html", contexto, status=200 if recursos else 503)

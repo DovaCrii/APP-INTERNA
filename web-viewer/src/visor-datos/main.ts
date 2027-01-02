@@ -99,6 +99,9 @@ function pintarTipo(tipo: string | undefined, fixture: boolean): void {
   porId("fixture").hidden = !fixture;
 }
 pintarTipo(datos.tipo, datos.fixture === "true");
+// con sistema declarado, la advertencia lo nombra; EPSG y datum siguen pendientes (C-15)
+const sistema = datos.sistema || conj?.sistema;
+if (sistema) reemplazar(porId("georef"), icono("aviso"), `Sistema declarado: ${sistema} · EPSG y datum: pendientes`);
 porId("tira").textContent = [datos.tipo, `Versión ${version}`].filter(Boolean).join(" · ");
 
 porId("usuario").textContent = datos.usuario ?? "";
@@ -263,7 +266,7 @@ function pintarCabecera(m: Manifiesto): void {
   const [plural, singular] = nube ? ["puntos", "punto"] : ["elementos", "elemento"];
   const n = nube ? m.nube?.puntos_publicados_adim : m.ifc?.elementos_publicados_adim;
   const cantidad = formatoEsCL(n, 0); // ausente: «sin dato», nunca 0
-  const rotulo = nube ? "PUNTOS" : "ELEMENTOS MOSTRADOS";
+  const rotulo = nube ? "PUNTOS" : "ELEMENTOS"; // los del archivo, no los que caben en memoria
   porId("cantidad-rotulo").textContent = rotulo;
   porId("cantidad").textContent = cantidad;
   porId("seg-cantidad").hidden = false;
@@ -946,7 +949,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
   porId("georef-movil").addEventListener("click", () => abrirPestana(3));
 
   // aviso de memoria: uno solo, con varios archivos o con uno
-  const avisoMemoria = el("p", { role: "status", class: "aviso" });
+  const avisoMemoria = el("p", { role: "status", class: "aviso aviso-memoria" });
   function avisarMemoria(texto: string | null): void {
     if (!texto) return avisoMemoria.remove();
     if (avisoMemoria.textContent !== texto) reemplazar(avisoMemoria, icono("aviso"), texto);
@@ -1126,7 +1129,15 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
       const porAltura = conjunto!.capas.filter((x) => x.visible && x.tipo === "NUBE" && (x.modelo as Nube).modoColor === "altura").length;
       panelArchivos.avisos(porAltura > 1 ? ["Cada nube usa su propia escala de altura."] : []);
       const memoria = conjunto!.avisoMemoria;
-      avisarMemoria(memoria === "ifc" ? "El modelo puede verse incompleto: falta memoria. Oculte otro archivo." : memoria === "nube" ? "No cabe todo el detalle en memoria. Oculte un archivo o acérquese." : null);
+      // «Oculte otro archivo» solo si queda alguno que ocultar; si no, el texto de un archivo
+      const varios = conjunto!.capas.filter((x) => x.visible).length > 1;
+      avisarMemoria(
+        memoria === "ifc"
+          ? `El modelo puede verse incompleto: falta memoria${varios ? ". Oculte otro archivo." : " en este equipo."}`
+          : memoria === "nube"
+            ? `No cabe todo el detalle en memoria. ${varios ? "Oculte un archivo o acérquese." : "Acérquese."}`
+            : null,
+      );
       const total = conjunto!.capas.reduce((n, x) => n + (x.m.nube?.puntos_publicados_adim ?? 0), 0);
       aLaVista.textContent = `Puntos a la vista: ${formatoEsCL(conjunto!.puntosCargados, 0)} de ${formatoEsCL(total, 0)}`;
     };

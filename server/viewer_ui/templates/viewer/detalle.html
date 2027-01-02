@@ -19,7 +19,7 @@
       <dt>Fecha</dt><dd class="cifra">{{ fecha }}</dd>
       <dt>Tamaño</dt><dd class="cifra">{{ tamano }}</dd>
       <dt>Georreferencia (EPSG y datum)</dt><dd>Pendiente de declarar</dd>
-      <dt>En el sistema del proyecto</dt><dd>{{ sistema }}{% if declarar %} <a href="{{ declarar }}">Corregir<span class="oculto"> el sistema de la versión {{ p.version }}</span></a>{% endif %}</dd>
+      <dt>En el sistema del proyecto</dt><dd>{{ sistema }}{% if declarar %} <a href="{{ declarar }}">{% if sistema == "Sin declarar" %}Declarar{% else %}Corregir{% endif %}<span class="oculto"> el sistema de la versión {{ p.version }}</span></a>{% endif %}</dd>
       <dt>Aperturas</dt><dd>{{ aperturas }}</dd>
       <dt>Respuestas</dt><dd>{{ respuestas }}</dd>
       <dt>Notas</dt><dd>{{ notas }}</dd>
