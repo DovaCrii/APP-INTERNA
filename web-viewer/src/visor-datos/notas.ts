@@ -64,7 +64,7 @@ export function crearNotas(e: EntornoNotas) {
   /** Comentario o motivo a medio escribir de la acción pedida; `sobrante`, el que ya no se puede enviar. */
   let escrito = "";
   let sobrante = "";
-  let ocupado = false;
+  const ocupadas = new Set<string>();
 
   const alerta = el("p", { role: "alert", class: "aviso", tabindex: "-1" });
   const errar = (t: string) => {
@@ -130,9 +130,12 @@ export function crearNotas(e: EntornoNotas) {
   }
 
   function elegir(id: string | null): void {
+    // volver a elegir la misma (su pin, por ejemplo) no descarta lo que se está escribiendo
+    if (id !== elegida) {
+      pide = null;
+      escrito = sobrante = "";
+    }
     elegida = id;
-    pide = null;
-    sobrante = "";
     errar("");
     const n = lista?.notas.find((x) => x.id === id);
     if (n) ver(n);
@@ -140,7 +143,7 @@ export function crearNotas(e: EntornoNotas) {
     pintar();
   }
 
-  async function cargar(): Promise<void> {
+  async function cargar(): Promise<boolean> {
     const r = await listar(e.url);
     if (r.ok) {
       lista = r.datos;
@@ -150,6 +153,7 @@ export function crearNotas(e: EntornoNotas) {
     e.contar(lista?.notas.filter((n) => n.estado === "ABIERTA").length ?? 0);
     pintar();
     e.cambio();
+    return r.ok;
   }
 
   // --- formulario -------------------------------------------------------------------------------------------
@@ -266,7 +270,8 @@ export function crearNotas(e: EntornoNotas) {
     if (r.estado === 404) return errar("La revisión se cerró o ya no tiene acceso. No se guardó: copie su texto si lo necesita.");
     if (r.estado === 401) return errar("Su sesión venció. No se guardó: copie su texto antes de ingresar de nuevo.");
     if (r.estado === 409) {
-      await cargar();
+      // sin la lista al día no se afirma qué hay guardado
+      if (!(await cargar())) return errar(r.mensaje);
       const actual = lista?.notas.find((n) => n.id === b.id);
       // el texto escrito se conserva; antes de pisar nada se muestra lo guardado
       if (actual?.acciones.includes("editar")) {
@@ -282,15 +287,22 @@ export function crearNotas(e: EntornoNotas) {
   // --- acciones del detalle ---------------------------------------------------------------------------------
 
   async function hacer(n: NotaFila, accion: AccionNota, texto?: string): Promise<void> {
-    if (ocupado) return;
-    ocupado = true;
+    if (ocupadas.has(n.id)) return;
+    ocupadas.add(n.id);
     errar("");
     sobrante = "";
     const botones = [...e.sec.querySelectorAll("button")].filter((x) => !x.disabled);
     botones.forEach((x) => (x.disabled = true));
     const r = await actuar(e.url, n.id, accion, { rev: n.rev, ...(texto === undefined ? {} : { texto }) });
-    ocupado = false;
+    ocupadas.delete(n.id);
     botones.forEach((x) => (x.disabled = false));
+    const mensajeDe = r.ok ? "" : r.estado === 0 ? "No se pudo completar. Revise la conexión." : r.mensaje;
+    // mientras tanto se pasó a otra nota: su formulario y lo escrito en ella no se tocan
+    if (elegida !== n.id) {
+      await cargar();
+      if (mensajeDe) errar(`${n.codigo}: ${mensajeDe}`);
+      return;
+    }
     if (r.ok) {
       pide = null;
       escrito = "";
@@ -308,7 +320,7 @@ export function crearNotas(e: EntornoNotas) {
         pintar();
       }
     }
-    errar(r.estado === 0 ? "No se pudo completar. Revise la conexión." : r.mensaje);
+    errar(mensajeDe);
   }
 
   const CONFIRMA: Partial<Record<AccionNota, [string, string]>> = {

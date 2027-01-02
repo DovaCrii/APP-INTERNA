@@ -725,14 +725,14 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
 
   const marco = porId("coordenadas");
   /** El pin bajo el puntero; al medir o marcar un punto, ninguno. */
-  const pinEn = (x: number, y: number) => (herramienta === "medir" || notas?.marcando ? null : pines.en(x, y));
+  const pinEn = (x: number, y: number, dedo = false) => (herramienta === "medir" || notas?.marcando ? null : pines.en(x, y, dedo));
   const abrirNota = (id: string) => {
     abrirPestana(SEC_NOTAS);
     notas!.elegir(id);
   };
-  const elegirEn = (x: number, y: number) => {
+  const elegirEn = (x: number, y: number, dedo = false) => {
     if (gpu) return;
-    const pin = pinEn(x, y);
+    const pin = pinEn(x, y, dedo);
     if (pin) return abrirNota(pin.id);
     const t = tocar(esc, mod, x, y);
     if (t) {
@@ -769,7 +769,7 @@ async function armar(esc: Escena, fuente: Fuente, m: Manifiesto, mod: Modelo, el
     orbitar: (dx, dy) => (nav.orbitar(dx, dy), finAyuda()),
     panear: (dx, dy) => (nav.panear(dx, dy), finAyuda()),
     zoom: (f, x, y) => (nav.zoom(f, ndcDe(canvas, x, y)), finAyuda()),
-    tocar: elegirEn,
+    tocar: (x, y) => elegirEn(x, y, true),
   });
   /** Zonas de la escena libres de docks (NDC). En teléfono los docks no la tapan: se usa entera. */
   let zonas: () => Zona[] = () => [];

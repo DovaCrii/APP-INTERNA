@@ -73,10 +73,10 @@ export function crearPines(capa: HTMLElement, esc: Escena, elegir: (id: string) 
     },
     ubicar,
     /** El pin visible más cercano al puntero, o null. */
-    en(clientX: number, clientY: number): { id: string; nombre: string } | null {
+    en(clientX: number, clientY: number, dedo = false): { id: string; nombre: string } | null {
       const caja = capa.getBoundingClientRect();
       let cerca: { id: string; nombre: string } | null = null;
-      let radio = dedos.matches ? 22 : 14;
+      let radio = dedo || dedos.matches ? 22 : 14;
       for (const p of pines) {
         const d = p.centro ? Math.hypot(clientX - caja.left - p.centro.x, clientY - caja.top - p.centro.y) : Infinity;
         if (d <= radio) [cerca, radio] = [p, d];

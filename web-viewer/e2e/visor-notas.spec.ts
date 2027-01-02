@@ -292,6 +292,30 @@ test("un 409 al cerrar conserva el motivo; si ya no se puede, queda a la vista",
   await expect(panelNotas(page).locator(".nota-sobrante")).toHaveText("Motivo FIXTURE");
 });
 
+test("el clic en el pin de la nota abierta no borra el motivo a medio escribir", async ({ page }) => {
+  await abrir(page, "IFC", { publica: true, notas: [fila({ acciones: ["descartar"] })] });
+  await planta(page);
+  await page.mouse.click(...(await centro(page)));
+  await panelNotas(page).getByRole("button", { name: "Descartar" }).click();
+  await page.getByLabel("Motivo *").fill("Motivo a medias FIXTURE");
+  await page.mouse.click(...(await centro(page)));
+  await expect(page.getByLabel("Motivo *")).toHaveValue("Motivo a medias FIXTURE");
+});
+
+test("la respuesta de una nota no toca lo que se escribe en otra", async ({ page }) => {
+  const otra = fila({ id: "00000000-0000-4000-8000-000000000002", codigo: "N-000002", texto: "Otra FIXTURE", acciones: ["descartar"] });
+  const s = await abrir(page, "IFC", { publica: true, demora: 1500, notas: [fila({ acciones: ["reabrir"] }), otra] });
+  await abrirDetalle(page);
+  await panelNotas(page).getByRole("button", { name: "Reabrir" }).click();
+  await panelNotas(page).getByRole("button", { name: "‹ Notas" }).click();
+  await panelNotas(page).getByRole("button", { name: /N-000002/ }).last().click();
+  await panelNotas(page).getByRole("button", { name: "Descartar" }).click();
+  await page.getByLabel("Motivo *").fill("Motivo de la otra FIXTURE");
+  await expect.poll(() => s.pedidos.length).toBe(1);
+  await page.waitForTimeout(1800);
+  await expect(page.getByLabel("Motivo *")).toHaveValue("Motivo de la otra FIXTURE");
+});
+
 test("doble clic en «Reabrir» envía un solo pedido", async ({ page }) => {
   const s = await abrir(page, "IFC", { publica: true, demora: 300, notas: [fila({ estado: "RESUELTA", acciones: ["reabrir"] })] });
   await abrirDetalle(page);
