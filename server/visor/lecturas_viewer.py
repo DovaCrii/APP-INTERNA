@@ -14,9 +14,9 @@ from django.db.models import Prefetch
 from django.urls import reverse
 from projects.unidades import UNIDADES, mismo_factor
 
-from visor import publicacion, visibilidad
+from visor import notas, publicacion, visibilidad
 from visor.consultas import TIPOS
-from visor.models import Destinatario, MiniaturaPaquete, PaqueteVisor, Respuesta
+from visor.models import Destinatario, MiniaturaPaquete, Nota, PaqueteVisor, Respuesta
 
 EMITIR, REVISION, CERRADA, RETIRADA, NODISP = "emitir", "revision", "cerrada", "retirada", "nodisp"
 
@@ -407,3 +407,52 @@ def inicio(usuario) -> dict:
     for lista in listas.values():
         lista.sort(key=lambda f: f["orden"], reverse=True)
     return listas
+
+
+# --- notas (ADR 0057) ------------------------------------------------------------------------------------
+
+_ESTADO_NOTA = {Nota.ABIERTA: "Abierta", Nota.RESUELTA: "Resuelta", Nota.DESCARTADA: "Descartada"}
+
+
+def conteo_notas(paquete) -> str:
+    """Las notas enviadas creadas en esta versión; solo para quien publica. Los borradores no se cuentan."""
+    abiertas = paquete.notas.filter(estado=Nota.ABIERTA).count()
+    cerradas = paquete.notas.filter(estado__in=(Nota.RESUELTA, Nota.DESCARTADA)).count()
+    return (
+        f"{abiertas} {'abierta' if abiertas == 1 else 'abiertas'} · "
+        f"{cerradas} {'cerrada' if cerradas == 1 else 'cerradas'}"
+    )
+
+
+def mis_notas(paquete, membresia) -> dict:
+    """Las notas propias de esta versión para la página de revisión: las enviadas y cuántos borradores quedan."""
+    propias = list(
+        notas.visibles(paquete, membresia)
+        .filter(paquete=paquete, autor_id=membresia.user_id)
+        .order_by("creada", "pk")
+    )
+    return {
+        "enviadas": [
+            {
+                "codigo": notas.codigo_de(n),
+                "estado": _ESTADO_NOTA[n.estado],
+                "texto": n.documento["texto"],
+            }
+            for n in propias
+            if n.estado != Nota.BORRADOR
+        ],
+        "borradores": sum(1 for n in propias if n.estado == Nota.BORRADOR),
+    }
+
+
+def abiertas_anteriores(paquete) -> int:
+    """Notas abiertas en versiones anteriores, sin retirar, del mismo archivo."""
+    return (
+        Nota.objects.filter(
+            paquete__archivo_id=paquete.archivo_id,
+            paquete__version__lt=paquete.version,
+            estado=Nota.ABIERTA,
+        )
+        .exclude(paquete__estado=PaqueteVisor.RETIRADO)
+        .count()
+    )
