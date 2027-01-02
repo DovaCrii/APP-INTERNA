@@ -1,6 +1,7 @@
 # Copia a la oficina los originales publicados de SOFOS Viewer (encargo 66, T13). Lo corre la tarea programada:
 #   .\4-copiar-originales.ps1 -Config <copia.config.json>              copia lo pendiente y confirma
 #   .\4-copiar-originales.ps1 -Config <copia.config.json> -Verificar   recalcula los SHA-256 de lo ya copiado
+# A mano solo sirve -Verificar: ssh rechaza la clave desde otra cuenta.
 # No borra nada: el original del servidor lo borra la cola cuando su SHA-256 coincide. Nunca sobrescribe.
 # Sale con 0 (todo bien), 1 (algo fallo), 2 (uso), 3 (falta el disco o su marca), 4 (ya hay una copia en curso).
 # Sin acentos a proposito (PowerShell 5.1 lee el archivo como ANSI).
@@ -93,6 +94,17 @@ function Invoke-Ssh([string]$Orden, [IO.Stream]$Salida) {
     $proceso.WaitForExit()
     $script:errorSsh = ($errores.Result -replace '\s+', ' ').Trim()
     return $proceso.ExitCode
+}
+
+# La clave debe llegar a la orden fija del servidor, que niega todo lo demas. Si "id" responde, no se copia.
+$codigo = Invoke-Ssh 'id' (New-Object IO.MemoryStream)
+if ($codigo -eq 255) {
+    Write-Fallo '' '' '' '' '' 'SIN_CONEXION' $script:errorSsh
+    exit 1
+}
+if ($codigo -ne 1 -or $script:errorSsh -cnotmatch '(^|\s)denegado(\s|$)') {
+    Write-Fallo '' '' '' '' '' 'CLAVE_SIN_RESTRICCION' $script:errorSsh
+    exit 1
 }
 
 $lista = New-Object IO.MemoryStream

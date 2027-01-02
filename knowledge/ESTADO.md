@@ -35,6 +35,7 @@ Rama `encargo-66-cargar-proyecto`, con las ramas `-copia`, `-instalador`, `-potr
 Pendiente: aprobación del dueño para el cambio de `ci.yml` (trabajo `conversion-linux`, commits aparte), PostgreSQL,
 Linux nativo, CI, revisión de capturas y permiso «proceso por lotes» de la cuenta de copia (NV).
 Detalle: `docs/INFORME_ENCARGO66.md`.
+Corrección 2027-01-01: defectos de la prueba de la copia nocturna corregidos (la tarea comprueba la restricción de la clave y se prueba con la propia tarea). La activación real de la copia sigue pendiente (NV).
 
 ## Encargos 64 y 65 (templo integrado y correo de la oficina): rama local, sin push ni PR (2026-12-30)
 Rama `encargo-64-viewer-emision`: el templo de fondo (E61) y el registro libre (E62) juntos, y el registro pide un correo del dominio de `JEJ_REGISTRO_DOMINIO` (declarado, sin verificar; sin la variable la aplicación no inicia con el registro encendido). Pruebas `pg` y CI no ejecutadas; falta la revisión de Opus de las capturas. Detalle: `docs/INFORME_ENCARGO65.md`. En esa rama está además integrado el encargo 63, con las correcciones de la revisión de diseño; informe del templo en `docs/INFORME_ENCARGO61.md`.
