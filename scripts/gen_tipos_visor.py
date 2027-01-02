@@ -1,4 +1,5 @@
-"""Genera `web-viewer/src/visor-datos/manifiesto.gen.ts` desde `contracts/schemas/viewer-package-1` (encargo 60).
+"""Genera los tipos del visor desde `contracts/schemas` (encargo 60): `manifiesto.gen.ts` (viewer-package-1) y
+`nota.gen.ts` (viewer-note-1).
 
 Sin dependencias de npm: traduce solo las construcciones que usa ese esquema (y los `$defs` que referencia).
 Una construcción que no sabe traducir es un error, nunca se omite en silencio. Las condiciones `allOf`/`if`
@@ -18,6 +19,9 @@ ESQUEMAS = RAIZ / "contracts" / "schemas"
 ENTRADA = ESQUEMAS / "viewer-package-1.schema.json"
 SALIDA = RAIZ / "web-viewer" / "src" / "visor-datos" / "manifiesto.gen.ts"
 NOMBRE = "ManifiestoPaquete"
+ENTRADA_NOTA = ESQUEMAS / "viewer-note-1.schema.json"
+SALIDA_NOTA = RAIZ / "web-viewer" / "src" / "visor-datos" / "nota.gen.ts"
+NOMBRE_NOTA = "NotaVisor"
 
 #: Palabras que no cambian el tipo: anotaciones y restricciones de valor que TypeScript no expresa.
 SIN_EFECTO = frozenset(
@@ -132,24 +136,34 @@ def _no_expresadas(esquema: dict) -> list[str]:
     return salida
 
 
-def generar(esquema: dict, buscar: Callable[[str], dict] = leer_esquema) -> str:
+def generar(
+    esquema: dict,
+    buscar: Callable[[str], dict] = leer_esquema,
+    nombre: str = NOMBRE,
+    origen: str = "viewer-package-1",
+) -> str:
     raiz = {k: v for k, v in esquema.items() if k not in ("allOf", "if", "then", "else")}
     cuerpo = _objeto(raiz, buscar, "raíz", "")
     if ajenas := sorted(set(raiz) - SIN_EFECTO - CON_EFECTO):
         raise NoSoportado(f"raíz: construcción no soportada: {', '.join(ajenas)}")
     cabecera = [
-        "// GENERADO por scripts/gen_tipos_visor.py desde contracts/schemas/viewer-package-1. No editar.",
+        f"// GENERADO por scripts/gen_tipos_visor.py desde contracts/schemas/{origen}. No editar.",
         "// Regenerar: pixi run gen-tipos-visor",
     ]
     if pendientes := _no_expresadas(esquema):
         cabecera += ["// Condiciones del esquema no expresadas en el tipo:", *pendientes]
-    return "\n".join([*cabecera, "", f"export interface {NOMBRE} {cuerpo}", ""])
+    return "\n".join([*cabecera, "", f"export interface {nombre} {cuerpo}", ""])
 
 
 def main() -> None:
-    texto = generar(json.loads(ENTRADA.read_text(encoding="utf-8")))
-    SALIDA.write_text(texto, encoding="utf-8", newline="\n")
-    print(f"escrito {SALIDA.relative_to(RAIZ).as_posix()}")
+    for entrada, salida, nombre in (
+        (ENTRADA, SALIDA, NOMBRE),
+        (ENTRADA_NOTA, SALIDA_NOTA, NOMBRE_NOTA),
+    ):
+        esquema = json.loads(entrada.read_text(encoding="utf-8"))
+        texto = generar(esquema, nombre=nombre, origen=entrada.name.removesuffix(".schema.json"))
+        salida.write_text(texto, encoding="utf-8", newline="\n")
+        print(f"escrito {salida.relative_to(RAIZ).as_posix()}")
 
 
 if __name__ == "__main__":
